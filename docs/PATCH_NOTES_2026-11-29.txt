@@ -1,0 +1,45 @@
+DEEPBOUND - PATCH NOTES, 29 NOVEMBER 2026
+Everything since the 28 November playtest build.
+
+NEW: FLOODED FLOORS
+- Undertow: dark lanes of moving foam in some corridors and rooms carry players and enemies downstream (faster at high tide). Sprint to cross against them, or kick enemies in.
+- Bubble vents: floor grates bubble, flash a warning, then erupt, launching anyone on them and tossing enemies. Standing in the bubbles restores your breath underwater.
+- Sluice wheels: two per flooded floor. Turn one to drain the floor for 40 seconds, then the water returns (30-second cooldown).
+- Freeze a path: Frost flasks and Frostbolts freeze the water into ice floes you can stand on for about 14 seconds.
+
+NEW: TRAPS AND DOORS
+- Deadfalls: nets of rocks hang from beams in some corridors, with loose stones on the floor beneath. Step under one and it creaks, shakes and marks the ground in red; the rocks land a moment later. They hit hard and crush enemies too.
+- Lockpicking: sealed ambush, lair and boss gates can be picked from outside. Hold F at the padlock; more players pick faster, Rogues fastest. The gate lifts for 5 seconds.
+- Enemies no longer spawn right in front of doorways.
+
+COMBAT
+- Heavier melee: basic swings lean into the wind-up, slow you briefly as you commit, shove what they hit and land with a stronger impact (Knight, Flagellant, lighter for the Rogue).
+- Guardians up close: staying pressed against a guardian brings a Crushing Blow (a red ring fills, then half your max health). Shields, blocks and Bone Ward do not stop it.
+- Guardians at range: a Chain along a red line. Step out of the line or be dragged to its feet.
+- Boss rooms: when most of the party is inside, the rest are drawn in after 8 seconds.
+- Rogue: Shadowstep reaches enemies through portcullis bars.
+- Plague Doctor: vials cost 6 reagents (was 7); Expunge restores 3 reagents per Blight stack drawn, up to 45.
+- Stacked knockbacks can no longer fling players across the map.
+
+VISUALS
+- Mage: the Firebolt is a flaming comet that bursts into fire and smoke; the Frostbolt is an ice spear with orbiting shards that shatters into ice spikes.
+- Cleric: Smite is a golden lance that bursts into stars.
+- Thrown knives and vials glow in flight; vials splash a crown of green droplets.
+- Meteors, powder barrels and explosions are real fire and smoke; falling meteors trail flame.
+- Smoke Bomb, Miasma and other clouds are soft billowing smoke.
+- Flagellant swings show chain arcs with a spiked flail head. Expunge ends in a green sigil and rising wisps.
+- Enemy shadow bolts are violet twirls; plague spit is a dripping green glob.
+- Spectral delvers kneel, slump or salute in rooms and fade as you approach.
+- Emotes show your whole character on an orbit camera you turn with the mouse.
+
+CAMP
+- The tavern and the gaming tent are much bigger.
+- The tavern band's songs loop for 2-3 minutes.
+- Blackjack: one shared round for up to four seated players.
+- Knife board: hold F to draw, release to throw along a real arc.
+- Arm wrestling: set your effort with the mouse; push too hard and your grip gives out.
+
+INTERFACE
+- Pings are back on middle mouse (tap to ping, hold for the wheel); pings also post to chat.
+- L shows the last 80 events and chat lines.
+- N cycles the minimap zoom; the mouse wheel zooms the large map.
