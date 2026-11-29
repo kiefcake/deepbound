@@ -8763,6 +8763,11 @@ namespace Deepbound.Networking
                 }
                 IEnumerator Snap(string nm, float wait, bool outside = true)
                 {
+                    if (!outside)
+                    {
+                        NetworkPlayer.DebugShowSelf = false;
+                        NetworkPlayer.DebugShowHands = true;
+                    }
                     yield return new WaitForSeconds(wait);
                     if (outside)
                     {
@@ -8774,8 +8779,13 @@ namespace Deepbound.Networking
                     }
                     else
                     {
-                        NetworkPlayer.DebugShowSelf = false;
+                        yield return null;
+                        var vm = local.ViewModelRoot;
+                        bool bodyShown = local.Rig != null && local.Rig.GetComponentsInChildren<Renderer>().Any(r => r.enabled && r.gameObject.activeInHierarchy && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly);
+                        string vmText = vm == null ? "none" : (vm.gameObject.activeInHierarchy ? "shown" : "hidden") + " [" + string.Join(",", vm.Cast<Transform>().Select(t => t.name)) + "]";
+                        Debug.Log("[Gallery] eye " + nm + " class " + prog.ClassId.Value + " view model " + vmText + ", own body " + (bodyShown ? "VISIBLE" : "shadows only"));
                         yield return Shot(dir, "a_" + nm + "_eye");
+                        NetworkPlayer.DebugShowHands = false;
                         NetworkPlayer.DebugShowSelf = true;
                     }
                 }
@@ -8790,6 +8800,10 @@ namespace Deepbound.Networking
                 kk.ServerDebugSwing(local.transform.position + Vector3.up, along);
                 yield return Snap("knight_swing_1", 0.04f);
                 yield return Snap("knight_swing_2", 0.06f);
+                yield return Ready(Classes.ClassId.Knight);
+                local.ViewModelSwing(KnightKit.SwingWindup, KnightKit.SwingStrike + KnightKit.SwingRecovery, 1f);
+                kk.ServerDebugSwing(local.transform.position + Vector3.up, along);
+                yield return Snap("knight_swing", 0.2f, false);
                 yield return Ready(Classes.ClassId.Knight);
                 kk.DebugHoldBlock = true;
                 yield return Snap("knight_block_1", 0.5f);
@@ -8818,6 +8832,10 @@ namespace Deepbound.Networking
                 yield return Snap("cleric_smite_1", 0.08f);
                 yield return Snap("cleric_smite_2", 0.16f);
                 yield return Ready(Classes.ClassId.Cleric);
+                local.ViewModelCast(false);
+                Call(ck, "SmiteRpc", Eye(), AimDir());
+                yield return Snap("cleric_smite", 0.1f, false);
+                yield return Ready(Classes.ClassId.Cleric);
                 ck.ServerConsecrate(astand + along * 3f);
                 yield return Snap("cleric_consecrate_1", 0.1f);
                 yield return Snap("cleric_consecrate_2", 0.9f);
@@ -8841,6 +8859,10 @@ namespace Deepbound.Networking
                 var fk = local.GetComponent<FlagellantKit>();
                 fk.ServerSwing(local.transform.position + Vector3.up, along, 1f);
                 yield return Snap("flag_swing", 0.08f);
+                yield return Ready(Classes.ClassId.Flagellant);
+                local.ViewModelSwing(FlagellantKit.SwingWindup, FlagellantKit.SwingStrike + FlagellantKit.SwingRecovery, 1f);
+                fk.ServerSwing(local.transform.position + Vector3.up, along, 1f);
+                yield return Snap("flag_swing", 0.24f, false);
                 yield return Ready(Classes.ClassId.Flagellant);
                 for (int i = 0; i < 2; i++) { fk.ServerSwing(local.transform.position + Vector3.up, along, i % 2 == 0 ? 1f : -1f); yield return new WaitForSeconds(0.7f); }
                 fk.ServerSwing(local.transform.position + Vector3.up, along, 1f);
@@ -8880,6 +8902,10 @@ namespace Deepbound.Networking
                 yield return Snap("rogue_fan_1", 0.08f);
                 yield return Snap("rogue_fan_2", 0.12f);
                 yield return Ready(Classes.ClassId.Rogue);
+                local.Gesture(Art.RigAction.Fan, 0.35f);
+                Call(rk, "FanRpc", Eye(), AimDir());
+                yield return Snap("rogue_fan", 0.1f, false);
+                yield return Ready(Classes.ClassId.Rogue);
                 var stepFrom = local.transform.position;
                 motor.Teleport(astand + along * 4.6f + side * 0.4f, Quaternion.LookRotation(along));
                 Call(rk, "StepFxRpc", stepFrom, astand + along * 4.6f + side * 0.4f);
@@ -8905,6 +8931,10 @@ namespace Deepbound.Networking
                 yield return Snap("pd_vial_1", 0.15f);
                 yield return Snap("pd_vial_2", 0.45f);
                 yield return Snap("pd_vial_3", 1.0f);
+                yield return Ready(Classes.ClassId.PlagueDoctor);
+                local.ViewModelCast(false);
+                pk.ServerVial(Eye(), (AimAt() + Vector3.up * 1.2f - Eye()).normalized);
+                yield return Snap("pd_vial", 0.15f, false);
                 yield return Ready(Classes.ClassId.PlagueDoctor);
 
                 if (dummy != null)
@@ -8939,9 +8969,17 @@ namespace Deepbound.Networking
                 yield return Snap("mage_firebolt_1", 0.12f);
                 yield return Snap("mage_firebolt_2", 0.2f);
                 yield return Ready(Classes.ClassId.Mage);
+                local.ViewModelCast(false);
+                mk.ServerBolt(Eye(), AimDir(), false);
+                yield return Snap("mage_firebolt", 0.12f, false);
+                yield return Ready(Classes.ClassId.Mage);
                 mk.ServerBolt(Eye(), AimDir(), true);
                 yield return Snap("mage_frostbolt_1", 0.12f);
                 yield return Snap("mage_frostbolt_2", 0.2f);
+                yield return Ready(Classes.ClassId.Mage);
+                local.ViewModelCast(true);
+                mk.ServerBolt(Eye(), AimDir(), true);
+                yield return Snap("mage_frostbolt", 0.12f, false);
                 yield return Ready(Classes.ClassId.Mage);
                 if (dummy != null) dummy.ServerChill(6f);
                 yield return new WaitForSeconds(0.2f);

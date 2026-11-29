@@ -304,6 +304,8 @@ namespace Deepbound.Player
         }
 
         public static bool DebugShowSelf;
+        public static bool DebugShowHands;
+        public Transform ViewModelRoot => viewModel?.Root;
 
         public static HumanoidRig BuildBody(ClassId cls, Transform root, Color slot, int dye, int pattern = 0, int regalia = 0)
         {
@@ -474,7 +476,7 @@ namespace Deepbound.Player
 
         private void Update()
         {
-            bool hideHands = GameHud.Cinematic || GameHud.PhotoMode || Teamwork.Watching != null || Emotes.LocalShowing || World.BlackjackTable.LocalOpen || World.PokerDiceTable.LocalSeated || CampSeat.SeatedLocal;
+            bool hideHands = GameHud.Cinematic || (GameHud.PhotoMode && !DebugShowHands) || Teamwork.Watching != null || Emotes.LocalShowing || World.BlackjackTable.LocalOpen || World.PokerDiceTable.LocalSeated || CampSeat.SeatedLocal;
             if (IsOwner && viewModel != null && viewModel.Root.gameObject.activeSelf == hideHands) viewModel.Root.gameObject.SetActive(!hideHands);
 
             bool showSelf = Teamwork.Watching != null || DebugShowSelf || Emotes.LocalShowing;
