@@ -113,7 +113,7 @@ namespace Deepbound.World
 
             {
                 var dir = Quaternion.Euler(0f, -320f, 0f) * Vector3.right;
-                var at = Lobby.TentCenter + dir * 3.9f;
+                var at = Lobby.TentCenter + dir * (Lobby.TentRadius - 0.3f);
                 var face = -dir;
                 var g = Group("ExpeditionRoll", at, face);
                 int home = Progression.Expedition.Count(bits);

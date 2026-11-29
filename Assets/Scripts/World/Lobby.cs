@@ -21,21 +21,23 @@ namespace Deepbound.World
         public static readonly Vector3 AnvilSpot = Origin + S(-5.6f, 0f, 1.4f);
         public static readonly Vector3 AnvilFacing = Vector3.right;
         public const float GateBarrierHeight = 30f;
-        public static readonly Vector3 TentCenter = Origin + new Vector3(12.6f, 0f, -19f);
-        public static readonly Vector3 DiceSpot = TentCenter + new Vector3(-1.4f, 0f, -1.2f);
-        public static readonly Vector3 CofferSpot = TentCenter + new Vector3(-1.6f, 0f, 1.6f);
+        public static readonly Vector3 TentCenter = Origin + new Vector3(14.4f, 0f, -19.3f);
+        public const float TentRadius = 6f, TentWall = 3f;
+        public static readonly Vector3 TentMouth = TentCenter + Vector3.left * TentRadius;
+        public static readonly Vector3 DiceSpot = TentCenter + new Vector3(-2.3f, 0f, -2.1f);
+        public static readonly Vector3 CofferSpot = TentCenter + new Vector3(-2.6f, 0f, 2.5f);
         public static readonly Vector3 TentFacing = Vector3.left;
 
-        public static readonly Vector3 SlotSpot = TentCenter + new Vector3(2.9f, 0f, 0.3f);
-        public static readonly Vector3 BlackjackSpot = TentCenter + new Vector3(0.6f, 0f, -2.5f);
+        public static readonly Vector3 SlotSpot = TentCenter + new Vector3(4.3f, 0f, 0.4f);
+        public static readonly Vector3 BlackjackSpot = TentCenter + new Vector3(0.9f, 0f, -3.2f);
 
-        public static readonly Vector3 PokerSpot = TentCenter + new Vector3(1.0f, 0f, 2.2f);
+        public static readonly Vector3 PokerSpot = TentCenter + new Vector3(1.3f, 0f, 3.1f);
         public static readonly Vector3 GongSpot = Origin + S(8.5f, 0f, 6f);
 
-        public static readonly Vector3 TavernCenter = Origin + new Vector3(-12.6f, 0f, -19f);
-        public const float TavernHalfX = 4f, TavernHalfZ = 3.5f, TavernWall = 3.2f;
-        public static readonly Vector3 TavernKeepSpot = TavernCenter + new Vector3(-1.9f, 0f, 0.6f);
-        public static readonly Vector3 TavernBandSpot = TavernCenter + new Vector3(1.4f, 0f, -1.6f);
+        public static readonly Vector3 TavernCenter = Origin + new Vector3(-14.6f, 0f, -19.3f);
+        public const float TavernHalfX = 6f, TavernHalfZ = 5f, TavernWall = 3.6f;
+        public static readonly Vector3 TavernKeepSpot = TavernCenter + new Vector3(-TavernHalfX + 2.1f, 0f, 0.8f);
+        public static readonly Vector3 TavernBandSpot = TavernCenter + new Vector3(2.6f, 0f, -TavernHalfZ + 1.95f);
         public static bool InTavern(Vector3 p) => Mathf.Abs(p.x - TavernCenter.x) < TavernHalfX && Mathf.Abs(p.z - TavernCenter.z) < TavernHalfZ && Mathf.Abs(p.y - TavernCenter.y) < 4f;
         public static readonly Vector3 GongFacing = Vector3.left;
 
@@ -851,7 +853,7 @@ namespace Deepbound.World
             SignArt.Post(lights, d, RunewrightSpot + runeFront * 2.8f + runeSide * 1.7f, -runeSide, runeFront, "Runes", SignArt.Icon.Rune);
             SignArt.Post(lights, d, ShrineSpot + new Vector3(-2.4f, 0f, -2.5f), Vector3.forward, Vector3.left, "Shrine", SignArt.Icon.Candle);
             SignArt.Flat(lights, d, TavernCenter + new Vector3(TavernHalfX + 0.24f, 2.86f, 0f), Vector3.right, "Tavern", SignArt.Icon.Mug, 1.3f);
-            SignArt.Hang(lights, d, TentCenter + new Vector3(-4.45f, 2.66f, 0f), Vector3.left, "Games", SignArt.Icon.Dice);
+            SignArt.Hang(lights, d, TentMouth + new Vector3(-0.25f, TentWall + 0.06f, 0f), Vector3.left, "Games", SignArt.Icon.Dice);
             SignArt.Flat(lights, d, BountySpot + new Vector3(0.07f, 2.42f, 0f), BountyFacing, "Quests", SignArt.Icon.Scroll, 1.3f);
             SignArt.Flat(lights, d, GongSpot + new Vector3(0.3f, 4.02f, 0f), GongFacing, "Might", SignArt.Icon.Bell, 1.2f);
             SignArt.Flat(lights, d, Origin + S(10f, 0f, 11f) + new Vector3(-0.07f, 2.2f, -3.4f), Vector3.left, "Archery", SignArt.Icon.Target, 0.95f);
@@ -897,45 +899,70 @@ namespace Deepbound.World
             var c = TentCenter;
             var red = new Color(0.55f, 0.1f, 0.12f);
             var gold = new Color(0.8f, 0.62f, 0.25f);
+            const int Panels = 18;
+            const float Span = 270f, Roof = 3.4f;
+            float step = Span / (Panels - 1);
+            float panelWidth = 2f * TentRadius * Mathf.Tan(step * 0.5f * Mathf.Deg2Rad) + 0.08f;
 
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < Panels; i++)
             {
-                float deg = 225f + i * (270f / 13f);
-                float a = deg * Mathf.Deg2Rad;
+                float a = (225f + i * step) * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                var panel = MeshKit.Part(lights, "TentWall" + i, MeshKit.Box(new Vector3(1.52f, 2.6f, 0.06f)), Mat.Cloth,
-                    c + dir * 4.2f + Vector3.up * 1.3f, Quaternion.LookRotation(dir).eulerAngles);
+                var panel = MeshKit.Part(lights, "TentWall" + i, MeshKit.Box(new Vector3(panelWidth, TentWall, 0.06f)), Mat.Cloth,
+                    c + dir * TentRadius + Vector3.up * (TentWall / 2f), Quaternion.LookRotation(dir).eulerAngles);
                 ArtLibrary.Tint(panel.GetComponent<Renderer>(), i % 2 == 0 ? red : gold);
+                if (i % 3 == 0) d.AddBox(c + dir * (TentRadius - 0.08f) + Vector3.up * (TentWall / 2f), new Vector3(0.1f, TentWall, 0.1f), Mat.Wood);
             }
-            var roof = MeshKit.Part(lights, "TentRoof", MeshKit.Lathe("tentRoof", new[]
+            foreach (float side in new[] { -1f, 1f })
+                d.AddBox(TentMouth + new Vector3(0.05f, TentWall / 2f + 0.15f, side * 2.2f), new Vector3(0.14f, TentWall + 0.3f, 0.14f), Mat.Wood);
+            d.AddBox(TentMouth + new Vector3(0.05f, TentWall + 0.2f, 0f), new Vector3(0.14f, 0.14f, 4.6f), Mat.Wood);
+
+            float roofEdge = TentRadius + 0.4f;
+            var roof = MeshKit.Part(lights, "TentRoof", MeshKit.Lathe("tentRoofWide", new[]
             {
-                new Vector2(4.6f, 0f), new Vector2(2.2f, 1.4f), new Vector2(0f, 2.6f),
-            }, 16), Mat.Cloth, c + Vector3.up * 2.6f);
+                new Vector2(roofEdge, 0f), new Vector2(roofEdge * 0.48f, Roof * 0.55f), new Vector2(0f, Roof),
+            }, 20), Mat.Cloth, c + Vector3.up * TentWall);
             ArtLibrary.Tint(roof.GetComponent<Renderer>(), red);
             roof.AddComponent<MeshCollider>().sharedMesh = roof.GetComponent<MeshFilter>().sharedMesh;
 
-            var roofIn = MeshKit.Part(lights, "TentRoofInside", MeshKit.Lathe("tentRoofIn", new[]
+            var roofIn = MeshKit.Part(lights, "TentRoofInside", MeshKit.Lathe("tentRoofWideIn", new[]
             {
-                new Vector2(0f, 2.58f), new Vector2(2.2f, 1.38f), new Vector2(4.6f, -0.02f),
-            }, 16), Mat.Cloth, c + Vector3.up * 2.6f);
+                new Vector2(0f, Roof - 0.02f), new Vector2(roofEdge * 0.48f, Roof * 0.55f - 0.02f), new Vector2(roofEdge, -0.02f),
+            }, 20), Mat.Cloth, c + Vector3.up * TentWall);
             ArtLibrary.Tint(roofIn.GetComponent<Renderer>(), new Color(0.4f, 0.08f, 0.1f));
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * 45f * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                var swag = MeshKit.Part(lights, "TentSwag" + i, MeshKit.Box(new Vector3(0.05f, 0.05f, TentRadius)), Mat.Cloth,
+                    c + dir * (TentRadius * 0.5f) + Vector3.up * (TentWall + Roof * 0.5f - 0.1f), Quaternion.LookRotation(dir).eulerAngles + new Vector3(Mathf.Atan2(Roof, roofEdge) * Mathf.Rad2Deg, 0f, 0f));
+                ArtLibrary.Tint(swag.GetComponent<Renderer>(), gold);
+            }
 
-            LampPost(d, lights, c + new Vector3(-5.3f, 0f, 3.1f), Vector3.right);
-            LampPost(d, lights, c + new Vector3(-5.3f, 0f, -3.1f), Vector3.right);
-            d.AddBox(c + Vector3.up * 2.6f, new Vector3(0.18f, 5.2f, 0.18f), Mat.Wood);
-            var pennant = MeshKit.Part(lights, "Pennant", MeshKit.Box(new Vector3(0.05f, 0.4f, 0.9f)), Mat.Cloth, c + new Vector3(0f, 5.6f, 0.45f));
+            LampPost(d, lights, TentMouth + new Vector3(-1.1f, 0f, 3.4f), Vector3.right);
+            LampPost(d, lights, TentMouth + new Vector3(-1.1f, 0f, -3.4f), Vector3.right);
+            d.AddBox(c + Vector3.up * ((TentWall + Roof) / 2f), new Vector3(0.2f, TentWall + Roof, 0.2f), Mat.Wood);
+            var pennant = MeshKit.Part(lights, "Pennant", MeshKit.Box(new Vector3(0.05f, 0.5f, 1.1f)), Mat.Cloth, c + new Vector3(0f, TentWall + Roof + 0.4f, 0.55f));
             ArtLibrary.Tint(pennant.GetComponent<Renderer>(), gold);
-            var rug = MeshKit.Part(lights, "Rug", MeshKit.Cylinder(3.4f, 3.4f, 0.03f, 18), Mat.Cloth, c + Vector3.up * 0.02f);
+            var rug = MeshKit.Part(lights, "Rug", MeshKit.Cylinder(TentRadius - 0.9f, TentRadius - 0.9f, 0.03f, 24), Mat.Cloth, c + Vector3.up * 0.02f);
             ArtLibrary.Tint(rug.GetComponent<Renderer>(), new Color(0.3f, 0.08f, 0.15f));
-            Props.Candles(lights, c + new Vector3(2.6f, 0f, -1.4f), Fire);
-            Props.Candles(lights, c + new Vector3(2.4f, 0f, 2f), Fire);
-            var lamp = new GameObject("TentLamp").AddComponent<Light>();
-            lamp.transform.SetParent(lights, false);
-            lamp.transform.position = c + Vector3.up * 3.2f;
-            lamp.type = LightType.Point;
-            lamp.color = new Color(1f, 0.65f, 0.35f);
-            lamp.range = 8f;
-            lamp.intensity = 2.4f;
+            var rugRim = MeshKit.Part(lights, "RugRim", MeshKit.Cylinder(TentRadius - 0.7f, TentRadius - 0.7f, 0.02f, 24), Mat.Cloth, c + Vector3.up * 0.012f);
+            ArtLibrary.Tint(rugRim.GetComponent<Renderer>(), gold * 0.7f);
+            Props.Candles(lights, c + new Vector3(3.6f, 0f, -2.6f), Fire);
+            Props.Candles(lights, c + new Vector3(3.4f, 0f, 3f), Fire);
+            Props.Candles(lights, c + new Vector3(-1.2f, 0f, -4.6f), Fire);
+            Props.Crate(d, c + new Vector3(2.2f, 0f, 6.8f), 1.2f, 12f);
+            Props.Barrel(d, c + new Vector3(3.3f, 0f, 8.9f));
+            foreach (var (at, range, power) in new[] { (c + Vector3.up * 3.6f, 10f, 2.6f), (c + new Vector3(2.6f, 2.8f, 0f), 6f, 1.2f) })
+            {
+                var lamp = new GameObject("TentLamp").AddComponent<Light>();
+                lamp.transform.SetParent(lights, false);
+                lamp.transform.position = at;
+                lamp.type = LightType.Point;
+                lamp.color = new Color(1f, 0.65f, 0.35f);
+                lamp.range = range;
+                lamp.intensity = power;
+            }
         }
 
         private static void BuildTavern(MeshKit.Batcher s, MeshKit.Batcher d, Transform lights)
@@ -978,7 +1005,13 @@ namespace Deepbound.World
                     s.AddBox(c + new Vector3(x, y0 + rise / 8f + 0.1f, 0f), new Vector3(t, rise / 4f, w), Mat.StoneWall);
                 }
 
-            for (int i = -3; i <= 3; i += 2) d.AddBox(c + new Vector3(i * 1.05f, wallH - 0.15f, 0f), new Vector3(0.16f, 0.2f, hz * 2f), Mat.Wood, timber);
+            for (int i = -5; i <= 5; i += 2) d.AddBox(c + new Vector3(i * 1.1f, wallH - 0.15f, 0f), new Vector3(0.16f, 0.2f, hz * 2f), Mat.Wood, timber);
+            foreach (float x in new[] { -2.2f, 2.2f })
+            {
+                d.AddBox(c + new Vector3(x, wallH / 2f, 0f), new Vector3(0.28f, wallH, 0.28f), Mat.Wood, timber);
+                foreach (float z in new[] { -1f, 1f })
+                    d.AddBox(c + new Vector3(x, wallH - 0.45f, z * 0.45f), new Vector3(0.16f, 0.16f, 1.1f), Mat.Wood, timber, Quaternion.Euler(z * 40f, 0f, 0f));
+            }
 
             s.AddBox(c + new Vector3(0.6f, wallH + rise * 0.5f + 0.6f, hz - 0.1f), new Vector3(1f, rise + 1.4f, 0.8f), Mat.StoneWall);
             TavernChimney = c + new Vector3(0.6f, wallH + rise + 1.4f, hz - 0.1f);
@@ -996,19 +1029,22 @@ namespace Deepbound.World
             var bar = TavernKeepSpot + new Vector3(-0.4f, 0f, 0f);
             d.AddBox(bar + new Vector3(0f, 0.55f, 0f), new Vector3(0.6f, 1.1f, 3.4f), Mat.Wood, plank * 0.8f);
             d.AddBox(bar + new Vector3(0.05f, 1.12f, 0f), new Vector3(0.75f, 0.06f, 3.5f), Mat.Wood, timber);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 5; i++)
             {
-                var keg = c + new Vector3(-hx + 0.55f, 0.45f, -0.9f + i * 0.9f);
+                var keg = c + new Vector3(-hx + 0.55f, 0.45f, -1.8f + i * 0.9f);
 
                 d.Add(MeshKit.Cylinder(0.32f, 0.32f, 0.75f, 12), Mat.Wood, Matrix4x4.TRS(keg + new Vector3(0.375f, 0f, 0f), Quaternion.Euler(0f, 0f, 90f), Vector3.one));
                 d.Add(MeshKit.Cylinder(0.33f, 0.33f, 0.05f, 12), Mat.Steel, Matrix4x4.TRS(keg + new Vector3(0.225f, 0f, 0f), Quaternion.Euler(0f, 0f, 90f), Vector3.one));
                 d.Add(MeshKit.Cylinder(0.33f, 0.33f, 0.05f, 12), Mat.Steel, Matrix4x4.TRS(keg + new Vector3(-0.175f, 0f, 0f), Quaternion.Euler(0f, 0f, 90f), Vector3.one));
             }
-            d.AddBox(c + new Vector3(-hx + 0.3f, 1.75f, 0f), new Vector3(0.3f, 0.05f, 3f), Mat.Wood, timber);
-            for (int i = 0; i < 7; i++) d.Add(MeshKit.Cylinder(0.05f, 0.05f, 0.14f, 8), Mat.Wood, Matrix4x4.Translate(c + new Vector3(-hx + 0.3f, 1.85f, -1.3f + i * 0.43f)));
+            foreach (float y in new[] { 1.75f, 2.35f })
+            {
+                d.AddBox(c + new Vector3(-hx + 0.3f, y, 0f), new Vector3(0.3f, 0.05f, 4.6f), Mat.Wood, timber);
+                for (int i = 0; i < 10; i++) d.Add(MeshKit.Cylinder(0.05f, 0.05f, 0.14f, 8), Mat.Wood, Matrix4x4.Translate(c + new Vector3(-hx + 0.3f, y + 0.1f, -2.05f + i * 0.45f)));
+            }
 
             d.AddBox(TavernBandSpot + new Vector3(0f, 0.12f, -0.95f), new Vector3(3.2f, 0.25f, 1.6f), Mat.Wood, plank * 0.9f);
-            foreach (var at in new[] { c + new Vector3(0.1f, 0f, 0.9f), c + new Vector3(2.4f, 0f, 1.6f), c + new Vector3(-0.4f, 0f, -1.6f) })
+            foreach (var at in new[] { c + new Vector3(-0.6f, 0f, 2.6f), c + new Vector3(2.9f, 0f, 2.9f), c + new Vector3(-1.3f, 0f, -2.6f), c + new Vector3(0.7f, 0f, -0.9f), c + new Vector3(4.4f, 0f, -1.1f) })
             {
                 if (!d.AddModel("round_wooden_table_01", 0.78f, at, at.x * 37f))
                 {
@@ -1031,20 +1067,24 @@ namespace Deepbound.World
             }
 
             foreach (float sgn in new[] { -1f, 1f })
-                foreach (float x in new[] { -1.8f, 2.4f })
+                foreach (float x in new[] { -3.2f, 0.4f, 3.6f })
                 {
                     var pane = MeshKit.Part(lights, "TavernWindow", MeshKit.Box(new Vector3(0.8f, 0.9f, 0.05f)), Mat.Glow, c + new Vector3(x, 1.9f, sgn * (hz + t / 2f + 0.01f)));
                     ArtLibrary.SetGlow(pane.GetComponent<Renderer>(), new Color(1f, 0.6f, 0.25f) * 1.3f);
                     d.AddBox(c + new Vector3(x, 1.9f, sgn * (hz + t / 2f + 0.03f)), new Vector3(0.06f, 0.95f, 0.04f), Mat.Wood, timber);
                     d.AddBox(c + new Vector3(x, 1.9f, sgn * (hz + t / 2f + 0.03f)), new Vector3(0.85f, 0.06f, 0.04f), Mat.Wood, timber);
                 }
-            Props.Chandelier(lights, d, c + new Vector3(0.6f, wallH + 0.3f, 0.2f), 0.9f, Fire);
+            Props.Chandelier(lights, d, c + new Vector3(0.9f, wallH + 0.3f, 1.6f), 0.9f, Fire);
+            Props.Chandelier(lights, d, c + new Vector3(-0.9f, wallH + 0.3f, -1.8f), 0.8f, Fire);
+            Props.Candles(lights, c + new Vector3(hx - 0.5f, 0f, -hz + 0.5f), Fire);
+            Props.Barrel(d, c + new Vector3(hx - 0.8f, 0f, hz - 0.8f));
+            Props.Crate(d, c + new Vector3(hx - 1.6f, 0f, hz - 2.1f), 0.7f, 17f);
 
-            var hollis = Props.Townsfolk(lights, c + new Vector3(-1.6f, 0f, 1.85f), c + new Vector3(-3.2f, 0f, 1.7f), Props.Folk.Drinker);
+            var hollis = Props.Townsfolk(lights, c + new Vector3(-2.4f, 0f, 2.45f), c + new Vector3(-hx + 1.4f, 0f, 2.3f), Props.Folk.Drinker);
             hollis.gameObject.AddComponent<TavernRegular>();
             var memorial = new GameObject("MemorialBoard").transform;
             memorial.SetParent(lights, false);
-            memorial.position = c + new Vector3(-3f, 1.6f, -hz + t / 2f);
+            memorial.position = c + new Vector3(-hx + 1.8f, 1.6f, -hz + t / 2f);
             memorial.rotation = Quaternion.LookRotation(Vector3.forward);
             memorial.gameObject.AddComponent<MemorialBoard>();
             var lamp = new GameObject("TavernLamp").AddComponent<Light>();
@@ -1054,8 +1094,15 @@ namespace Deepbound.World
             lamp.transform.position = lampAt;
             lamp.type = LightType.Point;
             lamp.color = new Color(1f, 0.66f, 0.38f);
-            lamp.range = 6.5f;
+            lamp.range = 8f;
             lamp.intensity = 2.4f;
+            var stageLamp = new GameObject("TavernStageLamp").AddComponent<Light>();
+            stageLamp.transform.SetParent(lights, false);
+            stageLamp.transform.position = TavernBandSpot + new Vector3(0f, 2.6f, 1.2f);
+            stageLamp.type = LightType.Point;
+            stageLamp.color = new Color(1f, 0.62f, 0.34f);
+            stageLamp.range = 7f;
+            stageLamp.intensity = 1.6f;
             d.AddBox(lampAt + new Vector3(0f, 0.45f, 0f), new Vector3(0.03f, 0.6f, 0.03f), Mat.Steel);
             d.AddBox(lampAt + new Vector3(0f, 0.12f, 0f), new Vector3(0.2f, 0.05f, 0.2f), Mat.Steel);
             d.AddBox(lampAt + new Vector3(0f, -0.14f, 0f), new Vector3(0.18f, 0.04f, 0.18f), Mat.Steel);
@@ -1134,9 +1181,6 @@ namespace Deepbound.World
             d.Add(MeshKit.Cylinder(0.14f, 0.15f, 0.12f, 12), Mat.Steel, Matrix4x4.Translate(stand + Vector3.up * 1.48f));
             d.Add(MeshKit.Cylinder(0.22f, 0.22f, 0.02f, 14), Mat.Steel, Matrix4x4.Translate(stand + Vector3.up * 1.48f));
             Props.Brazier(lights, o + YardShift + S(-11f, 0f, -18.5f), Fire, false);
-            Props.Crate(d, o + S(14f, 0f, -14f), 1.2f, 12f);
-            Props.Crate(d, o + S(15.2f, 0f, -12.8f), 0.9f, -8f);
-            Props.Barrel(d, o + S(13.8f, 0f, -12.2f));
         }
 
         private static void BuildRuneStones(MeshKit.Batcher d, Transform lights)

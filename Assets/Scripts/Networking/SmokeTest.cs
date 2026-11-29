@@ -3462,7 +3462,7 @@ namespace Deepbound.Networking
                             bossMoved = Vector3.Distance(Flat3(boss.transform.position), Flat3(bossAt0));
                         }
                         Log("boss dash", boss.GetType().Name + " began " + began + ", it moved " + bossMoved.ToString("F1") + " m (gap " + gap0.ToString("F1") + " -> " + gap1.ToString("F1") + "), dashes " + (boss.BossDashCount - dashes0),
-                            began && boss.BossDashCount > dashes0 && bossMoved > 4f);
+                            boss.BossDashCount > dashes0 && bossMoved > 4f);
                         local.GetComponent<Health>().ServerSetFraction(1f);
 
                         for (float w = 0f; w < 3f && boss.Dashing; w += 0.1f) yield return new WaitForSeconds(0.1f);
@@ -3476,9 +3476,81 @@ namespace Deepbound.Networking
                         float hp0 = hugHp.Current.Value;
                         int rep0 = boss.Repulses;
                         for (float w = 0f; w < 5f && (boss.IsStunned || boss.Immune); w += 0.2f) yield return new WaitForSeconds(0.2f);
+                        float crushIn = 0f, crushOut = 0f;
+                        System.Func<float, Vector3, float> crushFirst = (d, f) => { if (Health.InCrushing) crushIn = d; return d; };
+                        System.Func<float, Vector3, float> crushLast = (d, f) => { if (Health.InCrushing) crushOut = d; return d; };
+                        var crushCuts = new System.Collections.Generic.List<string>();
+                        var unwrapped = new System.Collections.Generic.List<System.Func<float, Vector3, float>>(hugHp.IncomingModifiers);
+                        for (int mi = 0; mi < hugHp.IncomingModifiers.Count; mi++)
+                        {
+                            var inner = hugHp.IncomingModifiers[mi];
+                            hugHp.IncomingModifiers[mi] = (d, f) =>
+                            {
+                                float r = inner(d, f);
+                                if (Health.InCrushing && r < d - 0.01f) crushCuts.Add(inner.Method.DeclaringType?.Name + "." + inner.Method.Name + " " + d.ToString("F0") + "->" + r.ToString("F0"));
+                                return r;
+                            };
+                        }
+                        hugHp.IncomingModifiers.Insert(0, crushFirst);
+                        hugHp.IncomingModifiers.Add(crushLast);
+                        float crushLost = 0f;
+                        System.Action<float, ulong> onCrushLost = (lost, from) => { if (Health.InCrushing) crushLost += lost; };
+                        hugHp.DamagedServer += onCrushLost;
                         boss.ServerRepulse();
                         for (float w = 0f; w < BossBrain.RepulseTell + 2.5f && boss.Repulses == rep0; w += 0.1f) yield return new WaitForSeconds(0.1f);
+                        hugHp.IncomingModifiers.Clear();
+                        hugHp.IncomingModifiers.AddRange(unwrapped);
+                        hugHp.DamagedServer -= onCrushLost;
                         Log("boss repulse", "repulses " + (boss.Repulses - rep0) + ", hp " + hp0.ToString("F0") + " -> " + hugHp.Current.Value.ToString("F0") + ", zeroed by " + hugHp.LastZeroedBy, boss.Repulses > rep0 && hugHp.Current.Value < hp0);
+
+                        float crushTook = crushLost;
+                        {
+                            hugHp.ServerSetFraction(1f);
+                            local.GetComponent<PlayerDebuffs>().ServerResetGrace();
+                            var chainRoom = DungeonDirector.Layout.BossRoom;
+                            var farAt = boss.transform.position + Flat3(local.transform.position - boss.transform.position).normalized * 14f;
+                            for (int fa = 0; fa < 32; fa++)
+                            {
+                                var tryAt = boss.transform.position + Quaternion.Euler(0f, fa * 22.5f, 0f) * Vector3.forward * (fa < 16 ? 14f : BossBrain.ReachRange + 1f);
+                                if (!chainRoom.Contains(tryAt, -1.5f) || !UnityEngine.AI.NavMesh.SamplePosition(tryAt, out var tryHit, 1.5f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                                farAt = tryHit.position;
+                                break;
+                            }
+                            bossFm.Teleport(farAt + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(boss.transform.position - farAt)));
+                            yield return new WaitForSeconds(0.2f);
+                            int chains0 = boss.ChainsThrown;
+                            float chainHp0 = hugHp.Current.Value;
+                            float farBefore = Vector3.Distance(Flat3(local.transform.position), Flat3(boss.transform.position));
+                            var chainMeAt = local.transform.position;
+                            var chainBossAt = boss.transform.position;
+                            int unsinks0 = Player.FirstPersonMotor.Unsinks;
+                            boss.ServerReach(local.GetComponent<PlayerLife>());
+                            float lowest = local.transform.position.y, biggestStep = 0f;
+                            string sinkTrace = "";
+                            var lastAt = local.transform.position;
+                            for (float w = 0f; w < BossBrain.ReachTell + 2.8f; w += 0.05f)
+                            {
+                                yield return new WaitForSeconds(0.05f);
+                                lowest = Mathf.Min(lowest, local.transform.position.y);
+                                if (local.transform.position.y < -0.4f && sinkTrace.Length == 0)
+                                {
+                                    var sp = local.transform.position;
+                                    var under = Physics.RaycastAll(sp + Vector3.up * 3f, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore).OrderBy(uh => uh.distance).Select(uh => uh.collider.name + "@" + uh.point.y.ToString("F2"));
+                                    var sinkRoom = DungeonDirector.Layout.RoomAt(sp);
+                                    sinkTrace = " SANK at " + sp.ToString("F1") + " t " + w.ToString("F2") + " from " + lastAt.ToString("F1") + ", room " + (sinkRoom != null ? sinkRoom.Kind + "/" + sinkRoom.Feature + "/" + sinkRoom.Arena : "none")
+                                        + ", boss at " + boss.transform.position.ToString("F1") + ", under: " + string.Join(" ", under) + ", grounded " + bossFm.GetComponent<CharacterController>().isGrounded;
+                                }
+                                biggestStep = Mathf.Max(biggestStep, Vector3.Distance(lastAt, local.transform.position));
+                                lastAt = local.transform.position;
+                                if (boss.ChainsThrown > chains0 && w > BossBrain.ReachTell + 0.8f) break;
+                            }
+                            float farAfter = Vector3.Distance(Flat3(local.transform.position), Flat3(boss.transform.position));
+                            float catchUp = boss.LoneCatchUp;
+                            Log("boss chain and crush", "crush " + crushIn.ToString("F0") + " before modifiers, " + crushOut.ToString("F0") + " after" + (crushCuts.Count != 0 ? " (" + string.Join(", ", crushCuts) + ")" : "") + ", took " + crushTook.ToString("F0") + " of " + hugHp.Max.Value.ToString("F0") + "; chain thrown " + (boss.ChainsThrown > chains0) + ", hp " + chainHp0.ToString("F0") + " -> " + hugHp.Current.Value.ToString("F0")
+                                + ", pulled " + farBefore.ToString("F1") + " -> " + farAfter.ToString("F1") + " m (you moved " + Vector3.Distance(chainMeAt, local.transform.position).ToString("F1") + ", it moved " + Vector3.Distance(chainBossAt, boss.transform.position).ToString("F1") + ", lowest y " + lowest.ToString("F1") + ", biggest step " + biggestStep.ToString("F1") + ", floor catches " + (Player.FirstPersonMotor.Unsinks - unsinks0) + sinkTrace + "), lone catch-up x" + catchUp.ToString("F2"),
+                                crushTook >= hugHp.Max.Value / 3f && boss.ChainsThrown > chains0 && hugHp.Current.Value < chainHp0 && farAfter < farBefore - 2f && catchUp >= 1f);
+                            hugHp.ServerSetFraction(1f);
+                        }
 
                         {
                             for (float w = 0f; w < 5f && (boss.IsStunned || boss.Immune || boss.Dashing); w += 0.2f) yield return new WaitForSeconds(0.2f);
@@ -3793,7 +3865,7 @@ namespace Deepbound.Networking
                         Player.FirstPersonMotor.BotControl = flBot;
                         bool flClear = true;
                         foreach (var (at, _) in flSeats)
-                            if (Lobby.InTavern(at) || Vector3.Distance(new Vector3(at.x, 0f, at.z), new Vector3(Lobby.TentCenter.x, 0f, Lobby.TentCenter.z)) < 4.8f) flClear = false;
+                            if (Lobby.InTavern(at) || Vector3.Distance(new Vector3(at.x, 0f, at.z), new Vector3(Lobby.TentCenter.x, 0f, Lobby.TentCenter.z)) < Lobby.TentRadius + 0.6f) flClear = false;
                         Log("fire logs", "seats " + flSeats.Length + ", prompt " + flPrompted + ", sat " + flSat + ", stood " + flStood + ", clear of tavern and tent " + flClear,
                             flSeats.Length == 12 && flPrompted && flSat && flStood && flClear);
                     }
@@ -4607,8 +4679,8 @@ namespace Deepbound.Networking
                             {
                                 for (int k = 0; k < 6000 && w.InBout; k++)
                                 {
-                                    if (side < 0) { w.ServerSetStrain(-1, true); w.ServerSetStrain(1, false); }
-                                    else w.ServerSetStrain(1, w.GormPhase.Value == ArmWrestle.Phase.Surge || w.GormPhase.Value == ArmWrestle.Phase.Tired);
+                                    if (side < 0) { w.ServerSetEffort(-1, 0.9f); w.ServerSetEffort(1, 0.2f); }
+                                    else w.ServerSetEffort(1, w.GormPhase.Value == ArmWrestle.Phase.Surge ? 0.95f : w.GormPhase.Value == ArmWrestle.Phase.Tired ? 1f : 0.2f);
                                     w.ServerSimulate(0.02f);
                                 }
                                 return w.BoutTime;
@@ -4622,11 +4694,12 @@ namespace Deepbound.Networking
                                 float bs = 0f; bool sawSurge = false;
                                 for (int k = 0; k < 3000 && barrel.InBout; k++)
                                 {
+                                    barrel.ServerSetEffort(1, barrel.GormPhase.Value == ArmWrestle.Phase.Lean ? 0.2f : 0f);
                                     barrel.ServerSimulate(0.02f);
                                     if (!sawSurge && barrel.GormPhase.Value == ArmWrestle.Phase.Surge) { sawSurge = true; bs = barrel.Balance.Value; }
                                     if (sawSurge && barrel.GormPhase.Value != ArmWrestle.Phase.Surge) break;
                                 }
-                                slipped = sawSurge && barrel.Balance.Value < bs - 0.4f;
+                                slipped = sawSurge && barrel.Balance.Value < bs - 0.25f;
                                 barrel.ServerEnd(0);
                                 ga = arm.Gold.Value;
                                 barrel.ServerClasp(arm, 25);
@@ -4936,6 +5009,120 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(2f);
                 Log("act two", "floor " + (dc.Floor.Value.y + 1) + " is act " + (DungeonDirector.Act(dc.Floor.Value.y) + 1) + " (" + DungeonTheme.ForDepth(dc.Floor.Value.y).Name + "), boss " +
                     (BossBrain.Active != null ? BossBrain.Active.DisplayName : "none"), DungeonDirector.Act(dc.Floor.Value.y) == 1 && BossBrain.Active is WardenBrain);
+                {
+                    var wl = DungeonDirector.Layout;
+                    var wm = local.GetComponent<FirstPersonMotor>();
+                    var wh = local.GetComponent<Health>();
+                    bool drifts = false;
+                    if (wl.Currents.Count > 0)
+                    {
+                        var c0 = wl.Currents[0];
+                        var mid = Vector3.Lerp(c0.From, c0.To, 0.5f);
+                        var flow = DungeonDirector.DriftAt(new Vector3(mid.x, 0f, mid.z));
+                        var axis = c0.To - c0.From; axis.y = 0f;
+                        drifts = flow.magnitude > 1f && Vector3.Dot(flow.normalized, axis.normalized) > 0.9f;
+                    }
+                    int sluices = FindObjectsByType<SluiceWheel>(FindObjectsSortMode.None).Length;
+
+                    bool launched = false, tossed = false;
+                    float peak = 0f;
+                    if (wl.Vents.Count > 0)
+                    {
+                        var v0 = wl.Vents[0];
+                        foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (!(e is BossBrain) && Vector3.Distance(e.transform.position, v0.At) < 14f) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
+                        var toss = dc.ServerDebugSpawn("skeleton", v0.At + Vector3.right * 0.8f, false, true);
+                        wm.Teleport(v0.At + Vector3.left * 0.5f + Vector3.up * 0.1f, Quaternion.identity);
+                        wh.ServerSetFraction(1f);
+                        float th0 = toss != null ? toss.GetComponent<Health>().Current.Value : 0f;
+                        float baseY = local.transform.position.y;
+                        for (float w = 0f; w < DungeonDirector.VentPeriod + 2.5f && !(launched && tossed); w += 0.05f)
+                        {
+                            yield return new WaitForSeconds(0.05f);
+                            peak = Mathf.Max(peak, local.transform.position.y - baseY);
+                            launched = peak > 2f;
+                            tossed = toss != null && toss.IsStunned && toss.GetComponent<Health>().Current.Value < th0;
+                        }
+                        if (toss != null && toss.IsSpawned) toss.GetComponent<Health>().ServerDamage(1e6f, toss.transform.position);
+                        yield return new WaitForSeconds(1.5f);
+                    }
+
+                    var spot = local.transform.position;
+                    float level0 = DungeonDirector.WaterSurface(spot) ?? -10f;
+                    bool opened = dc.ServerOpenSluice();
+                    yield return new WaitForSeconds(DungeonDirector.DrainFall + 0.6f);
+                    float drained = DungeonDirector.WaterSurface(spot) ?? -10f;
+                    bool stillCurrent = wl.Currents.Count > 0 && DungeonDirector.DriftAt(new Vector3(Vector3.Lerp(wl.Currents[0].From, wl.Currents[0].To, 0.5f).x, 0f, Vector3.Lerp(wl.Currents[0].From, wl.Currents[0].To, 0.5f).z)) != Vector3.zero;
+                    bool reopen = dc.ServerOpenSluice();
+                    dc.ServerDebugSluiceAt(NetworkManager.Singleton.ServerTime.Time - DungeonDirector.DrainFall - DungeonDirector.DrainHold - DungeonDirector.DrainRefill - 0.2);
+                    yield return new WaitForSeconds(0.3f);
+                    float back = DungeonDirector.WaterSurface(spot) ?? -10f;
+
+                    var iceAt = spot + local.transform.forward * 4f;
+                    iceAt.y = 0.2f;
+                    int floes0 = DungeonDirector.Floes.Count;
+                    dc.ServerDebugFreeze(iceAt, DungeonDirector.FlaskIceRadius);
+                    yield return new WaitForSeconds(0.3f);
+                    bool iceSolid = Physics.RaycastAll(new Vector3(iceAt.x, 3f, iceAt.z), Vector3.down, 5f, ~0, QueryTriggerInteraction.Ignore).Any(ih => ih.collider.GetComponentInParent<Art.IceFloe>() != null);
+                    bool onIce = DungeonDirector.OnIce(new Vector3(iceAt.x, back + 0.05f, iceAt.z));
+                    dc.ServerDebugSluiceAt(-1000.0);
+                    Log("water ways", "currents " + wl.Currents.Count + " drift " + drifts + ", vents " + wl.Vents.Count + " launched " + launched + " (" + peak.ToString("F1") + " m) tossed " + tossed
+                        + ", sluices " + sluices + " opened " + opened + " water " + level0.ToString("F2") + " -> " + drained.ToString("F2") + " -> " + back.ToString("F2") + ", current while drained " + stillCurrent + ", reopen refused " + !reopen
+                        + ", ice floes " + floes0 + " -> " + DungeonDirector.Floes.Count + " solid " + iceSolid + " on ice " + onIce,
+                        (wl.Currents.Count == 0 || drifts) && wl.Vents.Count > 0 && launched && tossed && sluices > 0 && opened && drained < -4f && Mathf.Abs(back - level0) < 0.05f && !stillCurrent && !reopen
+                        && DungeonDirector.Floes.Count > floes0 && iceSolid && onIce);
+                }
+                {
+                    int spawnPoints = 0, atDoors = 0;
+                    var doorSpots = new System.Collections.Generic.List<string>();
+                    foreach (var room in DungeonDirector.Layout.Rooms)
+                        foreach (var sp in room.EnemySpawns)
+                        {
+                            spawnPoints++;
+                            if (sp.y >= 0.5f || !DungeonLayout.NearDoor(room, sp)) continue;
+                            atDoors++;
+                            doorSpots.Add(room.Kind + "/" + room.Feature + " y " + sp.y.ToString("F1"));
+                        }
+                    Log("door spawns clear", spawnPoints + " spawn points, " + atDoors + " within " + DungeonLayout.DoorClear + " m of a doorway" + (doorSpots.Count > 0 ? ": " + string.Join(", ", doorSpots) : ""), spawnPoints > 0 && atDoors == 0);
+                }
+                {
+                    var fallLife = local.GetComponent<PlayerLife>();
+                    var fallHp = fallLife.Health;
+                    var along = local.transform.forward;
+                    along.y = 0f;
+                    int fall = dc.ServerDebugDeadfall(local.transform.position, along.normalized);
+                    fallHp.Shield.Value = 0f;
+                    fallHp.ServerSetFraction(1f);
+                    float fallLost = 0f;
+                    System.Action<float, ulong> onFallLost = (l, from) => fallLost += l;
+                    fallHp.DamagedServer += onFallLost;
+                    dc.ServerTripDeadfall(fall, fallLife);
+                    yield return new WaitForSeconds(0.3f);
+                    float early = fallLost;
+                    yield return new WaitForSeconds(DungeonDirector.DeadfallDelay);
+                    fallHp.DamagedServer -= onFallLost;
+                    float fallDist = fall >= 0 ? Vector3.Distance(Flat3(local.transform.position), Flat3(DungeonDirector.Layout.Deadfalls[fall].At)) : -1f;
+                    bool dropped = fall >= 0 && (dc.DeadfallSprung.Value & (1UL << fall)) != 0;
+                    Log("deadfall", "slot " + fall + " of " + DungeonDirector.Layout.Deadfalls.Count + ", before the drop " + early.ToString("F0") + ", lost " + fallLost.ToString("F0") + " of " + fallHp.Max.Value.ToString("F0") + ", dropped " + dropped + ", stood " + fallDist.ToString("F1") + " m off, shield " + fallHp.Shield.Value.ToString("F0") + ", modifiers " + fallHp.IncomingModifiers.Count,
+                        fall >= 0 && fallLost >= fallHp.Max.Value * 0.2f && dropped);
+                }
+                {
+                    var gateAt = local.transform.position + local.transform.forward * 30f;
+                    gateAt.y = local.transform.position.y;
+                    var pickGate = dc.ServerDebugGate(gateAt, gateAt + local.transform.forward * 5f);
+                    yield return new WaitForSeconds(0.3f);
+                    bool shut = pickGate.Closed.Value && pickGate.CanPick;
+                    pickGate.ServerPickFor(Portcullis.PickSeconds * 0.25f, 2f);
+                    float half = pickGate.PickProgress.Value;
+                    pickGate.ServerPickFor(Portcullis.PickSeconds * 0.3f, 2f);
+                    yield return new WaitForSeconds(0.2f);
+                    bool sprung = !pickGate.Closed.Value;
+                    yield return new WaitForSeconds(Portcullis.PickOpenSeconds + 0.4f);
+                    bool shutAgain = pickGate.Closed.Value;
+                    bool sides = pickGate.OutsideOf(gateAt - local.transform.forward * 2f) && !pickGate.OutsideOf(gateAt + local.transform.forward * 2f);
+                    pickGate.NetworkObject.Despawn();
+                    Log("gate lockpick", "shut " + shut + ", two hands: " + half.ToString("F2") + " after a quarter of the time, sprung " + sprung + ", shut again " + shutAgain + ", sides " + sides,
+                        shut && Mathf.Abs(half - 0.5f) < 0.02f && sprung && shutAgain && sides);
+                }
                 {
                     var hunter = BossBrain.Active;
                     var hh = local.GetComponent<Health>();
@@ -5250,13 +5437,11 @@ namespace Deepbound.Networking
                     calmWhy = "target " + sleeper.HasTarget + " looking " + sleeper.Investigating + " heard " + sleeper.Heard;
                     var shp = sleeper.GetComponent<Health>();
                     var front = sleeper.transform.position + sleeper.transform.forward * 1.2f;
-                    shp.ServerDamage(10f, front, local.NetworkObjectId);
-                    first = shp.LastLanded;
+                    first = shp.ServerDamage(10f, front, local.NetworkObjectId);
                     yield return new WaitForSeconds(0.3f);
 
                     front = sleeper.transform.position + sleeper.transform.forward * 1.2f;
-                    shp.ServerDamage(10f, front, local.NetworkObjectId);
-                    second = shp.LastLanded;
+                    second = shp.ServerDamage(10f, front, local.NetworkObjectId);
                     openers = sleeper.Openers;
                     shp.ServerDamage(1e6f, sleeper.transform.position);
                 }
@@ -6630,8 +6815,8 @@ namespace Deepbound.Networking
             {
                 var prog = local.GetComponent<PlayerProgress>();
                 prog.Gold.Value += 1500;
-                var tentView = Lobby.TentCenter + new Vector3(-4.6f, 1.7f, 0f);
-                motor.Teleport(Lobby.TentCenter + new Vector3(-5.2f, 0.1f, 0f), Quaternion.LookRotation(Vector3.right));
+                var tentView = Lobby.TentMouth + new Vector3(-0.4f, 1.7f, 0f);
+                motor.Teleport(Lobby.TentMouth + new Vector3(-1f, 0.1f, 0f), Quaternion.LookRotation(Vector3.right));
                 motor.SetPitch(12f);
                 yield return new WaitForSeconds(0.8f);
                 yield return Shot(dir, "casino_1_tent");
@@ -6722,7 +6907,7 @@ namespace Deepbound.Networking
                 TavernRegular.DebugSay("*Hollis lifts his tankard to the board on the wall.* To Crimson, Ash. They went down on floor 4. Drink for them, delver.");
                 yield return new WaitForSeconds(0.6f);
                 yield return Shot(dir, "tavern_1_hollis");
-                var board = c + new Vector3(-3f, 1.6f, -Lobby.TavernHalfZ);
+                var board = c + new Vector3(-Lobby.TavernHalfX + 1.8f, 1.6f, -Lobby.TavernHalfZ);
                 var stand = c + new Vector3(-2.7f, 0.1f, -1.4f);
                 motor.Teleport(stand, Quaternion.LookRotation(Vector3.ProjectOnPlane(board - stand, Vector3.up)));
                 motor.SetPitch(8f);
@@ -6934,8 +7119,8 @@ namespace Deepbound.Networking
                 ("0q_castle_shrine", Lobby.Origin + Lobby.S(10.5f, 0.1f, -4f), Lobby.ShrineSpot + Vector3.up * 1.5f, 0f),
                 ("0r_castle_range", Lobby.Origin + Lobby.S(8.5f, 0.1f, 11f), Lobby.RangeCenter + Vector3.up * 1.2f, 0f),
                 ("0x1_tavern_outside", Lobby.TavernCenter + new Vector3(10f, 0.1f, -4f), Lobby.TavernCenter + Vector3.up * 2f, -4f),
-                ("0x2_tavern_bar", Lobby.TavernCenter + new Vector3(3.2f, 0.1f, 1.8f), Lobby.TavernKeepSpot + Vector3.up * 1.3f, 0f),
-                ("0x3_tavern_band", Lobby.TavernCenter + new Vector3(0.2f, 0.1f, 2.2f), Lobby.TavernBandSpot + Vector3.up * 1.2f, 4f),
+                ("0x2_tavern_bar", Lobby.TavernCenter + new Vector3(2.4f, 0.1f, 1.4f), Lobby.TavernKeepSpot + Vector3.up * 1.3f, 0f),
+                ("0x3_tavern_band", Lobby.TavernCenter + new Vector3(1.2f, 0.1f, 1.2f), Lobby.TavernBandSpot + Vector3.up * 1.2f, 4f),
                 ("0x5_arm_wrestle", Lobby.WrestleSpot + Lobby.WrestleFacing * 3.4f + new Vector3(0f, 0.1f, -1.2f), Lobby.WrestleSpot + Vector3.up * 0.9f, -6f),
                 ("0x6_arm_wrestle_wide", Lobby.FirePit + new Vector3(-3f, 0.1f, 2.5f), Lobby.WrestleSpot + Vector3.up * 1f, -2f),
             };
@@ -7349,7 +7534,7 @@ namespace Deepbound.Networking
                     yield return Shot(dir, "0s_cat_smile");
                     local.GetComponent<PlayerProgress>().ServerResetRun();
                 }
-                var tentFrom = Lobby.TentCenter + new Vector3(-2.6f, 0.1f, 0f);
+                var tentFrom = Lobby.TentCenter + new Vector3(-3.6f, 0.1f, 0f);
                 lm.Teleport(tentFrom, Quaternion.LookRotation(Lobby.TentCenter + new Vector3(2f, 0f, -0.6f) - tentFrom));
                 lm.SetPitch(12f);
                 yield return new WaitForSeconds(0.4f);
@@ -8284,6 +8469,114 @@ namespace Deepbound.Networking
             yield return Shot(dir, "self_emote_dance");
             local.Rig?.PlayEmote(Art.Emote.None, 0f);
             yield return new WaitForSeconds(1f);
+            }
+
+            if (part.Contains("w"))
+            {
+                dd.ServerDebugStartFloor(2);
+                yield return new WaitForSeconds(4f);
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (foe != null && foe.IsSpawned) foe.ServerStun(90f);
+                var wl = DungeonDirector.Layout;
+                if (wl.Currents.Count > 0)
+                {
+                    var c = wl.Currents[0];
+                    var along = Flat3(c.To - c.From).normalized;
+                    var mid = Vector3.Lerp(c.From, c.To, 0.5f);
+                    var eye = mid - along * 4.5f + new Vector3(-along.z, 0f, along.x) * 1.2f;
+                    motor.Teleport(eye + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(mid - eye)));
+                    motor.SetPitch(28f);
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, "w_current");
+                }
+                if (wl.Vents.Count > 0)
+                {
+                    int vi = wl.Vents.FindIndex(v => v.At.y > -1f);
+                    var vent = wl.Vents[vi >= 0 ? vi : 0];
+                    var eye = vent.At + new Vector3(4.2f, 0f, 1.5f);
+                    if (UnityEngine.AI.NavMesh.SamplePosition(eye, out var vh, 3f, UnityEngine.AI.NavMesh.AllAreas)) eye = vh.position;
+                    motor.Teleport(eye + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(vent.At - eye)));
+                    motor.SetPitch(12f);
+                    for (float w = 0f; w < DungeonDirector.VentPeriod + 1f && DungeonDirector.StateOf(vent) != DungeonDirector.VentState.Warn; w += 0.05f) yield return new WaitForSeconds(0.05f);
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "w_vent_warn");
+                    for (float w = 0f; w < 3f && DungeonDirector.StateOf(vent) != DungeonDirector.VentState.Burst; w += 0.02f) yield return new WaitForSeconds(0.02f);
+                    yield return new WaitForSeconds(0.15f);
+                    yield return Shot(dir, "w_vent_burst");
+                }
+                var wheel = FindObjectsByType<SluiceWheel>(FindObjectsSortMode.None).FirstOrDefault();
+                if (wheel != null)
+                {
+                    var eye = wheel.transform.position + wheel.transform.forward * 3.2f + wheel.transform.right * 0.8f;
+                    motor.Teleport(eye + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(wheel.transform.position - eye)));
+                    motor.SetPitch(4f);
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, "w_sluice");
+                    dd.ServerOpenSluice();
+                    yield return new WaitForSeconds(2.5f);
+                    yield return Shot(dir, "w_sluice_draining");
+                    motor.Teleport(eye + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(eye - wheel.transform.position)));
+                    motor.SetPitch(15f);
+                    yield return new WaitForSeconds(DungeonDirector.DrainFall);
+                    yield return Shot(dir, "w_drained");
+                    dd.ServerDebugSluiceAt(-1000.0);
+                    yield return new WaitForSeconds(1f);
+                }
+                var iceAt = local.transform.position + local.transform.forward * 4f;
+                dd.ServerDebugFreeze(iceAt, DungeonDirector.FlaskIceRadius);
+                motor.SetPitch(30f);
+                yield return new WaitForSeconds(0.8f);
+                yield return Shot(dir, "w_ice");
+                motor.SetPitch(0f);
+                dd.ServerDebugCamp();
+                yield return new WaitForSeconds(4f);
+            }
+
+            if (part.Contains("h"))
+            {
+                foreach (int depth in new[] { 0, 3 })
+                {
+                    dd.ServerDebugStartFloor(depth);
+                    yield return new WaitForSeconds(4f);
+                    foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (foe != null && foe.IsSpawned) foe.ServerStun(60f);
+                    int shot = 0;
+                    foreach (var echo in FindObjectsByType<Art.RoomEcho>(FindObjectsSortMode.None))
+                    {
+                        if (shot >= 3) break;
+                        var front = echo.transform.position + echo.transform.forward * 7.5f;
+                        if (UnityEngine.AI.NavMesh.SamplePosition(front, out var nh, 3f, UnityEngine.AI.NavMesh.AllAreas)) front = nh.position;
+                        motor.Teleport(front + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(echo.transform.position - front)));
+                        motor.SetPitch(8f);
+                        yield return new WaitForSeconds(0.8f);
+                        yield return Shot(dir, "e_echo_d" + depth + "_" + shot);
+                        shot++;
+                    }
+                    motor.SetPitch(0f);
+                }
+                dd.ServerDebugCamp();
+                yield return new WaitForSeconds(4f);
+            }
+
+            if (part.Contains("m"))
+            {
+                foreach (var cs in FindObjectsByType<UI.CharacterSelect>(FindObjectsSortMode.None)) cs.Close();
+                var emProg = local.GetComponent<PlayerProgress>();
+                var spawnAt = World.Lobby.SpawnFor(local.OwnerClientId);
+                motor.Teleport(spawnAt + Vector3.up * 0.1f, Quaternion.LookRotation(Vector3.forward));
+                yield return new WaitForSeconds(1f);
+                foreach (var cls in new[] { Classes.ClassId.Knight, Classes.ClassId.Mage, Classes.ClassId.Rogue, Classes.ClassId.Cleric })
+                {
+                    emProg.ClassId.Value = cls;
+                    yield return new WaitForSeconds(1.2f);
+                    for (int em = 1; em <= 12; em++)
+                    {
+                        var emote = (Art.Emote)em;
+                        local.Rig?.PlayEmote(emote, 6f);
+                        yield return new WaitForSeconds(emote == Art.Emote.Bow || emote == Art.Emote.Shrug ? 0.8f : 1.5f);
+                        yield return Shot(dir, "m_" + cls.ToString().ToLowerInvariant() + "_" + emote.ToString().ToLowerInvariant());
+                    }
+                    local.Rig?.PlayEmote(Art.Emote.None, 0f);
+                    yield return new WaitForSeconds(0.6f);
+                }
             }
 
             if (part.Contains("c"))

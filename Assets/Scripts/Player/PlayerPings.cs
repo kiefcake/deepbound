@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Deepbound.Art;
 using Deepbound.Combat;
 using Deepbound.Loot;
+using Deepbound.Progression;
+using Deepbound.World;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -54,7 +56,9 @@ namespace Deepbound.Player
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
 
-            bool pressed = false, held = false;
+            bool blocked = UI.GameHud.MenuOpen || UI.ChatBox.Typing;
+            bool pressed = !blocked && mouse != null && mouse.middleButton.wasPressedThisFrame;
+            bool held = mouse != null && mouse.middleButton.isPressed;
             var motor = GetComponent<FirstPersonMotor>();
             var life = GetComponent<PlayerLife>();
 
@@ -104,7 +108,7 @@ namespace Deepbound.Player
                 var to = h.Center - origin;
                 if (to.magnitude > Range) continue;
                 float angle = Vector3.Angle(dir, to);
-                if (angle < best && CombatQuery.ClearLine(origin, h)) { best = angle; targetId = h.NetworkObjectId; kind = Kind.Enemy; point = h.Center; }
+                if (angle < best && CombatQuery.ClearLine(origin, h)) { best = angle; targetId = h.NetworkObjectId; kind = Kind.Enemy; point = h.Center; label = Health.NameOf(h.NetworkObjectId); }
             }
             if (kind == Kind.Spot)
             {
@@ -116,6 +120,22 @@ namespace Deepbound.Player
                     if (to.magnitude > 30f) continue;
                     float angle = Vector3.Angle(dir, to);
                     if (angle < best) { best = angle; kind = Kind.Loot; point = drop.transform.position; label = drop.Kind.Value == LootKind.Relic ? Relics.Name(drop.RelicId) : LootInfo.Name(drop.Kind.Value); targetId = drop.NetworkObjectId; }
+                }
+            }
+            if (kind == Kind.Spot)
+            {
+                best = 6f;
+                var me = GetComponent<PlayerProgress>();
+                foreach (var it in Interactable.All)
+                {
+                    if (it == null || !it.isActiveAndEnabled) continue;
+                    var to = it.transform.position + Vector3.up * 0.5f - origin;
+                    if (to.magnitude > 30f) continue;
+                    float angle = Vector3.Angle(dir, to);
+                    if (angle >= best) continue;
+                    string what = ObjectLabel(it, me);
+                    if (what == null) continue;
+                    best = angle; kind = Kind.Loot; point = it.transform.position; label = what; targetId = it.NetworkObjectId;
                 }
             }
             if (kind == Kind.Spot && Physics.Raycast(origin, dir, out var hit, Range, ~0, QueryTriggerInteraction.Ignore)) point = hit.point;
@@ -198,6 +218,18 @@ namespace Deepbound.Player
             if (IsOwner) PingRpc(point, 0, Kind.Spot, "");
         }
 
+        public const int MaxLabel = 48;
+
+        private static string ObjectLabel(Interactable it, PlayerProgress me)
+        {
+            if (it is GearDrop gear) return gear.Item.Value.IsEmpty ? null : Gear.Name(gear.Item.Value);
+            string prompt = me != null ? it.Prompt(me) : null;
+            if (string.IsNullOrEmpty(prompt)) return null;
+            int cut = prompt.IndexOf("  ", System.StringComparison.Ordinal);
+            if (cut > 0) prompt = prompt.Substring(0, cut);
+            return prompt.Length > MaxLabel ? prompt.Substring(0, MaxLabel) : prompt;
+        }
+
         [Rpc(SendTo.Server)]
         private void PingRpc(Vector3 point, ulong targetId, Kind kind, string label) => PingFxRpc(point, targetId, kind, label);
 
@@ -214,15 +246,16 @@ namespace Deepbound.Player
             Active[NetworkObjectId] = new Ping
             {
                 Position = point, Follow = follow, Kind = kind, Color = color, Until = Time.time + Lifetime, Marker = marker,
-                Label = kind == Kind.Enemy ? "ENEMY" : kind == Kind.Loot ? label : semantic ? WheelName(kind) + "  (" + name + ")" : "HERE",
+                Label = kind == Kind.Enemy ? (string.IsNullOrEmpty(label) ? "ENEMY" : label.ToUpperInvariant()) : kind == Kind.Loot ? label : semantic ? WheelName(kind) + "  (" + name + ")" : "HERE",
             };
 
             if (kind == Kind.Danger) Sfx.Play2D(Sound.Bash, 0.7f);
             else if (kind == Kind.Help) Sfx.Play2D(Sound.WarCry, 0.45f);
             else Sfx.Play(kind == Kind.Enemy ? Sound.Bash : Sound.Purchase, point, 0.6f, kind == Kind.Enemy ? 1.8f : kind == Kind.OnMyWay ? 1.1f : 1.4f);
-            string what = kind == Kind.Enemy ? " marked an enemy" : kind == Kind.Loot ? " spotted " + label : kind == Kind.Danger ? ": Danger here!"
+            string what = kind == Kind.Enemy ? " marked " + (string.IsNullOrEmpty(label) ? "an enemy" : label) : kind == Kind.Loot ? " pinged " + label : kind == Kind.Danger ? ": Danger here!"
                 : kind == Kind.OnMyWay ? ": On my way." : kind == Kind.Help ? ": I need help!" : kind == Kind.Look ? ": Look here." : " pinged a spot";
             UI.GameHud.Feed(name + what, color);
+            UI.ChatBox.Add("Ping", color, name + what);
         }
 
         private static void Clear(ulong id)

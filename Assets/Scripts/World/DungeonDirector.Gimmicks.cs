@@ -214,9 +214,8 @@ namespace Deepbound.World
             if (Layout == null || Act(Layout.Depth) != 1 || built == null) { tideWater = null; return; }
             if (tideWater == null) tideWater = built.transform.Find("Water");
             if (tideWater == null) return;
-            float level = TideLevel;
             var p = tideWater.position;
-            p.y = level > -5f ? level : DungeonTheme.ForAct(1).WaterDepth;
+            p.y = SheetLevel;
             tideWater.position = p;
 
             float thick = Thickness;

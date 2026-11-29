@@ -139,22 +139,25 @@ namespace Deepbound.Art
             }
         }
 
+        private static readonly string[] FireSprites = { "fire_01", "fire_02", "flame_03" };
+
         public static void Fireball(Vector3 at, float size, Color color)
         {
-            Spawn(Ball, Mat.Glow, at, Vector3.up * 1.2f, 0.25f, size * 0.25f, size * 0.7f, Color.Lerp(color, Color.white, 0.45f) * 2f);
-
+            var hot = Color.Lerp(color, Color.white, 0.5f);
+            FxSprite.Billboard("flare_01", at, Vector3.up * 0.6f, 0.24f, size * 0.7f, size * 2.3f, new Color(hot.r, hot.g, hot.b, 0.9f), Random.Range(-90f, 90f));
+            FxSprite.Billboard("light_01", at, Vector3.zero, 0.3f, size * 0.5f, size * 1.5f, new Color(1f, 0.95f, 0.85f, 0.8f));
             var deep = new Color(color.r * 0.8f, color.g * 0.35f, color.b * 0.2f);
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 8; i++)
             {
-                var dir = Quaternion.Euler(Random.Range(-20f, 50f), i * 51f + Random.Range(-15f, 15f), 0f) * Vector3.forward;
-                var c = Color.Lerp(color, deep, Random.Range(0.1f, 0.7f));
-                Spawn(Ball, Mat.Glow, at + dir * size * 0.25f + Vector3.up * 0.2f, dir * size * 1.6f + Vector3.up * 2.2f,
-                    Random.Range(0.45f, 0.7f), size * 0.25f, size * Random.Range(0.5f, 0.75f), c * 1.5f, 0f, 2.5f);
+                var dir = Quaternion.Euler(Random.Range(-20f, 50f), i * 45f + Random.Range(-15f, 15f), 0f) * Vector3.forward;
+                var c = Color.Lerp(color, deep, Random.Range(0.05f, 0.6f));
+                FxSprite.Billboard(FireSprites[Random.Range(0, FireSprites.Length)], at + dir * size * 0.2f + Vector3.up * 0.1f, dir * size * 1.5f + Vector3.up * 1.9f,
+                    Random.Range(0.45f, 0.7f), size * 0.45f, size * Random.Range(1f, 1.5f), new Color(c.r, c.g, c.b, 0.9f), Random.Range(-140f, 140f), 2.5f);
             }
-
-            FxSprite.Billboard(Random.value < 0.5f ? "fire_01" : "fire_02", at + Vector3.up * size * 0.2f, Vector3.up * 1.5f, 0.55f, size * 0.6f, size * 1.7f, new Color(color.r, color.g, color.b, 0.8f), Random.Range(-60f, 60f));
-
-            Smoke(at + Vector3.up * size * 0.6f, 2, size * 0.5f, 1.8f);
+            Embers(at, 8, color, 4f, 0.05f, 0.6f);
+            for (int i = 0; i < 3; i++)
+                FxSprite.Billboard(FxSprite.AnySmoke, at + Vector3.up * size * 0.5f + Random.insideUnitSphere * size * 0.3f, Vector3.up * 1.2f + Random.insideUnitSphere * 0.5f,
+                    1.6f, size * 0.6f, size * 1.8f, new Color(0.12f, 0.1f, 0.09f, 0.55f), Random.Range(-30f, 30f), 1f);
         }
 
         public static void IceSpikes(Vector3 at, float radius, int count = 14)

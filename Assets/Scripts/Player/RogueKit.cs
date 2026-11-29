@@ -13,6 +13,7 @@ namespace Deepbound.Player
     public class RogueKit : NetworkBehaviour, IClassKit
     {
         public const float StabInterval = 0.26f, StabRange = 2.2f, StabArc = 75f, StabDamage = 13f, StabEnergy = 6f;
+        public const float StabWeight = 0.45f, StabShove = 2.4f;
 
         public const float BehindRefund = 3f, WindedSlow = 1.8f;
         private bool winded;
@@ -221,6 +222,7 @@ namespace Deepbound.Player
                 side = -side;
                 nextStab = Time.time + StabInterval * progress.AttackTimeMultiplier * (winded ? WindedSlow : 1f);
                 player.ViewModelSwing(0.04f, StabInterval * 0.8f, side);
+                player.MeleeSwing(0.04f, side, StabWeight);
                 Sfx.Play(Sound.Swing, transform.position, 0.4f, 1.5f);
 
                 MeleeStep.TryStepIn(motor, transform, player.AimForward, AttackRange, 12f, 0.9f);
@@ -262,7 +264,7 @@ namespace Deepbound.Player
                 var to = h.Center - player.AimOrigin;
                 if (to.magnitude > StepRange * RangeMul) continue;
                 float angle = Vector3.Angle(player.AimForward, to);
-                if (angle < bestAngle && CombatQuery.ClearLine(player.AimOrigin, h)) { bestAngle = angle; best = h; }
+                if (angle < bestAngle && SeenThroughBars(player.AimOrigin, h)) { bestAngle = angle; best = h; }
             }
             if (best == null) return false;
 
@@ -282,6 +284,22 @@ namespace Deepbound.Player
             motor.Teleport(floor.point + Vector3.up * 0.05f, Quaternion.LookRotation(face));
             StepFxRpc(from, transform.position);
             StepArrivedRpc(best.NetworkObjectId, from);
+            return true;
+        }
+
+        public static bool SeenThroughBars(Vector3 from, Health target)
+        {
+            var to = target.Center - from;
+            float length = to.magnitude;
+            if (length < 0.01f) return true;
+            var hits = Physics.RaycastAll(from, to / length, length, ~0, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
+            {
+                if (hit.collider.GetComponentInParent<Health>() != null) return true;
+                if (hit.collider.GetComponentInParent<World.Portcullis>() != null) continue;
+                return false;
+            }
             return true;
         }
 
@@ -367,6 +385,9 @@ namespace Deepbound.Player
                 var zone = HitZones.Aimed(target, origin, forward, Reach, out var zonePoint);
                 m *= HitZones.Multiplier(target, zone, false);
                 target.Tag("Stab").ServerDamage(StabDamage * m, transform.position, NetworkObjectId);
+                var away = target.transform.position - transform.position;
+                away.y = 0f;
+                AbilityKit.Push(target, away.normalized * StabShove);
 
                 if (progress.OnPath(1) && lastHitFromBehind && target.IsAlive) AbilityKit.Bleed(this, target, StabDamage * progress.AttackMultiplier * 0.8f, 3f, NetworkObjectId, "Bleed");
                 if (zone != HitZone.Body) Arrows.ReportZone(NetworkObjectId, zonePoint, zone);
@@ -513,8 +534,10 @@ namespace Deepbound.Player
             }
             if (hit)
             {
-                Sfx.Play(Sound.Hit, transform.position + transform.forward * 1.2f + Vector3.up, 0.7f, 1.3f);
-                if (IsOwner) player.ConfirmHit(0.6f);
+                var at = transform.position + transform.forward * 1.2f + Vector3.up;
+                Sfx.Play(Sound.Hit, at, 0.7f, 1.3f);
+                Sfx.Play(Sound.Bash, at, 0.25f, 0.95f);
+                if (IsOwner) player.ConfirmMelee(StabWeight);
             }
         }
 

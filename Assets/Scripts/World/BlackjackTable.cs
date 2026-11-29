@@ -10,56 +10,92 @@ namespace Deepbound.World
 {
     public class BlackjackTable : Interactable
     {
-        public const int MinBet = 5, Decks = 6, MaxHands = 4;
+        public const int MinBet = 5, Decks = 6, MaxHands = 4, Stools = 4;
+        public const float BetWindow = 12f, TurnLimit = 30f, InsuranceLimit = 12f;
 
-        public const int Stools = 4;
         public enum Phase : byte { Betting, Insurance, Playing, Done }
 
         private class Seat
         {
-            public Phase Phase;
+            public ulong Owner;
+            public bool InRound, Ready, InsuranceAsked, Left;
             public readonly List<List<byte>> Hands = new List<List<byte>>();
             public readonly List<int> Bets = new List<int>();
             public readonly List<bool> Doubled = new List<bool>(), Surrendered = new List<bool>();
-            public readonly List<byte> House = new List<byte>();
-            public int Active, Insurance, LastBet = 20;
-            public bool SplitAces;
+            public int Active, Insurance, Pending, LastBet = 20;
+            public bool SplitAces, Finished;
             public string Result = "";
-            public float LastAction;
+
+            public void ClearRound()
+            {
+                Hands.Clear(); Bets.Clear(); Doubled.Clear(); Surrendered.Clear();
+                Active = 0; Insurance = 0; SplitAces = false; Finished = false; InRound = false; InsuranceAsked = false; Result = "";
+            }
         }
 
-        private readonly Dictionary<ulong, Seat> seats = new Dictionary<ulong, Seat>();
+        private readonly Seat[] stools = { new Seat(), new Seat(), new Seat(), new Seat() };
+        private readonly List<byte> house = new List<byte>();
         private readonly List<byte> shoe = new List<byte>();
+        private Phase phase = Phase.Betting;
+        private int turn = -1;
+        private float turnStarted, insuranceStarted, betWindowEnds = -1f;
 
         private static float localOpenedAt;
         public static bool LocalOpen { get; private set; }
         private static BlackjackTable localTable;
-        private Phase seenPhase;
-        private byte[][] seenHands = new byte[0][];
-        private int[] seenBets = new int[0];
-        private byte[] seenFlags = new byte[0];
+
+        private Phase seenRound;
+        private int seenTurn = -1;
+        private readonly ulong[] seenOwners = new ulong[Stools];
+        private readonly byte[] seenFlags = new byte[Stools];
+        private readonly int[] seenPending = new int[Stools];
+        private readonly int[] seenActive = new int[Stools];
+        private readonly byte[][][] seenStoolHands = new byte[Stools][][];
+        private readonly int[][] seenStoolBets = new int[Stools][];
+        private readonly byte[][] seenStoolHandFlags = new byte[Stools][];
+        private readonly string[] seenResults = new string[Stools];
         private byte[] seenHouse = new byte[0];
-        private int seenActive, seenInsurance;
         private bool seenHoleHidden;
-        private string seenResult = "";
+        private float seenCountdown;
         private int betChoice = 20;
+        private bool openRequested;
         private BlackjackView view;
         private float resultShownAt = -10f;
         private string lastResult = "";
 
-        public Phase SeenPhase => seenPhase;
-        public byte[][] SeenHands => seenHands;
+        public const byte FlagReady = 1, FlagInRound = 2, FlagInsuranceAsked = 4, FlagFinished = 8;
+
+        public int MyStool { get; private set; } = -1;
+        public Phase SeenRound => seenRound;
+        public int SeenTurn => seenTurn;
         public byte[] SeenHouse => seenHouse;
         public bool SeenHoleHidden => seenHoleHidden;
-        public int[] SeenBets => seenBets;
         public int BetChoice => betChoice;
+        public ulong OwnerAt(int stool) => seenOwners[stool];
+        public byte[][] HandsAt(int stool) => seenStoolHands[stool] ?? new byte[0][];
+        public int[] BetsAt(int stool) => seenStoolBets[stool] ?? new int[0];
+        public int PendingAt(int stool) => seenPending[stool];
+        public bool InRoundAt(int stool) => (seenFlags[stool] & FlagInRound) != 0;
+
+        private bool MineInRound => MyStool >= 0 && InRoundAt(MyStool);
+
+        public Phase SeenPhase => MyStool < 0 ? Phase.Betting
+            : seenRound == Phase.Done ? (MineInRound ? Phase.Done : Phase.Betting)
+            : seenRound == Phase.Betting || !MineInRound ? Phase.Betting
+            : seenRound == Phase.Insurance ? ((seenFlags[MyStool] & FlagInsuranceAsked) != 0 ? Phase.Playing : Phase.Insurance)
+            : Phase.Playing;
+
+        public byte[][] SeenHands => MyStool >= 0 ? HandsAt(MyStool) : new byte[0][];
+        public int[] SeenBets => MyStool >= 0 ? BetsAt(MyStool) : new int[0];
+        private int SeenActive => MyStool >= 0 ? seenActive[MyStool] : 0;
+        private bool MyTurn => seenRound == Phase.Playing && seenTurn >= 0 && seenTurn == MyStool;
 
         public override float Range => 3.4f;
 
         public override string Prompt(PlayerProgress who)
         {
             if (who.IsOwner && LocalOpen && localTable == this) return null;
-            return who.Gold.Value < MinBet ? "Deadman's Hand: you need " + MinBet + " gold" : "Sit at Deadman's Hand (blackjack, up to " + Stools + " players)";
+            return who.Gold.Value < MinBet ? "Deadman's Hand: you need " + MinBet + " gold" : "Sit at Deadman's Hand (blackjack, up to " + Stools + " players at one deal)";
         }
 
         public static int Rank(byte card) => card % 13 + 1;
@@ -76,6 +112,9 @@ namespace Deepbound.World
         }
         public static int Total(IList<byte> cards) => Total(cards, out _);
         private static bool Natural(IList<byte> cards) => cards.Count == 2 && Total(cards) == 21;
+        public static bool CanDouble(int cards, bool splitAces) => cards == 2 && !splitAces;
+        public static bool CanSplit(IList<byte> hand, int hands) => hand.Count == 2 && Rank(hand[0]) == Rank(hand[1]) && hands < MaxHands;
+        public static bool CanSurrender(int cards, int hands) => cards == 2 && hands == 1;
 
         private byte Draw()
         {
@@ -93,113 +132,262 @@ namespace Deepbound.World
             if (announce && IsServer) ShuffleFxRpc();
         }
 
-        protected override void ServerUse(PlayerProgress who)
+        private int StoolOf(ulong owner)
         {
-            if (!seats.TryGetValue(who.NetworkObjectId, out var seat)) seats[who.NetworkObjectId] = seat = new Seat { Phase = Phase.Betting };
-            seat.LastAction = Time.time;
-            Send(who, seat);
+            for (int i = 0; i < Stools; i++) if (stools[i].Owner == owner && !stools[i].Left) return i;
+            return -1;
         }
 
-        private bool TryGet(NetworkObjectReference player, out PlayerProgress who, out Seat seat)
+        private int ServerSeat(PlayerProgress who)
         {
-            seat = null;
-            who = null;
+            int at = StoolOf(who.NetworkObjectId);
+            if (at >= 0) return at;
+            var local = transform.InverseTransformPoint(who.transform.position);
+            float best = float.MaxValue;
+            for (int i = 0; i < Stools; i++)
+            {
+                if (stools[i].Owner != 0) continue;
+                float d = Vector3.Distance(local, BlackjackView.StoolDir(i) * BlackjackView.StoolRadius);
+                if (d < best) { best = d; at = i; }
+            }
+            if (at < 0) return -1;
+            stools[at].ClearRound();
+            stools[at].Owner = who.NetworkObjectId;
+            stools[at].Left = false;
+            stools[at].Ready = false;
+            stools[at].Pending = 0;
+            OpenRpc(RpcTarget.Single(who.OwnerClientId, RpcTargetUse.Temp));
+            return at;
+        }
+
+        protected override void ServerUse(PlayerProgress who)
+        {
+            if (StoolOf(who.NetworkObjectId) >= 0) OpenRpc(RpcTarget.Single(who.OwnerClientId, RpcTargetUse.Temp));
+            else if (ServerSeat(who) < 0) { FullRpc(RpcTarget.Single(who.OwnerClientId, RpcTargetUse.Temp)); return; }
+            Broadcast();
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void FullRpc(RpcParams p = default) => UI.GameHud.Feed("Every stool at Deadman's Hand is taken.", new Color(0.9f, 0.7f, 0.5f));
+
+        private bool TryGet(NetworkObjectReference player, out PlayerProgress who, out Seat seat, out int stool)
+        {
+            seat = null; who = null; stool = -1;
             if (!player.TryGet(out var obj) || !obj.TryGetComponent(out who)) return false;
             if (Vector3.Distance(obj.transform.position, transform.position) > Range + 2.5f) return false;
-            if (!seats.TryGetValue(who.NetworkObjectId, out seat)) seats[who.NetworkObjectId] = seat = new Seat { Phase = Phase.Betting };
-            seat.LastAction = Time.time;
+            stool = ServerSeat(who);
+            if (stool < 0) return false;
+            seat = stools[stool];
             return true;
         }
 
         [Rpc(SendTo.Server)]
         public void DealRpc(NetworkObjectReference player, int bet)
         {
-            if (!TryGet(player, out var who, out var seat) || (seat.Phase != Phase.Betting && seat.Phase != Phase.Done)) return;
-
+            if (!TryGet(player, out var who, out var seat, out _)) return;
+            if (phase != Phase.Betting && phase != Phase.Done) return;
+            if (seat.Ready) return;
             if (who.Grudge(FolkId.Bones) >= 3) { RefusedRpc(who.name); return; }
-
             bet = Mathf.Max(bet, MinBet);
             if (who.Gold.Value < bet) return;
-            ServerDeal(who, seat, bet, null);
+            if (phase == Phase.Done) ServerResetRound();
+            who.ServerAddGold(-bet);
+            seat.Pending = bet;
+            seat.LastBet = bet;
+            seat.Ready = true;
+            if (betWindowEnds < 0f) betWindowEnds = Time.time + BetWindow;
+            if (AllSeatedReady()) ServerStartRound(null, null);
+            else Broadcast();
         }
 
         [Rpc(SendTo.ClientsAndHost)]
         private void RefusedRpc(string who) => UI.CampChatter.Say(FolkId.Bones, "*The dealer slides " + who + "'s chips back across the felt. Not tonight.*", 5f);
 
-        public int ServerStake(PlayerProgress who) => seats.TryGetValue(who.NetworkObjectId, out var s) ? s.LastBet : 0;
+        public int ServerStake(PlayerProgress who)
+        {
+            int i = StoolOf(who.NetworkObjectId);
+            return i >= 0 ? stools[i].LastBet : 0;
+        }
+
+        public Phase ServerPhase(PlayerProgress who)
+        {
+            int i = StoolOf(who.NetworkObjectId);
+            if (i < 0 || !stools[i].InRound) return phase == Phase.Done ? Phase.Done : Phase.Betting;
+            return phase;
+        }
+
+        public int ServerHandCount(PlayerProgress who)
+        {
+            int i = StoolOf(who.NetworkObjectId);
+            return i >= 0 ? stools[i].Hands.Count : 0;
+        }
 
         public void ServerDebugDeal(PlayerProgress who, int bet, byte[] cards)
         {
-            if (!seats.TryGetValue(who.NetworkObjectId, out var seat)) seats[who.NetworkObjectId] = seat = new Seat();
-            seat.Phase = Phase.Betting;
-            ServerDeal(who, seat, bet, cards);
+            int i = ServerSeat(who);
+            if (i < 0) return;
+            ServerResetRound();
+            who.ServerAddGold(-bet);
+            stools[i].Pending = bet;
+            stools[i].LastBet = bet;
+            stools[i].Ready = true;
+            ServerStartRound(stools[i], cards);
         }
 
-        private void ServerDeal(PlayerProgress who, Seat seat, int bet, byte[] forced)
+        private bool AllSeatedReady()
         {
-            who.ServerAddGold(-bet);
-            seat.LastBet = bet;
-            seat.Hands.Clear(); seat.Bets.Clear(); seat.Doubled.Clear(); seat.Surrendered.Clear(); seat.House.Clear();
-            seat.Active = 0; seat.Insurance = 0; seat.SplitAces = false; seat.Result = "";
-            var hand = new List<byte>();
-            byte Next(int i) => forced != null && i < forced.Length ? forced[i] : Draw();
-            hand.Add(Next(0)); seat.House.Add(Next(2)); hand.Add(Next(1)); seat.House.Add(Next(3));
-            seat.Hands.Add(hand); seat.Bets.Add(bet); seat.Doubled.Add(false); seat.Surrendered.Add(false);
-            DealFxRpc();
+            bool any = false;
+            foreach (var s in stools)
+            {
+                if (s.Owner == 0 || s.Left) continue;
+                if (!s.Ready) return false;
+                any = true;
+            }
+            return any;
+        }
 
-            if (Rank(seat.House[0]) == 1) { seat.Phase = Phase.Insurance; Send(who, seat); return; }
-            AfterPeek(who, seat);
+        private void ServerResetRound()
+        {
+            house.Clear();
+            turn = -1;
+            phase = Phase.Betting;
+            foreach (var s in stools)
+            {
+                s.ClearRound();
+                if (s.Left) { s.Owner = 0; s.Left = false; s.Ready = false; s.Pending = 0; }
+            }
+        }
+
+        private void ServerStartRound(Seat only, byte[] forced)
+        {
+            betWindowEnds = -1f;
+            house.Clear();
+            int next = 0;
+            byte Next() => forced != null && next < forced.Length ? forced[next++] : Draw();
+            var players = new List<Seat>();
+            foreach (var s in stools)
+            {
+                s.ClearRound();
+                if (s.Owner == 0 || !s.Ready || s.Pending <= 0 || (only != null && s != only)) continue;
+                s.InRound = true;
+                s.Hands.Add(new List<byte>());
+                s.Bets.Add(s.Pending);
+                s.Doubled.Add(false);
+                s.Surrendered.Add(false);
+                s.Pending = 0;
+                s.Ready = false;
+                players.Add(s);
+            }
+            if (players.Count == 0) { phase = Phase.Betting; Broadcast(); return; }
+            if (forced != null && players.Count == 1)
+            {
+                players[0].Hands[0].Add(Next()); players[0].Hands[0].Add(Next());
+                house.Add(Next()); house.Add(Next());
+            }
+            else
+            {
+                foreach (var s in players) s.Hands[0].Add(Draw());
+                house.Add(Draw());
+                foreach (var s in players) s.Hands[0].Add(Draw());
+                house.Add(Draw());
+            }
+            DealFxRpc();
+            if (Rank(house[0]) == 1)
+            {
+                phase = Phase.Insurance;
+                insuranceStarted = Time.time;
+                Broadcast();
+                return;
+            }
+            AfterPeek();
         }
 
         [Rpc(SendTo.Server)]
         public void InsuranceRpc(NetworkObjectReference player, bool take)
         {
-            if (!TryGet(player, out var who, out var seat) || seat.Phase != Phase.Insurance) return;
+            if (!TryGet(player, out var who, out var seat, out _) || phase != Phase.Insurance || !seat.InRound || seat.InsuranceAsked) return;
+            seat.InsuranceAsked = true;
             if (take)
             {
                 int cost = seat.Bets[0] / 2;
                 if (who.Gold.Value >= cost) { who.ServerAddGold(-cost); seat.Insurance = cost; }
             }
-            AfterPeek(who, seat);
+            if (EveryoneAnsweredInsurance()) AfterPeek();
+            else Broadcast();
         }
 
-        private void AfterPeek(PlayerProgress who, Seat seat)
+        private bool EveryoneAnsweredInsurance()
         {
-            bool dealerNatural = Natural(seat.House);
-            bool peeks = Rank(seat.House[0]) == 1 || Value(seat.House[0]) == 10;
-            if (peeks && dealerNatural) { Settle(who, seat); return; }
-            if (seat.Insurance > 0) seat.Result = "No dealer blackjack: insurance lost. ";
-            if (Natural(seat.Hands[0])) { Settle(who, seat); return; }
-            seat.Phase = Phase.Playing;
-            Send(who, seat);
+            foreach (var s in stools) if (s.InRound && !s.Left && !s.InsuranceAsked) return false;
+            return true;
+        }
+
+        private void AfterPeek()
+        {
+            bool dealerNatural = Natural(house);
+            bool peeks = Rank(house[0]) == 1 || Value(house[0]) == 10;
+            if (peeks && dealerNatural) { SettleAll(); return; }
+            foreach (var s in stools)
+            {
+                if (!s.InRound) continue;
+                if (s.Insurance > 0) s.Result = "No dealer blackjack: insurance lost. ";
+                if (Natural(s.Hands[0]) || s.Left) s.Finished = true;
+            }
+            phase = Phase.Playing;
+            turn = -1;
+            AdvanceTurn();
+        }
+
+        private void AdvanceTurn()
+        {
+            for (int i = turn + 1; i < Stools; i++)
+            {
+                var s = stools[i];
+                if (!s.InRound || s.Finished) continue;
+                if (s.Active < s.Hands.Count && Total(s.Hands[s.Active]) >= 21) { NextHand(i); return; }
+                turn = i;
+                turnStarted = Time.time;
+                Broadcast();
+                return;
+            }
+            SettleAll();
+        }
+
+        private bool OnTurn(NetworkObjectReference player, out PlayerProgress who, out Seat seat, out int stool)
+        {
+            if (!TryGet(player, out who, out seat, out stool)) return false;
+            return phase == Phase.Playing && stool == turn && seat.InRound && !seat.Finished;
         }
 
         [Rpc(SendTo.Server)]
         public void HitRpc(NetworkObjectReference player)
         {
-            if (!TryGet(player, out var who, out var seat) || seat.Phase != Phase.Playing) return;
+            if (!OnTurn(player, out _, out var seat, out int stool)) return;
             var hand = seat.Hands[seat.Active];
             hand.Add(Draw());
             DealFxRpc();
-            if (Total(hand) >= 21) NextHand(who, seat);
-            else Send(who, seat);
+            if (Total(hand) >= 21) NextHand(stool);
+            else { turnStarted = Time.time; Broadcast(); }
         }
 
         [Rpc(SendTo.Server)]
         public void StandRpc(NetworkObjectReference player)
         {
-            if (!TryGet(player, out var who, out var seat)) return;
-            if (seat.Phase == Phase.Insurance) { AfterPeek(who, seat); return; }
-            if (seat.Phase != Phase.Playing) return;
-            NextHand(who, seat);
+            if (!TryGet(player, out _, out var seat, out int stool)) return;
+            if (phase == Phase.Insurance && seat.InRound && !seat.InsuranceAsked)
+            {
+                seat.InsuranceAsked = true;
+                if (EveryoneAnsweredInsurance()) AfterPeek(); else Broadcast();
+                return;
+            }
+            if (phase != Phase.Playing || stool != turn) return;
+            NextHand(stool);
         }
-
-        public static bool CanDouble(int cards, bool splitAces) => cards == 2 && !splitAces;
 
         [Rpc(SendTo.Server)]
         public void DoubleRpc(NetworkObjectReference player)
         {
-            if (!TryGet(player, out var who, out var seat) || seat.Phase != Phase.Playing) return;
+            if (!OnTurn(player, out var who, out var seat, out int stool)) return;
             var hand = seat.Hands[seat.Active];
             int bet = seat.Bets[seat.Active];
             if (!CanDouble(hand.Count, seat.SplitAces) || who.Gold.Value < bet) return;
@@ -208,15 +396,13 @@ namespace Deepbound.World
             seat.Doubled[seat.Active] = true;
             hand.Add(Draw());
             DealFxRpc();
-            NextHand(who, seat);
+            NextHand(stool);
         }
-
-        public static bool CanSplit(IList<byte> hand, int hands) => hand.Count == 2 && Rank(hand[0]) == Rank(hand[1]) && hands < MaxHands;
 
         [Rpc(SendTo.Server)]
         public void SplitRpc(NetworkObjectReference player)
         {
-            if (!TryGet(player, out var who, out var seat) || seat.Phase != Phase.Playing) return;
+            if (!OnTurn(player, out var who, out var seat, out int stool)) return;
             var hand = seat.Hands[seat.Active];
             int bet = seat.Bets[seat.Active];
             if (!CanSplit(hand, seat.Hands.Count) || seat.SplitAces || who.Gold.Value < bet) return;
@@ -233,149 +419,221 @@ namespace Deepbound.World
             if (Rank(hand[0]) == 1)
             {
                 seat.SplitAces = true;
-                Settle(who, seat);
+                seat.Finished = true;
+                AdvanceTurn();
                 return;
             }
-            if (Total(hand) >= 21) NextHand(who, seat);
-            else Send(who, seat);
+            if (Total(hand) >= 21) NextHand(stool);
+            else { turnStarted = Time.time; Broadcast(); }
         }
-
-        public static bool CanSurrender(int cards, int hands) => cards == 2 && hands == 1;
 
         [Rpc(SendTo.Server)]
         public void SurrenderRpc(NetworkObjectReference player)
         {
-            if (!TryGet(player, out var who, out var seat) || seat.Phase != Phase.Playing) return;
+            if (!OnTurn(player, out _, out var seat, out _)) return;
             if (!CanSurrender(seat.Hands[0].Count, seat.Hands.Count)) return;
             seat.Surrendered[0] = true;
-            Settle(who, seat);
+            seat.Finished = true;
+            AdvanceTurn();
         }
 
-        private void NextHand(PlayerProgress who, Seat seat)
+        [Rpc(SendTo.Server)]
+        public void LeaveRpc(NetworkObjectReference player)
         {
+            if (!player.TryGet(out var obj) || !obj.TryGetComponent<PlayerProgress>(out var who)) return;
+            ServerRelease(StoolOf(who.NetworkObjectId), who);
+        }
+
+        private void ServerRelease(int stool, PlayerProgress who)
+        {
+            if (stool < 0) return;
+            var s = stools[stool];
+            if (s.Pending > 0 && who != null) who.ServerAddGold(s.Pending);
+            s.Pending = 0;
+            s.Ready = false;
+            if (!s.InRound || phase == Phase.Done || phase == Phase.Betting)
+            {
+                s.ClearRound();
+                s.Owner = 0;
+                s.Left = false;
+            }
+            else
+            {
+                s.Left = true;
+                s.InsuranceAsked = true;
+                if (phase == Phase.Insurance && EveryoneAnsweredInsurance()) { AfterPeek(); return; }
+                if (phase == Phase.Playing && stool == turn) { s.Finished = true; AdvanceTurn(); return; }
+                s.Finished = true;
+            }
+            if (phase == Phase.Betting && AllSeatedReady()) ServerStartRound(null, null);
+            else Broadcast();
+        }
+
+        private void NextHand(int stool)
+        {
+            var seat = stools[stool];
             seat.Active++;
             if (seat.Active < seat.Hands.Count)
             {
-                if (Total(seat.Hands[seat.Active]) >= 21) { NextHand(who, seat); return; }
-                Send(who, seat);
+                if (Total(seat.Hands[seat.Active]) >= 21) { NextHand(stool); return; }
+                turnStarted = Time.time;
+                Broadcast();
                 return;
             }
-            Settle(who, seat);
+            seat.Active = seat.Hands.Count - 1;
+            seat.Finished = true;
+            AdvanceTurn();
         }
 
-        private void Settle(PlayerProgress who, Seat seat)
+        private void SettleAll()
         {
-            seat.Active = Mathf.Min(seat.Active, seat.Hands.Count - 1);
-            bool split = seat.Hands.Count > 1;
+            bool dealerNatural = Natural(house);
             bool anyLive = false;
-            for (int i = 0; i < seat.Hands.Count; i++)
-                if (!seat.Surrendered[i] && Total(seat.Hands[i]) <= 21 && !(Natural(seat.Hands[i]) && !split)) anyLive = true;
-            bool dealerNatural = Natural(seat.House);
+            foreach (var s in stools)
+            {
+                if (!s.InRound) continue;
+                bool split = s.Hands.Count > 1;
+                for (int i = 0; i < s.Hands.Count; i++)
+                    if (!s.Surrendered[i] && Total(s.Hands[i]) <= 21 && !(Natural(s.Hands[i]) && !split)) anyLive = true;
+            }
             if (anyLive && !dealerNatural)
-                while (true)
+                while (Total(house) < 17) house.Add(Draw());
+            int houseTotal = Total(house);
+
+            foreach (var s in stools)
+            {
+                if (!s.InRound) continue;
+                bool split = s.Hands.Count > 1;
+                int paid = 0, staked = s.Insurance;
+                var lines = new System.Text.StringBuilder(s.Result);
+                if (s.Insurance > 0 && dealerNatural) { paid += s.Insurance * 3; lines.Append("Insurance pays " + s.Insurance * 2 + ". "); }
+                for (int i = 0; i < s.Hands.Count; i++)
                 {
-                    int t = Total(seat.House, out bool soft);
-                    if (t > 17 || (t == 17)) break;
-                    seat.House.Add(Draw());
+                    var hand = s.Hands[i];
+                    int bet = s.Bets[i], mine = Total(hand);
+                    staked += bet;
+                    string label = split ? "Hand " + (i + 1) + ": " : "";
+                    bool natural = Natural(hand) && !split;
+                    if (s.Surrendered[i]) { paid += bet / 2; lines.Append(label + "surrendered, " + bet / 2 + " back. "); }
+                    else if (mine > 21) lines.Append(label + "bust. ");
+                    else if (natural && !dealerNatural) { paid += bet + bet * 3 / 2; lines.Append(label + "BLACKJACK! "); }
+                    else if (dealerNatural && !natural) lines.Append(label + "dealer blackjack. ");
+                    else if (natural && dealerNatural) { paid += bet; lines.Append(label + "push. "); }
+                    else if (houseTotal > 21 || mine > houseTotal) { paid += bet * 2; lines.Append(label + "win. "); }
+                    else if (mine == houseTotal) { paid += bet; lines.Append(label + "push. "); }
+                    else lines.Append(label + "lose. ");
                 }
-            int house = Total(seat.House);
-            int paid = 0, staked = 0;
-            var lines = new System.Text.StringBuilder(seat.Result);
-            if (seat.Insurance > 0 && dealerNatural)
-            {
-                paid += seat.Insurance * 3;
-                lines.Append("Insurance pays " + seat.Insurance * 2 + ". ");
+                int net = paid - staked;
+                lines.Append(net > 0 ? "  +" + net + " gold" : net < 0 ? "  " + net + " gold" : "  even");
+                s.Result = lines.ToString();
+                s.Finished = true;
+                if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(s.Owner, out var o) && o != null && o.TryGetComponent<PlayerProgress>(out var who))
+                {
+                    who.ServerAddGold(paid);
+                    if (net != 0) ResultFxRpc(who.name, net);
+                }
             }
-            staked += seat.Insurance;
-            for (int i = 0; i < seat.Hands.Count; i++)
-            {
-                var hand = seat.Hands[i];
-                int bet = seat.Bets[i], mine = Total(hand);
-                staked += bet;
-                string label = split ? "Hand " + (i + 1) + ": " : "";
-                bool natural = Natural(hand) && !split;
-                if (seat.Surrendered[i]) { paid += bet / 2; lines.Append(label + "surrendered, " + bet / 2 + " back. "); }
-                else if (mine > 21) lines.Append(label + "bust. ");
-                else if (natural && !dealerNatural) { paid += bet + bet * 3 / 2; lines.Append(label + "BLACKJACK! "); }
-                else if (dealerNatural && !natural) lines.Append(label + "dealer blackjack. ");
-                else if (natural && dealerNatural) { paid += bet; lines.Append(label + "push. "); }
-                else if (house > 21 || mine > house) { paid += bet * 2; lines.Append(label + "win. "); }
-                else if (mine == house) { paid += bet; lines.Append(label + "push. "); }
-                else lines.Append(label + "lose. ");
-            }
-            who.ServerAddGold(paid);
-            int net = paid - staked;
-            lines.Append(net > 0 ? "  +" + net + " gold" : net < 0 ? "  " + net + " gold" : "  even");
-            seat.Result = lines.ToString();
-            seat.Phase = Phase.Done;
-            Send(who, seat);
-            if (net != 0) ResultFxRpc(who.name, net);
+            phase = Phase.Done;
+            turn = -1;
+            Broadcast();
         }
 
-        private void Send(PlayerProgress who, Seat seat)
+        private void Broadcast()
         {
+            var owners = new ulong[Stools];
+            var flags = new byte[Stools];
+            var pending = new int[Stools];
+            var active = new byte[Stools];
+            var handCounts = new byte[Stools];
             var lengths = new List<byte>();
             var cards = new List<byte>();
-            var flags = new List<byte>();
-            for (int i = 0; i < seat.Hands.Count; i++)
+            var handFlags = new List<byte>();
+            var bets = new List<int>();
+            var results = new System.Text.StringBuilder();
+            for (int k = 0; k < Stools; k++)
             {
-                lengths.Add((byte)seat.Hands[i].Count);
-                cards.AddRange(seat.Hands[i]);
-                flags.Add((byte)((seat.Doubled[i] ? 1 : 0) | (seat.Surrendered[i] ? 2 : 0)));
+                var s = stools[k];
+                owners[k] = s.Left ? 0 : s.Owner;
+                flags[k] = (byte)((s.Ready ? FlagReady : 0) | (s.InRound ? FlagInRound : 0) | (s.InsuranceAsked ? FlagInsuranceAsked : 0) | (s.Finished ? FlagFinished : 0));
+                pending[k] = s.Pending;
+                active[k] = (byte)Mathf.Clamp(s.Active, 0, 255);
+                handCounts[k] = (byte)s.Hands.Count;
+                for (int i = 0; i < s.Hands.Count; i++)
+                {
+                    lengths.Add((byte)s.Hands[i].Count);
+                    cards.AddRange(s.Hands[i]);
+                    handFlags.Add((byte)((s.Doubled[i] ? 1 : 0) | (s.Surrendered[i] ? 2 : 0)));
+                    bets.Add(s.Bets[i]);
+                }
+                if (k > 0) results.Append('\n');
+                results.Append(s.Result.Replace('\n', ' '));
             }
-            bool holeHidden = seat.Phase == Phase.Insurance || seat.Phase == Phase.Playing;
-            SeatRpc((byte)seat.Phase, lengths.ToArray(), cards.ToArray(), flags.ToArray(), seat.Bets.ToArray(), seat.House.ToArray(), holeHidden,
-                seat.Active, seat.Insurance, seat.Result, seat.LastBet, RpcTarget.Single(who.OwnerClientId, RpcTargetUse.Temp));
-            BroadcastTable();
+            bool holeHidden = phase == Phase.Insurance || phase == Phase.Playing;
+            float countdown = betWindowEnds > 0f && phase != Phase.Playing && phase != Phase.Insurance ? Mathf.Max(0f, betWindowEnds - Time.time) : 0f;
+            StateRpc((byte)phase, (sbyte)turn, house.ToArray(), holeHidden, countdown, owners, flags, pending, active, handCounts, lengths.ToArray(), cards.ToArray(), handFlags.ToArray(), bets.ToArray(), results.ToString());
         }
-
-        private void BroadcastTable()
-        {
-            var sb = new System.Text.StringBuilder();
-            int n = 0;
-            foreach (var kv in seats)
-            {
-                if (n >= Stools || !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(kv.Key, out var o) || o == null) continue;
-                var st = kv.Value;
-                string state = st.Phase == Phase.Playing || st.Phase == Phase.Insurance ? (st.Hands.Count > 0 ? "playing " + Total(st.Hands[Mathf.Min(st.Active, st.Hands.Count - 1)]) : "playing")
-                    : st.Phase == Phase.Done ? (st.Result.Contains("+") ? "won" : st.Result.Contains("-") ? "lost" : "even") : "betting";
-                sb.Append(n > 0 ? "   ·   " : "").Append(o.name.Replace("(Clone)", "").Trim()).Append(": ").Append(state);
-                n++;
-            }
-            TableRpc(sb.ToString());
-        }
-
-        private string tableLine = "";
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void TableRpc(string line) => tableLine = line;
-
-        [Rpc(SendTo.SpecifiedInParams)]
-        private void SeatRpc(byte phase, byte[] lengths, byte[] cards, byte[] flags, int[] bets, byte[] house, bool holeHidden, int active, int insurance, string result, int lastBet, RpcParams p = default)
+        private void StateRpc(byte round, sbyte turnAt, byte[] houseCards, bool holeHidden, float countdown, ulong[] owners, byte[] flags, int[] pending, byte[] active,
+            byte[] handCounts, byte[] lengths, byte[] cards, byte[] handFlags, int[] bets, string results)
         {
-            seenPhase = (Phase)phase;
-            seenHands = new byte[lengths.Length][];
-            int at = 0;
-            for (int i = 0; i < lengths.Length; i++) { seenHands[i] = new byte[lengths[i]]; System.Array.Copy(cards, at, seenHands[i], 0, lengths[i]); at += lengths[i]; }
-            seenFlags = flags; seenBets = bets; seenHouse = house; seenHoleHidden = holeHidden; seenActive = active; seenInsurance = insurance; seenResult = result;
-            if (!LocalOpen) betChoice = Mathf.Max(lastBet, MinBet);
-            if (!string.IsNullOrEmpty(result) && result != lastResult && seenPhase == Phase.Done) resultShownAt = Time.time;
-            lastResult = result;
-            bool opening = !LocalOpen || localTable != this;
-            if (opening) localOpenedAt = Time.time;
-            LocalOpen = true;
-            localTable = this;
-            if (opening && view != null) view.SitLocal();
+            seenRound = (Phase)round;
+            seenTurn = turnAt;
+            seenHouse = houseCards;
+            seenHoleHidden = holeHidden;
+            seenCountdown = countdown > 0f ? Time.time + countdown : 0f;
+            var lines = results.Split('\n');
+            int h = 0, c = 0;
+            for (int k = 0; k < Stools; k++)
+            {
+                seenOwners[k] = owners[k];
+                seenFlags[k] = flags[k];
+                seenPending[k] = pending[k];
+                seenActive[k] = active[k];
+                seenResults[k] = k < lines.Length ? lines[k] : "";
+                int n = handCounts[k];
+                seenStoolHands[k] = new byte[n][];
+                seenStoolBets[k] = new int[n];
+                seenStoolHandFlags[k] = new byte[n];
+                for (int i = 0; i < n; i++, h++)
+                {
+                    seenStoolHands[k][i] = new byte[lengths[h]];
+                    System.Array.Copy(cards, c, seenStoolHands[k][i], 0, lengths[h]);
+                    c += lengths[h];
+                    seenStoolBets[k][i] = bets[h];
+                    seenStoolHandFlags[k][i] = handFlags[h];
+                }
+            }
+            var local = NetworkPlayer.Local;
+            MyStool = -1;
+            if (local != null)
+                for (int k = 0; k < Stools; k++) if (seenOwners[k] == local.NetworkObjectId) MyStool = k;
+            if (MyStool < 0)
+            {
+                if (LocalOpen && localTable == this) CloseLocal();
+                return;
+            }
+            string mine = seenResults[MyStool];
+            if (seenRound == Phase.Done && !string.IsNullOrEmpty(mine) && mine != lastResult) resultShownAt = Time.time;
+            lastResult = mine;
+            if (!LocalOpen || localTable != this)
+            {
+                if (!openRequested) return;
+                openRequested = false;
+                localOpenedAt = Time.time;
+                LocalOpen = true;
+                localTable = this;
+                if (view != null) view.SitLocal(MyStool);
+            }
         }
 
-        public Phase ServerPhase(PlayerProgress who) => seats.TryGetValue(who.NetworkObjectId, out var s) ? s.Phase : Phase.Betting;
-        public int ServerHandCount(PlayerProgress who) => seats.TryGetValue(who.NetworkObjectId, out var s) ? s.Hands.Count : 0;
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void OpenRpc(RpcParams p = default) => openRequested = true;
 
         [Rpc(SendTo.ClientsAndHost)]
         private void DealFxRpc()
         {
             Sfx.Play(Sound.Card, transform.position + Vector3.up, 0.8f, Random.Range(0.9f, 1.2f));
-
             if (dealerRig != null) dealerRig.PlayEmote(Emote.Point, 0.5f);
         }
 
@@ -399,37 +657,56 @@ namespace Deepbound.World
 
         private void Update()
         {
-            if (IsServer && seats.Count > 0)
+            if (IsServer) ServerTick();
+            LocalTick();
+        }
+
+        private void ServerTick()
+        {
+            for (int k = 0; k < Stools; k++)
             {
-                foreach (var id in new List<ulong>(seats.Keys))
-                {
-                    var seat = seats[id];
-                    if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out var o) || o == null) { seats.Remove(id); continue; }
-                    bool live = seat.Phase == Phase.Playing || seat.Phase == Phase.Insurance;
-                    bool gone = Vector3.Distance(o.transform.position, transform.position) > 6f || Time.time - seat.LastAction > 90f;
-                    if (live && gone) Settle(o.GetComponent<PlayerProgress>(), seat);
-                    else if (!live && gone) seats.Remove(id);
-                }
+                var s = stools[k];
+                if (s.Owner == 0 || s.Left) continue;
+                bool gone = !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(s.Owner, out var o) || o == null || Vector3.Distance(o.transform.position, transform.position) > 6f;
+                if (gone) { ServerRelease(k, o != null ? o.GetComponent<PlayerProgress>() : null); return; }
             }
+            if (phase == Phase.Insurance && Time.time - insuranceStarted > InsuranceLimit)
+            {
+                foreach (var s in stools) if (s.InRound) s.InsuranceAsked = true;
+                AfterPeek();
+                return;
+            }
+            if (phase == Phase.Playing && turn >= 0 && Time.time - turnStarted > TurnLimit) { NextHand(turn); return; }
+            if ((phase == Phase.Betting || phase == Phase.Done) && betWindowEnds > 0f && Time.time >= betWindowEnds)
+            {
+                if (phase == Phase.Done) ServerResetRound();
+                ServerStartRound(null, null);
+            }
+        }
+
+        private void CloseLocal()
+        {
+            LocalOpen = false;
+            if (view != null) view.StandLocal();
+        }
+
+        private void LocalTick()
+        {
             if (localTable != this || !LocalOpen) return;
             var local = NetworkPlayer.Local;
             if (local == null || Vector3.Distance(local.transform.position, transform.position) > 5f || local.GetComponent<PlayerLife>().Downed.Value) { Leave(); return; }
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null || UI.PauseMenu.Open) return;
-            if (kb.escapeKey.wasPressedThisFrame || (UI.Binds.Down(UI.Bind.Use) && Time.time - localOpenedAt > 0.4f))
-            {
-                if (seenPhase == Phase.Playing || seenPhase == Phase.Insurance) StandRpc(local.NetworkObject);
-                Leave();
-                return;
-            }
+            if (kb.escapeKey.wasPressedThisFrame || (UI.Binds.Down(UI.Bind.Use) && Time.time - localOpenedAt > 0.4f)) { Leave(); return; }
 
             var prog = local.GetComponent<PlayerProgress>();
             var no = local.NetworkObject;
             bool shift = kb.shiftKey.isPressed;
-            switch (seenPhase)
+            switch (SeenPhase)
             {
                 case Phase.Betting:
                 case Phase.Done:
+                    if (MyStool >= 0 && (seenFlags[MyStool] & FlagReady) != 0) break;
                     int step = shift ? 25 : 5;
                     float wheel = UnityEngine.InputSystem.Mouse.current != null ? UnityEngine.InputSystem.Mouse.current.scroll.ReadValue().y : 0f;
                     if (kb.rightArrowKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame || wheel > 0.1f) betChoice += step;
@@ -442,28 +719,39 @@ namespace Deepbound.World
                     if (kb.nKey.wasPressedThisFrame) InsuranceRpc(no, false);
                     break;
                 case Phase.Playing:
-                    var hand = seenActive < seenHands.Length ? seenHands[seenActive] : new byte[0];
-                    int bet = seenActive < seenBets.Length ? seenBets[seenActive] : 0;
+                    if (!MyTurn) break;
+                    var hand = SeenActive < SeenHands.Length ? SeenHands[SeenActive] : new byte[0];
+                    int bet = SeenActive < SeenBets.Length ? SeenBets[SeenActive] : 0;
                     if (kb.spaceKey.wasPressedThisFrame) HitRpc(no);
                     else if (kb.sKey.wasPressedThisFrame) StandRpc(no);
                     else if (kb.dKey.wasPressedThisFrame && CanDouble(hand.Length, false) && prog.Gold.Value >= bet) DoubleRpc(no);
-                    else if (kb.pKey.wasPressedThisFrame && CanSplit(hand, seenHands.Length) && prog.Gold.Value >= bet) SplitRpc(no);
-                    else if (kb.rKey.wasPressedThisFrame && CanSurrender(hand.Length, seenHands.Length)) SurrenderRpc(no);
+                    else if (kb.pKey.wasPressedThisFrame && CanSplit(hand, SeenHands.Length) && prog.Gold.Value >= bet) SplitRpc(no);
+                    else if (kb.rKey.wasPressedThisFrame && CanSurrender(hand.Length, SeenHands.Length)) SurrenderRpc(no);
                     break;
             }
         }
 
         public void Leave(bool moved = false)
         {
+            var local = NetworkPlayer.Local;
+            if (local != null && LocalOpen) LeaveRpc(local.NetworkObject);
             LocalOpen = false;
             if (view != null) view.StandLocal(moved);
         }
 
+        private string NameAt(int stool)
+        {
+            ulong id = seenOwners[stool];
+            if (id == 0 || NetworkManager == null || !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out var o) || o == null) return "";
+            var local = NetworkPlayer.Local;
+            return local != null && id == local.NetworkObjectId ? "You" : o.name.Replace("(Clone)", "").Trim();
+        }
+
         private void OnGUI()
         {
-            Deepbound.UI.UiTimer.Begin();
+            UiTimer.Begin();
             OnGUIBody();
-            Deepbound.UI.UiTimer.Mark("Blackjack");
+            UiTimer.Mark("Blackjack");
         }
 
         private static GUIStyle pill, big, keyCap, label;
@@ -472,64 +760,87 @@ namespace Deepbound.World
         {
             useGUILayout = false;
             if (localTable != this || !LocalOpen) return;
-            UI.UiSkin.Apply();
+            UiSkin.Apply();
             GUI.depth = -15;
             var local = NetworkPlayer.Local;
-            var cam = Art.ViewCamera.Current;
+            var cam = ViewCamera.Current;
             if (local == null || cam == null) return;
             var prog = local.GetComponent<PlayerProgress>();
-            float w = UI.UiScale.W, h = UI.UiScale.H;
-            pill ??= new GUIStyle(UI.UiSkin.Body) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 16, wordWrap = false };
-            big ??= new GUIStyle(UI.UiSkin.Title) { alignment = TextAnchor.MiddleCenter, fontSize = 40 };
-            keyCap ??= new GUIStyle(UI.UiSkin.Body) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 13, wordWrap = false, normal = { textColor = new Color(0.1f, 0.08f, 0.06f) } };
-            label ??= new GUIStyle(UI.UiSkin.Body) { alignment = TextAnchor.MiddleLeft, fontSize = 17, wordWrap = false };
+            float w = UiScale.W, h = UiScale.H;
+            pill ??= new GUIStyle(UiSkin.Body) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 16, wordWrap = false };
+            big ??= new GUIStyle(UiSkin.Title) { alignment = TextAnchor.MiddleCenter, fontSize = 40 };
+            keyCap ??= new GUIStyle(UiSkin.Body) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 13, wordWrap = false, normal = { textColor = new Color(0.1f, 0.08f, 0.06f) } };
+            label ??= new GUIStyle(UiSkin.Body) { alignment = TextAnchor.MiddleLeft, fontSize = 17, wordWrap = false };
 
-            UI.UiSkin.Rect(new Rect(0, 0, w, 64), new Color(0f, 0f, 0f, 0.45f));
-            GUI.Label(new Rect(24, 8, 400, 28), "DEADMAN'S HAND", UiSkin.Derive(UI.UiSkin.Heading, UI.UiSkin.Heading.normal.textColor, fontSize: 22));
-            GUI.Label(new Rect(24, 36, w * 0.6f, 20), "Blackjack pays 3 to 2  ·  Dealer stands on all 17s  ·  Insurance pays 2 to 1  ·  Minimum bet " + MinBet,
-                UiSkin.Derive(UI.UiSkin.Small, new Color(0.85f, 0.8f, 0.6f), wrap: false));
-            GUI.Label(new Rect(w - 324, 10, 300, 28), prog.Gold.Value + " gold", UiSkin.Derive(UI.UiSkin.Heading, UI.UiSkin.Gold, fontSize: 22, align: TextAnchor.MiddleRight));
-            if (!string.IsNullOrEmpty(tableLine))
-                GUI.Label(new Rect(w - 724, 38, 700, 20), tableLine, UiSkin.Derive(UI.UiSkin.Small, UI.UiSkin.Small.normal.textColor, align: TextAnchor.MiddleRight, wrap: false));
+            UiSkin.Rect(new Rect(0, 0, w, 64), new Color(0f, 0f, 0f, 0.45f));
+            GUI.Label(new Rect(24, 8, 400, 28), "DEADMAN'S HAND", UiSkin.Derive(UiSkin.Heading, UiSkin.Heading.normal.textColor, fontSize: 22));
+            GUI.Label(new Rect(24, 36, w * 0.6f, 20), "One deal for the whole table  ·  Blackjack pays 3 to 2  ·  Dealer stands on all 17s  ·  Insurance pays 2 to 1  ·  Minimum bet " + MinBet,
+                UiSkin.Derive(UiSkin.Small, new Color(0.85f, 0.8f, 0.6f), wrap: false));
+            GUI.Label(new Rect(w - 324, 10, 300, 28), prog.Gold.Value + " gold", UiSkin.Derive(UiSkin.Heading, UiSkin.Gold, fontSize: 22, align: TextAnchor.MiddleRight));
 
-            bool dealt = seenPhase != Phase.Betting;
-            if (dealt && view != null && view.Stool >= 0)
+            if (view != null)
             {
                 if (seenHouse.Length > 0)
                 {
                     int shown = Total(seenHoleHidden ? new[] { seenHouse[0] } : seenHouse, out bool hsoft);
                     Pill(cam, view.HouseLabelPoint, "DEALER  " + (seenHoleHidden ? shown + " + ?" : TotalText(seenHouse, shown, hsoft)), new Color(0.85f, 0.82f, 0.75f));
                 }
-                for (int i = 0; i < seenHands.Length; i++)
+                for (int k = 0; k < Stools; k++)
                 {
-                    int t = Total(seenHands[i], out bool soft);
-                    bool active = seenPhase == Phase.Playing && i == seenActive;
-                    string tag = TotalText(seenHands[i], t, soft) + (i < seenFlags.Length && (seenFlags[i] & 1) != 0 ? "  x2" : "") + (i < seenFlags.Length && (seenFlags[i] & 2) != 0 ? "  SURRENDERED" : "");
-                    Pill(cam, view.HandLabelPoint(i, seenHands.Length), tag, active ? UI.UiSkin.Gold : new Color(0.9f, 0.88f, 0.84f), active);
+                    if (seenOwners[k] == 0) continue;
+                    string who = NameAt(k);
+                    var hands = HandsAt(k);
+                    if (hands.Length == 0)
+                    {
+                        string state = (seenFlags[k] & FlagReady) != 0 ? "bet " + seenPending[k] : "choosing a bet";
+                        Pill(cam, view.HandLabelPoint(k, 0, 1), who + ": " + state, new Color(0.8f, 0.78f, 0.72f));
+                        continue;
+                    }
+                    var hf = seenStoolHandFlags[k] ?? new byte[0];
+                    for (int i = 0; i < hands.Length; i++)
+                    {
+                        int t = Total(hands[i], out bool soft);
+                        bool active = seenRound == Phase.Playing && seenTurn == k && i == seenActive[k];
+                        string tag = (i == 0 ? who + "  " : "") + TotalText(hands[i], t, soft) + (i < hf.Length && (hf[i] & 1) != 0 ? "  x2" : "") + (i < hf.Length && (hf[i] & 2) != 0 ? "  SURRENDERED" : "");
+                        Pill(cam, view.HandLabelPoint(k, i, hands.Length), tag, active ? UiSkin.Gold : k == MyStool ? new Color(0.95f, 0.93f, 0.88f) : new Color(0.75f, 0.73f, 0.68f), active);
+                    }
                 }
             }
 
-            if (seenPhase == Phase.Done && Time.time - resultShownAt < 4f && !string.IsNullOrEmpty(seenResult))
+            string myResult = MyStool >= 0 ? seenResults[MyStool] : "";
+            if (seenRound == Phase.Done && MineInRound && Time.time - resultShownAt < 4f && !string.IsNullOrEmpty(myResult))
             {
                 float a = Mathf.Clamp01((4f - (Time.time - resultShownAt)) / 0.6f);
-                bool won = seenResult.Contains("+"), lost = seenResult.Contains("-");
+                bool won = myResult.Contains("+"), lost = myResult.Contains("-");
                 var col = won ? new Color(1f, 0.85f, 0.35f, a) : lost ? new Color(0.95f, 0.45f, 0.4f, a) : new Color(0.9f, 0.9f, 0.85f, a);
-                UI.UiSkin.Rect(new Rect(0, h * 0.2f, w, 70), new Color(0f, 0f, 0f, 0.5f * a));
-                GUI.Label(new Rect(0, h * 0.2f, w, 70), UI.UiSkin.Fit(seenResult.ToUpperInvariant(), big, w - 80), UiSkin.Derive(big, col));
+                UiSkin.Rect(new Rect(0, h * 0.2f, w, 70), new Color(0f, 0f, 0f, 0.5f * a));
+                GUI.Label(new Rect(0, h * 0.2f, w, 70), UiSkin.Fit(myResult.ToUpperInvariant(), big, w - 80), UiSkin.Derive(big, col));
             }
 
             float by = h - 88;
-            UI.UiSkin.Rect(new Rect(0, by - 12, w, 100), new Color(0f, 0f, 0f, 0.55f));
+            UiSkin.Rect(new Rect(0, by - 12, w, 100), new Color(0f, 0f, 0f, 0.55f));
             var no = local.NetworkObject;
             float x = 40f;
-            switch (seenPhase)
+            bool ready = MyStool >= 0 && (seenFlags[MyStool] & FlagReady) != 0;
+            float countdown = seenCountdown > 0f ? Mathf.Max(0f, seenCountdown - Time.time) : 0f;
+            switch (SeenPhase)
             {
                 case Phase.Betting:
                 case Phase.Done:
                 {
+                    if (seenRound == Phase.Playing || seenRound == Phase.Insurance)
+                    {
+                        GUI.Label(new Rect(x, by, w - 360, 40), "A hand is being played. You join the next deal.", label);
+                        break;
+                    }
+                    if (ready)
+                    {
+                        GUI.Label(new Rect(x, by, w - 360, 40), "Bet " + seenPending[MyStool] + " placed. Waiting for the table" + (countdown > 0f ? ": the dealer deals in " + Mathf.CeilToInt(countdown) + " s" : "") + ".", label);
+                        break;
+                    }
                     int max = prog.Gold.Value;
                     betChoice = Mathf.Clamp(betChoice, MinBet, Mathf.Max(MinBet, max));
-                    GUI.Label(new Rect(x, by, 90, 40), "BET", UiSkin.Derive(label, UI.UiSkin.Gold, fontStyle: FontStyle.Bold));
+                    GUI.Label(new Rect(x, by, 90, 40), "BET", UiSkin.Derive(label, UiSkin.Gold, fontStyle: FontStyle.Bold));
                     x += 56;
                     if (Act(ref x, by, "<", "", betChoice - 5 >= MinBet)) betChoice -= 5;
                     GUI.Label(new Rect(x, by, 90, 40), betChoice.ToString(), UiSkin.Derive(big, big.normal.textColor, fontSize: 28));
@@ -538,26 +849,32 @@ namespace Deepbound.World
                     if (Act(ref x, by, "MAX", "", max >= MinBet)) betChoice = Mathf.Max(MinBet, max);
                     x += 30;
                     bool can = prog.Gold.Value >= betChoice && betChoice >= MinBet;
-                    if (Act(ref x, by, "SPACE", can ? (seenPhase == Phase.Done ? "DEAL AGAIN" : "DEAL") : "NOT ENOUGH GOLD", can, wide: true)) DealRpc(no, betChoice);
-                    Hint(by, "Wheel or arrows change the bet (Shift: 25)");
+                    if (Act(ref x, by, "SPACE", can ? "PLACE BET" : "NOT ENOUGH GOLD", can, wide: true)) DealRpc(no, betChoice);
+                    Hint(by, "Wheel or arrows change the bet (Shift: 25)" + (countdown > 0f ? "   ·   The dealer deals in " + Mathf.CeilToInt(countdown) + " s" : "   ·   The dealer deals once everyone seated has bet"));
                     break;
                 }
                 case Phase.Insurance:
-                    GUI.Label(new Rect(x, by, 560, 40), "The dealer shows an Ace. Insure for " + (seenBets.Length > 0 ? seenBets[0] / 2 : 0) + "?", label);
+                    GUI.Label(new Rect(x, by, 560, 40), "The dealer shows an Ace. Insure for " + (SeenBets.Length > 0 ? SeenBets[0] / 2 : 0) + "?", label);
                     x += 560;
                     if (Act(ref x, by, "Y", "TAKE INSURANCE", true, wide: true)) InsuranceRpc(no, true);
                     if (Act(ref x, by, "N", "NO INSURANCE", true, wide: true)) InsuranceRpc(no, false);
                     break;
                 case Phase.Playing:
                 {
-                    var hand = seenActive < seenHands.Length ? seenHands[seenActive] : new byte[0];
-                    int bet = seenActive < seenBets.Length ? seenBets[seenActive] : 0;
+                    if (!MyTurn)
+                    {
+                        string waiting = seenRound == Phase.Insurance ? "Waiting for the table to answer the insurance." : seenTurn >= 0 ? "Waiting for " + NameAt(seenTurn) + " to play." : "The dealer plays.";
+                        GUI.Label(new Rect(x, by, w - 360, 40), waiting, label);
+                        break;
+                    }
+                    var hand = SeenActive < SeenHands.Length ? SeenHands[SeenActive] : new byte[0];
+                    int bet = SeenActive < SeenBets.Length ? SeenBets[SeenActive] : 0;
                     if (Act(ref x, by, "SPACE", "HIT", true, wide: true)) HitRpc(no);
                     if (Act(ref x, by, "S", "STAND", true, wide: true)) StandRpc(no);
                     if (Act(ref x, by, "D", "DOUBLE DOWN", CanDouble(hand.Length, false) && prog.Gold.Value >= bet, wide: true)) DoubleRpc(no);
-                    if (Act(ref x, by, "P", "SPLIT", CanSplit(hand, seenHands.Length) && prog.Gold.Value >= bet, wide: true)) SplitRpc(no);
-                    if (Act(ref x, by, "R", "SURRENDER", CanSurrender(hand.Length, seenHands.Length), wide: true)) SurrenderRpc(no);
-                    Hint(by, (seenHands.Length > 1 ? "Playing hand " + (seenActive + 1) + " of " + seenHands.Length + "   ·   " : "") + "Double: one more card for twice the bet   ·   Split a pair into two hands   ·   Surrender: half back");
+                    if (Act(ref x, by, "P", "SPLIT", CanSplit(hand, SeenHands.Length) && prog.Gold.Value >= bet, wide: true)) SplitRpc(no);
+                    if (Act(ref x, by, "R", "SURRENDER", CanSurrender(hand.Length, SeenHands.Length), wide: true)) SurrenderRpc(no);
+                    Hint(by, "YOUR TURN" + (SeenHands.Length > 1 ? "   ·   hand " + (SeenActive + 1) + " of " + SeenHands.Length : "") + "   ·   Double: one more card for twice the bet   ·   Split a pair   ·   Surrender: half back");
                     break;
                 }
             }
@@ -569,12 +886,12 @@ namespace Deepbound.World
 
         private static void Pill(Camera cam, Vector3 world, string text, Color color, bool strong = false)
         {
-            var p = UI.UiScale.World(cam, world);
+            var p = UiScale.World(cam, world);
             if (p.z <= 0f) return;
             float tw = pill.CalcSize(new GUIContent(text)).x + 24f;
-            var r = new Rect(p.x - tw / 2f, UI.UiScale.H - p.y - 15f, tw, 30f);
-            UI.UiSkin.Rect(r, new Color(0f, 0f, 0f, strong ? 0.8f : 0.62f));
-            if (strong) UI.UiSkin.Rect(new Rect(r.x, r.yMax - 2, r.width, 2), color);
+            var r = new Rect(p.x - tw / 2f, UiScale.H - p.y - 15f, tw, 30f);
+            UiSkin.Rect(r, new Color(0f, 0f, 0f, strong ? 0.8f : 0.62f));
+            if (strong) UiSkin.Rect(new Rect(r.x, r.yMax - 2, r.width, 2), color);
             GUI.Label(r, text, UiSkin.Derive(pill, color));
         }
 
@@ -584,15 +901,15 @@ namespace Deepbound.World
             float tw = string.IsNullOrEmpty(text) ? 0f : label.CalcSize(new GUIContent(text)).x + 10f;
             var whole = new Rect(x, y, kw + 8f + tw, 40f);
             bool hover = enabled && whole.Contains(Event.current.mousePosition);
-            UI.UiSkin.Rect(new Rect(x, y + 6, kw, 28), enabled ? (hover ? new Color(1f, 0.9f, 0.6f) : new Color(0.88f, 0.82f, 0.7f)) : new Color(0.4f, 0.38f, 0.35f));
+            UiSkin.Rect(new Rect(x, y + 6, kw, 28), enabled ? (hover ? new Color(1f, 0.9f, 0.6f) : new Color(0.88f, 0.82f, 0.7f)) : new Color(0.4f, 0.38f, 0.35f));
             GUI.Label(new Rect(x, y + 6, kw, 28), key, keyCap);
-            if (tw > 0f) GUI.Label(new Rect(x + kw + 8f, y, tw, 40f), text, UiSkin.Derive(label, enabled ? (hover ? UI.UiSkin.Gold : new Color(0.92f, 0.9f, 0.85f)) : new Color(0.5f, 0.48f, 0.45f)));
+            if (tw > 0f) GUI.Label(new Rect(x + kw + 8f, y, tw, 40f), text, UiSkin.Derive(label, enabled ? (hover ? UiSkin.Gold : new Color(0.92f, 0.9f, 0.85f)) : new Color(0.5f, 0.48f, 0.45f)));
             x += whole.width + (wide ? 26f : 12f);
             return enabled && GUI.Button(whole, GUIContent.none, GUIStyle.none);
         }
 
         private static void Hint(float by, string text) =>
-            GUI.Label(new Rect(40, by + 46, UI.UiScale.W - 340, 20), text, UiSkin.Derive(UI.UiSkin.Small, UI.UiSkin.Small.normal.textColor, wrap: false));
+            GUI.Label(new Rect(40, by + 46, UiScale.W - 340, 20), text, UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, wrap: false));
 
         public override void OnNetworkSpawn()
         {
@@ -610,7 +927,7 @@ namespace Deepbound.World
             MeshKit.Part(transform, "Edge", MeshKit.Box(new Vector3(2.9f, 0.09f, 0.12f)), Mat.Wood, new Vector3(0f, fy - 0.02f, 0.06f));
             MeshKit.Part(transform, "Pedestal", MeshKit.Cylinder(0.32f, 0.22f, 0.86f, 10), Mat.Wood, new Vector3(0f, 0f, -0.45f));
             MeshKit.Part(transform, "Foot", MeshKit.Cylinder(0.55f, 0.5f, 0.06f, 12), Mat.Wood, new Vector3(0f, 0f, -0.45f));
-            foreach (float x in new[] { -1.15f, 1.15f }) MeshKit.Part(transform, "Leg", MeshKit.Box(new Vector3(0.08f, fy, 0.08f)), Mat.Wood, new Vector3(x, fy / 2f, 0.08f));
+            foreach (float lx in new[] { -1.15f, 1.15f }) MeshKit.Part(transform, "Leg", MeshKit.Box(new Vector3(0.08f, fy, 0.08f)), Mat.Wood, new Vector3(lx, fy / 2f, 0.08f));
 
             for (int st = 0; st < Stools; st++)
             {

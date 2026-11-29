@@ -31,6 +31,8 @@ namespace Deepbound.Player
         private Camera viewCam;
         private float pitch;
         private Vector3 impulse;
+
+        public Vector3 Drift { get; set; }
         private float pivotRestHeight;
 
         public float SpeedMultiplier { get; set; } = 1f;
@@ -100,7 +102,7 @@ namespace Deepbound.Player
         private bool menuWasOpen;
         public const float ActionGrace = 0.25f;
 
-        public static bool LookHeld;
+        public static bool LookHeld, OrbitLook;
 
         public Transform CameraPivot
         {
@@ -114,9 +116,11 @@ namespace Deepbound.Player
             if (cameraPivot != null) pivotRestHeight = cameraPivot.localPosition.y;
         }
 
+        public const float MaxImpulse = 36f;
+
         public void AddImpulse(Vector3 velocity)
         {
-            impulse += velocity;
+            impulse = Vector3.ClampMagnitude(new Vector3(impulse.x + velocity.x, 0f, impulse.z + velocity.z), MaxImpulse);
             if (velocity.y > 0f) verticalVelocity = Mathf.Max(verticalVelocity, velocity.y);
         }
 
@@ -152,7 +156,7 @@ namespace Deepbound.Player
             bool hasControl = HasControl;
             bool canMove = hasControl && !Frozen && !Pinned;
 
-            if (hasControl && !LookHeld) { ApplyLook(ReadLookInput()); ApplyPadLook(); }
+            if (hasControl && !LookHeld && !OrbitLook) { ApplyLook(ReadLookInput()); ApplyPadLook(); }
             MoveInput = canMove ? ReadMoveInput() : Vector2.zero;
             RawMove = hasControl && !Frozen ? (canMove ? MoveInput : ReadMoveInput()) : Vector2.zero;
 
@@ -351,20 +355,42 @@ namespace Deepbound.Player
 
             planar = Vector3.ClampMagnitude(planar, sprintSpeed * Mathf.Max(1f, SpeedMultiplier) * 1.8f);
             impulse = Vector3.MoveTowards(new Vector3(impulse.x, 0f, impulse.z), Vector3.zero, Time.deltaTime * 40f);
-            Vector3 velocity = planar + impulse + Vector3.up * verticalVelocity;
+            Vector3 velocity = planar + impulse + Drift + Vector3.up * verticalVelocity;
 
             var flags = controller.Move(velocity * Time.deltaTime);
 
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
+            if (!controller.isGrounded && verticalVelocity < 0f) Unsink();
 
             if ((flags & CollisionFlags.Sides) != 0)
             {
-                var moved = new Vector3(controller.velocity.x, 0f, controller.velocity.z) - new Vector3(impulse.x, 0f, impulse.z);
+                var moved = new Vector3(controller.velocity.x, 0f, controller.velocity.z) - new Vector3(impulse.x + Drift.x, 0f, impulse.z + Drift.z);
                 float before = planar.magnitude;
                 planar = Vector3.ClampMagnitude(Vector3.Lerp(planar, moved, 0.5f), before);
 
                 impulse = Vector3.ClampMagnitude(impulse, Mathf.Max(0f, new Vector3(controller.velocity.x, 0f, controller.velocity.z).magnitude));
             }
+        }
+
+        public const float SinkProbe = 1.4f, SinkSlack = 0.3f, SinkFloorNormal = 0.7f;
+        public static int Unsinks { get; private set; }
+
+        private void Unsink()
+        {
+            var feet = transform.position + controller.center - Vector3.up * (controller.height / 2f);
+            var hits = Physics.RaycastAll(feet + Vector3.up * SinkProbe, Vector3.down, SinkProbe - SinkSlack, ~0, QueryTriggerInteraction.Ignore);
+            float top = float.NegativeInfinity;
+            foreach (var h in hits)
+            {
+                if (h.normal.y < SinkFloorNormal || h.collider is CharacterController || h.collider.GetComponentInParent<Combat.Health>() != null) continue;
+                top = Mathf.Max(top, h.point.y);
+            }
+            if (float.IsNegativeInfinity(top)) return;
+            controller.enabled = false;
+            transform.position += Vector3.up * (top - feet.y + 0.05f);
+            controller.enabled = true;
+            verticalVelocity = 0f;
+            Unsinks++;
         }
 
         public void SetPitch(float degrees)

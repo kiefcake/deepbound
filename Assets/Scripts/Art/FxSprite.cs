@@ -5,6 +5,7 @@ namespace Deepbound.Art
     public static class FxSprite
     {
         private static Mesh quad;
+        public static Mesh QuadMesh => Quad;
         private static Mesh Quad
         {
             get

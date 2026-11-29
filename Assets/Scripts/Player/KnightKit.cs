@@ -15,6 +15,8 @@ namespace Deepbound.Player
     public class KnightKit : NetworkBehaviour, IClassKit
     {
         public const float SwingWindup = 0.16f, SwingStrike = 0.14f, SwingRecovery = 0.3f;
+        public const float SwingWeight = 1f, SwingCommit = 0.55f, SwingShove = 4.6f;
+        private float commitUntil;
 
         public const float SwingRange = 2.7f, SwingArc = 110f, SwingDamage = 35f;
 
@@ -167,7 +169,7 @@ namespace Deepbound.Player
                 Stamina = Mathf.Min(StaminaMax, Stamina + StaminaRegen * Time.deltaTime);
             }
             motor.CanSprint = Stamina > 5f && !wantBlock;
-            motor.SpeedMultiplier = (wantBlock ? 0.5f : 1f) * progress.SpeedMultiplier;
+            motor.SpeedMultiplier = (wantBlock ? 0.5f : 1f) * (Time.time < commitUntil ? SwingCommit : 1f) * progress.SpeedMultiplier;
 
             if (canAct && !wantBlock && UI.Binds.PrimaryHeld &&
                 Time.time >= swingBusyUntil && Stamina >= SwingStamina + (UI.Binds.PrimaryDown ? 0f : HeldSwingReserve))
@@ -180,7 +182,9 @@ namespace Deepbound.Player
                 float recovery = SwingRecovery * progress.AttackTimeMultiplier;
                 swingBusyUntil = Time.time + SwingWindup + SwingStrike + recovery;
                 player.ViewModelSwing(SwingWindup, SwingStrike + recovery, side);
-                Sfx.Play(Sound.Swing, transform.position, 0.6f);
+                player.MeleeSwing(SwingWindup, side, SwingWeight);
+                commitUntil = Time.time + SwingWindup + SwingStrike;
+                Sfx.Play(Sound.Swing, transform.position, 0.6f, 0.85f);
                 MeleeStep.TryStepIn(motor, transform, player.AimForward, SwingRange * progress.ReachMultiplier, 9f);
             }
 
@@ -276,6 +280,7 @@ namespace Deepbound.Player
                 bool hilt = hiltUntil.TryGetValue(target, out var hu) && Time.time < hu;
                 if (hilt) hiltUntil.Remove(target);
                 target.Tag(hilt ? "Hilt Strike" : "Swing").ServerDamage(damage * (hilt ? HiltDamage : 1f) * HitZones.Multiplier(target, zone, false), transform.position, NetworkObjectId);
+                AbilityKit.Push(target, Flat(target.transform.position - transform.position) * SwingShove);
                 if (hilt)
                 {
                     AbilityKit.Push(target, Flat(target.transform.position - transform.position) * 15f);
@@ -319,8 +324,10 @@ namespace Deepbound.Player
             }
             if (hit)
             {
-                Sfx.Play(Sound.Hit, transform.position + transform.forward * 1.5f + Vector3.up);
-                if (IsOwner) player.ConfirmHit(1f);
+                var at = transform.position + transform.forward * 1.5f + Vector3.up;
+                Sfx.Play(Sound.Hit, at);
+                Sfx.Play(Sound.Bash, at, 0.55f, 0.7f);
+                if (IsOwner) player.ConfirmMelee(SwingWeight);
             }
         }
 
@@ -554,7 +561,7 @@ namespace Deepbound.Player
             }
 
             bool braced = Time.time < bracedUntil;
-            if (Blocking.Value || braced)
+            if ((Blocking.Value || braced) && !Health.InCrushing)
             {
                 var to = attackerPosition - transform.position;
                 to.y = 0f;

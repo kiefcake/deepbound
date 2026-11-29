@@ -44,7 +44,7 @@ namespace Deepbound.World
             var room = PickLairRoom(layout);
             if (room == null) return;
             lair = new LairState { Room = room };
-            lair.Gates.AddRange(SpawnGates(room));
+            lair.Gates.AddRange(SpawnGates(room, true));
 
             var at = room.Center;
             float off = Mathf.Min(room.Size.x, room.Size.y) * 0.26f;

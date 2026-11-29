@@ -17,6 +17,10 @@ namespace Deepbound.UI
         private readonly HashSet<int> explored = new HashSet<int>();
         private int arenaSeen = -1;
         private bool large;
+        private int zoomStep = 1;
+        private float largeZoom = 1f;
+        public static readonly float[] SmallSpans = { 96f, 62f, 38f };
+        public const float LargeZoomMax = 4f, LargeZoomStep = 1.15f;
 
         public static float SmallSize => 220f * Settings.MinimapSize;
 
@@ -46,7 +50,15 @@ namespace Deepbound.UI
             var layout = DungeonDirector.Layout;
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && Binds.Down(Bind.Map) && (layout != null || DungeonDirector.InLobby)) large = !large;
+            if (keyboard != null && Binds.Down(Bind.Map) && (layout != null || DungeonDirector.InLobby)) { large = !large; largeZoom = 1f; }
+            if (Binds.Down(Bind.MapZoom) && !ChatBox.Typing) zoomStep = (zoomStep + SmallSpans.Length - 1) % SmallSpans.Length;
+            var wheel = Mouse.current;
+            if (large && wheel != null)
+            {
+                float notch = wheel.scroll.ReadValue().y;
+                if (notch > 0.01f) largeZoom = Mathf.Min(LargeZoomMax, largeZoom * LargeZoomStep);
+                else if (notch < -0.01f) largeZoom = Mathf.Max(1f, largeZoom / LargeZoomStep);
+            }
             if (layout == null) return;
 
             if (arenaSeen != DungeonDirector.ArenaId)
@@ -134,8 +146,16 @@ namespace Deepbound.UI
             float size = large ? Mathf.Min(w * 0.58f, h - LargeTop - LargeFoot) : SmallSize;
             var frame = large ? new Rect(w / 2f - size / 2f - 120f, LargeTop, size, size) : new Rect(w - size - 18f, 18f, size, size);
             Vector3 centre = player.transform.position;
-            float span = 62f;
-            if (large) KnownBounds(layout, out centre, out span);
+            float span = SmallSpans[zoomStep];
+            if (large)
+            {
+                KnownBounds(layout, out centre, out span);
+                if (largeZoom > 1.01f)
+                {
+                    span /= largeZoom;
+                    centre = player.transform.position;
+                }
+            }
             float scale = size / span;
             int depth = Mathf.Clamp(layout.Depth, 0, FloorCol.Length - 1);
             var floor = FloorCol[depth];
@@ -366,7 +386,7 @@ namespace Deepbound.UI
                 UiSkin.Rect(new Rect(frame.x, frame.yMax + 4f, frame.width, 20f), new Color(0f, 0f, 0f, 0.55f));
 
                 var hintStyle = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, 0, null, TextAnchor.UpperRight, false);
-                string hint = Binds.Live(Bind.Map) + " map";
+                string hint = Binds.Live(Bind.Map) + " map  " + Binds.Live(Bind.MapZoom) + " zoom";
                 float hintW = hintStyle.CalcSize(new GUIContent(hint)).x;
                 placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
                 var placeStyle = placeSt;
@@ -420,9 +440,9 @@ namespace Deepbound.UI
             float w = UiScale.W, h = UiScale.H;
             float size = large ? Mathf.Min(w * 0.58f, h - LargeTop - LargeFoot) : SmallSize;
             var frame = large ? new Rect(w / 2f - size / 2f - 120f, LargeTop, size, size) : new Rect(w - size - 18f, 18f, size, size);
-            float span = large ? Lobby.Radius * 2f + 16f : 62f;
+            float span = large ? (Lobby.Radius * 2f + 16f) / largeZoom : SmallSpans[zoomStep];
             float scale = size / span;
-            Vector3 centre = large ? Lobby.Origin + new Vector3(0f, 0f, 3f) : player.transform.position;
+            Vector3 centre = large && largeZoom <= 1.01f ? Lobby.Origin + new Vector3(0f, 0f, 3f) : player.transform.position;
             float px = large ? 2.4f : 1.8f;
 
             if (large) UiSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.55f));
@@ -477,7 +497,7 @@ namespace Deepbound.UI
             UiSkin.Rect(new Rect(tav.x - 1f, tav.y - 1f, tav.width + 2f, tav.height + 2f), Wall);
             UiSkin.Rect(tav, Roof);
             var tent = ToMap(Lobby.TentCenter);
-            float tr = 3.6f * scale;
+            float tr = Lobby.TentRadius * scale;
             for (float dy = -tr; dy < tr; dy += 1.5f)
             {
                 float half = Mathf.Sqrt(Mathf.Max(0f, tr * tr - dy * dy));
@@ -543,7 +563,7 @@ namespace Deepbound.UI
             {
                 UiSkin.Rect(new Rect(frame.x, frame.yMax + 4f, frame.width, 20f), new Color(0f, 0f, 0f, 0.55f));
                 var hintStyle = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, 0, null, TextAnchor.UpperRight, false);
-                string hint = Binds.Live(Bind.Map) + " map";
+                string hint = Binds.Live(Bind.Map) + " map  " + Binds.Live(Bind.MapZoom) + " zoom";
                 float hintW = hintStyle.CalcSize(new GUIContent(hint)).x;
                 placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
                 var placeStyle = placeSt;

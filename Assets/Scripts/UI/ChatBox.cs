@@ -21,6 +21,7 @@ namespace Deepbound.UI
         public static void Add(string who, Color color, string text)
         {
             lines.Add(new Line { Who = who, Color = color, Text = text, At = Time.time });
+            EventLog.Note(string.IsNullOrEmpty(who) ? text : who + ": " + text, color);
             if (lines.Count > 40) lines.RemoveAt(0);
             if (NetworkPlayer.Local != null) Art.Sfx.Play2D(Art.Sound.Card, 0.25f);
         }

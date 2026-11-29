@@ -40,8 +40,9 @@ namespace Deepbound.Player
             bool down = life.Downed.Value;
             Under = !down && HeadUnder(transform.position, life.Crouched.Value ? EyeHeight * 0.6f : EyeHeight);
             if (Under) Tips.OfferNow("breath", "UNDER WATER: watch your breath under the crosshair. When it runs out you drown, fast. Surface to breathe.");
-            Left = Under ? Mathf.Max(0f, Left - Time.deltaTime / HoldSeconds) : Mathf.Min(1f, Left + Time.deltaTime / RefillSeconds);
-            if (!Under || Left > 0f || Time.time < nextDrown) return;
+            bool drains = Under && !DungeonDirector.InBubbles(transform.position);
+            Left = drains ? Mathf.Max(0f, Left - Time.deltaTime / HoldSeconds) : Mathf.Min(1f, Left + Time.deltaTime / RefillSeconds);
+            if (!drains || Left > 0f || Time.time < nextDrown) return;
             nextDrown = Time.time + DrownEvery;
             life.DrownRpc();
         }

@@ -42,29 +42,46 @@ namespace Deepbound.Player
         public bool Brothers => NetworkManager != null && NetworkManager.IsListening && NetworkManager.ServerTime.Time < BrothersUntil.Value;
 
         public static bool LocalShowing { get; private set; }
-        public const float ShowDistance = 2.7f;
-        private float showK;
+        public const float ShowDistance = 2.8f, StartYaw = 148f, StartPitch = 8f, OrbitSpeed = 0.14f, PivotHeight = 1f, ShowFov = 50f;
+        private float showK, orbitYaw = StartYaw, orbitPitch = StartPitch;
+        private bool orbiting;
 
         private void LateUpdate()
         {
             if (!IsOwner) return;
             var rig = player != null ? player.Rig : null;
             bool on = rig != null && rig.Emoting && Teamwork.Watching == null && !UI.GameHud.Cinematic;
+            if (on && showK <= 0f) { orbitYaw = StartYaw; orbitPitch = StartPitch; }
             LocalShowing = on || showK > 0.05f;
-            showK = Mathf.MoveTowards(showK, on ? 1f : 0f, Time.deltaTime * 2.5f);
+            showK = Mathf.MoveTowards(showK, on ? 1f : 0f, Time.deltaTime * (on ? 1.8f : 3f));
+            bool orbit = on && !UI.GameHud.MenuOpen && !WheelOpenLocal;
+            if (orbit != orbiting) { orbiting = orbit; FirstPersonMotor.OrbitLook = orbit; }
             if (showK <= 0f) return;
             var cam = ViewCamera.Current;
             if (cam == null) return;
-            var head = transform.position + Vector3.up * 1.55f;
-            var dir = (transform.forward * 0.9f + transform.right * 0.45f + Vector3.up * 0.18f).normalized;
+            if (orbit && Mouse.current != null)
+            {
+                var d = Mouse.current.delta.ReadValue() * OrbitSpeed * UI.Settings.MouseSensitivity;
+                orbitYaw += d.x;
+                orbitPitch = Mathf.Clamp(orbitPitch - d.y, -15f, 55f);
+            }
+            var pivot = transform.position + Vector3.up * PivotHeight;
+            var dir = Quaternion.Euler(orbitPitch, transform.eulerAngles.y + orbitYaw, 0f) * Vector3.back;
             float dist = ShowDistance;
-            foreach (var hit in Physics.SphereCastAll(head, 0.2f, dir, ShowDistance, ~0, QueryTriggerInteraction.Ignore))
-                if (!hit.collider.transform.IsChildOf(transform) && hit.distance < dist) dist = Mathf.Max(0.6f, hit.distance - 0.15f);
-            var pos = head + dir * dist;
-            var look = Quaternion.LookRotation(transform.position + Vector3.up * 1.15f - pos);
+            foreach (var hit in Physics.SphereCastAll(pivot, 0.22f, dir, ShowDistance, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(transform) && !hit.collider.isTrigger && hit.distance < dist) dist = Mathf.Max(0.8f, hit.distance - 0.2f);
+            var pos = pivot + dir * dist;
+            var look = Quaternion.LookRotation(pivot + Vector3.up * 0.1f - pos);
             float k = Mathf.SmoothStep(0f, 1f, showK);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, k);
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, look, k);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, ShowFov, k);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (orbiting) FirstPersonMotor.OrbitLook = false;
+            base.OnNetworkDespawn();
         }
 
         private void Awake()

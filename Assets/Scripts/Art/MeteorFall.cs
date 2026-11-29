@@ -5,13 +5,14 @@ namespace Deepbound.Art
     public class MeteorFall : MonoBehaviour
     {
         private static readonly Color Fire = new Color(1f, 0.5f, 0.15f);
+        private static readonly string[] FlameSprites = { "fire_01", "fire_02", "flame_03" };
+        public const float FlameEvery = 0.018f, SmokeEvery = 0.07f;
 
         private Vector3 from, to;
-        private float duration, age, nextPuff;
+        private float duration, age, nextPuff, nextSmoke;
         private Transform rock;
         private Light glow;
 
-        private static Mesh puffMesh;
         private Vector3? ceiling;
         private bool brokeThrough;
         private float wait;
@@ -50,6 +51,8 @@ namespace Deepbound.Art
             }
             var molten = MeshKit.Part(rock, "Molten", MeshKit.Ball(0.82f, 8, 6), Mat.Glow, Vector3.zero, Vector3.zero, new Vector3(0.9f, 1.05f, 0.9f));
             ArtLibrary.SetGlow(molten.GetComponent<Renderer>(), Fire * 1.6f);
+            SpriteGlow.Attach(transform, "flare_01", Vector3.zero, 3.6f, new Color(1f, 0.6f, 0.25f, 0.8f), 70f, 0.1f);
+            SpriteGlow.Attach(transform, "fire_02", Vector3.zero, 2.6f, new Color(1f, 0.55f, 0.2f, 0.9f), -260f, 0.15f);
 
             glow = new GameObject("Glow").AddComponent<Light>();
             glow.transform.SetParent(transform, false);
@@ -84,14 +87,20 @@ namespace Deepbound.Art
             glow.intensity = Mathf.Lerp(2f, 9f, k);
             glow.range = Mathf.Lerp(8f, 16f, k);
 
+            var back = (from - to).normalized;
             if (Time.time >= nextPuff)
             {
-                nextPuff = Time.time + 0.012f;
-                var back = (from - to).normalized;
-                var hot = Random.value < 0.4f ? new Color(1f, 0.85f, 0.4f) : Fire;
-                Vfx.Spawn(puffMesh ??= MeshKit.Ball(0.5f, 6, 4), Mat.Glow, transform.position + back * 0.6f + Random.insideUnitSphere * 0.35f,
-                    back * 1.5f + Random.insideUnitSphere * 0.6f, Random.Range(0.25f, 0.45f), Random.Range(0.5f, 0.95f), 0.05f, hot * 1.7f);
+                nextPuff = Time.time + FlameEvery;
+                var hot = Random.value < 0.4f ? new Color(1f, 0.85f, 0.45f, 0.9f) : new Color(Fire.r, Fire.g, Fire.b, 0.85f);
+                FxSprite.Billboard(FlameSprites[Random.Range(0, FlameSprites.Length)], transform.position + back * 0.7f + Random.insideUnitSphere * 0.35f,
+                    back * 2f + Random.insideUnitSphere * 0.6f, Random.Range(0.3f, 0.5f), Random.Range(1.2f, 1.8f), 0.4f, hot, Random.Range(-200f, 200f), 2f);
                 if (Random.value < 0.3f) Vfx.Embers(transform.position, 1, Fire, 3f, 0.07f, 0.6f);
+            }
+            if (Time.time >= nextSmoke)
+            {
+                nextSmoke = Time.time + SmokeEvery;
+                FxSprite.Billboard(FxSprite.AnySmoke, transform.position + back * 1.4f + Random.insideUnitSphere * 0.4f, back * 0.8f + Random.insideUnitSphere * 0.3f,
+                    1.3f, 1f, 2.4f, new Color(0.14f, 0.11f, 0.1f, 0.5f), Random.Range(-40f, 40f), 1f);
             }
             if (age >= duration) Destroy(gameObject);
         }

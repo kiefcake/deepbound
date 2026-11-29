@@ -183,7 +183,7 @@ namespace Deepbound.Combat
                     done = true;
                     if (a.Visual != null && a.Burst.a > 0f)
                     {
-                        Art.BoltFx.Burst(wall.point, a.Burst);
+                        Art.BoltFx.Impact(wall.point, a.Kind, a.Burst);
                         if (a.Kind == ProjectileKind.Smite) Art.ClassFx.SmiteLanded(wall.point);
                         Destroy(a.Visual.gameObject);
                         a.Visual = null;
@@ -219,7 +219,7 @@ namespace Deepbound.Combat
                 if (done)
                 {
                     if (a.ServerSide && a.OnEnd != null) { try { a.OnEnd(a.Position); } catch (System.Exception e) { Debug.LogException(e); } }
-                    if (a.Burst.a > 0f && a.Visual != null) Art.BoltFx.Burst(a.Position, a.Burst);
+                    if (a.Burst.a > 0f && a.Visual != null) Art.BoltFx.Impact(a.Position, a.Kind, a.Burst);
                     if (a.Kind == ProjectileKind.Smite && a.Visual != null) Art.ClassFx.SmiteLanded(a.Position);
                     if (a.Visual != null) Destroy(a.Visual.gameObject);
                     live.RemoveAt(i);
@@ -307,11 +307,11 @@ namespace Deepbound.Combat
 
             var root = new GameObject(kind.ToString()).transform;
             root.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
-            var core = MeshKit.Part(root, "Core", fire ? MeshKit.Ball(0.12f, 8, 6) : MeshKit.Lathe("frostShard", new[]
-            {
-                new Vector2(0f, -0.25f), new Vector2(0.08f, 0f), new Vector2(0f, 0.12f),
-            }, 5), Mat.Glow, Vector3.zero, fire ? Vector3.zero : new Vector3(90f, 0f, 0f));
-            ArtLibrary.SetGlow(core.GetComponent<Renderer>(), color * 1.9f);
+            bool frostbolt = kind == ProjectileKind.Frostbolt;
+            var core = MeshKit.Part(root, "Core", fire ? MeshKit.Ball(kind == ProjectileKind.Firebolt ? 0.14f : 0.12f, 8, 6) : MeshKit.Lathe(frostbolt ? "frostSpear" : "frostShard", frostbolt
+                ? new[] { new Vector2(0f, -0.5f), new Vector2(0.06f, -0.12f), new Vector2(0.1f, 0f), new Vector2(0f, 0.2f) }
+                : new[] { new Vector2(0f, -0.25f), new Vector2(0.08f, 0f), new Vector2(0f, 0.12f) }, frostbolt ? 6 : 5), Mat.Glow, Vector3.zero, fire ? Vector3.zero : new Vector3(90f, 0f, 0f));
+            ArtLibrary.SetGlow(core.GetComponent<Renderer>(), (kind == ProjectileKind.Firebolt ? Color.Lerp(color, Color.white, 0.55f) : color) * 1.9f);
             var tail = MeshKit.Part(root, "Tail", MeshKit.Lathe("boltTail", new[] { new Vector2(0f, 0f), new Vector2(0.07f, 0.1f), new Vector2(0f, 0.6f) }, 6, false),
                 Mat.Glow, new Vector3(0f, 0f, -0.05f), new Vector3(-90f, 0f, 0f));
             ArtLibrary.SetGlow(tail.GetComponent<Renderer>(), color * 1.5f);
@@ -325,9 +325,37 @@ namespace Deepbound.Combat
             light.intensity = 3f;
             if (kind == ProjectileKind.Seedpod) root.localScale = Vector3.one * 2.2f;
 
-            if (kind == ProjectileKind.Firebolt) Art.ClassFx.BoltTrail(root, new Color(2.6f, 1.15f, 0.3f, 0.9f), 1.3f, 0.2f);
-            else if (kind == ProjectileKind.Frostbolt) Art.ClassFx.BoltTrail(root, new Color(1.2f, 2f, 2.5f, 0.8f), 1f, 0.1f);
-            else if (kind == ProjectileKind.Smite) Art.ClassFx.BoltTrail(root, new Color(2.4f, 2f, 1.1f, 0.7f), 0.8f, 0.12f);
+            if (kind == ProjectileKind.Firebolt)
+            {
+                Art.ClassFx.BoltTrail(root, new Color(2.6f, 1.15f, 0.3f, 0.9f), 1.3f, 0.2f);
+                Art.SpriteGlow.Attach(root, "flare_01", Vector3.zero, 1f, new Color(1f, 0.55f, 0.2f, 0.75f), 90f, 0.12f);
+                Art.SpriteGlow.Attach(root, "fire_01", new Vector3(0f, 0f, -0.08f), 0.62f, new Color(1f, 0.65f, 0.25f, 0.95f), 420f, 0.18f);
+                Art.SpriteGlow.Attach(root, "light_01", Vector3.zero, 0.42f, new Color(1f, 0.95f, 0.8f, 0.9f));
+            }
+            else if (frostbolt)
+            {
+                Art.ClassFx.BoltTrail(root, new Color(1.2f, 2f, 2.5f, 0.8f), 1.1f, 0.1f);
+                var orbit = new GameObject("Orbit").transform;
+                orbit.SetParent(root, false);
+                orbit.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                orbit.gameObject.AddComponent<Art.Spin>().DegreesPerSecond = 720f;
+                for (int i = 0; i < 3; i++)
+                {
+                    var arm = Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward * 0.16f;
+                    var shard = MeshKit.Part(orbit, "Shard", MeshKit.Lathe("frostChip", new[] { new Vector2(0f, -0.08f), new Vector2(0.03f, 0f), new Vector2(0f, 0.05f) }, 4),
+                        Mat.Glow, arm + Vector3.down * 0.1f);
+                    ArtLibrary.SetGlow(shard.GetComponent<Renderer>(), color * 1.6f);
+                    shard.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                Art.SpriteGlow.Attach(root, "spark_05", Vector3.zero, 0.7f, new Color(0.7f, 0.92f, 1f, 0.85f), 240f, 0.1f);
+                Art.SpriteGlow.Attach(root, "light_01", Vector3.zero, 0.5f, new Color(0.65f, 0.88f, 1f, 0.7f));
+            }
+            else if (kind == ProjectileKind.Smite)
+            {
+                Art.ClassFx.BoltTrail(root, new Color(2.4f, 2f, 1.1f, 0.7f), 1.1f, 0.12f);
+                Art.SpriteGlow.Attach(root, "flare_01", Vector3.zero, 0.85f, new Color(1f, 0.85f, 0.45f, 0.75f), 60f, 0.1f);
+                Art.SpriteGlow.Attach(root, "star_06", Vector3.zero, 0.55f, new Color(1f, 0.95f, 0.75f, 0.95f), -320f);
+            }
 
             if (kind == ProjectileKind.Smite)
             {
@@ -347,6 +375,7 @@ namespace Deepbound.Combat
             fx.Color = color;
             fx.Core = core.transform;
             fx.Frost = !fire;
+            fx.Kind = kind;
             return root;
         }
 
@@ -372,8 +401,10 @@ namespace Deepbound.Combat
             light.color = color;
             light.range = 3.5f;
             light.intensity = 2f;
+            Art.SpriteGlow.Attach(root, "light_01", Vector3.zero, 0.55f, new Color(color.r, color.g, color.b, 0.65f), 0f, 0.15f);
             var fx = root.gameObject.AddComponent<Art.BoltFx>();
             fx.Color = color;
+            fx.Kind = kind;
             return root;
         }
 
@@ -387,6 +418,7 @@ namespace Deepbound.Combat
             ArtLibrary.SetGlow(glint.GetComponent<Renderer>(), new Color(0.8f, 0.85f, 1f) * 2f);
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Art.ClassFx.KnifeTrail(root);
+            Art.SpriteGlow.Attach(root, "spark_05", new Vector3(0f, 0f, 0.12f), 0.34f, new Color(0.82f, 0.6f, 1f, 0.9f), 520f, 0.2f);
             return root;
         }
 

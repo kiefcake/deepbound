@@ -17,6 +17,8 @@ namespace Deepbound.Enemies
         protected override bool ClaimsActiveOnSpawn => false;
         protected override bool Hunts => !IsEcho;
         protected override bool Dooms => !IsEcho;
+        protected override bool Crushes => !IsEcho;
+        protected override bool Pulls => !IsEcho;
         protected override float HuntDamageScale => 0.5f;
         protected override bool Reaches(PlayerLife p) => p != null && InRoom(p.transform.position, 1.5f);
 

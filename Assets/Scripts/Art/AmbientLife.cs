@@ -9,12 +9,17 @@ namespace Deepbound.Art
         public static void Populate(Transform parent, DungeonLayout layout)
         {
             var rng = new System.Random(layout.Seed ^ 0x5a7);
-            int rats = 0, bats = 0;
+            int rats = 0, bats = 0, echoes = 0;
             foreach (var room in layout.Rooms)
             {
                 if (room.Kind == RoomKind.Boss) continue;
                 var half = room.Size / 2f - new Vector2(0.9f, 0.9f);
                 var rect = new Rect(room.Center.x - half.x, room.Center.z - half.y, half.x * 2f, half.y * 2f);
+                if (room.Kind != RoomKind.Start && echoes < MaxEchoes && rng.NextDouble() < EchoChance)
+                {
+                    PlaceEcho(parent, room, rng, layout.Depth);
+                    echoes++;
+                }
                 int n = rng.Next(0, 3);
                 for (int i = 0; i < n && rats < 16; i++, rats++)
                 {
@@ -45,6 +50,27 @@ namespace Deepbound.Art
                     }
                 }
             }
+        }
+
+        public const int MaxEchoes = 5;
+        public const float EchoChance = 0.45f;
+
+        private static void PlaceEcho(Transform parent, DungeonLayout.Room room, System.Random rng, int depth)
+        {
+            int side = rng.Next(0, 4);
+            var normal = side switch { 0 => Vector3.forward, 1 => Vector3.right, 2 => Vector3.back, _ => Vector3.left };
+            var tangent = new Vector3(normal.z, 0f, -normal.x);
+            float depthHalf = (side % 2 == 0 ? room.Size.y : room.Size.x) / 2f;
+            float lengthHalf = (side % 2 == 0 ? room.Size.x : room.Size.y) / 2f;
+            float along = (rng.NextDouble() < 0.5 ? -1f : 1f) * lengthHalf * (0.3f + 0.25f * (float)rng.NextDouble());
+            var pose = (RoomEcho.Pose)rng.Next(0, 5);
+            float inset = pose == RoomEcho.Pose.Slump ? 0.75f : 1.4f;
+            var at = room.Center + normal * (depthHalf - inset) + tangent * along;
+            var face = pose == RoomEcho.Pose.Pray ? normal : -normal;
+            float yaw = Quaternion.LookRotation(face).eulerAngles.y + (float)(rng.NextDouble() - 0.5) * 30f;
+            int act = World.DungeonDirector.Act(depth);
+            var tint = act == 1 ? new Color(0.45f, 0.85f, 0.9f) : act == 3 ? new Color(0.95f, 0.85f, 0.6f) : act == 4 ? new Color(0.75f, 0.55f, 1f) : new Color(0.6f, 0.8f, 1f);
+            RoomEcho.Make(parent, at, yaw, rng.Next(0, 5), pose, tint);
         }
 
         public static void Ravens(Transform parent, Vector3 origin, float wallRadius, float wallHeight)

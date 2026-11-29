@@ -260,7 +260,7 @@ namespace Deepbound.Player
                     h.Tag("Frostbolt").ServerDamage(FrostboltDamage * att, casterPos, me);
                     h.ServerChill(ChillSeconds);
                     if (this != null) ImpactFxRpc(h.Center, true, false);
-                }, false, FrostboltRange * RangeMul);
+                }, false, FrostboltRange * RangeMul, 0f, end => World.DungeonDirector.Instance?.ServerFreezeWater(end, World.DungeonDirector.BoltIceRadius));
             }
             else if (progress.OnPath(2))
             {

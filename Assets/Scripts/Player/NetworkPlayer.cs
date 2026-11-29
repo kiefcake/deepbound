@@ -180,6 +180,7 @@ namespace Deepbound.Player
             gameObject.AddComponent<CampSeat>().Init(this);
             gameObject.AddComponent<UI.Dialogue>().Init(this);
             gameObject.AddComponent<Breath>().Init(this);
+            gameObject.AddComponent<Waterway>().Init(this);
             WeaponGlowCos.OnValueChanged += (_, __) => RefreshWeaponGlow();
             progress.WeaponLevel.OnValueChanged += (_, __) => RefreshWeaponGlow();
             progress.Socket0.OnValueChanged += (_, __) => RefreshWeaponGlow();
@@ -450,6 +451,15 @@ namespace Deepbound.Player
         public void ShoveRpc(Vector3 at) => motor.Teleport(at, transform.rotation);
 
         [Rpc(SendTo.Owner)]
+        public void SummonRpc(Vector3 at)
+        {
+            motor.Teleport(at, transform.rotation);
+            Art.Vfx.Ring(at + Vector3.up * 0.05f, 1.4f, new Color(1f, 0.8f, 0.45f), 0.6f);
+            Sfx.Play2D(Sound.Whisper, 0.7f);
+            UI.GameHud.Feed("The guardian draws you into its lair.", new Color(1f, 0.8f, 0.45f));
+        }
+
+        [Rpc(SendTo.Owner)]
         public void RescueRpc(Vector3 at)
         {
             motor.Teleport(at, transform.rotation);
@@ -521,6 +531,10 @@ namespace Deepbound.Player
         private Vector2 sway, swayVel;
 
         private float strafeRoll, airLift, sprintPose, vmRaisedAt = -10f, punch;
+        private float swingRoll, swingRollVel, swingPitch, swingPitchVel, swingKickAt = -1f, swingKickSide, swingKickWeight;
+
+        public const float SwingLean = 45f, SwingRollKick = 160f, SwingPitchKick = 35f, ImpactJolt = 90f, MeleeHitStop = 0.06f, MeleeShake = 0.14f;
+        public const float KickSpring = 240f, KickDamping = 20f, KickRollLimit = 6f, KickPitchLimit = 4f;
         private const float RaiseSeconds = 0.5f;
 
         private Vector3 FirstPersonFeel(Transform cam)
@@ -544,11 +558,21 @@ namespace Deepbound.Player
             lastPitch = pitch;
             var want = new Vector2(Mathf.Clamp(dPitch * 0.5f, -5f, 5f), Mathf.Clamp(-dYaw * 0.5f, -6f, 6f));
 
+            if (swingKickAt > 0f && Time.time >= swingKickAt)
+            {
+                swingKickAt = -1f;
+                swingRollVel += swingKickSide * SwingRollKick * swingKickWeight;
+                swingPitchVel -= SwingPitchKick * swingKickWeight;
+            }
             for (float left = Mathf.Min(dt, 0.1f); left > 0f; left -= 1f / 120f)
             {
                 float h = Mathf.Min(left, 1f / 120f);
                 swayVel += ((want - sway) * 170f - swayVel * 15f) * h;
                 sway += swayVel * h;
+                swingRollVel += (-swingRoll * KickSpring - swingRollVel * KickDamping) * h;
+                swingRoll = Mathf.Clamp(swingRoll + swingRollVel * h, -KickRollLimit, KickRollLimit);
+                swingPitchVel += (-swingPitch * KickSpring - swingPitchVel * KickDamping) * h;
+                swingPitch = Mathf.Clamp(swingPitch + swingPitchVel * h, -KickPitchLimit, KickPitchLimit);
             }
             sway = Vector2.ClampMagnitude(sway, 9f);
 
@@ -587,11 +611,28 @@ namespace Deepbound.Player
             float dRoll = (2.2f * Mathf.Sin(tt * 0.83f) + 1.2f * Mathf.Sin(tt * 1.91f + 1f)) * dk;
             float drPitch = (1.1f * Mathf.Sin(tt * 0.61f + 2f)) * dk;
             float drYaw = (1.4f * Mathf.Sin(tt * 0.47f + 0.5f)) * dk;
-            cam.localRotation = Quaternion.Euler(-downTilt + drPitch, drYaw, slideLean + downRoll + dRoll);
+            float kick = Settings.ShakeScale;
+            cam.localRotation = Quaternion.Euler(-downTilt + drPitch + swingPitch * kick, drYaw, slideLean + downRoll + dRoll + swingRoll * kick);
             return (Vector3.up * Mathf.Sin(walkPhase * 2f) * 0.022f * amp + Vector3.down * 0.12f * landDip) * Settings.ShakeScale;
         }
 
         public void ViewModelSwing(float windup, float rest, float side) => viewAnim?.Swing(windup, rest, side);
+
+        public void MeleeSwing(float windup, float side, float weight)
+        {
+            swingRollVel -= side * SwingLean * weight;
+            swingKickAt = Time.time + windup;
+            swingKickSide = side;
+            swingKickWeight = weight;
+        }
+
+        public void ConfirmMelee(float weight)
+        {
+            ConfirmHit(weight);
+            viewAnim?.HitPause(0.045f + 0.035f * Mathf.Clamp01(weight) + MeleeHitStop * weight);
+            swingPitchVel -= ImpactJolt * weight;
+            shake = Mathf.Min(1f, shake + MeleeShake * weight);
+        }
 
         private float nextChatAt;
 
@@ -874,7 +915,7 @@ namespace Deepbound.Player
             private static readonly Vector3 CoilBP = new Vector3(-0.22f, -0.12f, 0f), CoilBE = new Vector3(30f, 25f, 70f);
             private static readonly Vector3 MidBP = new Vector3(-0.02f, 0.06f, 0.26f), MidBE = new Vector3(-10f, 20f, 10f);
             private static readonly Vector3 EndBP = new Vector3(0.22f, 0.22f, 0.2f), EndBE = new Vector3(-45f, 30f, -55f);
-            private const float CutTime = 0.13f, FollowTime = 0.07f;
+            private const float CutTime = 0.13f, FollowTime = 0.09f, Carry = 1.2f, CarryTurn = 1.18f;
 
             private static Vector3 Mirror(Vector3 v, float side) => new Vector3(v.x * side, v.y, v.z * (side > 0f ? 1f : 0.9f));
 
@@ -921,22 +962,22 @@ namespace Deepbound.Player
                     if (s < CutTime)
                     {
                         float k = s / CutTime;
-                        k = 1f - (1f - k) * (1f - k) * (1f - k);
+                        k = k * k * (3f - 2f * k);
                         off = Bez(coilP, midP, endP, k);
                         eul = Bez(coilE, midE, endE, k);
                     }
                     else if (s < CutTime + FollowTime)
                     {
                         float k = Mathf.Sin((s - CutTime) / FollowTime * Mathf.PI * 0.5f);
-                        off = Vector3.Lerp(endP, endP * 1.12f, k);
-                        eul = Vector3.Lerp(endE, endE * 1.1f, k);
+                        off = Vector3.Lerp(endP, endP * Carry, k);
+                        eul = Vector3.Lerp(endE, endE * CarryTurn, k);
                     }
                     else
                     {
                         float k = Smooth((s - CutTime - FollowTime) / Mathf.Max(0.05f, swingRest - CutTime - FollowTime));
                         float settle = Mathf.Sin(k * Mathf.PI) * 0.12f;
-                        off = Vector3.Lerp(endP * 1.12f, Vector3.zero, k) + new Vector3(0f, settle * 0.1f, 0f);
-                        eul = Vector3.Lerp(endE * 1.1f, Vector3.zero, k);
+                        off = Vector3.Lerp(endP * Carry, Vector3.zero, k) + new Vector3(0f, settle * 0.1f, 0f);
+                        eul = Vector3.Lerp(endE * CarryTurn, Vector3.zero, k);
                     }
                 }
 

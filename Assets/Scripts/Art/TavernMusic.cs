@@ -6,7 +6,7 @@ namespace Deepbound.Art
 {
     public static class TavernMusic
     {
-        public const int Rate = 22050;
+        public const int Rate = 22050, Rounds = 3, BarsPerPart = 8, PartsPerRound = 4;
 
         public class Song
         {
@@ -116,7 +116,7 @@ namespace Deepbound.Art
         {
             try
             {
-                int bars = 32;
+                int bars = Rounds * PartsPerRound * BarsPerPart;
                 int eighth = Mathf.RoundToInt(s.Eighth * Rate);
                 int total = bars * s.BarEighths * eighth + Rate * 2;
                 var mix = new float[total];
@@ -124,13 +124,19 @@ namespace Deepbound.Art
 
                 var a = Parse(s.PartA, s.BarEighths, 0);
                 var b = Parse(s.PartB, s.BarEighths, 0);
-                int partLen = 8 * s.BarEighths;
-                for (int rep = 0; rep < 4; rep++)
+                int partLen = BarsPerPart * s.BarEighths;
+                for (int pass = 0; pass < Rounds * PartsPerRound; pass++)
                 {
+                    int round = pass / PartsPerRound, rep = pass % PartsPerRound;
                     var part = rep < 2 ? a : b;
                     var chords = rep < 2 ? s.ChordsA : s.ChordsB;
-                    int offset = rep * partLen;
+                    int offset = pass * partLen;
                     bool second = rep % 2 == 1;
+                    bool swapped = round == 1 && rep < 2;
+                    bool harmony = round == 1 && rep >= 2;
+                    bool soaring = round == Rounds - 1 && second;
+                    bool breakdown = round == 1 && rep == 0;
+                    var lead = swapped ? (s.Lead == Voice.Fiddle ? Voice.Whistle : Voice.Fiddle) : s.Lead;
 
                     foreach (var n in part)
                     {
@@ -138,14 +144,16 @@ namespace Deepbound.Art
                         int start = (offset + n.Start) * eighth;
                         int len = n.Length * eighth;
                         float f = Hz(s, n.Degree);
-                        if (s.Lead == Voice.Fiddle) Fiddle(mix, start, len, f, 0.16f, rng);
-                        else WhistleNote(mix, start, len, f * 2f, 0.14f, rng);
-                        if (s.Whistle && second) WhistleNote(mix, start, len, f * 2f, 0.07f, rng);
+                        if (lead == Voice.Fiddle) Fiddle(mix, start, len, f, 0.16f, rng);
+                        else WhistleNote(mix, start, len, f * 2f, 0.12f, rng);
+                        if (s.Whistle && second && !swapped) WhistleNote(mix, start, len, f * 2f, 0.07f, rng);
+                        if (harmony) Fiddle(mix, start, len, Hz(s, n.Degree + 2), 0.07f, rng);
+                        if (soaring) WhistleNote(mix, start, len, f * 4f, 0.045f, rng);
 
                         if (second && n.Length >= 2 && start > eighth / 3) Lute(mix, start - eighth / 4, Hz(s, n.Degree + 1), 0.05f, 0.25f, rng);
                     }
 
-                    for (int bar = 0; bar < 8; bar++)
+                    for (int bar = 0; bar < BarsPerPart; bar++)
                     {
                         int root = chords[bar];
                         int barAt = (offset + bar * s.BarEighths) * eighth;
@@ -158,7 +166,7 @@ namespace Deepbound.Art
                             Lute(mix, barAt + e * eighth + rng.Next(0, Rate / 400), f, beat ? 0.2f : 0.13f, beat ? 1.1f : 0.7f, rng);
                             if (e == 0) Lute(mix, barAt, Hz(s, root, -2), 0.18f, 1.6f, rng);
                         }
-                        if (s.Drum) DrumBar(mix, barAt, s.BarEighths, eighth, rng, bar == 7);
+                        if (s.Drum && !breakdown) DrumBar(mix, barAt, s.BarEighths, eighth, rng, bar == BarsPerPart - 1);
                     }
                 }
                 if (s.Drone) Drone(mix, Hz(s, 0, -2), Hz(s, 4, -2), total);

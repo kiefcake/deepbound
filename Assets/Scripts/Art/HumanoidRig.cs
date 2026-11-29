@@ -91,6 +91,9 @@ namespace Deepbound.Art
 
         public bool Emoting => EmoteNow != Emote.None && Time.time < emoteUntil;
 
+        public float CloakLift { get; private set; }
+        public const float EmoteBlend = 0.4f;
+
         public void PlayEmote(Emote e, float seconds)
         {
             EmoteNow = e;
@@ -637,6 +640,7 @@ namespace Deepbound.Art
                 if (Time.time > emoteUntil || Downed || action == RigAction.Death || (walkAmount > 0.45f && EmoteNow != Emote.Dance)) EmoteNow = Emote.None;
                 else PoseEmote(Time.time - emoteStart, ref armL, ref armR, ref torso, ref head, ref legL, ref legR, ref hipsOffset);
             }
+            if (EmoteNow == Emote.None) CloakLift = Mathf.MoveTowards(CloakLift, 0f, dt * 90f);
 
             if (Drunk > 0 && !Downed)
             {
@@ -686,9 +690,18 @@ namespace Deepbound.Art
             ApplyGlow(glow);
         }
 
+        private static float Smooth(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+
         private void PoseEmote(float e, ref Vector3 armL, ref Vector3 armR, ref Vector3 torso, ref Vector3 head, ref Vector3 legL, ref Vector3 legR, ref Vector3 hips)
         {
-            float into = Ease(Mathf.Clamp01(e * 4f));
+            float left = emoteUntil - Time.time;
+            float into = Smooth(e / EmoteBlend) * Smooth(left / EmoteBlend);
+            float wind = Mathf.Sin(Smooth(e / (EmoteBlend * 0.8f)) * Mathf.PI) * (1f - Smooth(e / EmoteBlend));
+            float breathe = Mathf.Sin(e * 2.1f + seed);
+            torso += new Vector3(3f * breathe + 6f * wind, 2.5f * Mathf.Sin(e * 0.9f + seed), 0f) * Mathf.Max(into, wind);
+            head += new Vector3(-2f * breathe, 4f * Mathf.Sin(e * 0.7f + seed * 2f), 0f) * into;
+            hips += new Vector3(0.015f * Mathf.Sin(e * 0.9f + seed), -0.03f * wind, 0f);
+            float lift = 0f;
             switch (EmoteNow)
             {
                 case Emote.Wave:
@@ -708,6 +721,7 @@ namespace Deepbound.Art
                 case Emote.Bow:
                 {
                     float b = Mathf.Sin(Mathf.Clamp01(e / 1.6f) * Mathf.PI);
+                    lift = 22f * b;
                     torso += new Vector3(52f, 0f, 0f) * b;
                     head += new Vector3(20f, 0f, 0f) * b;
                     armR = Vector3.Lerp(armR, new Vector3(-45f, 0f, -55f), b);
@@ -733,6 +747,7 @@ namespace Deepbound.Art
                     head += new Vector3(-8f, -10f * s, 0f);
                     legL = new Vector3(-35f * Mathf.Max(0f, s), 0f, -8f);
                     legR = new Vector3(-35f * Mathf.Max(0f, -s), 0f, 8f);
+                    lift = 18f;
                     hips += new Vector3(0.05f * s, 0.06f * Mathf.Abs(Mathf.Cos(beat)), 0f);
                     break;
                 }
@@ -750,6 +765,7 @@ namespace Deepbound.Art
                     break;
                 }
                 case Emote.Sit:
+                    lift = 42f * into;
                     legL = Vector3.Lerp(legL, new Vector3(-85f, 0f, -10f), into);
                     legR = Vector3.Lerp(legR, new Vector3(-85f, 0f, 10f), into);
                     torso += new Vector3(-6f, 0f, 0f) * into;
@@ -764,6 +780,7 @@ namespace Deepbound.Art
                     torso += new Vector3(-4f, 0f, 0f) * into;
                     break;
                 case Emote.Kneel:
+                    lift = 36f * into;
 
                     legL = Vector3.Lerp(legL, new Vector3(-88f, 0f, -6f), into);
                     legR = Vector3.Lerp(legR, new Vector3(30f, 0f, 6f), into);
@@ -785,12 +802,13 @@ namespace Deepbound.Art
                 case Emote.Clap:
                 {
                     float c = Mathf.Abs(Mathf.Sin(e * 9f));
-                    armR = Vector3.Lerp(armR, new Vector3(-78f, -30f + 22f * c, 0f), into);
-                    armL = Vector3.Lerp(armL, new Vector3(-78f, 30f - 22f * c, 0f), into);
+                    armR = Vector3.Lerp(armR, new Vector3(-82f, -18f + 14f * c, 8f), into);
+                    armL = Vector3.Lerp(armL, new Vector3(-82f, 18f - 14f * c, -8f), into);
                     head += new Vector3(-6f, 0f, 0f) * into;
                     break;
                 }
             }
+            CloakLift = Mathf.MoveTowards(CloakLift, lift, Time.deltaTime * 120f);
         }
 
         private void Ease(Transform t, Vector3 euler, int slot, float a)

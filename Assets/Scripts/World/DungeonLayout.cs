@@ -23,7 +23,7 @@ namespace Deepbound.World
         public bool Lever;
     }
 
-    public class DungeonLayout
+    public partial class DungeonLayout
     {
         public const float CellSize = 40f;
 
@@ -352,6 +352,8 @@ namespace Deepbound.World
             PlaceEnemySpawns(layout, rng, depth);
             PlaceFlameTraps(layout, rng);
             PlaceTripWires(layout, new System.Random(layout.Seed ^ 0x7121));
+            PlaceWaterways(layout, new System.Random(layout.Seed ^ 0x3a7e));
+            PlaceDeadfalls(layout, new System.Random(layout.Seed ^ 0x5d0f));
             return layout;
         }
 
@@ -519,6 +521,7 @@ namespace Deepbound.World
             extras.Add(RoomFeature.Rampart);
 
             if (layout.Depth >= 1) extras.Add(RoomFeature.Lightless);
+            if (Flooded(layout.Depth)) extras.RemoveAll(IsTrapRoom);
             for (int i = extras.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
@@ -901,6 +904,7 @@ namespace Deepbound.World
                     float z = (float)(rng.NextDouble() - 0.5) * (room.Size.y - 4f);
                     var p = room.Center + new Vector3(x, 0.1f, z);
 
+                    if (NearDoor(room, p)) continue;
                     if (room.Feature == RoomFeature.Chasm && room.Pit.Contains(new Vector2(p.x, p.z), true)) continue;
                     if (room.Feature == RoomFeature.Pyre && Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(room.Center.x, 0f, room.Center.z)) < PyreFire.CoreRadius + 1.2f) continue;
                     if (room.Feature == RoomFeature.Library && LibraryShelves(room).Exists(r => { var g = r; g.xMin -= 0.6f; g.yMin -= 0.6f; g.xMax += 0.6f; g.yMax += 0.6f; return g.Contains(new Vector2(p.x, p.z)); })) continue;
@@ -916,7 +920,8 @@ namespace Deepbound.World
                 foreach (var (rr, top) in room.Raised)
                 {
                     if (room.Feature == RoomFeature.Ruin && (top < 1.7f || top > 2.5f || Mathf.Min(rr.width, rr.height) < 1.8f || rng.NextDouble() < 0.6)) continue;
-                    if (rng.NextDouble() < 0.7) room.EnemySpawns.Add(new Vector3(rr.center.x, top + 0.1f, rr.center.y));
+                    var raisedAt = new Vector3(rr.center.x, top + 0.1f, rr.center.y);
+                    if (rng.NextDouble() < 0.7 && (top > 1f || !NearDoor(room, raisedAt))) room.EnemySpawns.Add(raisedAt);
                 }
 
                 foreach (int side in room.Balconies)
@@ -935,10 +940,27 @@ namespace Deepbound.World
                     for (int k = 0; k < n; k++)
                     {
                         float f = n == 1 ? 0.1f : (k == 0 ? -0.3f : 0.32f);
-                        room.EnemySpawns.Add(new Vector3(dr.center.x + (longX ? dr.width * f : 0f), top + 0.1f, dr.center.y + (longX ? 0f : dr.height * f)));
+                        var deckAt = new Vector3(dr.center.x + (longX ? dr.width * f : 0f), top + 0.1f, dr.center.y + (longX ? 0f : dr.height * f));
+                        if (top < 1f && NearDoor(room, deckAt)) continue;
+                        room.EnemySpawns.Add(deckAt);
                     }
                 }
             }
+        }
+
+        public const float DoorClear = 4.5f;
+
+        public static bool NearDoor(Room room, Vector3 p)
+        {
+            for (int side = 0; side < 4; side++)
+            {
+                if (!room.Doors[side]) continue;
+                var d = Dir[side];
+                float half = (d.x != 0 ? room.Size.x : room.Size.y) / 2f;
+                var door = room.Center + new Vector3(d.x, 0f, d.y) * half;
+                if (new Vector2(p.x - door.x, p.z - door.z).magnitude < DoorClear) return true;
+            }
+            return false;
         }
 
         private static void AssignSpecialRooms(DungeonLayout layout, System.Random rng)
@@ -1051,8 +1073,13 @@ namespace Deepbound.World
             }
         }
 
+        public static bool Flooded(int depth) => DungeonTheme.ForDepth(depth).WaterDepth > 0f;
+
+        public static bool IsTrapRoom(RoomFeature f) => f == RoomFeature.Pendulums || f == RoomFeature.Pyre || f == RoomFeature.Gauntlet;
+
         private static void PlaceTripWires(DungeonLayout layout, System.Random rng)
         {
+            if (Flooded(layout.Depth)) return;
             foreach (var link in layout.Links)
             {
                 var a = layout.Rooms[link.A];
@@ -1074,7 +1101,7 @@ namespace Deepbound.World
 
         private static void PlaceFlameTraps(DungeonLayout layout, System.Random rng)
         {
-            if (DungeonTheme.ForDepth(layout.Depth).WaterDepth > 0f) return;
+            if (Flooded(layout.Depth)) return;
             int n = 0;
             foreach (var link in layout.Links)
             {

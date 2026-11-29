@@ -435,6 +435,7 @@ namespace Deepbound.Player
                         foe.Tag("Flasks").ServerDamage(20f * att, at, NetworkObjectId);
                         foe.ServerChill(4f);
                     }
+                    World.DungeonDirector.Instance?.ServerFreezeWater(at, World.DungeonDirector.FlaskIceRadius);
                     break;
                 case Kind.Holy:
                     foreach (var foe in CombatQuery.Circle(at, 4f, Team.Enemies))

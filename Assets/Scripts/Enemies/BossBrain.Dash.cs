@@ -14,7 +14,17 @@ namespace Deepbound.Enemies
         public DashStyle DashKind => Dash;
 
         public const float ShieldStopStagger = 0.3f, BlinkNovaDelay = 0.55f, BlinkNovaRadius = 3.4f, LeapRadius = 3.2f, LeapAir = 0.75f;
-        public const float HugRange = 3.6f, HugSeconds = 3f, RepulseRadius = 4.8f, RepulseTell = 1.1f, RepulseCooldown = 13f, RepulseDamage = 1.3f;
+        public const float HugRange = 3.8f, HugSeconds = 2.2f, RepulseRadius = 5.2f, RepulseTell = 1.5f, RepulseCooldown = 11f, CrushShare = 0.5f;
+        public const float ReachRange = 12f, ReachTell = 1.25f, ReachWidth = 1.5f, ReachShare = 0.12f, ReachCooldownEarly = 13f, ReachCooldownLate = 18f, ReachFirst = 9f;
+        public static readonly Color CrushTint = new Color(1f, 0.12f, 0.04f, 0.6f);
+
+        protected virtual bool Crushes => true;
+        protected virtual bool Pulls => true;
+
+        private float reachReadyAt = -1f, reachAt = -1f, reachLength;
+        private ulong reachTarget;
+        private Vector3 reachFrom, reachDir;
+        public int ChainsThrown { get; private set; }
 
         private enum DashPhase { None, Tell, Moving, Nova }
         private DashPhase dashPhase;
@@ -184,14 +194,14 @@ namespace Deepbound.Enemies
 
         private void TickRepulse()
         {
-            if (Dormant || Immune || InEntrance || IsStunned) { hugSince = -1f; return; }
+            if (!Crushes || Dormant || Immune || InEntrance || IsStunned) { hugSince = -1f; return; }
             if (repulseAt > 0f)
             {
                 if (Time.time < repulseAt) return;
                 repulseAt = -1f;
                 foreach (var v in CombatQuery.Circle(transform.position + Vector3.up * 0.9f, RepulseRadius, Team.Players))
                 {
-                    v.ServerDamage(Signature(damage * RepulseDamage), transform.position, NetworkObjectId);
+                    v.Unavoidable().Crushing().Tag(DisplayName + ": crushing blow").ServerDamage(v.Max.Value * CrushShare + v.Defense * Health.DefenseWeight, transform.position, NetworkObjectId);
                     var away = v.transform.position - transform.position; away.y = 0f;
                     if (v.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(away.normalized * 11f + Vector3.up * 3.5f);
                 }
@@ -214,9 +224,88 @@ namespace Deepbound.Enemies
             repulseAt = Time.time + tell;
             repulseReadyAt = Time.time + RepulseCooldown;
             hugSince = -1f;
-            CircleTelegraphRpc(transform.position, RepulseRadius, tell, false);
-            PlayActionRpc(RigAction.Cast, tell);
+            TintedCircleRpc(transform.position, RepulseRadius, tell, CrushTint);
+            PlayActionRpc(RigAction.Slam, tell + 0.2f);
             RepulseTellRpc(transform.position, tell);
+        }
+
+        private void TickReach()
+        {
+            if (!Pulls || Dormant || Immune || InEntrance || IsStunned || scaledDepth < 0) { reachAt = -1f; return; }
+            if (reachReadyAt < 0f) { reachReadyAt = Time.time + ReachFirst; return; }
+            if (reachAt > 0f)
+            {
+                if (Time.time < reachAt) return;
+                reachAt = -1f;
+                ResolveReach();
+                return;
+            }
+            if (Time.time < reachReadyAt || Dashing || Casting || repulseAt > 0f) return;
+            PlayerLife far = null;
+            float best = ReachRange;
+            foreach (var p in PlayerLife.All)
+            {
+                if (p == null || !p.Targetable || !Reaches(p)) continue;
+                float d = FlatDistance(p.transform.position);
+                if (d > best && CombatQuery.ClearLine(transform.position + Vector3.up * 1.2f, p.Health)) { best = d; far = p; }
+            }
+            if (far == null) { reachReadyAt = Time.time + 2f; return; }
+            ServerReach(far);
+        }
+
+        public void ServerReach(PlayerLife who)
+        {
+            float tell = Tell(ReachTell);
+            reachReadyAt = Time.time + (scaledDepth <= 5 ? ReachCooldownEarly : ReachCooldownLate);
+            reachAt = Time.time + tell;
+            reachTarget = who.NetworkObjectId;
+            reachFrom = transform.position + Vector3.up * 0.05f;
+            var to = PredictedFeet(who, tell) - reachFrom;
+            to.y = 0f;
+            reachDir = to.sqrMagnitude > 0.1f ? to.normalized : transform.forward;
+            reachLength = to.magnitude + 3f;
+            FreeLineTelegraphRpc(reachFrom, reachDir, reachLength, ReachWidth, tell);
+            PlayActionRpc(RigAction.Hurl, tell + 0.2f);
+            ReachTellRpc(reachFrom, who.NetworkObjectId, tell);
+        }
+
+        private void ResolveReach()
+        {
+            ChainsThrown++;
+            ReachFxRpc(reachFrom, reachDir, reachLength);
+            foreach (var p in PlayerLife.All)
+            {
+                if (p == null || !p.Targetable || !Reaches(p)) continue;
+                var rel = p.transform.position - reachFrom;
+                rel.y = 0f;
+                float along = Vector3.Dot(rel, reachDir);
+                if (along < 0f || along > reachLength || (rel - reachDir * along).magnitude > ReachWidth * 0.5f + 0.35f) continue;
+                p.Health.Unavoidable().Tag(DisplayName + ": chain").ServerDamage(p.Health.Max.Value * ReachShare + p.Health.Defense * Health.DefenseWeight, reachFrom + Vector3.up, NetworkObjectId);
+                var home = transform.position + transform.forward * 2.4f - p.transform.position;
+                home.y = 0f;
+                float dist = home.magnitude;
+                if (p.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(home.normalized * Mathf.Clamp(dist * 1.7f, 9f, 30f) + Vector3.up * 6f);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void ReachTellRpc(Vector3 at, ulong who, float seconds)
+        {
+            Sfx.Play(Sound.Chain, at + Vector3.up * 1.5f, 1f, 0.8f);
+            var me = NetworkPlayer.Local;
+            if (me != null && me.NetworkObjectId == who)
+            {
+                Sfx.Play2D(Sound.Chain, 0.9f);
+                UI.GameHud.ShowCombo(me.transform.position + me.transform.forward * 2f + Vector3.up * 1.6f, "CHAIN! STEP ASIDE", new Color(1f, 0.4f, 0.3f));
+            }
+            UI.Tips.OfferNow("reach", "STAY FAR FROM A GUARDIAN and it throws a CHAIN along the red line: step out of the line or be dragged to its feet.");
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void ReachFxRpc(Vector3 from, Vector3 dir, float length)
+        {
+            Sfx.Play(Sound.Chain, from + dir * (length * 0.5f) + Vector3.up, 1f, 1.1f);
+            for (float d = 1f; d < length; d += 1.2f) Vfx.Embers(from + dir * d + Vector3.up * 0.9f, 2, new Color(0.7f, 0.7f, 0.75f), 1.5f, 0.05f, 0.35f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -289,9 +378,15 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void RepulseTellRpc(Vector3 at, float seconds)
         {
-            Vfx.Embers(at + Vector3.up, 16, new Color(1f, 0.5f, 0.3f), 1.5f, 0.06f, seconds);
-            Sfx.Play(Sound.Whisper, at, 0.9f, 0.7f);
-            UI.Tips.OfferNow("repulse", "HUG A GUARDIAN TOO LONG and it REPULSES: a ring fills round it, then everything inside is struck and thrown. When the ring comes, get out of it.");
+            Vfx.Embers(at + Vector3.up, 24, new Color(1f, 0.35f, 0.2f), 2f, 0.07f, seconds);
+            Sfx.Play(Sound.Roar, at + Vector3.up * 1.5f, 1f, 0.7f);
+            var me = NetworkPlayer.Local;
+            if (me != null && FlatDistance(me.transform.position) < RepulseRadius + 1.5f)
+            {
+                Sfx.Play2D(Sound.Creak, 1f);
+                UI.GameHud.ShowCombo(at + Vector3.up * (health != null ? health.CenterHeight * 2.4f : 3f), "CRUSHING BLOW - GET OUT", new Color(1f, 0.3f, 0.2f));
+            }
+            UI.Tips.OfferNow("repulse", "HUG A GUARDIAN TOO LONG and it raises a CRUSHING BLOW: a red ring fills round it, and anyone still inside loses half their health. Shields do not stop it. Leave the ring.");
         }
 
         [Rpc(SendTo.ClientsAndHost)]

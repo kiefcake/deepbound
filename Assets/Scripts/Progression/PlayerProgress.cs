@@ -1016,7 +1016,7 @@ namespace Deepbound.Progression
 
         private float RelicDefense(float damage, Vector3 attackerPosition)
         {
-            if (HasRelic(Relic.BoneWard) && Time.time >= boneWardReadyAt)
+            if (!Health.InCrushing && HasRelic(Relic.BoneWard) && Time.time >= boneWardReadyAt)
             {
                 boneWardReadyAt = Time.time + 12f / RelicPower(Relic.BoneWard);
                 BoneWardFxRpc();
@@ -1052,7 +1052,7 @@ namespace Deepbound.Progression
         private float GearDefense(float damage, Vector3 attackerPosition)
         {
             if (damage <= 0f) return damage;
-            if (Wears(GearId.LuckyKnucklebone) && UnityEngine.Random.value < 0.1f)
+            if (!Health.InCrushing && Wears(GearId.LuckyKnucklebone) && UnityEngine.Random.value < 0.1f)
             {
                 MissedRpc();
                 return 0f;

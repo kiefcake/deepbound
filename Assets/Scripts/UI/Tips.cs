@@ -12,7 +12,7 @@ namespace Deepbound.UI
     {
         public static readonly string[] Keys =
         {
-            "breath", "rift", "shieldcharge", "blink", "repulse", "breach", "bargain", "cellar", "jam", "choke",
+            "breath", "pings", "history", "reach", "rift", "shieldcharge", "blink", "repulse", "breach", "bargain", "cellar", "jam", "choke",
             "flamevents", "expedition", "edges", "relictray", "hone", "purse", "falloff", "entling", "rare", "necro", "hiddenplates", "gravewarden", "silenced",
             "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
         };
@@ -73,6 +73,8 @@ namespace Deepbound.UI
                 if (prog != null && prog.WeaponLevel.Value >= Anvil.MaxLevel && prog.Hones.Value == 0) Offer("hone", "FULLY TEMPERED: Hobb can still hone your weapon at the anvil, up to five times, for +3% damage each.");
                 if (PlayerLife.All.Count > 1 && PlayerVoice.MicAvailable && Settings.VoiceMode != 2)
                     Offer("voice", "PROXIMITY VOICE: nearby players hear you, muffled through walls. Shouting draws nearby enemies. Push-to-talk (T) is in Options.");
+                Offer("history", "Missed a message? " + Binds.Live(Bind.History) + " shows recent events and chat.");
+                if (PlayerLife.All.Count > 1) Offer("pings", "PINGS: middle mouse marks what you look at: an enemy, an item, a chest. Hold it for the wheel.");
                 if (PlayerLife.All.Count > 1) Offer("pingwheel", "GIVING: look at a nearby ally and hold G to give potions, gold, embers or your rare item.");
                 if (PlayerLife.All.Count > 1) Offer("emotewheel", "EMOTES: tap H to wave (two players waving High Five). Hold H for the emote wheel.");
                 if (PlayerLife.All.Count > 1) Offer("purse", "SHARED LOOT: gold and embers are split evenly across the party. Open the inventory (I) to give gold or hand gear to an ally.");

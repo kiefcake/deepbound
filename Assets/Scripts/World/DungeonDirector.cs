@@ -540,6 +540,7 @@ namespace Deepbound.World
             Instance = this;
             Floor.OnValueChanged += (_, now) => BuildLocal(now);
             TripSprung.OnValueChanged += (_, now) => Art.TripWireArt.Sprung(now);
+            DeadfallSprung.OnValueChanged += (_, now) => Art.DeadfallArt.Sprung(now);
             Phase.OnValueChanged += (_, now) =>
             {
                 if (now == RunPhase.FloorCleared && Layout != null && built != null) Art.ExitPortal.Spawn(ExitPosition, built.transform);
@@ -899,6 +900,7 @@ namespace Deepbound.World
 
             if (built != null) Destroy(built);
             Combat.Arrows.Clear();
+            Floes.Clear();
 
             if (floor.y == LobbyDepth)
             {
@@ -910,6 +912,7 @@ namespace Deepbound.World
                 Layout = DungeonLayout.Generate(floor.x, floor.y);
                 built = DungeonBuilder.Build(Layout);
                 BuildLava(Layout, built != null ? built.transform : null);
+                BuildWaterways(Layout, built != null ? built.transform : null);
             }
 
             Physics.SyncTransforms();
@@ -1201,6 +1204,8 @@ namespace Deepbound.World
         {
             if (breakablePrefab == null) return;
             SpawnInteractables(layout);
+            ResetWaterways();
+            SpawnSluices(layout);
             var rng = new System.Random(layout.Seed ^ 0x5eed);
             DungeonLayout.Room altarRoom = null;
             if (altarPrefab != null && (TestMode || rng.NextDouble() < 0.5))
@@ -1311,7 +1316,7 @@ namespace Deepbound.World
                 SpawnBreakable(rng.NextDouble() < 0.5 ? Breakable.Kind.Crate : Breakable.Kind.Cask, at);
             }
 
-            if (trapPrefab != null)
+            if (trapPrefab != null && !DungeonLayout.Flooded(layout.Depth))
             {
                 var laidBeds = new System.Collections.Generic.List<Vector3>();
                 foreach (var link in layout.Links)
@@ -1553,6 +1558,7 @@ namespace Deepbound.World
             TickHeldFinds();
             WatchPartySize();
             TickArmourAuras();
+            TickWaterways();
             Loot.CinderCrown.ServerTick();
             double now = NetworkManager.ServerTime.Time;
 

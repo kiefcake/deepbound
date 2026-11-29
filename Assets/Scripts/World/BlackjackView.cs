@@ -8,8 +8,8 @@ namespace Deepbound.World
     public class BlackjackView : MonoBehaviour
     {
         public const float FeltY = 0.92f, StoolRadius = 1.58f, BetRadius = 0.9f, CardRadius = 0.64f;
-
-        public const float CardW = 0.155f, CardH = 0.217f, HandFan = 0.105f, HouseStep = 0.175f, HouseZ = -0.17f;
+        public const float CardW = 0.155f, CardH = 0.217f, HandFan = 0.105f, SideFan = 0.08f, HandGap = 0.3f, HouseStep = 0.175f, HouseZ = -0.17f;
+        public const float SeatPitch = 36f;
         public static readonly Vector3 ShoeLocal = new Vector3(0.62f, 1.0f, 0.12f);
 
         public static Vector3 StoolDir(int k)
@@ -20,9 +20,10 @@ namespace Deepbound.World
 
         private BlackjackTable table;
         private int stool = -1;
-        private readonly List<CardObj> mine = new List<CardObj>(), house = new List<CardObj>();
-        private readonly List<GameObject> chips = new List<GameObject>();
-        private string chipKey = "";
+        private readonly List<CardObj>[] seats = { new List<CardObj>(), new List<CardObj>(), new List<CardObj>(), new List<CardObj>() };
+        private readonly List<CardObj> house = new List<CardObj>();
+        private readonly List<GameObject>[] chips = { new List<GameObject>(), new List<GameObject>(), new List<GameObject>(), new List<GameObject>() };
+        private readonly string[] chipKey = { "", "", "", "" };
         private float nextDealAt;
         private static Material cardMat;
 
@@ -42,24 +43,13 @@ namespace Deepbound.World
 
         public int Stool => stool;
 
-        public void SitLocal()
+        public void SitLocal(int at)
         {
             var local = NetworkPlayer.Local;
             if (local == null) return;
             var motor = local.GetComponent<FirstPersonMotor>();
             if (motor == null) return;
-
-            float best = float.MaxValue;
-            stool = 0;
-            for (int k = 0; k < BlackjackTable.Stools; k++)
-            {
-                var at = transform.TransformPoint(StoolDir(k) * StoolRadius);
-                bool taken = false;
-                foreach (var other in PlayerLife.All)
-                    if (other != null && other.gameObject != local.gameObject && Flat(other.transform.position - at) < 0.45f) taken = true;
-                float d = Flat(local.transform.position - at) + (taken ? 100f : 0f);
-                if (d < best) { best = d; stool = k; }
-            }
+            stool = Mathf.Clamp(at, 0, BlackjackTable.Stools - 1);
             var seat = SeatPoint();
             var face = transform.TransformDirection(-StoolDir(stool));
             motor.Teleport(seat, Quaternion.LookRotation(face));
@@ -77,64 +67,82 @@ namespace Deepbound.World
                 if (motor != null) motor.SetPitch(0f);
             }
             stool = -1;
-            Clear();
         }
-
-        public const float SeatPitch = 36f;
 
         private Vector3 SeatPoint() => transform.TransformPoint(StoolDir(stool) * StoolRadius) + Vector3.up * 0.1f;
         private static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
 
-        private void OnDisable() => Clear();
+        private void OnDisable() => ClearAll();
 
-        private void Clear()
+        private void ClearAll()
         {
-            foreach (var c in mine) if (c.T != null) Destroy(c.T.gameObject);
-            foreach (var c in house) if (c.T != null) Destroy(c.T.gameObject);
-            foreach (var g in chips) if (g != null) Destroy(g);
-            mine.Clear(); house.Clear(); chips.Clear(); chipKey = "";
+            for (int k = 0; k < seats.Length; k++) { ClearCards(seats[k]); ClearChips(k); }
+            ClearCards(house);
+        }
+
+        private static void ClearCards(List<CardObj> list)
+        {
+            foreach (var c in list) if (c.T != null) Destroy(c.T.gameObject);
+            list.Clear();
+        }
+
+        private void ClearChips(int k)
+        {
+            foreach (var g in chips[k]) if (g != null) Destroy(g);
+            chips[k].Clear();
+            chipKey[k] = "";
         }
 
         private void LateUpdate()
         {
-            if (stool < 0 || table == null) return;
+            if (table == null) return;
             var local = NetworkPlayer.Local;
-            if (local != null)
+            if (stool >= 0 && local != null)
             {
                 var motor = local.GetComponent<FirstPersonMotor>();
-
                 if (motor != null && (!motor.Pinned || Flat(local.transform.position - SeatPoint()) > 0.3f)) { table.Leave(moved: true); return; }
                 if (motor != null) motor.PinTo(SeatPoint());
             }
-            bool dealt = table.SeenPhase != BlackjackTable.Phase.Betting;
-            var hands = dealt ? table.SeenHands : new byte[0][];
-            var houseCards = dealt ? table.SeenHouse : new byte[0];
+            bool anyone = stool >= 0;
+            for (int k = 0; k < BlackjackTable.Stools; k++) if (table.OwnerAt(k) != 0) anyone = true;
+            if (!anyone) { ClearAll(); return; }
 
-            int total = 0; foreach (var h in hands) total += h.Length;
-            if (total < mine.Count || houseCards.Length < house.Count) { Clear(); }
-
-            var d = StoolDir(stool);
-            var tangent = new Vector3(-d.z, 0f, d.x);
-            int idx = 0;
-            for (int h = 0; h < hands.Length; h++)
+            for (int k = 0; k < BlackjackTable.Stools; k++)
             {
-                var basePos = d * CardRadius + tangent * ((h - (hands.Length - 1) * 0.5f) * 0.42f);
-                for (int i = 0; i < hands[h].Length; i++, idx++)
+                var hands = table.OwnerAt(k) != 0 ? table.HandsAt(k) : new byte[0][];
+                int total = 0;
+                foreach (var h in hands) total += h.Length;
+                if (total < seats[k].Count) ClearCards(seats[k]);
+                var d = StoolDir(k);
+                var tangent = new Vector3(-d.z, 0f, d.x);
+                float fan = k == stool ? HandFan : SideFan;
+                int idx = 0;
+                for (int h = 0; h < hands.Length; h++)
                 {
-                    var pos = basePos + tangent * (i * HandFan) - d * (i * 0.012f) + Vector3.up * (FeltY + 0.002f + i * 0.0015f);
-                    var rot = Quaternion.LookRotation(-d) * Quaternion.Euler(0f, (i - 1) * 3f, 0f);
-                    Place(mine, idx, hands[h][i], true, pos, rot);
+                    var basePos = d * CardRadius + tangent * ((h - (hands.Length - 1) * 0.5f) * HandGap);
+                    for (int i = 0; i < hands[h].Length; i++, idx++)
+                    {
+                        var pos = basePos + tangent * (i * fan) - d * (i * 0.012f) + Vector3.up * (FeltY + 0.002f + i * 0.0015f);
+                        var rot = Quaternion.LookRotation(-d) * Quaternion.Euler(0f, (i - 1) * 3f, 0f);
+                        Place(seats[k], idx, hands[h][i], true, pos, rot);
+                    }
                 }
+                foreach (var c in seats[k]) Animate(c);
+                int[] bets = hands.Length > 0 ? table.BetsAt(k)
+                    : table.PendingAt(k) > 0 ? new[] { table.PendingAt(k) }
+                    : k == stool ? new[] { table.BetChoice } : new int[0];
+                UpdateChips(k, bets, d, tangent);
             }
+
+            var houseCards = table.SeenHouse;
+            if (houseCards.Length < house.Count) ClearCards(house);
             for (int i = 0; i < houseCards.Length; i++)
             {
                 bool up = !(i == 1 && table.SeenHoleHidden);
                 var pos = new Vector3(-0.26f + i * HouseStep, FeltY + 0.002f + i * 0.0015f, HouseZ);
                 Place(house, i, houseCards[i], up, pos, Quaternion.identity);
             }
-            foreach (var c in mine) Animate(c);
             foreach (var c in house) Animate(c);
-            UpdateChips(hands.Length > 0 ? table.SeenBets : new[] { table.BetChoice }, d, tangent, hands.Length);
         }
 
         private void Place(List<CardObj> list, int i, byte card, bool faceUp, Vector3 pos, Quaternion rot)
@@ -148,9 +156,8 @@ namespace Deepbound.World
                 mr.sharedMaterial = CardMaterial();
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 var c = new CardObj { T = go.transform, F = mf, Card = card, FaceUp = faceUp, ShownUp = faceUp, From = ShoeLocal, To = pos, RotTo = rot };
-
                 c.Start = Mathf.Max(Time.time, nextDealAt);
-                nextDealAt = c.Start + 0.22f;
+                nextDealAt = c.Start + 0.18f;
                 mf.sharedMesh = CardArt.Mesh(faceUp ? card : CardArt.Back);
                 go.transform.localPosition = ShoeLocal;
                 list.Add(c);
@@ -158,8 +165,9 @@ namespace Deepbound.World
                 return;
             }
             var o = list[i];
+            if (o.Card != card) { o.Card = card; o.ShownUp = !o.FaceUp; }
             o.To = pos; o.RotTo = rot;
-            if (o.FaceUp != faceUp) { o.FaceUp = faceUp; o.FlipStart = Time.time; }
+            if (o.FaceUp != faceUp || o.ShownUp != faceUp) { o.FaceUp = faceUp; o.FlipStart = Time.time; }
         }
 
         private void Animate(CardObj c)
@@ -171,13 +179,12 @@ namespace Deepbound.World
             float e = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
             var p = Vector3.Lerp(c.From, c.To, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 0.05f;
             var r = Quaternion.Slerp(Quaternion.Euler(0f, 90f, 0f), c.RotTo, e);
-
             if (c.FlipStart >= 0f)
             {
                 float f = Mathf.Clamp01((Time.time - c.FlipStart) / 0.35f);
                 if (f >= 0.5f && c.ShownUp != c.FaceUp) { c.ShownUp = c.FaceUp; c.F.sharedMesh = CardArt.Mesh(c.FaceUp ? c.Card : CardArt.Back); }
                 float ang = f < 0.5f ? f * 180f : (f - 1f) * 180f;
-                r = r * Quaternion.Euler(0f, 0f, ang);
+                r *= Quaternion.Euler(0f, 0f, ang);
                 p += Vector3.up * Mathf.Sin(f * Mathf.PI) * 0.04f;
                 if (f >= 1f) c.FlipStart = -1f;
             }
@@ -190,13 +197,12 @@ namespace Deepbound.World
             (100, new Color(0.08f, 0.08f, 0.09f)), (25, new Color(0.12f, 0.45f, 0.2f)), (5, new Color(0.62f, 0.1f, 0.1f)), (1, new Color(0.85f, 0.82f, 0.75f)),
         };
 
-        private void UpdateChips(int[] bets, Vector3 d, Vector3 tangent, int hands)
+        private void UpdateChips(int k, int[] bets, Vector3 d, Vector3 tangent)
         {
-            string key = stool + ":" + string.Join(",", bets);
-            if (key == chipKey) return;
-            chipKey = key;
-            foreach (var g in chips) if (g != null) Destroy(g);
-            chips.Clear();
+            string key = string.Join(",", bets);
+            if (key == chipKey[k]) return;
+            ClearChips(k);
+            chipKey[k] = key;
             for (int h = 0; h < bets.Length; h++)
             {
                 var at = d * BetRadius + tangent * ((h - (bets.Length - 1) * 0.5f) * 0.12f);
@@ -207,18 +213,17 @@ namespace Deepbound.World
                         left -= value;
                         var chip = MeshKit.Part(transform, "Chip", MeshKit.Cylinder(0.024f, 0.024f, 0.007f, 12), Mat.Bone, at + Vector3.up * (FeltY + 0.002f + n * 0.0075f));
                         ArtLibrary.Tint(chip.GetComponent<Renderer>(), color);
-                        chips.Add(chip);
+                        chips[k].Add(chip);
                         n++;
                     }
             }
         }
 
-        public Vector3 HandLabelPoint(int hand, int hands)
+        public Vector3 HandLabelPoint(int at, int hand, int hands)
         {
-            var d = StoolDir(Mathf.Max(0, stool));
+            var d = StoolDir(Mathf.Clamp(at, 0, BlackjackTable.Stools - 1));
             var tangent = new Vector3(-d.z, 0f, d.x);
-
-            return transform.TransformPoint(d * (CardRadius + CardH * 0.5f + 0.09f) + tangent * ((hand - (hands - 1) * 0.5f) * 0.42f) + Vector3.up * FeltY);
+            return transform.TransformPoint(d * (CardRadius + CardH * 0.5f + 0.09f) + tangent * ((hand - (hands - 1) * 0.5f) * HandGap) + Vector3.up * FeltY);
         }
 
         public Vector3 HouseLabelPoint => transform.TransformPoint(new Vector3(0f, FeltY + 0.02f, HouseZ + CardH * 0.5f + 0.07f));

@@ -99,7 +99,7 @@ namespace Deepbound.UI
             "Convergence: two ultimates cast together unleash a stunning burst",
             "Pets: every companion now has its own perk",
             "Ranger Focus builds to a Deadeye shot; frontal Rogue stabs cost Energy",
-            "Plague Doctor vials cost reagents; Blighted kills restore them",
+            "Plague Doctor vials cost reagents; Blighted kills and Expunge restore them",
             "Class draughts removed: the pouch holds Health, Frost Flask and Holy Water",
             "Ysolde's stones: one tab per ability, with the full upgrade path",
             "Relic Crucible rooms; new relic Cinder Crown and two new synergies",

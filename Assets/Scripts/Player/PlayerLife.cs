@@ -142,7 +142,7 @@ namespace Deepbound.Player
                     return 0f;
                 });
 
-                Health.IncomingModifiers.Add((dmg, from) => dmg > 0f && KnightKit.ShelterFor(this, from) ? dmg * KnightKit.ShelterScale : dmg);
+                Health.IncomingModifiers.Add((dmg, from) => dmg > 0f && !Health.InCrushing && KnightKit.ShelterFor(this, from) ? dmg * KnightKit.ShelterScale : dmg);
 
                 Health.IncomingModifiers.Add((dmg, from) => Classes.AbilityKit.AllyIncoming(this, dmg, from));
             }

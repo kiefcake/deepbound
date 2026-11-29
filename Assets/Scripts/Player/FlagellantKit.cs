@@ -15,6 +15,8 @@ namespace Deepbound.Player
     public class FlagellantKit : NetworkBehaviour, IClassKit
     {
         public const float SwingWindup = 0.2f, SwingStrike = 0.14f, SwingRecovery = 0.36f;
+        public const float SwingWeight = 1.3f, SwingCommit = 0.5f, SwingShove = 6f;
+        private float commitUntil;
         public const float SwingRange = 2.6f, SwingArc = 120f, SwingDamage = 22f;
         public const int CrashEvery = 3;
         public const float CrashMultiplier = 1.6f, CrashRadius = 1.7f;
@@ -108,7 +110,7 @@ namespace Deepbound.Player
                 Fervor.Value = Mathf.Max(0f, Fervor.Value - FervorDecay * Time.deltaTime);
             if (!IsOwner || !Active) return;
 
-            motor.SpeedMultiplier = progress.SpeedMultiplier * (Zealous ? 1.08f : 1f);
+            motor.SpeedMultiplier = progress.SpeedMultiplier * (Zealous ? 1.08f : 1f) * (Time.time < commitUntil ? SwingCommit : 1f);
             motor.CanSprint = true;
             bool canAct = life.CanAct && motor.ActionsReady;
             var mouse = Mouse.current;
@@ -122,7 +124,9 @@ namespace Deepbound.Player
                 float speed = progress.AttackTimeMultiplier * (Zealous ? ZealAttackTime : 1f);
                 swingBusyUntil = Time.time + SwingWindup + SwingStrike + SwingRecovery * speed;
                 player.ViewModelSwing(SwingWindup, SwingStrike + SwingRecovery * speed, side);
-                Sfx.Play(Sound.Swing, transform.position, 0.7f, 0.75f);
+                player.MeleeSwing(SwingWindup, side, SwingWeight);
+                commitUntil = Time.time + SwingWindup + SwingStrike;
+                Sfx.Play(Sound.Swing, transform.position, 0.7f, 0.68f);
 
                 MeleeStep.TryStepIn(motor, transform, player.AimForward, SwingRange * progress.ReachMultiplier, 10f);
             }
@@ -246,6 +250,7 @@ namespace Deepbound.Player
             {
                 var zone = HitZones.Aimed(target, origin, forward, range, out var zonePoint);
                 total += target.Tag("FlagellantKit").ServerDamage(dmg * HitZones.Multiplier(target, zone, false) * Combos.TryShatter(target, progress), transform.position, NetworkObjectId);
+                AbilityKit.Push(target, Flat(target.transform.position - transform.position) * SwingShove);
                 if (zone != HitZone.Body) Arrows.ReportZone(NetworkObjectId, zonePoint, zone);
                 hit.Add(target);
             }
@@ -595,7 +600,8 @@ namespace Deepbound.Player
             {
                 Sfx.Play(Sound.Hit, transform.position + transform.forward * 1.5f + Vector3.up, 1f, 0.8f);
 
-                if (IsOwner && !crash) { player.ConfirmHit(1.5f); player.AddShake(0.12f); Sfx.Play(Sound.Chain, transform.position + transform.forward * 1.4f + Vector3.up, 0.55f, 0.7f); }
+                Sfx.Play(Sound.Bash, transform.position + transform.forward * 1.5f + Vector3.up, 0.6f, 0.58f);
+                if (IsOwner && !crash) { player.ConfirmMelee(SwingWeight); Sfx.Play(Sound.Chain, transform.position + transform.forward * 1.4f + Vector3.up, 0.55f, 0.7f); }
             }
         }
 

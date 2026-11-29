@@ -561,15 +561,29 @@ namespace Deepbound.Art
             };
         }
 
+        private static readonly (float radius, float thickness, float bright)[] FlailChains = { (0.98f, 0.09f, 1f), (0.86f, 0.07f, 0.75f), (0.74f, 0.055f, 0.55f) };
+        public const float FlailHeadSize = 0.26f, FlailSpikeLength = 0.3f, FlailHeadTurns = 2f;
+
         public static void FlagCut(Transform who, float side, float reach, float arc, Color c)
         {
             if (!Live) return;
             var s = FxShape.Make("FlagCut", who.position + Vector3.up * 0.95f, Quaternion.LookRotation(Flat(who.forward)) * Quaternion.Euler(0f, 0f, side * 30f), 0.26f);
             var sweep = s.Pivot(Vector3.zero, Quaternion.identity);
-            s.Light(Shapes.Crescent(arc * 0.8f, 0.55f), H(c, 2.2f, 0.95f), Vector3.zero, Quaternion.identity, Vector3.one * reach * 0.9f, true, sweep);
+            float degrees = arc * 0.8f, span = reach * 0.9f;
+            foreach (var (radius, thickness, bright) in FlailChains)
+                s.Light(Shapes.Crescent(degrees, thickness), H(c, 2.4f * bright, 0.95f), Vector3.zero, Quaternion.identity, Vector3.one * span * radius, true, sweep);
+            var head = s.Pivot(Quaternion.Euler(0f, -side * degrees * 0.5f, 0f) * Vector3.forward * span * FlailChains[0].radius, Quaternion.identity, sweep);
+            s.Light(MeshKit.Ball(0.5f, 8, 6), H(c, 2.6f, 1f), Vector3.zero, Quaternion.identity, Vector3.one * FlailHeadSize, false, head);
+            for (int i = 0; i < 6; i++)
+            {
+                var dir = Quaternion.Euler(i % 2 == 0 ? 35f : -35f, i * 60f, 0f) * Vector3.forward;
+                s.Light(MeshKit.Lathe("flailSpike", new[] { new Vector2(0.045f, 0f), new Vector2(0f, FlailSpikeLength) }, 5), H(Color.Lerp(c, Color.white, 0.4f), 2.4f, 1f),
+                    dir * FlailHeadSize * 0.35f, Quaternion.FromToRotation(Vector3.up, dir), null, false, head);
+            }
             s.Tick = (sh, k) =>
             {
-                sweep.localRotation = Quaternion.Euler(0f, side * Mathf.Lerp(arc * 0.35f, -arc * 0.35f, k * k), 0f);
+                sweep.localRotation = Quaternion.Euler(0f, side * Mathf.Lerp(degrees * 0.44f, -degrees * 0.44f, k * k), 0f);
+                head.localRotation = Quaternion.Euler(k * 360f * FlailHeadTurns, k * 200f, 0f);
                 sh.Bright = Env(k, 0.15f, 0.5f);
             };
         }
@@ -830,8 +844,10 @@ namespace Deepbound.Art
             var hoop = pull.Light(Shapes.Hoop(0.05f), H(blood, 1.4f, 0.6f), Vector3.zero, Quaternion.identity, Vector3.one * 8f);
             var hoop2 = pull.Light(Shapes.Hoop(0.06f), H(Plague, 1.1f, 0.4f), Vector3.up * 0.03f, Quaternion.identity, Vector3.one * 6f);
             float land = lastLand;
+            bool released = false;
             pull.Tick = (sh, k) =>
             {
+                if (!released && sh.Age >= land && doctor != null) { released = true; ExpungeRelease(doctor.position, drained.Count > 0); }
                 float u = Mathf.Clamp01(sh.Age / land);
                 hoop.localScale = Vector3.one * Mathf.Lerp(8f, 0.6f, u * u);
                 hoop2.localScale = Vector3.one * Mathf.Lerp(6f, 0.3f, u);
@@ -843,7 +859,7 @@ namespace Deepbound.Art
                 if (a == null) continue;
                 bool own = OwnBody(a.position);
                 var ring = FxShape.Make("ExpungeMend", a.position, Quaternion.identity, land + 0.8f).Ride(a, Vector3.zero);
-                var r = ring.Light(Shapes.Hoop(0.45f), H(RoseGold, 2f, 0.8f), Vector3.up * 2.4f, Quaternion.identity, Vector3.one * (own ? 1.6f : 1.1f));
+                var r = ring.Light(Shapes.Hoop(0.18f), H(RoseGold, 2.2f, 0.85f), Vector3.up * 2.4f, Quaternion.identity, Vector3.one * (own ? 1.6f : 1.1f));
                 r.gameObject.SetActive(false);
                 ring.Tick = (sh, k) =>
                 {
@@ -856,6 +872,22 @@ namespace Deepbound.Art
                     sh.Bright = Env(Mathf.Clamp01(u), 0.1f, 0.5f);
                 };
             }
+        }
+
+        public const float ExpungeCircle = 1.7f, ExpungeTwirls = 5f;
+
+        private static void ExpungeRelease(Vector3 at, bool fed)
+        {
+            var floor = Vfx.Floor(at);
+            FxSprite.MagicCircle(floor, ExpungeCircle, 1f, fed ? Plague : RoseGold);
+            for (int i = 0; i < ExpungeTwirls; i++)
+            {
+                var off = Quaternion.Euler(0f, i * 360f / ExpungeTwirls, 0f) * Vector3.forward * 0.55f;
+                FxSprite.Billboard("twirl_02", floor + off + Vector3.up * 0.4f, Vector3.up * Random.Range(1.6f, 2.4f) + off, 0.8f, 0.5f, 0.2f,
+                    new Color(Plague.r, Plague.g, Plague.b, 0.85f), Random.value < 0.5f ? 320f : -320f, 1.5f);
+            }
+            Vfx.Embers(floor + Vector3.up * 0.3f, 14, RoseGold, 3.5f, 0.05f, 0.9f);
+            if (fed) Vfx.AbilityFlash(floor + Vector3.up, Plague, 2.2f, 4f, 0.3f);
         }
 
         public static void PatientZero(Transform who, float chest, float seconds)
@@ -969,6 +1001,15 @@ namespace Deepbound.Art
                     Vfx.Spawn(MeshKit.Ball(0.5f, 6, 4), Mat.Glow, p, Vector3.up * Random.Range(0.6f, 1.3f) + Random.insideUnitSphere * 0.3f, Random.Range(0.9f, 1.4f), Random.Range(0.05f, 0.09f), 0f, Rose * 1.8f, -0.3f, 0.6f);
                 }
                 return;
+            }
+            for (int i = 0; i < 4; i++)
+                FxSprite.Billboard(FxSprite.AnySmoke, floor + Vector3.up * 0.3f + Random.insideUnitSphere * 0.3f, Vector3.up * 1.1f + Random.insideUnitSphere * 0.6f,
+                    0.9f, 0.4f, radius * 0.95f, new Color(0.4f, 0.78f, 0.2f, 0.5f), Random.Range(-50f, 50f), 1.5f);
+            for (int i = 0; i < 12; i++)
+            {
+                var fling = Random.insideUnitCircle * 2.6f;
+                Vfx.Spawn(MeshKit.Ball(0.5f, 6, 4), Mat.Glow, at + Vector3.up * 0.2f, new Vector3(fling.x, Random.Range(2.5f, 4.2f), fling.y),
+                    Random.Range(0.5f, 0.75f), 0.08f, 0.03f, Plague * 1.5f, 9f, 0.4f);
             }
             FxSprite.Decal("dirt_01", floor, radius * 1.3f, radius * 1.45f, poolSeconds + 1f, new Color(0.3f, 0.65f, 0.1f, 0.85f));
             FxSprite.Decal("circle_02", floor, radius * 1.1f, radius * 1.2f, poolSeconds, new Color(0.5f, 1f, 0.3f, 0.35f));

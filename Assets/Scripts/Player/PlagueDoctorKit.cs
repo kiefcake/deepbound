@@ -14,7 +14,7 @@ namespace Deepbound.Player
     [RequireComponent(typeof(Health))]
     public class PlagueDoctorKit : NetworkBehaviour, IClassKit
     {
-        public const float VialInterval = 0.55f, VialCost = 7f, VialDamage = 15f, VialSpeed = 19f, VialRange = 20f, VialGravity = 9f, SplashRadius = 1.7f;
+        public const float VialInterval = 0.55f, VialCost = 6f, VialDamage = 15f, VialSpeed = 19f, VialRange = 20f, VialGravity = 9f, SplashRadius = 1.7f;
         public const float BlightSeconds = 4f, BlightDps = 9f;
         public const float ExpungeCooldown = 10f, ExpungeCost = 35f, ExpungeRadius = 16f, ExpungePerStack = 16f;
         public const float ExpungeHealRadius = 12f, ExpungeHealBase = 0.05f, ExpungeHealPerStack = 0.03f, ExpungeHealCap = 0.3f;
@@ -23,6 +23,7 @@ namespace Deepbound.Player
         public const float MiasmaCooldown = 12f, MiasmaRadius = 4f, MiasmaSeconds = 6f, MiasmaDps = 9f;
         public const float MaskCooldown = 18f, MaskRadius = 8f, MaskHeal = 0.1f, MaskWard = 4f;
         public const float ReagentMax = 100f, ReagentRegen = 7f, BrewPause = 1.5f, HarvestReagents = 12f, DiluteDamage = 0.6f;
+        public const float ExpungeRefundPerStack = 3f, ExpungeRefundCap = 45f;
         private float lastThrowAt = -99f;
         public const float ContagionRadius = 6f;
 
@@ -215,7 +216,7 @@ namespace Deepbound.Player
         [Rpc(SendTo.Owner)]
         private void HarvestRpc(float amount) => Reagents = Mathf.Min(ReagentMax, Reagents + amount);
 
-        public string ResourceHint => Reagents >= VialCost ? "Vials apply Blight  ·  Blighted kills restore reagents" : "Depleted: vials will not Blight";
+        public string ResourceHint => Reagents >= VialCost ? "Vials apply Blight  ·  Blighted kills and Expunge restore reagents" : "Depleted: vials will not Blight";
 
         public void ServerVial(Vector3 origin, Vector3 direction, bool dilute = false)
         {
@@ -292,6 +293,7 @@ namespace Deepbound.Player
                 if (h == zero && h.IsAlive) KeepZeroFestering();
                 if (drained.Count >= 16) break;
             }
+            if (stacks > 0) HarvestRpc(Mathf.Min(ExpungeRefundCap, ExpungeRefundPerStack * stacks));
             float heal = Mathf.Min(ExpungeHealCap, ExpungeHealBase + ExpungeHealPerStack * stacks);
             var healed = new List<ulong>();
             foreach (var ally in PlayerLife.All)

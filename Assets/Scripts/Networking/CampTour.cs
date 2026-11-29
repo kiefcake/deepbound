@@ -151,13 +151,13 @@ namespace Deepbound.Networking
                     cam.transform.rotation = Quaternion.Euler(3f, yaw, 0f);
                     yield return Render(cam, "fire_" + tag + "_" + pose, 1280, 720);
                 }
-            cam.transform.position = Lobby.TentCenter + new Vector3(1.2f, 1.7f, 0.5f);
+            cam.transform.position = Lobby.TentCenter + new Vector3(1.8f, 1.7f, 0.7f);
             cam.transform.rotation = Quaternion.Euler(-55f, 250f, 0f);
             yield return Render(cam, "tent_inside_up", 1280, 720);
-            cam.transform.position = Lobby.TentCenter + new Vector3(2.8f, 1.7f, 0f);
+            cam.transform.position = Lobby.TentCenter + new Vector3(4.6f, 1.7f, 0f);
             cam.transform.rotation = Quaternion.Euler(5f, 270f, 0f);
             yield return Render(cam, "tent_inside_out", 1280, 720);
-            cam.transform.position = Lobby.TentCenter + new Vector3(-1.5f, 1.7f, 1.5f);
+            cam.transform.position = Lobby.TentCenter + new Vector3(-2.4f, 1.7f, 2.2f);
             cam.transform.rotation = Quaternion.Euler(8f, 150f, 0f);
             yield return Render(cam, "tent_inside_table", 1280, 720);
             foreach (var (name, at) in quick ? new List<(string, Vector3)>() : spots)
@@ -206,7 +206,7 @@ namespace Deepbound.Networking
             if (dd != null && dd.IsServer)
             {
                 var rdir = Quaternion.Euler(0f, -320f, 0f) * Vector3.right;
-                var roll = World.Lobby.TentCenter + rdir * 3.9f;
+                var roll = World.Lobby.TentCenter + rdir * (World.Lobby.TentRadius - 0.3f);
                 uint keep0 = dd.CampKeeps.Value;
                 var home = new uint[] { 0u, Progression.Expedition.Bit(0) | Progression.Expedition.Bit(2), Progression.Expedition.Bit(0) | Progression.Expedition.Bit(1) | Progression.Expedition.Bit(2) | Progression.Expedition.Bit(3) };
                 for (int k = 0; k < home.Length; k++)

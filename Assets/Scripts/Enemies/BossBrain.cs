@@ -367,6 +367,7 @@ namespace Deepbound.Enemies
             if (IsServer)
             {
                 health.IncomingModifiers.Add((dmg, from) => Broken.Value && dmg < KillDamage ? dmg * BreakTaken : dmg);
+                health.IncomingModifiers.Add((dmg, from) => dmg < KillDamage ? dmg * LoneCatchUp : dmg);
 
                 health.IncomingModifiers.Insert(0, (dmg, from) =>
                 {
@@ -528,6 +529,7 @@ namespace Deepbound.Enemies
                 if (!IsStunned && !InEntrance) TickHunt();
                 TickDash();
                 TickRepulse();
+                TickReach();
             }
             TickBubble();
         }
@@ -889,6 +891,17 @@ namespace Deepbound.Enemies
         protected int StandingParty
         {
             get { int n = 0; foreach (var p in PlayerLife.All) if (p != null && p.Targetable) n++; return Mathf.Max(1, n); }
+        }
+
+        public const float LoneCatchUpShare = 0.6f;
+
+        public float LoneCatchUp
+        {
+            get
+            {
+                int standing = StandingParty;
+                return standing >= scaledPlayers ? 1f : 1f + ((float)scaledPlayers / standing - 1f) * LoneCatchUpShare;
+            }
         }
 
         protected float Tell(float seconds) => seconds * Difficulty.Tell(scaledDepth) * (furious ? 0.85f : 1f);

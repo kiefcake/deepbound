@@ -924,3 +924,9 @@ Files: `C:/Users/User/Desktop/game_prototype/Deepbound/Assets/Scripts/World/Lobb
   the floorboards in front of the stage, nothing floating or sunk; the door view shows the tables inside.
 - Inspector: tavern_door ok, tavern_band ok, arm_wrestle ok. tavern_keep_marta NO-ROOM-TO-STAND is unchanged from
   earlier tours (she stands behind the counter; the probe has no room there). Open, not caused by this change.
+
+## Round 2026-11-28: bigger tavern and gaming tent
+- CHANGED: the tavern is now 12 x 10 m (TavernHalfX 6, TavernHalfZ 5, walls 3.6 m). Added centre posts with braces, five tables, two chandeliers, extra kegs and mug shelves. The keep and the band moved to the new walls.
+- CHANGED: the tent radius is now 6 m (18 panels, roof 3.4 m), with a rug rim, candles and two lamps. The sign, the minimap ring, CampMemory and CampTour all read `Lobby.TentRadius` / `Lobby.TentMouth`.
+- FIXED in renders: the outside crates had drifted into the tent footprint (the Props.Crate model is wider than its size). They were moved to the tent's back and the old plaza crates removed. The roof swags poked through the roof because their pitch had the wrong sign; fixed.
+- Inspector: tent_mouth ok, tavern_door ok, tavern_band ok, blackjack_seat ok, arm_wrestle ok.

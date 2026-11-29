@@ -14,8 +14,8 @@ namespace Deepbound.World
         public static readonly int[] Stakes = { 10, 25, 50 };
         public const int PaidWins = 3;
         public const float Limit = 45f, CountIn = 1.2f;
-        public const float StrainPush = 0.16f, GripDrain = 0.36f, GripRecover = 0.36f, CrampSeconds = 1.0f;
-        public const float GormLean = 0.045f, GormLeanGrow = 0.001f, GormSurge = 0.62f, SurgeHeld = 0.22f, TiredBonus = 3.2f;
+        public const float PushRate = 0.5f, RestEffort = 0.25f, GripDrain = 0.5f, GripRecover = 0.9f, CrampSeconds = 1.2f, TiredBonus = 3f;
+        public const float LeanEffort = 0.35f, LeanGrow = 0.003f, SurgeEffort = 0.75f, TiredEffort = 0.1f, Strong = 0.5f;
         public const float WarnSeconds = 0.75f, SurgeSeconds = 1.1f, TiredSeconds = 1.4f;
 
         public enum Phase : byte { Lean = 0, Warn = 1, Surge = 2, Tired = 3 }
@@ -30,6 +30,7 @@ namespace Deepbound.World
         public readonly NetworkVariable<Phase> GormPhase = new NetworkVariable<Phase>();
 
         public readonly NetworkVariable<byte> Strain = new NetworkVariable<byte>();
+        public readonly NetworkVariable<float> EffortA = new NetworkVariable<float>(), EffortB = new NetworkVariable<float>(), GormEffort = new NetworkVariable<float>();
 
         public readonly NetworkVariable<ulong> Rival = new NetworkVariable<ulong>(ulong.MaxValue);
         public const ulong Waiting = ulong.MaxValue - 1;
@@ -44,8 +45,7 @@ namespace Deepbound.World
 
         private readonly Dictionary<ulong, (int visit, int wins)> paid = new Dictionary<ulong, (int, int)>();
         private double waitSince;
-        private float boutT, phaseLeft, crampA, crampB;
-        private bool strainA, strainB;
+        private float boutT, phaseLeft, crampA, crampB, effortA, effortB, phaseSpan = 1f;
         private System.Random rng = new System.Random(7);
         public int LastOutcome { get; private set; }
 
@@ -55,7 +55,9 @@ namespace Deepbound.World
         private float openedAt;
         private string result;
         private float resultAt = -10f;
-        private bool sentStrain;
+        private float sentEffort = -1f, sentAt;
+        private Rect effortBar;
+        public float LocalEffort { get; private set; }
         private Transform arms, gorm;
 
         public override float Range => 2.2f;
@@ -80,7 +82,7 @@ namespace Deepbound.World
             LocalOpen = true;
             localTable = this;
             openedAt = Time.time;
-            sentStrain = false;
+            sentEffort = -1f;
             Sfx.Play2D(Sound.UiOpen, 0.6f);
         }
 
@@ -107,11 +109,13 @@ namespace Deepbound.World
             Balance.Value = 0f;
             GripA.Value = GripB.Value = 1f;
             Strain.Value = 0;
-            strainA = strainB = false;
+            effortA = effortB = 0f;
+            EffortA.Value = EffortB.Value = 0f;
             crampA = crampB = 0f;
             boutT = -CountIn;
             GormPhase.Value = Phase.Lean;
-            phaseLeft = 2.2f + (float)rng.NextDouble() * 1.5f;
+            phaseLeft = phaseSpan = 2.2f + (float)rng.NextDouble() * 1.5f;
+            GormEffort.Value = LeanEffort;
         }
 
         public bool ServerClasp(PlayerProgress who, int stake)
@@ -167,17 +171,29 @@ namespace Deepbound.World
         }
 
         [Rpc(SendTo.Server)]
-        private void StrainRpc(NetworkObjectReference player, bool on)
+        private void EffortRpc(NetworkObjectReference player, float effort)
         {
             if (!player.TryGet(out var obj)) return;
-            if (obj.NetworkObjectId == Wrestler.Value) ServerSetStrain(+1, on);
-            else if (Delvers && obj.NetworkObjectId == Rival.Value) ServerSetStrain(-1, on);
+            if (obj.NetworkObjectId == Wrestler.Value) ServerSetEffort(+1, effort);
+            if (Delvers && obj.NetworkObjectId == Rival.Value) ServerSetEffort(-1, effort);
         }
 
-        public void ServerSetStrain(int side, bool on)
+        public void ServerSetEffort(int side, float effort)
         {
             if (!InBout) return;
-            if (side > 0) strainA = on; else strainB = on;
+            effort = Mathf.Clamp01(effort);
+            if (side > 0) effortA = effort; else effortB = effort;
+        }
+
+        public float GormTarget(float t)
+        {
+            switch (GormPhase.Value)
+            {
+                case Phase.Warn: return Mathf.Lerp(LeanEffort, SurgeEffort, 1f - Mathf.Clamp01(phaseLeft / WarnSeconds));
+                case Phase.Surge: return SurgeEffort;
+                case Phase.Tired: return TiredEffort;
+                default: return LeanEffort + LeanGrow * t;
+            }
         }
 
         public void ServerSimulate(float dt)
@@ -185,44 +201,47 @@ namespace Deepbound.World
             if (!InBout) return;
             boutT += dt;
             if (boutT < 0f) return;
-            bool a = Side(ref strainA, ref crampA, GripA, dt);
-            bool b = Delvers && Side(ref strainB, ref crampB, GripB, dt);
-            float push = 0f;
-            float tired = !Delvers && GormPhase.Value == Phase.Tired ? TiredBonus : 1f;
-            if (a) push += StrainPush * tired;
-            if (b) push -= StrainPush;
-            if (!Delvers)
+            float a = Side(effortA, ref crampA, GripA, dt);
+            float b = Delvers ? Side(effortB, ref crampB, GripB, dt) : 0f;
+            float push;
+            if (Delvers) push = (a - b) * PushRate;
+            else
             {
                 phaseLeft -= dt;
                 if (phaseLeft <= 0f)
                 {
                     var next = GormPhase.Value == Phase.Lean ? Phase.Warn : GormPhase.Value == Phase.Warn ? Phase.Surge : GormPhase.Value == Phase.Surge ? Phase.Tired : Phase.Lean;
                     GormPhase.Value = next;
-                    phaseLeft = next == Phase.Warn ? WarnSeconds : next == Phase.Surge ? SurgeSeconds : next == Phase.Tired ? TiredSeconds : 2f + (float)rng.NextDouble() * 2.5f;
-                    if (next == Phase.Surge) SurgeFxRpc(a);
+                    phaseLeft = phaseSpan = next == Phase.Warn ? WarnSeconds : next == Phase.Surge ? SurgeSeconds : next == Phase.Tired ? TiredSeconds : 2f + (float)rng.NextDouble() * 2.5f;
+                    if (next == Phase.Surge) SurgeFxRpc(a >= SurgeEffort * 0.95f);
                 }
-                float lean = GormLean + GormLeanGrow * boutT;
-                if (GormPhase.Value == Phase.Surge) push -= a ? GormSurge * SurgeHeld + StrainPush : GormSurge;
-                else if (GormPhase.Value != Phase.Tired) push -= lean;
+                float gorm = GormTarget(boutT);
+                GormEffort.Value = gorm;
+                float gain = a - gorm;
+                if (gain > 0f && GormPhase.Value == Phase.Tired) gain *= TiredBonus;
+                push = gain * PushRate;
             }
             Balance.Value = Mathf.Clamp(Balance.Value + push * dt, -1f, 1f);
-            Strain.Value = (byte)((a ? 1 : 0) | (b ? 2 : 0) | (crampA > 0f ? 4 : 0) | (crampB > 0f ? 8 : 0));
+            EffortA.Value = a;
+            EffortB.Value = b;
+            Strain.Value = (byte)((a >= Strong ? 1 : 0) | (b >= Strong ? 2 : 0) | (crampA > 0f ? 4 : 0) | (crampB > 0f ? 8 : 0));
             if (Balance.Value >= 1f) ServerEnd(+1);
             else if (Balance.Value <= -1f) ServerEnd(-1);
             else if (boutT > Limit) ServerEnd(0);
         }
 
-        private static bool Side(ref bool strain, ref float cramp, NetworkVariable<float> grip, float dt)
+        public static float EffectiveEffort(float effort, float grip) => effort * (0.5f + 0.5f * grip);
+
+        private static float Side(float effort, ref float cramp, NetworkVariable<float> grip, float dt)
         {
-            if (cramp > 0f) { cramp -= dt; grip.Value = Mathf.Min(1f, grip.Value + GripRecover * 0.5f * dt); return false; }
-            if (strain)
+            if (cramp > 0f) { cramp -= dt; grip.Value = Mathf.Min(1f, grip.Value + GripRecover * 0.5f * dt); return 0f; }
+            if (effort > RestEffort)
             {
-                grip.Value = Mathf.Max(0f, grip.Value - GripDrain * dt);
-                if (grip.Value <= 0f) { cramp = CrampSeconds; strain = false; return false; }
-                return true;
+                grip.Value = Mathf.Max(0f, grip.Value - GripDrain * effort * effort * dt);
+                if (grip.Value <= 0f) { cramp = CrampSeconds; return 0f; }
             }
-            grip.Value = Mathf.Min(1f, grip.Value + GripRecover * dt);
-            return false;
+            else grip.Value = Mathf.Min(1f, grip.Value + GripRecover * (1f - effort / RestEffort) * dt);
+            return EffectiveEffort(effort, grip.Value);
         }
 
         [Rpc(SendTo.Server)]
@@ -262,7 +281,7 @@ namespace Deepbound.World
         {
             if (!InBout) return;
             LastOutcome = outcome;
-            strainA = strainB = false;
+            effortA = effortB = 0f;
             Strain.Value = 0;
             if (Delvers) { ServerEndDelvers(outcome); return; }
             int stake = Stake.Value, payout = 0;
@@ -386,12 +405,23 @@ namespace Deepbound.World
                 if (kb.rightArrowKey.wasPressedThisFrame) stakeIndex = Mathf.Min(Stakes.Length - 1, stakeIndex + 1);
                 if (kb.spaceKey.wasPressedThisFrame && Time.time - openedAt > 0.2f) ClaspRpc(me.NetworkObject, Stakes[stakeIndex]);
                 if (kb.cKey.wasPressedThisFrame) ChallengeRpc(me.NetworkObject, Stakes[stakeIndex]);
-                sentStrain = false;
+                sentEffort = -1f;
             }
             else if (mine)
             {
-                bool held = kb.spaceKey.isPressed;
-                if (held != sentStrain) { sentStrain = held; StrainRpc(me.NetworkObject, held); }
+                var mouse = Mouse.current;
+                if (mouse != null && effortBar.height > 0f)
+                {
+                    var pos = mouse.position.ReadValue();
+                    float guiY = UI.UiScale.H - pos.y / UI.UiScale.Factor;
+                    LocalEffort = Mathf.Clamp01((effortBar.yMax - guiY) / effortBar.height);
+                }
+                if (Mathf.Abs(LocalEffort - sentEffort) > 0.02f && Time.time - sentAt > 0.08f)
+                {
+                    sentEffort = LocalEffort;
+                    sentAt = Time.time;
+                    EffortRpc(me.NetworkObject, LocalEffort);
+                }
             }
         }
 
@@ -405,7 +435,7 @@ namespace Deepbound.World
             useGUILayout = false;
             UI.UiSkin.Apply();
             float W = UI.UiScale.W, H = UI.UiScale.H;
-            float pw = 480f, ph = 262f;
+            float pw = 520f, ph = 262f;
             var r = new Rect(W * 0.5f - pw * 0.5f, H * 0.6f, pw, ph);
             UI.UiSkin.Panel(r, 0.95f);
             bool rivalSide = Delvers && Rival.Value == me.NetworkObjectId;
@@ -414,7 +444,7 @@ namespace Deepbound.World
             {
                 double t = Now - StartAt.Value;
 
-                var tug = new Rect(r.x + 30, r.y + 52, pw - 60, 22);
+                var tug = new Rect(r.x + 30, r.y + 52, pw - 130, 22);
                 UI.UiSkin.Rect(tug, new Color(0.3f, 0.1f, 0.08f, 0.85f));
                 float b = ((rivalSide ? -Balance.Value : Balance.Value) + 1f) / 2f;
                 UI.UiSkin.Rect(new Rect(tug.x, tug.y, tug.width * b, tug.height), new Color(0.95f, 0.8f, 0.4f));
@@ -425,20 +455,28 @@ namespace Deepbound.World
 
                 float grip = rivalSide ? GripB.Value : GripA.Value;
                 bool cramped = (Strain.Value & (rivalSide ? 8 : 4)) != 0, straining = (Strain.Value & (rivalSide ? 2 : 1)) != 0;
-                var gr = new Rect(r.x + 30, r.y + 104, pw - 60, 14);
+                var gr = new Rect(r.x + 30, r.y + 104, pw - 130, 14);
                 UI.UiSkin.Rect(gr, new Color(0f, 0f, 0f, 0.5f));
                 UI.UiSkin.Rect(new Rect(gr.x, gr.y, gr.width * grip, gr.height), cramped ? new Color(0.8f, 0.2f, 0.15f) : grip < 0.3f ? new Color(0.95f, 0.55f, 0.2f) : new Color(0.55f, 0.85f, 0.5f));
-                GUI.Label(new Rect(gr.x, gr.yMax + 1, 260, 18), cramped ? "CRAMP!  let it come back" : straining ? "GRIP  -  straining" : "GRIP", UI.UiSkin.Small);
+                GUI.Label(new Rect(gr.x, gr.yMax + 1, 300, 18), cramped ? "CRAMP!  ease off until it comes back" : straining ? "GRIP  -  straining" : "GRIP  -  resting below the line recovers it", UI.UiSkin.Small);
+
+                effortBar = new Rect(r.xMax - 70, r.y + 44, 34, ph - 80);
+                UI.UiSkin.Rect(new Rect(effortBar.x - 2, effortBar.y - 2, effortBar.width + 4, effortBar.height + 4), new Color(0f, 0f, 0f, 0.6f));
+                float mineE = LocalEffort, theirs = !Delvers ? GormEffort.Value : rivalSide ? EffortA.Value : EffortB.Value;
+                UI.UiSkin.Rect(new Rect(effortBar.x, effortBar.yMax - effortBar.height * mineE, effortBar.width, effortBar.height * mineE), cramped ? new Color(0.5f, 0.2f, 0.15f) : new Color(0.95f, 0.8f, 0.4f, 0.9f));
+                UI.UiSkin.Rect(new Rect(effortBar.x - 6, effortBar.yMax - effortBar.height * RestEffort - 1, effortBar.width + 12, 2), new Color(0.55f, 0.85f, 0.5f, 0.9f));
+                UI.UiSkin.Rect(new Rect(effortBar.x - 10, effortBar.yMax - effortBar.height * theirs - 2, effortBar.width + 20, 4), new Color(1f, 0.3f, 0.25f));
+                GUI.Label(new Rect(effortBar.x - 30, effortBar.yMax + 2, effortBar.width + 60, 18), "PUSH", UiSkin.Derive(UI.UiSkin.Small, UI.UiSkin.Gold, align: TextAnchor.UpperCenter));
 
                 string call; Color cc;
                 if (t < 0) { call = "On three..."; cc = UI.UiSkin.Gold; }
-                else if (Delvers) { call = "HOLD SPACE to strain - mind your grip"; cc = UI.UiSkin.Gold; }
+                else if (Delvers) { call = "Raise the mouse to push above their red line - mind your grip"; cc = UI.UiSkin.Gold; }
                 else switch (GormPhase.Value)
                 {
-                    case Phase.Warn: call = "!  HE GATHERS HIMSELF - BRACE (hold SPACE)"; cc = new Color(1f, 0.4f, 0.3f); break;
-                    case Phase.Surge: call = "HE HEAVES!  HOLD!"; cc = new Color(1f, 0.25f, 0.2f); break;
-                    case Phase.Tired: call = "HE'S TIRED - DRIVE (hold SPACE)"; cc = new Color(0.6f, 1f, 0.5f); break;
-                    default: call = "He leans in. Rest your grip, or strain while it lasts."; cc = new Color(0.9f, 0.85f, 0.7f); break;
+                    case Phase.Warn: call = "!  HE GATHERS HIMSELF - push up to meet him"; cc = new Color(1f, 0.4f, 0.3f); break;
+                    case Phase.Surge: call = "HE HEAVES!  MATCH HIS LINE!"; cc = new Color(1f, 0.25f, 0.2f); break;
+                    case Phase.Tired: call = "HE'S TIRED - DRIVE IT ALL THE WAY UP"; cc = new Color(0.6f, 1f, 0.5f); break;
+                    default: call = "He leans. Rest low (below green) and save your grip for his heave."; cc = new Color(0.9f, 0.85f, 0.7f); break;
                 }
                 GUI.Label(new Rect(r.x + 20, r.y + 146, pw - 40, 26), call, UiSkin.Derive(UI.UiSkin.Body, cc, fontSize: 17, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter));
                 GUI.Label(new Rect(r.x + 20, r.y + 180, pw - 40, 20), "Stake " + Stake.Value + " gold   ·   " + Mathf.Max(0, Mathf.CeilToInt(Limit - (float)t)) + " s", UiSkin.Derive(UI.UiSkin.Small, UI.UiSkin.Small.normal.textColor, align: TextAnchor.MiddleCenter));
@@ -448,7 +486,7 @@ namespace Deepbound.World
                 GUI.Label(new Rect(r.x + 20, r.y + 44, pw - 40, 48), WaitingForRival
                     ? (Wrestler.Value == me.NetworkObjectId ? "Your elbow is on the barrel, " + Stake.Value + " gold staked. Waiting for another delver to take you on (Esc / F withdraws, the stake comes back)."
                         : NameOf(Wrestler.Value) + " waits with " + Stake.Value + " gold on the barrel. Match it and the winner takes both.")
-                    : "HOLD SPACE to strain; it drains your grip, so rest while he leans. When he gathers himself (!), brace; when he tires, drive. Pin him for double. C challenges a delver.", UiSkin.Derive(UI.UiSkin.Small, UI.UiSkin.Small.normal.textColor, wrap: true));
+                    : "Your mouse height is your push (the bar on the right); his push is the red line. Any push above the green line drains your grip, so rest while he leans, match his heave, and drive hard when he tires. Pin him for double. C challenges a delver.", UiSkin.Derive(UI.UiSkin.Small, UI.UiSkin.Small.normal.textColor, wrap: true));
                 float y = r.y + 98;
                 GUI.Label(new Rect(r.x + 20, y + 4, 80, 24), "STAKE", UiSkin.Derive(UI.UiSkin.Small, UI.UiSkin.Gold, fontSize: 13));
                 for (int i = 0; i < Stakes.Length; i++)

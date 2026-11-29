@@ -36,6 +36,7 @@ namespace Deepbound.World
             foreach (var link in layout.Links) BuildCorridor(layout.Rooms[link.A], layout.Rooms[link.B], link.Dir, structure, dressing, lights);
             for (int ti = 0; ti < layout.FlameTraps.Count; ti++) FlameJet.Build(lights, layout.FlameTraps[ti], dressing, ti);
             for (int wi = 0; wi < layout.TripWires.Count; wi++) Art.TripWireArt.Build(lights, layout.TripWires[wi], wi);
+            for (int di = 0; di < layout.Deadfalls.Count; di++) Art.DeadfallArt.Build(lights, layout.Deadfalls[di], di);
             if (layout.PeddlerSpot.HasValue)
             {
                 var at = layout.PeddlerSpot.Value;

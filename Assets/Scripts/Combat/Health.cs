@@ -300,6 +300,10 @@ namespace Deepbound.Combat
         public static bool InTick { get; private set; }
 
         public Health Unavoidable() { unavoidableNext = true; return this; }
+
+        public Health Crushing() { crushingNext = true; return this; }
+        private static bool crushingNext;
+        public static bool InCrushing { get; private set; }
         private static bool unavoidableNext;
         public static bool InUnavoidable { get; private set; }
 
@@ -308,12 +312,26 @@ namespace Deepbound.Combat
 
         public float ServerDamage(float amount, Vector3 attackerPosition, ulong attackerId = ulong.MaxValue)
         {
+            bool outerTick = InTick, outerUnavoidable = InUnavoidable, outerCrushing = InCrushing;
             string tag = DamageTag;
             DamageTag = null;
             InTick = tickNext;
             tickNext = false;
             InUnavoidable = unavoidableNext;
             unavoidableNext = false;
+            InCrushing = crushingNext;
+            crushingNext = false;
+            try { return Land(amount, attackerPosition, attackerId, tag); }
+            finally
+            {
+                InTick = outerTick;
+                InUnavoidable = outerUnavoidable;
+                InCrushing = outerCrushing;
+            }
+        }
+
+        private float Land(float amount, Vector3 attackerPosition, ulong attackerId, string tag)
+        {
             if (!IsServer || !IsSpawned || !IsAlive || amount <= 0f) return 0f;
 
             bool overwhelming = amount >= 1e5f;

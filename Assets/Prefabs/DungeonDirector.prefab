@@ -121,6 +121,7 @@ MonoBehaviour:
   questCargoPrefab: {fileID: 1004015803005182924, guid: 5dc1bff7c2dd43740a5fb8ae02d50ac5, type: 3}
   questTrinketPrefab: {fileID: 2205022400048718115, guid: 67d3f9f3a53d22441b1aedf01c727d1d, type: 3}
   tallymanPrefab: {fileID: 219130841370759467, guid: 38df321217aacd44fa6b98aeb2245b02, type: 3}
+  sluicePrefab: {fileID: 5204746141707878496, guid: 5775876c92ace194090491c4ae28a359, type: 3}
   skeletonPrefab: {fileID: 6347288401934167848, guid: 193fe9095fca3fe4d9657fe22d9dd2d8, type: 3}
   archerPrefab: {fileID: 1189994025091854638, guid: c9a59dea8caf8604bac5f21df48c4056, type: 3}
   ghoulPrefab: {fileID: 7136521967555521536, guid: 5972763f0fdc1cb41a1279040eaf44d5, type: 3}

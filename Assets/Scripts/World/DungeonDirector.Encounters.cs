@@ -363,6 +363,7 @@ namespace Deepbound.World
             vault = null;
             VaultChestCount = 0;
             ResetTripWires();
+            ResetDeadfalls();
             leversAnnounced = 0;
             breaches.Clear();
             foreach (var w in FindObjectsByType<CrackedWall>(FindObjectsSortMode.None))
@@ -384,13 +385,13 @@ namespace Deepbound.World
         private void SetupEncounters(DungeonLayout layout)
         {
             if (portcullisPrefab == null) return;
-            foreach (var g in SpawnGates(layout.BossRoom)) bossGates.Add(g);
+            foreach (var g in SpawnGates(layout.BossRoom, true)) bossGates.Add(g);
             if (InTutorial) return;
 
             var room = PickAmbushRoom(layout);
             if (room == null || IsLairRoom(room)) return;
             ambush = new Ambush { Room = room };
-            ambush.Gates.AddRange(SpawnGates(ambush.Room));
+            ambush.Gates.AddRange(SpawnGates(ambush.Room, true));
         }
 
         private static DungeonLayout.Room PickAmbushRoom(DungeonLayout layout)
@@ -425,7 +426,7 @@ namespace Deepbound.World
 
                     case RoomFeature.Vault when leverPrefab != null && portcullisPrefab != null:
                         vault = new Vault { Room = room };
-                        vault.Gates.AddRange(SpawnGates(room));
+                        vault.Gates.AddRange(SpawnGates(room, false));
                         SetGates(vault.Gates, true);
 
                         var lrng = new System.Random(layout.Seed ^ 0x1e7e);
@@ -733,7 +734,7 @@ namespace Deepbound.World
             return moved;
         }
 
-        private List<Portcullis> SpawnGates(DungeonLayout.Room room)
+        private List<Portcullis> SpawnGates(DungeonLayout.Room room, bool pickable)
         {
             var gates = new List<Portcullis>();
             for (int side = 0; side < 4; side++)
@@ -745,14 +746,28 @@ namespace Deepbound.World
                 var at = room.Center + new Vector3(d.x, 0f, d.y) * (half + 0.4f);
                 var obj = Instantiate(portcullisPrefab, at, alongX ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f));
                 obj.Spawn(destroyWithScene: true);
-                gates.Add(obj.GetComponent<Portcullis>());
+                var gate = obj.GetComponent<Portcullis>();
+                gate.RoomCenter.Value = room.Center;
+                gate.Pickable.Value = pickable;
+                gates.Add(gate);
             }
             return gates;
         }
 
+        public Portcullis ServerDebugGate(Vector3 at, Vector3 roomCenter)
+        {
+            var obj = Instantiate(portcullisPrefab, at, Quaternion.identity);
+            obj.Spawn(destroyWithScene: true);
+            var gate = obj.GetComponent<Portcullis>();
+            gate.RoomCenter.Value = roomCenter;
+            gate.Pickable.Value = true;
+            gate.ServerSet(true);
+            return gate;
+        }
+
         private static void SetGates(List<Portcullis> gates, bool closed)
         {
-            foreach (var g in gates) if (g != null) g.Closed.Value = closed;
+            foreach (var g in gates) if (g != null) g.ServerSet(closed);
         }
 
         private void TickEncounters()
@@ -771,6 +786,7 @@ namespace Deepbound.World
             TickGimmicks();
             TickFlameJets();
             TickTripWires();
+            TickDeadfalls();
             TickHearing();
             TickContract();
         }
@@ -1019,7 +1035,7 @@ namespace Deepbound.World
         {
             if (Layout == null) return 1f;
             float tide = TideLevel;
-            if (tide > 0.3f && at.y < tide - 0.12f) return Mathf.Lerp(1f, player ? 0.5f : 0.8f, Thickness);
+            if (tide > 0.3f && !Drained && at.y < tide - 0.12f) return Mathf.Lerp(1f, player ? 0.5f : 0.8f, Thickness);
             var room = Layout.RoomAt(at, 0f);
             return room != null && DungeonLayout.InCisternWater(room, at) ? 0.68f : 1f;
         }
@@ -1036,7 +1052,7 @@ namespace Deepbound.World
         {
             if (Layout == null || InLobby) return null;
             float sheet = DungeonTheme.ForDepth(Layout.Depth).WaterDepth;
-            if (sheet > 0f) return Mathf.Max(sheet, TideLevel);
+            if (sheet > 0f) return SheetLevel;
             var room = Layout.RoomAt(at, 0f);
             return room != null && DungeonLayout.InCisternWater(room, at) ? -0.08f : (float?)null;
         }
@@ -1094,15 +1110,49 @@ namespace Deepbound.World
                 if (Layout.BossRoom.Contains(p.transform.position, -1f)) inside++;
                 else outside.Add(p.name);
             }
-            if (inside == 0 || outside.Count == 0) { guardianWaitSince = -1f; return; }
+            if (inside == 0 || outside.Count == 0) { guardianWaitSince = -1f; gatherSince = -1f; return; }
             if (guardianWaitSince < 0f) { guardianWaitSince = Time.time; nextGuardianWaitNote = Time.time + GuardianWaitGrace; }
+            if (inside > outside.Count)
+            {
+                if (gatherSince < 0f)
+                {
+                    gatherSince = Time.time;
+                    ServerFeedAll("Most of you stand before the guardian. " + string.Join(", ", outside) + (outside.Count == 1 ? " is" : " are") + " drawn in within " + Mathf.RoundToInt(GatherSeconds) + " s.", new Color(1f, 0.8f, 0.45f));
+                }
+                if (Time.time - gatherSince >= GatherSeconds)
+                {
+                    ServerGatherStragglers();
+                    gatherSince = -1f;
+                }
+                return;
+            }
+            gatherSince = -1f;
             if (Time.time < nextGuardianWaitNote) return;
             nextGuardianWaitNote = Time.time + GuardianWaitRepeat;
             ServerFeedAll("The guardian sleeps until all of you are inside. Still outside: " + string.Join(", ", outside), new Color(1f, 0.8f, 0.45f));
         }
 
         private const float GuardianWaitGrace = 10f, GuardianWaitRepeat = 20f;
-        private float guardianWaitSince = -1f, nextGuardianWaitNote;
+        public const float GatherSeconds = 8f, GatherSpread = 1.6f;
+        private float guardianWaitSince = -1f, nextGuardianWaitNote, gatherSince = -1f;
+
+        public void ServerGatherStragglers()
+        {
+            var room = Layout?.BossRoom;
+            if (room == null) return;
+            PlayerLife anchor = null;
+            foreach (var p in PlayerLife.All)
+                if (p != null && !p.Downed.Value && room.Contains(p.transform.position, -1f)) { anchor = p; break; }
+            if (anchor == null) return;
+            int k = 0;
+            foreach (var p in PlayerLife.All)
+            {
+                if (p == null || p.Downed.Value || room.Contains(p.transform.position, -1f)) continue;
+                var at = anchor.transform.position + Quaternion.Euler(0f, 90f * k++, 0f) * Vector3.forward * GatherSpread;
+                at = NavMesh.SamplePosition(at, out var hit, 3f, NavMesh.AllAreas) && room.Contains(hit.position, -1.5f) ? hit.position : anchor.transform.position;
+                p.GetComponent<NetworkPlayer>().SummonRpc(at + Vector3.up * 0.1f);
+            }
+        }
 
         private void TickAmbush()
         {

@@ -636,6 +636,11 @@ namespace Deepbound.Enemies
             SearchFor(was);
         }
 
+        public void ServerDrift(Vector3 delta)
+        {
+            if (agent != null && agent.enabled && agent.isOnNavMesh) agent.Move(delta);
+        }
+
         public int Openers { get; private set; }
 
         private float UnawareModifier(float dealt, Vector3 attackerPosition)
