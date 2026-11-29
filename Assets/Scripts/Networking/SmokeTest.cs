@@ -9196,6 +9196,39 @@ namespace Deepbound.Networking
                 foreach (var gd in FindObjectsByType<Loot.GearDrop>(FindObjectsSortMode.None)) if (gd != null && gd.IsSpawned) gd.NetworkObject.Despawn();
             }
 
+            if (part.Contains("d"))
+            {
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.NetworkObject.Despawn();
+                var dl = DungeonDirector.Layout;
+                var link = dl.Links.FirstOrDefault(l => dl.Rooms[l.A].Kind != RoomKind.Start && dl.Rooms[l.B].Kind != RoomKind.Start);
+                var la = dl.Rooms[link.A];
+                var axis = new Vector3(DungeonLayout.Dir[link.Dir].x, 0f, DungeonLayout.Dir[link.Dir].y);
+                var dfAt = la.Center + axis * ((axis.x != 0f ? la.Size.x : la.Size.y) / 2f + 5f);
+                int df = dd.ServerDebugDeadfall(dfAt, axis);
+                var dfEye = dfAt - axis * 5.5f + Vector3.Cross(axis, Vector3.up) * 1.2f;
+                motor.Teleport(Art.Vfx.Floor(dfEye + Vector3.up * 2f) + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(dfAt - dfEye)));
+                motor.SetPitch(-12f);
+                yield return new WaitForSeconds(1.2f);
+                yield return Shot(dir, "d_deadfall_hanging");
+                motor.Teleport(Art.Vfx.Floor(dfAt - axis * 1.6f + Vector3.up * 2f) + Vector3.up * 0.1f, Quaternion.LookRotation(axis));
+                motor.SetPitch(-40f);
+                yield return new WaitForSeconds(0.8f);
+                yield return Shot(dir, "d_deadfall_below");
+                motor.Teleport(Art.Vfx.Floor(dfEye + Vector3.up * 2f) + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(dfAt - dfEye)));
+                motor.SetPitch(-6f);
+                yield return new WaitForSeconds(0.6f);
+                dd.ServerTripDeadfall(df, local.GetComponent<PlayerLife>());
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "d_deadfall_warning");
+                yield return new WaitForSeconds(DungeonDirector.DeadfallDelay - 0.3f + 0.05f);
+                yield return Shot(dir, "d_deadfall_crash");
+                yield return new WaitForSeconds(2.5f);
+                yield return Shot(dir, "d_deadfall_rubble");
+            }
+
             if (part.Contains("f"))
             {
                 dd.ServerDebugStartFloor(0);

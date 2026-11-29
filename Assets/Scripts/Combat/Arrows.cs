@@ -311,10 +311,11 @@ namespace Deepbound.Combat
             var core = MeshKit.Part(root, "Core", fire ? MeshKit.Ball(kind == ProjectileKind.Firebolt ? 0.14f : 0.12f, 8, 6) : MeshKit.Lathe(frostbolt ? "frostSpear" : "frostShard", frostbolt
                 ? new[] { new Vector2(0f, -0.5f), new Vector2(0.06f, -0.12f), new Vector2(0.1f, 0f), new Vector2(0f, 0.2f) }
                 : new[] { new Vector2(0f, -0.25f), new Vector2(0.08f, 0f), new Vector2(0f, 0.12f) }, frostbolt ? 6 : 5), Mat.Glow, Vector3.zero, fire ? Vector3.zero : new Vector3(90f, 0f, 0f));
-            ArtLibrary.SetGlow(core.GetComponent<Renderer>(), (kind == ProjectileKind.Firebolt ? Color.Lerp(color, Color.white, 0.55f) : color) * 1.9f);
+            float coreGlow = kind == ProjectileKind.ShadowBolt ? 1.05f : 1.9f;
+            ArtLibrary.SetGlow(core.GetComponent<Renderer>(), (kind == ProjectileKind.Firebolt ? Color.Lerp(color, Color.white, 0.55f) : color) * coreGlow);
             var tail = MeshKit.Part(root, "Tail", MeshKit.Lathe("boltTail", new[] { new Vector2(0f, 0f), new Vector2(0.07f, 0.1f), new Vector2(0f, 0.6f) }, 6, false),
                 Mat.Glow, new Vector3(0f, 0f, -0.05f), new Vector3(-90f, 0f, 0f));
-            ArtLibrary.SetGlow(tail.GetComponent<Renderer>(), color * 1.5f);
+            ArtLibrary.SetGlow(tail.GetComponent<Renderer>(), color * (kind == ProjectileKind.ShadowBolt ? 0.85f : 1.5f));
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             var light = new GameObject("Light").AddComponent<Light>();
