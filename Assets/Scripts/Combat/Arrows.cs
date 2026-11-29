@@ -350,6 +350,10 @@ namespace Deepbound.Combat
                 Art.SpriteGlow.Attach(root, "spark_05", Vector3.zero, 0.7f, new Color(0.7f, 0.92f, 1f, 0.85f), 240f, 0.1f);
                 Art.SpriteGlow.Attach(root, "light_01", Vector3.zero, 0.5f, new Color(0.65f, 0.88f, 1f, 0.7f));
             }
+            else if (kind == ProjectileKind.ShadowBolt)
+                Art.SpriteGlow.Attach(root, "twirl_02", Vector3.zero, 0.62f, new Color(0.72f, 0.35f, 1f, 0.9f), 540f, 0.12f);
+            else if (kind == ProjectileKind.Spit)
+                Art.SpriteGlow.Attach(root, "smoke_04", Vector3.zero, 0.55f, new Color(0.5f, 0.85f, 0.2f, 0.9f), 120f, 0.18f);
             else if (kind == ProjectileKind.Smite)
             {
                 Art.ClassFx.BoltTrail(root, new Color(2.4f, 2f, 1.1f, 0.7f), 1.1f, 0.12f);

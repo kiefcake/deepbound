@@ -53,6 +53,12 @@ namespace Deepbound.Art
                 case ProjectileKind.Smite:
                     FxSprite.Billboard(FxSprite.AnyStar, at + back * 0.15f + Random.insideUnitSphere * 0.08f, back * 0.4f + Vector3.up * 0.3f, 0.4f, 0.22f, 0.03f, new Color(1f, 0.92f, 0.6f, 0.9f), Random.Range(-240f, 240f));
                     break;
+                case ProjectileKind.ShadowBolt:
+                    FxSprite.Billboard(FxSprite.AnySmoke, at + back * 0.15f, back * 0.7f + Random.insideUnitSphere * 0.25f, 0.4f, 0.22f, 0.45f, new Color(0.3f, 0.12f, 0.45f, 0.45f), Random.Range(-90f, 90f), 2f);
+                    break;
+                case ProjectileKind.Spit:
+                    Vfx.Spawn(MeshKit.Ball(0.5f, 6, 4), Mat.Glow, at + back * 0.1f, back * 0.5f, 0.5f, 0.07f, 0.03f, Color * 1.3f, 9f, 0.5f);
+                    break;
                 default:
                     if (Frost) Vfx.Embers(at + back * 0.15f + Random.insideUnitSphere * 0.06f, 1, Color * 1.2f, 0.4f, 0.025f, 0.45f);
                     else Vfx.Embers(at + back * 0.12f + Random.insideUnitSphere * 0.05f, 1, Color, 0.9f, 0.04f, 0.4f);
@@ -94,6 +100,16 @@ namespace Deepbound.Art
                     Flash(at, color, 2.8f, 3.5f);
                     for (int i = 0; i < 5; i++)
                         FxSprite.Billboard(FxSprite.AnyStar, at + Random.insideUnitSphere * 0.2f, Random.onUnitSphere * 2.2f + Vector3.up, 0.45f, 0.3f, 0.05f, new Color(1f, 0.92f, 0.6f, 1f), Random.Range(-300f, 300f), 3f);
+                    break;
+                case ProjectileKind.ShadowBolt:
+                    Flash(at, color, 2.2f, 3f);
+                    FxSprite.Billboard("twirl_02", at, Vector3.zero, 0.35f, 0.5f, 1.3f, new Color(0.75f, 0.4f, 1f, 0.9f), 600f);
+                    Vfx.Embers(at, 6, color, 3f, 0.04f, 0.45f);
+                    break;
+                case ProjectileKind.Spit:
+                    for (int i = 0; i < 7; i++)
+                        Vfx.Spawn(MeshKit.Ball(0.5f, 6, 4), Mat.Glow, at, Random.insideUnitSphere * 2.5f + Vector3.up * 2f, 0.55f, 0.08f, 0.03f, color * 1.3f, 9f, 0.4f);
+                    FxSprite.Billboard(FxSprite.AnySmoke, at, Vector3.up * 0.5f, 0.7f, 0.3f, 0.9f, new Color(0.45f, 0.75f, 0.2f, 0.45f), 40f);
                     break;
                 default:
                     Flash(at, color, 2.5f, 3f);

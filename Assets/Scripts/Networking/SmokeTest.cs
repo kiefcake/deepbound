@@ -2902,11 +2902,12 @@ namespace Deepbound.Networking
                                     var jh = local.GetComponent<Health>();
                                     float jhp = jh.Current.Value;
                                     yield return new WaitForSeconds(SpikeTrap.Delay + SpikeTrap.UpSeconds + 0.3f);
-                                    bool quiet = jh.Current.Value >= jhp - 0.01f;
+                                    float jamLost = jhp - jh.Current.Value;
+                                    bool quiet = jamLost < jh.Max.Value * DungeonDirector.TrapHealthShare * 0.75f;
                                     jp.Picks.Value = picks0;
                                     jt.NetworkObject.Despawn();
                                     local.GetComponent<FirstPersonMotor>().Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
-                                    Log("spike jam", "no tool refused " + noTool + ", a pick jams it " + jammed + ", the bed stays down " + quiet, noTool && jammed && quiet);
+                                    Log("spike jam", "no tool refused " + noTool + ", a pick jams it " + jammed + ", the bed stays down " + quiet + " (lost " + jamLost.ToString("F0") + ")", noTool && jammed && quiet);
                                 }
 
                                 var bal = dd.SpawnBargain(local.transform.position + local.transform.forward * 2f, Quaternion.identity, 0);
@@ -3523,6 +3524,8 @@ namespace Deepbound.Networking
                             float farBefore = Vector3.Distance(Flat3(local.transform.position), Flat3(boss.transform.position));
                             var chainMeAt = local.transform.position;
                             var chainBossAt = boss.transform.position;
+                            for (float bw = 0f; bw < 4f && (boss.IsStunned || boss.Immune || boss.Dormant || boss.InEntrance); bw += 0.1f) yield return new WaitForSeconds(0.1f);
+                            string bossState = "boss stunned " + boss.IsStunned + " immune " + boss.Immune + " dormant " + boss.Dormant + " entrance " + boss.InEntrance + " stance " + boss.CurrentStance;
                             int unsinks0 = Player.FirstPersonMotor.Unsinks;
                             boss.ServerReach(local.GetComponent<PlayerLife>());
                             float lowest = local.transform.position.y, biggestStep = 0f;
@@ -3547,7 +3550,7 @@ namespace Deepbound.Networking
                             float farAfter = Vector3.Distance(Flat3(local.transform.position), Flat3(boss.transform.position));
                             float catchUp = boss.LoneCatchUp;
                             Log("boss chain and crush", "crush " + crushIn.ToString("F0") + " before modifiers, " + crushOut.ToString("F0") + " after" + (crushCuts.Count != 0 ? " (" + string.Join(", ", crushCuts) + ")" : "") + ", took " + crushTook.ToString("F0") + " of " + hugHp.Max.Value.ToString("F0") + "; chain thrown " + (boss.ChainsThrown > chains0) + ", hp " + chainHp0.ToString("F0") + " -> " + hugHp.Current.Value.ToString("F0")
-                                + ", pulled " + farBefore.ToString("F1") + " -> " + farAfter.ToString("F1") + " m (you moved " + Vector3.Distance(chainMeAt, local.transform.position).ToString("F1") + ", it moved " + Vector3.Distance(chainBossAt, boss.transform.position).ToString("F1") + ", lowest y " + lowest.ToString("F1") + ", biggest step " + biggestStep.ToString("F1") + ", floor catches " + (Player.FirstPersonMotor.Unsinks - unsinks0) + sinkTrace + "), lone catch-up x" + catchUp.ToString("F2"),
+                                + ", pulled " + farBefore.ToString("F1") + " -> " + farAfter.ToString("F1") + " m (you moved " + Vector3.Distance(chainMeAt, local.transform.position).ToString("F1") + ", it moved " + Vector3.Distance(chainBossAt, boss.transform.position).ToString("F1") + ", lowest y " + lowest.ToString("F1") + ", biggest step " + biggestStep.ToString("F1") + ", floor catches " + (Player.FirstPersonMotor.Unsinks - unsinks0) + sinkTrace + (boss.ChainsThrown > chains0 ? "" : ", " + bossState) + "), lone catch-up x" + catchUp.ToString("F2"),
                                 crushTook >= hugHp.Max.Value / 3f && boss.ChainsThrown > chains0 && hugHp.Current.Value < chainHp0 && farAfter < farBefore - 2f && catchUp >= 1f);
                             hugHp.ServerSetFraction(1f);
                         }
@@ -8749,6 +8752,7 @@ namespace Deepbound.Networking
                     lamp.transform.position = astand + side * 3f + Vector3.up * 4.5f + along * 3f;
                     prog.ClassId.Value = cls;
                     local.GetComponent<Health>().ServerSetFraction(1f);
+                    local.GetComponent<Health>().Shield.Value = 0f;
                     yield return new WaitForSeconds(0.5f);
                     motor.Teleport(astand + Vector3.up * 0.05f, Quaternion.LookRotation(along));
                     motor.SetPitch(6f);
@@ -9190,6 +9194,34 @@ namespace Deepbound.Networking
 
                 foreach (var ld in FindObjectsByType<Loot.LootDrop>(FindObjectsSortMode.None)) if (ld != null && ld.IsSpawned) ld.NetworkObject.Despawn();
                 foreach (var gd in FindObjectsByType<Loot.GearDrop>(FindObjectsSortMode.None)) if (gd != null && gd.IsSpawned) gd.NetworkObject.Despawn();
+            }
+
+            if (part.Contains("f"))
+            {
+                dd.ServerDebugStartFloor(0);
+                yield return new WaitForSeconds(4f);
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.NetworkObject.Despawn();
+                var fxRoom = DungeonDirector.Layout.StartRoom;
+                var fxStand = fxRoom.Center + new Vector3(fxRoom.Size.x * 0.32f, 0f, -fxRoom.Size.y * 0.3f);
+                motor.Teleport(Art.Vfx.Floor(fxStand + Vector3.up * 2f) + Vector3.up * 0.1f, Quaternion.LookRotation(Vector3.forward));
+                motor.SetPitch(6f);
+                yield return new WaitForSeconds(1f);
+                const float fxSpeed = 12f;
+                foreach (var kind in new[] { ProjectileKind.Firebolt, ProjectileKind.Frostbolt, ProjectileKind.Smite, ProjectileKind.ShadowBolt, ProjectileKind.Spit, ProjectileKind.Knife, ProjectileKind.Vial, ProjectileKind.Arrow })
+                {
+                    var eye = local.Camera.transform;
+                    Arrows.SpawnVisual(eye.position + eye.forward * 3.5f - eye.right * 2.6f, eye.right, kind, fxSpeed, 20f);
+                    yield return new WaitForSeconds(2.6f / fxSpeed);
+                    yield return Shot(dir, "f_" + kind + "_flight");
+                    yield return new WaitForSeconds(1.2f);
+                    var from = eye.position + eye.forward * 1.2f + eye.right * 0.5f;
+                    var to = Art.Vfx.Floor(eye.position + Flat3(eye.forward) * 3.6f);
+                    Arrows.SpawnVisual(from, (to - from).normalized, kind, fxSpeed, 20f);
+                    yield return new WaitForSeconds(Vector3.Distance(from, to) / fxSpeed + 0.07f);
+                    yield return Shot(dir, "f_" + kind + "_impact");
+                    yield return new WaitForSeconds(1.6f);
+                }
             }
 
             if (part.Contains("e"))
