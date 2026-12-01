@@ -149,7 +149,7 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject fateWheelPrefab;
 
         private static bool WheelFloorOk(DungeonLayout.Room r) => r.Feature != RoomFeature.Chasm && r.Feature != RoomFeature.Crypt && r.Feature != RoomFeature.SunkenCourt
-            && r.Feature != RoomFeature.Cistern && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Rampart && r.Feature != RoomFeature.Stairwell && !r.Under;
+            && r.Feature != RoomFeature.Cistern && r.Feature != RoomFeature.Lavafield && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Rampart && r.Feature != RoomFeature.Stairwell && !r.Under;
 
         private static Vector3 OnFloor(DungeonLayout.Room room, Vector3 at)
         {
@@ -453,12 +453,12 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject[] bossPrefabs;
 
         private System.Collections.Generic.IEnumerable<NetworkObject> AllEnemyPrefabNetworkObjects() => new[] { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab };
+                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab };
 
         public System.Collections.Generic.IEnumerable<EnemyBrain> AllEnemyPrefabs()
         {
             var all = new System.Collections.Generic.List<NetworkObject> { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, mournerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab };
+                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, mournerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab };
             if (bossPrefabs != null) all.AddRange(bossPrefabs);
             if (wardenPrefabs != null) all.AddRange(wardenPrefabs);
             if (lairPrefabs != null) all.AddRange(lairPrefabs);
@@ -592,7 +592,7 @@ namespace Deepbound.World
                 "skeleton" => skeletonPrefab, "archer" => archerPrefab, "ghoul" => ghoulPrefab, "brute" => brutePrefab,
                 "necromancer" => necromancerPrefab, "wraith" => wraithPrefab, "shieldbearer" => shieldbearerPrefab, "gargoyle" => gargoylePrefab,
                 "plaguebearer" => plaguebearerPrefab, "frostwight" => frostWightPrefab, "hexer" => hexerPrefab, "mourner" => mournerPrefab,
-                "entling" => entlingPrefab, "orbweaver" => orbweaverPrefab, "mimic" => mimicPrefab, "hoarder" => hoarderPrefab, "acolyte" => acolytePrefab, "eye" => abyssEyePrefab, "piper" => bonePiperPrefab, "cantor" => cantorPrefab, "slime" => slimePrefab, "lurker" => lurkerPrefab, "magus" => magusPrefab, "lamprey" => lampreyPrefab, "hag" => hagPrefab, "ringer" => ringerPrefab, _ => null,
+                "entling" => entlingPrefab, "orbweaver" => orbweaverPrefab, "mimic" => mimicPrefab, "hoarder" => hoarderPrefab, "acolyte" => acolytePrefab, "eye" => abyssEyePrefab, "piper" => bonePiperPrefab, "cantor" => cantorPrefab, "slime" => slimePrefab, "lurker" => lurkerPrefab, "magus" => magusPrefab, "lamprey" => lampreyPrefab, "hag" => hagPrefab, "ringer" => ringerPrefab, "imp" => impPrefab, "fiend" => fiendPrefab, "sunderer" => sundererPrefab, "tormentor" => tormentorPrefab, _ => null,
             };
             if (prefab == null) return null;
             if (NavMesh.SamplePosition(at, out var hit, 4f, NavMesh.AllAreas)) at = hit.position;
@@ -606,7 +606,7 @@ namespace Deepbound.World
             return b;
         }
 
-        public static readonly string[] DebugSpawnKinds = { "skeleton", "archer", "ghoul", "brute", "necromancer", "wraith", "shieldbearer", "gargoyle", "plaguebearer", "frostwight", "hexer", "mourner", "entling", "mimic", "hoarder", "orbweaver", "acolyte", "eye", "piper", "cantor", "slime", "lurker" };
+        public static readonly string[] DebugSpawnKinds = { "skeleton", "archer", "ghoul", "brute", "necromancer", "wraith", "shieldbearer", "gargoyle", "plaguebearer", "frostwight", "hexer", "mourner", "entling", "mimic", "hoarder", "orbweaver", "acolyte", "eye", "piper", "cantor", "slime", "lurker", "imp", "fiend", "sunderer", "tormentor" };
 
         private void EnterLobby(bool keepRun = false)
         {
@@ -1204,6 +1204,7 @@ namespace Deepbound.World
         {
             if (breakablePrefab == null) return;
             SpawnInteractables(layout);
+            SpawnRubble(layout);
             ResetWaterways();
             SpawnSluices(layout);
             var rng = new System.Random(layout.Seed ^ 0x5eed);
@@ -1337,6 +1338,7 @@ namespace Deepbound.World
                         float slide = ((float)rng.NextDouble() * 2f - 1f) * (corridor - need) / 2f;
                         var bed = layout.CorridorMidpoint(link) + axis * slide;
                         if (!SpikeTrap.ClearOfTraps(bed, laidBeds, layout.FlameTraps)) continue;
+                        if (layout.RubbleWalls.Exists(r => Vector3.Distance(r.At, bed) < DungeonLayout.RubbleClear + SpikeTrap.Length)) continue;
                         laidBeds.Add(bed);
                         SpawnPlate(bed + Vector3.up * 0.005f, Quaternion.LookRotation(axis), DungeonLayout.CorridorWidth, layout.Depth, rng);
                         break;
@@ -1487,6 +1489,9 @@ namespace Deepbound.World
                 if (pr < 0.90f && magusPrefab != null) return magusPrefab;
                 return skeletonPrefab;
             }
+            if (DungeonLayout.Molten(depth)) return PickDevil(ref hasBrute, ref hasNecro, out pack);
+            var stray = PickStrayDevil(act, tier, ref hasBrute, ref hasNecro);
+            if (stray != null) return stray;
             float brute = brutePrefab != null && !hasBrute ? 0.06f + 0.03f * tier : 0f;
             float necro = necromancerPrefab != null && !hasNecro && act >= 1 ? 0.06f + 0.03f * tier : 0f;
             float ghoul = ghoulPrefab != null ? 0.22f : 0f;
@@ -1594,6 +1599,7 @@ namespace Deepbound.World
                     if (Layout == null) break;
                     TickEncounters();
                     TickLava();
+                    TickMoltenLava();
                     TickTally(now);
                     if (TickPractice(now)) break;
                     if (TickTutorial(now)) break;

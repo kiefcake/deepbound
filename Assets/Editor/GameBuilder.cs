@@ -66,6 +66,10 @@ namespace Deepbound.EditorTools
             var ringer = BuildEnemyPrefab("Bellringer", EnemyType.Bellringer, loot);
             var slime = BuildEnemyPrefab("Slime", EnemyType.Slime, loot);
             var lurker = BuildEnemyPrefab("Lurker", EnemyType.Lurker, loot);
+            var imp = BuildEnemyPrefab("Imp", EnemyType.Imp, loot);
+            var fiend = BuildEnemyPrefab("Fiend", EnemyType.Fiend, loot);
+            var sunderer = BuildEnemyPrefab("Sunderer", EnemyType.Sunderer, loot);
+            var tormentor = BuildEnemyPrefab("Tormentor", EnemyType.Tormentor, loot);
 
             var wardens = new GameObject[5];
             for (int a = 0; a < wardens.Length; a++) wardens[a] = BuildEnemyPrefab("Warden" + a, EnemyType.Warden, loot, a);
@@ -174,6 +178,10 @@ namespace Deepbound.EditorTools
             dso.FindProperty("ringerPrefab").objectReferenceValue = ringer.GetComponent<NetworkObject>();
             dso.FindProperty("slimePrefab").objectReferenceValue = slime.GetComponent<NetworkObject>();
             dso.FindProperty("lurkerPrefab").objectReferenceValue = lurker.GetComponent<NetworkObject>();
+            dso.FindProperty("impPrefab").objectReferenceValue = imp.GetComponent<NetworkObject>();
+            dso.FindProperty("fiendPrefab").objectReferenceValue = fiend.GetComponent<NetworkObject>();
+            dso.FindProperty("sundererPrefab").objectReferenceValue = sunderer.GetComponent<NetworkObject>();
+            dso.FindProperty("tormentorPrefab").objectReferenceValue = tormentor.GetComponent<NetworkObject>();
             var wardenList = dso.FindProperty("wardenPrefabs");
             wardenList.arraySize = wardens.Length;
             for (int a = 0; a < wardens.Length; a++) wardenList.GetArrayElementAtIndex(a).objectReferenceValue = wardens[a].GetComponent<NetworkObject>();
@@ -332,7 +340,7 @@ namespace Deepbound.EditorTools
             return SavePrefab(root, "Player");
         }
 
-        private enum EnemyType { Skeleton, Archer, Gravewarden, TideLich, HollowKing, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Warden, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, MotherMarrow, LanternFisher, TwiceCrowned, MirrorNun, Vharoth, Slime, Lurker }
+        private enum EnemyType { Skeleton, Archer, Gravewarden, TideLich, HollowKing, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Warden, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, MotherMarrow, LanternFisher, TwiceCrowned, MirrorNun, Vharoth, Slime, Lurker, Imp, Fiend, Sunderer, Tormentor }
 
         private static readonly Art.CharacterArt.SkeletonKind[] WardenKinds =
         {
@@ -345,7 +353,7 @@ namespace Deepbound.EditorTools
         {
             float scale = type == EnemyType.Vharoth ? 1.8f : type == EnemyType.MotherMarrow ? 1.55f : type == EnemyType.LanternFisher ? 1.7f : type == EnemyType.TwiceCrowned ? 1.55f : type == EnemyType.MirrorNun ? 1.3f
                 : type == EnemyType.Warden ? WardenScale[act] : type == EnemyType.HollowKing ? 1.75f : type == EnemyType.Gravewarden ? 2.0f : type == EnemyType.TideLich ? 1.45f : type == EnemyType.Cardinal ? 1.7f
-                : type == EnemyType.Brute ? 1.45f : type == EnemyType.Plaguebearer ? 1.15f : type == EnemyType.Ghoul ? 0.92f : 1f;
+                : type == EnemyType.Brute || type == EnemyType.Sunderer ? 1.45f : type == EnemyType.Plaguebearer ? 1.15f : type == EnemyType.Ghoul || type == EnemyType.Fiend ? 0.92f : type == EnemyType.Imp ? 0.75f : 1f;
             var root = new GameObject(name);
 
             root.AddComponent<NetworkObject>();
@@ -363,7 +371,7 @@ namespace Deepbound.EditorTools
             if (type == EnemyType.Mourner) { capsule.height = 2.2f; capsule.radius = 0.38f; capsule.center = new Vector3(0f, 1.1f, 0f); }
             if (type == EnemyType.Gargoyle) { capsule.height = 2.7f; capsule.radius = 0.45f; capsule.center = new Vector3(0f, 1.35f, 0f); }
             if (type == EnemyType.Wraith) { capsule.height = 2.0f; capsule.center = new Vector3(0f, 1.1f, 0f); }
-            if (type == EnemyType.Brute) capsule.radius = 0.45f * scale;
+            if (type == EnemyType.Brute || type == EnemyType.Sunderer) capsule.radius = 0.45f * scale;
             if (type == EnemyType.Entling) { capsule.height = 1.35f; capsule.radius = 0.32f; capsule.center = new Vector3(0f, 0.68f, 0f); }
 
             var agent = root.AddComponent<NavMeshAgent>();
@@ -407,6 +415,10 @@ namespace Deepbound.EditorTools
                 case EnemyType.Bellringer: brain = root.AddComponent<BellringerBrain>(); break;
                 case EnemyType.Slime: brain = root.AddComponent<SlimeBrain>(); break;
                 case EnemyType.Lurker: brain = root.AddComponent<LurkerBrain>(); break;
+                case EnemyType.Imp: brain = root.AddComponent<ImpBrain>(); break;
+                case EnemyType.Fiend: brain = root.AddComponent<FiendBrain>(); break;
+                case EnemyType.Sunderer: brain = root.AddComponent<SundererBrain>(); break;
+                case EnemyType.Tormentor: brain = root.AddComponent<TormentorBrain>(); break;
                 case EnemyType.MotherMarrow: brain = root.AddComponent<MotherMarrowBrain>(); break;
                 case EnemyType.LanternFisher: brain = root.AddComponent<LanternFisherBrain>(); break;
                 case EnemyType.TwiceCrowned: brain = root.AddComponent<TwiceCrownedBrain>(); break;
@@ -577,6 +589,26 @@ namespace Deepbound.EditorTools
                     Kind(Art.CharacterArt.SkeletonKind.Bellringer);
                     Set("maxHealth", 180f); Set("damage", 20f); Set("defense", 2f); Set("moveSpeed", 2.8f);
                     Set("attackRange", 2.6f); Set("windup", 0.75f); Set("recovery", 1.2f); Set("aggroRange", 18f);
+                    break;
+                case EnemyType.Imp:
+                    Kind(Art.CharacterArt.SkeletonKind.Ghoul);
+                    Set("maxHealth", 48f); Set("damage", 13f); Set("defense", 0f); Set("moveSpeed", 4.8f);
+                    Set("attackRange", 12f); Set("windup", 0.6f); Set("recovery", 1.3f); Set("aggroRange", 18f);
+                    break;
+                case EnemyType.Fiend:
+                    Kind(Art.CharacterArt.SkeletonKind.Ghoul);
+                    Set("maxHealth", 85f); Set("damage", 14f); Set("defense", 1f); Set("moveSpeed", 5.2f);
+                    Set("attackRange", 1.9f); Set("windup", 0.4f); Set("recovery", 0.7f); Set("aggroRange", 16f);
+                    break;
+                case EnemyType.Sunderer:
+                    Kind(Art.CharacterArt.SkeletonKind.Brute);
+                    Set("maxHealth", 240f); Set("damage", 24f); Set("defense", 4f); Set("moveSpeed", 2.6f);
+                    Set("attackRange", 2.6f); Set("windup", 1.0f); Set("recovery", 1.3f); Set("aggroRange", 15f);
+                    break;
+                case EnemyType.Tormentor:
+                    Kind(Art.CharacterArt.SkeletonKind.Necromancer);
+                    Set("maxHealth", 90f); Set("damage", 12f); Set("defense", 0f); Set("moveSpeed", 3.0f);
+                    Set("attackRange", 15f); Set("windup", 0.8f); Set("recovery", 1.8f); Set("aggroRange", 19f);
                     break;
                 case EnemyType.Lurker:
 

@@ -139,6 +139,7 @@ namespace Deepbound.World
             else if (room.Feature == RoomFeature.Undercroft) BuildLowFloor(room, DungeonLayout.UndercroftDepth, 0f, structure, dressing, Mat.Rubble, edgeRamps: false);
             else if (room.Feature == RoomFeature.Descent) BuildDescent(room, structure, dressing);
             else if (room.Feature == RoomFeature.Stairwell) BuildStairFloor(room, structure);
+            else if (room.Feature == RoomFeature.Lavafield) BuildLavaFloor(room, structure, dressing, new System.Random(room.DecorSeed ^ 0x1A7A));
             else structure.AddBox(c + Vector3.down * FloorThickness / 2f, new Vector3(w + WallThickness * 2f, FloorThickness, d + WallThickness * 2f), floorMat);
             if (room == liftRoom) BuildLiftShaft(room, structure, dressing, lights);
             else if (room.Feature == RoomFeature.Undervault) BuildStairCeiling(room, structure);
@@ -174,8 +175,9 @@ namespace Deepbound.World
             bool dark = room.Feature == RoomFeature.Lightless;
             if (!dark) PlaceWallTorches(room, lights, rng);
             WallBays(room, dressing, lights);
-            if (room.Kind != RoomKind.Start && !dark && room.Feature != RoomFeature.Descent && room.Feature != RoomFeature.Stairwell && !room.Under) PlaceLightShafts(room, lights, dressing, rng);
+            if (room.Kind != RoomKind.Start && !dark && room.Feature != RoomFeature.Descent && room.Feature != RoomFeature.Lavafield && room.Feature != RoomFeature.Stairwell && !room.Under) PlaceLightShafts(room, lights, dressing, rng);
 
+            Revamp(room, dressing, lights);
             var middle = Centrepieces.Of(room);
             if (middle != Centrepieces.Kind.None) Centrepieces.Build(room, middle, dressing, lights, new System.Random(room.Id * 7919 + 17));
 
@@ -184,6 +186,7 @@ namespace Deepbound.World
                 case RoomFeature.Gallery: DressGallery(room, structure, dressing, lights, rng); return;
                 case RoomFeature.SunkenCourt: DressSunken(room, dressing, lights, rng); return;
                 case RoomFeature.Cistern: DressCistern(room, dressing, lights, lights, rng); return;
+                case RoomFeature.Lavafield: DressLava(room, dressing, lights, rng); return;
                 case RoomFeature.Pendulums: DressPendulums(room, dressing, lights, lights); return;
                 case RoomFeature.Ritual: DressRitual(room, dressing, lights, rng); return;
                 case RoomFeature.GreatHall: DressGreatHall(room, dressing, lights); return;
@@ -383,7 +386,7 @@ namespace Deepbound.World
             switch (room.Feature)
             {
                 case RoomFeature.GreatHall: case RoomFeature.Library: case RoomFeature.Gallery: case RoomFeature.Mezzanine: case RoomFeature.Belfry:
-                case RoomFeature.Chasm: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Undercroft: case RoomFeature.Descent: case RoomFeature.Stairwell: case RoomFeature.Undervault: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
+                case RoomFeature.Chasm: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Lavafield: case RoomFeature.Undercroft: case RoomFeature.Descent: case RoomFeature.Stairwell: case RoomFeature.Undervault: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
                     return;
             }
             float spacing = arena ? 6.5f : 7f;

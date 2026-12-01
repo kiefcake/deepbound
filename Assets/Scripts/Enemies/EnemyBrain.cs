@@ -337,7 +337,9 @@ namespace Deepbound.Enemies
                 if (VisualScale != 1f) Rig.transform.localScale *= VisualScale;
                 DressRig(Rig);
 
-                if (World.DungeonDirector.InPit && !IsBoss)
+                if (World.DungeonDirector.MoltenNow && !IsBoss && !(this is ImpBrain || this is FiendBrain || this is SundererBrain || this is TormentorBrain))
+                    CharacterArt.Bedevil(Rig, new CharacterArt.DevilLook { Horns = 0.9f, Tail = true });
+                else if (World.DungeonDirector.InPit && !IsBoss)
                 {
                     foreach (var r in Rig.GetComponentsInChildren<Renderer>())
                         if (r.sharedMaterial != null && !r.sharedMaterial.name.Contains("Glow")) ArtLibrary.Tint(r, new Color(0.3f, 0.2f, 0.17f));
@@ -929,6 +931,8 @@ namespace Deepbound.Enemies
             PlayActionRpc(currentMove == Move.Heavy ? RigAction.WindHeavy : currentMove == Move.Sweep ? RigAction.WindSweep : RigAction.Windup, w);
         }
 
+        protected virtual void OnStrikeHit(Health victim) { }
+
         protected virtual void Strike()
         {
             PlayActionRpc(currentMove == Move.Heavy ? RigAction.Cleave : currentMove == Move.Sweep ? RigAction.SweepStrike : RigAction.Swing,
@@ -941,6 +945,7 @@ namespace Deepbound.Enemies
             foreach (var victim in CombatQuery.Arc(origin, swingDir, reach, arc, Team.Players))
             {
                 victim.ServerDamage(damage * mult, transform.position, NetworkObjectId);
+                OnStrikeHit(victim);
                 if (currentMove == Move.Heavy && victim.TryGetComponent<KnockbackReceiver>(out var kb))
                     kb.KnockbackRpc((victim.transform.position - transform.position).normalized * 6f + Vector3.up * 2f);
             }

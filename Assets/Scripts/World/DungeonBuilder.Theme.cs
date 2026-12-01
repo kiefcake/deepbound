@@ -15,6 +15,11 @@ namespace Deepbound.World
                 if (!ThemeWallSpot(room, rng, 0.9f, out var at, out var inward)) continue;
                 var face = Quaternion.LookRotation(inward);
                 ThemeSpots.Add((at, inward));
+                if (theme.Hell)
+                {
+                    if (rng.NextDouble() < 0.5) SkullShelf(b, at, face, rng); else BoneHeap(b, at, rng);
+                    continue;
+                }
                 switch (depth)
                 {
                     case 0: if (rng.NextDouble() < 0.6) SkullShelf(b, at, face, rng); else BoneHeap(b, at, rng); break;

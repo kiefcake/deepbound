@@ -2117,6 +2117,58 @@ namespace Deepbound.Networking
                         }
                         else Log("ceiling lurker", "no lurker", false);
 
+                        var devilKinds = new[] { "imp", "fiend", "sunderer", "tormentor" };
+                        var devils = new System.Collections.Generic.List<EnemyBrain>();
+                        foreach (var dk in devilKinds) devils.Add(dd.ServerDebugSpawn(dk, local.transform.position + local.transform.forward * 14f + local.transform.right * (devils.Count * 2f - 3f), false));
+                        yield return new WaitForSeconds(0.4f);
+                        bool devilsOk = devils.All(dv => dv != null) && devils[0] is ImpBrain && devils[1] is FiendBrain && devils[2] is SundererBrain && devils[3] is TormentorBrain;
+                        bool horned = devilsOk && devils.All(dv => dv.Rig != null && dv.Rig.GetComponentsInChildren<Transform>(true).Any(t => t.name == "DevilHorn"));
+                        Log("devils", "spawned " + devils.Count(dv => dv != null) + " / 4, horned " + horned, devilsOk && horned);
+                        foreach (var dv in devils) if (dv != null) dv.GetComponent<Health>().ServerDamage(1e6f, dv.transform.position);
+
+                        var sdeb = local.GetComponent<PlayerDebuffs>();
+                        var shp = local.GetComponent<Health>();
+                        sdeb.ServerCleanse();
+                        sdeb.ServerResetGrace();
+                        shp.ServerHeal(shp.Max.Value);
+                        float beforePlain = shp.Current.Value;
+                        shp.Unavoidable().ServerDamage(40f, local.transform.position + local.transform.forward);
+                        float plainLoss = beforePlain - shp.Current.Value;
+                        shp.ServerHeal(shp.Max.Value);
+                        sdeb.ServerSunder();
+                        sdeb.ServerSunder();
+                        float beforeSunder = shp.Current.Value;
+                        shp.Unavoidable().ServerDamage(40f, local.transform.position + local.transform.forward);
+                        float sunderLoss = beforeSunder - shp.Current.Value;
+                        bool confused = sdeb.ServerConfuse(PlayerDebuffs.ConfuseSeconds) && sdeb.Confused;
+                        int stacks = sdeb.Sunder;
+                        sdeb.ServerCleanse();
+                        Log("sundered and confused", $"stacks {stacks}, hit {plainLoss:F1} -> {sunderLoss:F1}, confused {confused}, cleared {!sdeb.Sundered && !sdeb.Bewildered}",
+                            stacks == 2 && plainLoss > 0f && Mathf.Abs(sunderLoss / plainLoss - (1f + 2f * PlayerDebuffs.SunderPerStack)) < 0.05f && confused && !sdeb.Sundered && !sdeb.Bewildered);
+                        shp.ServerHeal(shp.Max.Value);
+
+                        var rubbleAt = local.transform.position + local.transform.forward * 6f;
+                        rubbleAt.y = local.transform.position.y;
+                        var rubble = dd.ServerSpawnRubble(rubbleAt, local.transform.forward);
+                        yield return new WaitForSeconds(0.3f);
+                        if (rubble != null)
+                        {
+                            var rh = rubble.Health;
+                            float rubbleMax = rh.Max.Value;
+                            bool carved = rubble.GetComponent<UnityEngine.AI.NavMeshObstacle>() != null;
+                            float b0 = rh.Current.Value;
+                            rh.Tag("Kick").ServerDamage(10f, local.transform.position, local.NetworkObjectId);
+                            float kickLoss = b0 - rh.Current.Value;
+                            float swing = KnightKit.SwingDamage;
+                            float swings = rubbleMax / swing;
+                            rh.ServerDamage(1e6f, local.transform.position, local.NetworkObjectId);
+                            yield return new WaitForSeconds(0.3f);
+                            bool gone = rubble == null || !rubble.IsSpawned;
+                            Log("rubble walls", $"health {rubbleMax:F0} = {swings:F1} Knight swings, kick took {kickLoss:F0} of 10, carved {carved}, cleared {gone}",
+                                swings >= 3f && swings <= 5.5f && kickLoss >= 25f && carved && gone);
+                        }
+                        else Log("rubble walls", "no rubble", false);
+
                         var ct = dd.ServerDebugSpawn("cantor", local.transform.position + local.transform.forward * 9f, false) as CantorBrain;
                         if (ct != null)
                         {
@@ -5423,6 +5475,40 @@ namespace Deepbound.Networking
                 }
                 DungeonLayout.ForceFeatures = null;
                 Log("annex rooms", $"annexes {annexes} from {string.Join("/", annexKinds)} bad {annexBad} {annexWhy}", annexes >= 12 && annexKinds.Count >= 4 && annexBad == 0);
+
+                int lavaRooms = 0, lavaBad = 0, plainLava = 0, rubbleWalls = 0, rubbleLinks = 0, rubbleBad = 0;
+                string lavaWhy = "";
+                for (int seed = 1; seed <= 12; seed++)
+                {
+                    var ml = DungeonLayout.Generate(seed * 7919, seed % 2 == 0 ? 5 : 7);
+                    foreach (var lr in ml.Rooms.Where(r => r.Feature == RoomFeature.Lavafield))
+                    {
+                        lavaRooms++;
+                        for (int side = 0; side < 4; side++)
+                        {
+                            if (!lr.Doors[side]) continue;
+                            var d = DungeonLayout.Dir[side];
+                            float reach = (d.x != 0 ? lr.Size.x : lr.Size.y) / 2f - DungeonLayout.LavaRim - 0.3f;
+                            if (!DungeonLayout.OnRock(lr, lr.Center + new Vector3(d.x, 0f, d.y) * reach)) { lavaBad++; lavaWhy = "door " + side + " of room " + lr.Id + " has no bridge"; }
+                        }
+                        if (!DungeonLayout.OnRock(lr, lr.Center)) { lavaBad++; lavaWhy = "no central island in room " + lr.Id; }
+                        foreach (var sp in lr.EnemySpawns)
+                            if (!DungeonLayout.OnRock(lr, sp) && Mathf.Abs(sp.y + DungeonLayout.LavaFloor - 0.1f) > 0.01f) { lavaBad++; lavaWhy = "spawn above the lava in room " + lr.Id; }
+                    }
+                    var pl = DungeonLayout.Generate(seed * 7919, 4);
+                    plainLava += pl.Rooms.Count(r => r.Feature == RoomFeature.Lavafield);
+                    foreach (var link in pl.Links)
+                    {
+                        var ra = pl.Rooms[link.A]; var rb = pl.Rooms[link.B];
+                        if (ra.Kind != RoomKind.Start && rb.Kind != RoomKind.Start && ra.Kind != RoomKind.Boss && rb.Kind != RoomKind.Boss && !ra.Under && !rb.Under) rubbleLinks++;
+                    }
+                    rubbleWalls += pl.RubbleWalls.Count;
+                    foreach (var wall in pl.RubbleWalls)
+                        if (pl.StartRoom.Contains(wall.At, 3f) || (pl.BossRoom != null && pl.BossRoom.Contains(wall.At, 1f))) rubbleBad++;
+                }
+                Log("molten floors", $"lava rooms {lavaRooms} on floors 6/8, {plainLava} elsewhere, bad {lavaBad} {lavaWhy}, theme {DungeonTheme.ForDepth(5).Name}", lavaRooms >= 12 && plainLava == 0 && lavaBad == 0);
+                float rubbleShare = rubbleLinks > 0 ? rubbleWalls / (float)rubbleLinks : 0f;
+                Log("rubble placement", $"{rubbleWalls} walls over {rubbleLinks} eligible corridors ({rubbleShare:P0}), bad {rubbleBad}", rubbleShare > 0.15f && rubbleShare < 0.5f && rubbleBad == 0);
 
                 Log("undervault layout", $"vaults {vaults} bad {vaultBad} {vaultWhy}", vaults >= 6 && vaultBad == 0);
 
@@ -9414,6 +9500,133 @@ namespace Deepbound.Networking
                 yield return Shot(dir, "d_deadfall_crash");
                 yield return new WaitForSeconds(2.5f);
                 yield return Shot(dir, "d_deadfall_rubble");
+            }
+
+            if (part.Contains("m"))
+            {
+                dd.ServerDebugStartFloor(5);
+                yield return new WaitForSeconds(4f);
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.ServerStun(60f);
+                void MStand(Vector3 at, Vector3 look, float pitch)
+                {
+                    motor.Teleport(at + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(look - at)));
+                    motor.SetPitch(pitch);
+                }
+                var ml = DungeonDirector.Layout;
+                Debug.Log("[Gallery] molten floor " + DungeonTheme.ForDepth(5).Name + " lava rooms " + ml.Rooms.Count(r => r.Feature == RoomFeature.Lavafield) + " rubble " + ml.RubbleWalls.Count);
+                int lavaShot = 0;
+                foreach (var lr in ml.Rooms.Where(r => r.Feature == RoomFeature.Lavafield).Take(2))
+                {
+                    var lc = lr.Center;
+                    MStand(lc + new Vector3(lr.Size.x * 0.44f, 0f, lr.Size.y * 0.44f), lc, 24f);
+                    yield return new WaitForSeconds(1.4f);
+                    yield return Shot(dir, "m_lava" + lavaShot + "_corner");
+                    if (lavaShot == 0) yield return SamplePerf("m_lava_corner");
+                    int door = System.Array.IndexOf(lr.Doors, true);
+                    if (door >= 0)
+                    {
+                        var d = DungeonLayout.Dir[door];
+                        var outward = new Vector3(d.x, 0f, d.y);
+                        float half = (d.x != 0 ? lr.Size.x : lr.Size.y) / 2f;
+                        MStand(lc + outward * (half - 1.2f), lc, 10f);
+                        yield return new WaitForSeconds(0.9f);
+                        yield return Shot(dir, "m_lava" + lavaShot + "_bridge");
+                    }
+                    lavaShot++;
+                }
+
+                var stage = ml.Rooms.FirstOrDefault(r => r.Feature == RoomFeature.Lavafield) ?? ml.StartRoom;
+                int stageDoor = System.Array.IndexOf(stage.Doors, true);
+                var toward = stageDoor >= 0 ? new Vector3(DungeonLayout.Dir[stageDoor].x, 0f, DungeonLayout.Dir[stageDoor].y) : Vector3.back;
+                var front = stage.Center + toward * 6.5f;
+                var across = new Vector3(-toward.z, 0f, toward.x);
+                var devilKinds = new[] { "imp", "fiend", "sunderer", "tormentor" };
+                var lineup = new System.Collections.Generic.List<EnemyBrain>();
+                for (int i = 0; i < devilKinds.Length; i++)
+                {
+                    var foe = dd.ServerDebugSpawn(devilKinds[i], stage.Center + across * ((i - 1.5f) * 2f) + Vector3.up * 0.1f, false);
+                    if (foe == null) continue;
+                    foe.ServerDebugPose(Art.RigAction.Windup, 60f);
+                    if (foe.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var held)) held.enabled = false;
+                    foe.enabled = false;
+                    lineup.Add(foe);
+                }
+                yield return new WaitForSeconds(1.5f);
+                foreach (var foe in lineup) if (foe != null) foe.transform.rotation = Quaternion.LookRotation(toward);
+                MStand(front, stage.Center, 6f);
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot(dir, "m_devils_lineup");
+                for (int i = 0; i < lineup.Count; i++)
+                {
+                    var foe = lineup[i];
+                    if (foe == null) continue;
+                    var eye = foe.transform.position + toward * 2.8f;
+                    MStand(eye, foe.transform.position + Vector3.up * 0.9f, 6f);
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Shot(dir, "m_devil_" + devilKinds[i]);
+                }
+                foreach (var foe in lineup) if (foe != null) foe.GetComponent<Health>().ServerDamage(1e6f, foe.transform.position);
+
+                var hall = ml.StartRoom;
+                var hallAt = hall.Center + new Vector3(0f, 0f, -hall.Size.y * 0.3f);
+                MStand(hallAt, hallAt + Vector3.forward, 4f);
+                yield return new WaitForSeconds(0.8f);
+                yield return Shot(dir, "m_start_room");
+                Breakable rubble = null;
+                if (ml.RubbleWalls.Count > 0)
+                {
+                    var wall = ml.RubbleWalls[0];
+                    rubble = dd.ServerSpawnRubble(wall.At, wall.Along);
+                    MStand(wall.At - wall.Along * 5f, wall.At + Vector3.up * 1.2f, 6f);
+                }
+                yield return new WaitForSeconds(1f);
+                yield return Shot(dir, "m_rubble");
+                if (rubble != null)
+                {
+                    rubble.Health.ServerDamage(rubble.Health.Max.Value * 0.6f, rubble.transform.position);
+                    yield return new WaitForSeconds(0.8f);
+                    yield return Shot(dir, "m_rubble_cracked");
+                    rubble.Health.ServerDamage(1e6f, rubble.transform.position);
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "m_rubble_falls");
+                }
+                MStand(hallAt, hallAt + Vector3.forward, 4f);
+                UI.GameHud.PhotoMode = false;
+
+                var deb = local.GetComponent<PlayerDebuffs>();
+                deb.ServerCleanse();
+                deb.ServerResetGrace();
+                deb.ServerSunder(); deb.ServerSunder(); deb.ServerSunder();
+                yield return new WaitForSeconds(1.2f);
+                yield return Shot(dir, "m_sundered");
+                deb.ServerCleanse();
+                deb.ServerResetGrace();
+                deb.ServerConfuse(PlayerDebuffs.ConfuseSeconds);
+                yield return new WaitForSeconds(1.2f);
+                yield return Shot(dir, "m_confused");
+                deb.ServerCleanse();
+                var lavaRoom = ml.Rooms.FirstOrDefault(r => r.Feature == RoomFeature.Lavafield);
+                if (lavaRoom != null)
+                {
+                    var into = new Vector3(lavaRoom.Low.xMin + 1.2f, lavaRoom.Center.y - DungeonLayout.LavaFloor, lavaRoom.Low.yMin + 1.2f);
+                    MStand(into, lavaRoom.Center, 6f);
+                    yield return new WaitForSeconds(1.2f);
+                    yield return Shot(dir, "m_in_lava");
+                    local.GetComponent<Health>().ServerHeal(1e6f);
+                }
+                UI.GameHud.PhotoMode = true;
+                dd.ServerDebugStartFloor(2);
+                yield return new WaitForSeconds(4f);
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.ServerStun(60f);
+                int wetShot = 0;
+                foreach (var wr in DungeonDirector.Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && !r.Under).Take(3))
+                {
+                    MStand(wr.Center + new Vector3(wr.Size.x * 0.42f, 0f, wr.Size.y * 0.42f), wr.Center + Vector3.up * 1.5f, 8f);
+                    yield return new WaitForSeconds(1.1f);
+                    yield return Shot(dir, "m_flooded" + wetShot++);
+                }
             }
 
             if (part.Contains("v"))

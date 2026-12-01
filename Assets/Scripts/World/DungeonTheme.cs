@@ -20,6 +20,7 @@ namespace Deepbound.World
         public Color ShaftColor = new Color(0.55f, 0.65f, 0.85f);
 
         public float ArcherChance;
+        public bool Hell;
 
         public static readonly DungeonTheme[] ByDepth =
         {
@@ -76,6 +77,7 @@ namespace Deepbound.World
         };
 
         public static DungeonTheme ForDepth(int depth) => DungeonDirector.InPit ? Pit
+            : DungeonLayout.Molten(depth) ? Molten(DungeonDirector.Act(depth))
             : DungeonDirector.IsWardenFloor(depth) ? ForAct(DungeonDirector.Act(depth)) : Deeper(DungeonDirector.Act(depth));
 
         public static readonly DungeonTheme Pit = new DungeonTheme
@@ -90,6 +92,21 @@ namespace Deepbound.World
         };
 
         public int ActIndex = -1;
+        private static readonly DungeonTheme[] molten = new DungeonTheme[5];
+
+        private static DungeonTheme Molten(int act)
+        {
+            act = Mathf.Clamp(act, 0, ByDepth.Length - 1);
+            if (molten[act] != null) return molten[act];
+            var t = (DungeonTheme)Pit.MemberwiseClone();
+            t.ActIndex = act;
+            t.Name = MoltenNames[act];
+            t.Hell = true;
+            t.FogDensity = 0.034f;
+            return molten[act] = t;
+        }
+
+        private static readonly string[] MoltenNames = { "The Burning Ossuary", "The Boiling Vaults", "The Molten Throne", "The Burning Cathedral", "The Molten Abyss" };
         private static readonly DungeonTheme[] deeper = new DungeonTheme[5];
 
         private static DungeonTheme Deeper(int act)
@@ -125,8 +142,10 @@ namespace Deepbound.World
         };
         public static string FloorName(int depth) => DungeonDirector.InTutorial ? "The Proving Path"
             : DungeonDirector.InPit ? "The Furnace Below"
+            : DungeonLayout.Molten(depth) && !DungeonDirector.Endless ? MoltenFloorNames[depth == 5 ? 0 : 1]
             : DungeonDirector.Endless ? DungeonDirector.EndlessFloorName(FloorNames[Mathf.Max(0, depth) % FloorNames.Length], depth)
             : FloorNames[Mathf.Clamp(depth, 0, FloorNames.Length - 1)];
+        private static readonly string[] MoltenFloorNames = { "The Cinder Court", "The Choir in Flame" };
         private static Color Max(Color a, Color b) => new Color(Mathf.Max(a.r, b.r), Mathf.Max(a.g, b.g), Mathf.Max(a.b, b.b), a.a);
     }
 }

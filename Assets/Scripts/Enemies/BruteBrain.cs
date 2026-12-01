@@ -6,7 +6,7 @@ namespace Deepbound.Enemies
 {
     public class BruteBrain : EnemyBrain
     {
-        [SerializeField] private float poundRadius = 2.8f;
+        [SerializeField] protected float poundRadius = 2.8f;
 
         protected override bool Heavy => true;
 

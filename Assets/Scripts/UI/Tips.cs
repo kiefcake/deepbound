@@ -14,7 +14,7 @@ namespace Deepbound.UI
         {
             "breath", "pings", "history", "reach", "rift", "shieldcharge", "blink", "repulse", "breach", "bargain", "cellar", "jam", "choke",
             "flamevents", "expedition", "edges", "relictray", "hone", "purse", "falloff", "entling", "rare", "necro", "hiddenplates", "gravewarden", "silenced",
-            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "slime", "lurker", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
+            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "slime", "lurker", "sunderer", "tormentor", "lava", "rubble", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
         };
 
         private static readonly System.Collections.Generic.HashSet<string> sessionSeen = new System.Collections.Generic.HashSet<string>();
@@ -96,6 +96,7 @@ namespace Deepbound.UI
                 if (b == null || Vector3.Distance(b.transform.position, me) > 9f) continue;
                 if (b.Type.Value == Breakable.Kind.OilJar || b.Type.Value == Breakable.Kind.FireBowl)
                     Offer("oil", "OIL JARS spill a flammable slick. Any fire ignites it: lure enemies in and stay clear.");
+                if (b.Type.Value == Breakable.Kind.Rubble) Offer("rubble", "RUBBLE: break it to clear the way. Kicks and blasts smash it faster.");
                 if (b.Type.Value == Breakable.Kind.CrackedPillar)
                     Offer("pillar", "CRACKED PILLAR: break it to topple it away from your last hit, crushing anything in its path. The rubble remains as cover.");
             }
@@ -184,6 +185,8 @@ namespace Deepbound.UI
                 if (b is WitheringHagBrain) Offer("hag", "WITHERING HAG: her Evil Eye targets a fixed lane. Getting caught Curses you (40% more damage taken) until she dies.");
                 if (b is BellringerBrain) Offer("bellringer", "BELL-RINGER: its ringing shockwave Silences anyone it passes under. Jump over it.");
                 if (b is LurkerBrain) Offer("lurker", "CEILING LURKER: it drops from above when you pass under it. Step out of the red circle.");
+                if (b is SundererBrain) Offer("sunderer", "SUNDERER: its slam breaks your armour. Each hit stacks 15% more damage taken. Holy Water mends it.");
+                if (b is TormentorBrain) Offer("tormentor", "TORMENTOR: its orbs Confuse you, turning your movement keys around. Holy Water clears it.");
                 if (b is SlimeBrain) Offer("slime", "GRAVE OOZE: it splits into smaller oozes when killed. Its largest form poisons on hit.");
                 if (b is CantorBrain) Offer("cantor", "TONGUELESS CANTOR: step out of its closing circle or be Silenced. Stun it mid-cast or remove it with Holy Water. It is frail.");
                 if (b is BonePiperBrain) Offer("piper", "BONE PIPER: each tune fires a different pattern. It stands still while playing; hit the glowing bag.");
@@ -225,6 +228,7 @@ namespace Deepbound.UI
                 if (room.Feature == RoomFeature.Mirror) Offer("mirror", "DARK MIRROR: grants a relic and gold, but takes a fifth of your health until you return to camp.");
                 if (room.Feature == RoomFeature.Pyre) Offer("pyre", "PYRE HALL: fire erupts on a rhythm. Leave the red ring before it fills.");
                 if (room.Feature == RoomFeature.Gauntlet) Offer("gauntlet", "SPIKE GAUNTLET: rows glow before they fire. Move between them; a row that hits you pins you briefly.");
+                if (room.Feature == RoomFeature.Lavafield) Offer("lava", "LAVA: it burns fast. Keep to the rock bridges; jump to climb back out.");
                 if (room.Feature == RoomFeature.Cistern) Offer("cistern", "CISTERN: water slows everyone, and frost freezes anything standing in it.");
             }
             if (Object.FindObjectsByType<BloodAltar>(FindObjectsSortMode.None).Any(b => !b.Spent.Value && Vector3.Distance(b.transform.position, me) < 9f))

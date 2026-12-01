@@ -15,6 +15,13 @@ namespace Deepbound.Player
         public readonly NetworkVariable<double> RootUntil = new NetworkVariable<double>();
         public readonly NetworkVariable<double> SilenceUntil = new NetworkVariable<double>();
         public readonly NetworkVariable<double> DazeUntil = new NetworkVariable<double>();
+        public readonly NetworkVariable<double> SunderUntil = new NetworkVariable<double>();
+        public readonly NetworkVariable<byte> SunderStacks = new NetworkVariable<byte>();
+        public readonly NetworkVariable<double> ConfuseUntil = new NetworkVariable<double>();
+
+        public const int SunderMax = 3;
+        public const float SunderPerStack = 0.15f, SunderSeconds = 8f, ConfuseSeconds = 3.5f;
+        public static readonly Color SunderColor = new Color(1f, 0.5f, 0.18f), ConfuseColor = new Color(0.62f, 0.95f, 0.45f);
 
         public readonly NetworkVariable<double> HexUntil = new NetworkVariable<double>();
         public readonly NetworkVariable<ulong> HexSource = new NetworkVariable<ulong>(ulong.MaxValue);
@@ -24,7 +31,7 @@ namespace Deepbound.Player
 
         public readonly NetworkVariable<ulong> RootedBy = new NetworkVariable<ulong>(ulong.MaxValue);
         public bool Entangled => RootedBy.Value != ulong.MaxValue;
-        private double maniaGraceUntil, rootGraceUntil, silenceGraceUntil, dazeGraceUntil, blindGraceUntil;
+        private double maniaGraceUntil, rootGraceUntil, silenceGraceUntil, dazeGraceUntil, blindGraceUntil, confuseGraceUntil;
         private float rootedAt = -1f;
 
         private float poisonDps, nextTick;
@@ -38,8 +45,12 @@ namespace Deepbound.Player
         public bool Manic => Now < ManiaUntil.Value;
         public bool Silenced => Now < SilenceUntil.Value;
         public bool Dazed => Now < DazeUntil.Value;
+        public int Sunder => Now < SunderUntil.Value ? SunderStacks.Value : 0;
+        public bool Sundered => Sunder > 0;
+        public bool Bewildered => Now < ConfuseUntil.Value;
+        public float SunderTaken => 1f + SunderPerStack * Sunder;
 
-        public bool AnyAffliction => Poisoned || Frostbitten || Cursed || Silenced || Dazed || Manic || Now < RootUntil.Value;
+        public bool AnyAffliction => Poisoned || Frostbitten || Cursed || Silenced || Dazed || Manic || Sundered || Bewildered || Now < RootUntil.Value;
 
         public bool Accursed => Now < HexUntil.Value;
         public bool Blinded => Now < BlindUntil.Value;
@@ -69,7 +80,7 @@ namespace Deepbound.Player
         public const float DrunkCourage = 0.04f;
         public int Drunk => DrunkLevel.Value > 0 && Now < DrunkUntil.Value ? DrunkLevel.Value : 0;
 
-        public bool Confused => Drunk >= DrunkMax;
+        public bool Confused => Drunk >= DrunkMax || Bewildered;
         public const float ConfuseShuffle = 30f;
         public static string DrunkName(int level) => level >= 3 ? "Sloshed" : level == 2 ? "Merry" : "Tipsy";
 
@@ -175,7 +186,25 @@ namespace Deepbound.Player
             return true;
         }
 
-        public void ServerResetGrace() { maniaGraceUntil = rootGraceUntil = silenceGraceUntil = dazeGraceUntil = blindGraceUntil = 0; }
+        public void ServerResetGrace() { maniaGraceUntil = rootGraceUntil = silenceGraceUntil = dazeGraceUntil = blindGraceUntil = confuseGraceUntil = 0; }
+
+        public bool ServerSunder()
+        {
+            if (!IsServer || life.Downed.Value || Warded || Unshakable) return false;
+            SunderStacks.Value = (byte)Mathf.Min(SunderMax, Sunder + 1);
+            SunderUntil.Value = Now + SunderSeconds;
+            AfflictedRpc(6);
+            return true;
+        }
+
+        public bool ServerConfuse(float seconds)
+        {
+            if (!IsServer || life.Downed.Value || Now < confuseGraceUntil || Warded || Unshakable) return false;
+            ConfuseUntil.Value = Now + seconds;
+            confuseGraceUntil = Now + seconds * 2.5f;
+            AfflictedRpc(7);
+            return true;
+        }
 
         public bool ServerDaze(float seconds)
         {
@@ -192,7 +221,7 @@ namespace Deepbound.Player
 
             if (IsOwner) UI.Binds.AbilityLock = () => this != null && Silenced;
 
-            if (IsServer && health != null) health.IncomingModifiers.Add((d, from) => Accursed ? d * CurseTaken : d);
+            if (IsServer && health != null) health.IncomingModifiers.Add((d, from) => (Accursed ? d * CurseTaken : d) * SunderTaken);
         }
 
         public void ServerHoldRoots(ulong entling)
@@ -240,6 +269,16 @@ namespace Deepbound.Player
                 global::Deepbound.Art.Vfx.Embers(at - Vector3.up * 0.4f, 10, new Color(0.4f, 0.6f, 0.1f), 2f, 0.05f, 0.8f);
                 Sfx.Play(Sound.Shade, at, 0.7f, 0.7f);
             }
+            else if (kind == 6)
+            {
+                global::Deepbound.Art.Vfx.Embers(at - Vector3.up * 0.7f, 12, SunderColor, 3.5f, 0.06f, 0.5f);
+                Sfx.Play(Sound.BoneBreak, at, 0.8f, 0.7f);
+            }
+            else if (kind == 7)
+            {
+                global::Deepbound.Art.Vfx.Ring(transform.position + Vector3.up * 1.9f, 0.6f, ConfuseColor, 0.7f);
+                Sfx.Play(Sound.Whisper, at, 0.7f, 1.4f);
+            }
             else if (kind == 2)
             {
                 global::Deepbound.Art.Vfx.Ring(transform.position + Vector3.up * 1.55f, 0.5f, Enemies.CantorBrain.HushColor, 0.6f);
@@ -255,7 +294,10 @@ namespace Deepbound.Player
         public void ServerCleanse()
         {
             if (!IsServer) return;
-            bool any = Poisoned || Frostbitten || Cursed || Manic || Silenced || Dazed || Accursed || Blinded || Now < RootUntil.Value;
+            bool any = Poisoned || Frostbitten || Cursed || Manic || Silenced || Dazed || Accursed || Blinded || Sundered || Bewildered || Now < RootUntil.Value;
+            SunderUntil.Value = 0;
+            SunderStacks.Value = 0;
+            ConfuseUntil.Value = 0;
             HexUntil.Value = 0;
             HexSource.Value = ulong.MaxValue;
             BlindUntil.Value = 0;

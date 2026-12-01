@@ -255,6 +255,15 @@ namespace Deepbound.UI
                     var low = WorldRect(room.Low.center.x, room.Low.center.y, room.Low.width, room.Low.height);
                     UiSkin.Rect(low, room.Feature == RoomFeature.Cistern ? new Color(0.12f, 0.28f, 0.33f, 0.95f) : fill * 0.65f);
                 }
+                if (room.Feature == RoomFeature.Lavafield && room.Low.width > 0f)
+                {
+                    UiSkin.Rect(WorldRect(room.Low.center.x, room.Low.center.y, room.Low.width, room.Low.height), new Color(0.55f, 0.16f, 0.04f, 0.95f));
+                    foreach (var rock in room.Rocks)
+                    {
+                        var isle = Rect.MinMaxRect(Mathf.Max(rock.xMin, room.Low.xMin), Mathf.Max(rock.yMin, room.Low.yMin), Mathf.Min(rock.xMax, room.Low.xMax), Mathf.Min(rock.yMax, room.Low.yMax));
+                        if (isle.width > 0f && isle.height > 0f) UiSkin.Rect(WorldRect(isle.center.x, isle.center.y, isle.width, isle.height), fill);
+                    }
+                }
                 if (room.AnnexHost != null)
                     UiSkin.Rect(WorldRect(room.Passage.center.x, room.Passage.center.y, room.Passage.width, room.Passage.height), floor * 0.9f);
                 if (room.Feature == RoomFeature.Stairwell || room.Feature == RoomFeature.Undervault)

@@ -69,6 +69,7 @@ namespace Deepbound.Art
                 case RoomFeature.Descent:
                 case RoomFeature.Chasm:
                 case RoomFeature.Cistern:
+                case RoomFeature.Lavafield:
                     return Cave;
             }
             float area = room.Size.x * room.Size.y;

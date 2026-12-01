@@ -306,6 +306,7 @@ namespace Deepbound.Combat
         public static bool InCrushing { get; private set; }
         private static bool unavoidableNext;
         public static bool InUnavoidable { get; private set; }
+        public static string InTagName { get; private set; }
 
         public string LastZeroedBy { get; private set; } = "none";
         public float LastLanded { get; private set; }
@@ -313,7 +314,9 @@ namespace Deepbound.Combat
         public float ServerDamage(float amount, Vector3 attackerPosition, ulong attackerId = ulong.MaxValue)
         {
             bool outerTick = InTick, outerUnavoidable = InUnavoidable, outerCrushing = InCrushing;
+            string outerTag = InTagName;
             string tag = DamageTag;
+            InTagName = tag;
             DamageTag = null;
             InTick = tickNext;
             tickNext = false;
@@ -327,6 +330,7 @@ namespace Deepbound.Combat
                 InTick = outerTick;
                 InUnavoidable = outerUnavoidable;
                 InCrushing = outerCrushing;
+                InTagName = outerTag;
             }
         }
 

@@ -26,7 +26,7 @@ namespace Deepbound.UI
         {
             cleanseAt = Time.time;
             if (instance == null) return;
-            instance.vineK = instance.frostK = instance.poisonK = instance.curseK = instance.maniaK = instance.silenceK = instance.dazeK = instance.blindK = instance.hexK = 0f;
+            instance.vineK = instance.frostK = instance.poisonK = instance.curseK = instance.maniaK = instance.silenceK = instance.dazeK = instance.blindK = instance.hexK = instance.sunderK = instance.confuseK = 0f;
         }
 
         private void Awake() => instance = this;
@@ -59,6 +59,7 @@ namespace Deepbound.UI
             Approach(ref dazeK, on && deb.Dazed, dt, 5f, 1.8f);
             Approach(ref blindK, on && deb.Blinded, dt, 5f, 1.4f);
             Approach(ref hexK, on && deb.Accursed, dt, 2.5f, 1.2f);
+            TickHell(on, deb, dt);
             var pouch = me != null ? me.GetComponent<Player.Flasks>() : null;
             bool pon = pouch != null && !Application.isBatchMode;
             Approach(ref mendK, pon && pouch.Healing, dt, 4f, 1.5f);
@@ -139,7 +140,7 @@ namespace Deepbound.UI
         private void Paint()
         {
             bool flashes = Time.time - gulpAt < 0.9f || Time.time - cleanseAt < 0.8f || World.Tallyman.LocalDread > 0.01f;
-            if (vineK + frostK + poisonK + curseK + maniaK + silenceK + dazeK + blindK + hexK + mendK + surgeK + barkK + furyK + stoneK + sanctK + lastStandK + blessK + inspireK + zealK + martyrK + wardK + brotherK + shieldK < 0.001f && !flashes && sparks.Count == 0) return;
+            if (vineK + frostK + poisonK + curseK + maniaK + silenceK + dazeK + blindK + hexK + mendK + surgeK + barkK + furyK + stoneK + sanctK + lastStandK + blessK + inspireK + zealK + martyrK + wardK + brotherK + shieldK + HellLevel < 0.001f && !flashes && sparks.Count == 0) return;
             var me = Player.NetworkPlayer.Local;
             if (me == null || PauseMenu.Open || GameHud.Cinematic) return;
             if (me.TryGetComponent<Player.PlayerLife>(out var life) && life.Downed.Value) return;
@@ -182,6 +183,7 @@ namespace Deepbound.UI
             if (curseK > 0f) DrawCurseRunes(curseK, t, calm);
 
             if (hexK > 0f) DrawHexLids(hexK, t, calm);
+            DrawHell(t, calm);
             if (maniaK > 0f) DrawManiaSpiral(maniaK, t, calm);
             if (silenceK > 0f) DrawSilence(silenceK, t, calm);
             float dreadK = World.Tallyman.LocalDread;

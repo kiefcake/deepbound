@@ -5,7 +5,7 @@ namespace Deepbound.World
 {
     public enum RoomKind { Start, Combat, Side, Boss }
 
-    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex }
+    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield }
 
     public enum BossArena : byte { Colonnade = 0, Dais = 1, Ruins = 2 }
 
@@ -57,6 +57,7 @@ namespace Deepbound.World
             public BossQuirk Quirk;
 
             public readonly List<(Rect r, float h)> Raised = new List<(Rect, float)>();
+            public readonly List<Rect> Rocks = new List<Rect>();
 
             public readonly List<(Vector3 low, Vector3 high, float w)> Ramps = new List<(Vector3, Vector3, float)>();
 
@@ -368,6 +369,7 @@ namespace Deepbound.World
             PlaceTripWires(layout, new System.Random(layout.Seed ^ 0x7121));
             PlaceWaterways(layout, new System.Random(layout.Seed ^ 0x3a7e));
             PlaceDeadfalls(layout, new System.Random(layout.Seed ^ 0x5d0f));
+            PlaceRubble(layout, new System.Random(layout.Seed ^ 0x7b1e));
             PlaceUnderlevel(layout, new System.Random(layout.Seed ^ 0x0d0e), depth);
             PlaceAnnexes(layout, new System.Random(layout.Seed ^ 0x0a77), depth);
             return layout;
@@ -539,6 +541,8 @@ namespace Deepbound.World
             if (layout.Depth >= 1) extras.Add(RoomFeature.Lightless);
             if (!Flooded(layout.Depth)) extras.Add(RoomFeature.Descent);
             if (Flooded(layout.Depth)) extras.RemoveAll(IsTrapRoom);
+            bool molten = Molten(layout.Depth);
+            if (molten) extras.Remove(RoomFeature.Cistern);
             for (int i = extras.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
@@ -555,7 +559,7 @@ namespace Deepbound.World
             {
                 var room = Take();
                 if (room == null) break;
-                ShapeFeature(room, extras[k % extras.Count], rng);
+                ShapeFeature(room, molten && room.Kind == RoomKind.Combat && rng.NextDouble() < LavaRoomChance ? RoomFeature.Lavafield : extras[k % extras.Count], rng);
             }
 
             foreach (var pr in layout.Rooms)
@@ -633,6 +637,9 @@ namespace Deepbound.World
                     break;
                 case RoomFeature.Stairwell:
                     ShapeStairwell(room);
+                    break;
+                case RoomFeature.Lavafield:
+                    ShapeLavafield(room, rng);
                     break;
                 case RoomFeature.Gallery:
 
@@ -935,6 +942,7 @@ namespace Deepbound.World
                     if (room.Feature == RoomFeature.Library && LibraryShelves(room).Exists(r => { var g = r; g.xMin -= 0.6f; g.yMin -= 0.6f; g.xMax += 0.6f; g.yMax += 0.6f; return g.Contains(new Vector2(p.x, p.z)); })) continue;
                     if (room.Feature == RoomFeature.SunkenCourt && room.Low.Contains(new Vector2(p.x, p.z))) p.y = -SunkenDepth + 0.1f;
                     if (room.Feature == RoomFeature.Cistern && room.Low.Contains(new Vector2(p.x, p.z))) p.y = -CisternDepth + 0.1f;
+                    if (room.Feature == RoomFeature.Lavafield && !OnRock(room, p)) p.y = -LavaFloor + 0.1f;
                     if (room.Feature == RoomFeature.Undercroft && room.Low.Contains(new Vector2(p.x, p.z))) p.y = -UndercroftDepth + 0.1f;
 
                     if (room.Feature == RoomFeature.Ruin && room.Raised.Exists(o => { var g = o.r; g.xMin -= 0.7f; g.yMin -= 0.7f; g.xMax += 0.7f; g.yMax += 0.7f; return g.Contains(new Vector2(p.x, p.z)); })) continue;

@@ -9,9 +9,9 @@ using UnityEngine;
 namespace Deepbound.World
 {
     [RequireComponent(typeof(Health))]
-    public class Breakable : NetworkBehaviour
+    public partial class Breakable : NetworkBehaviour
     {
-        public enum Kind : byte { Urn, PowderBarrel, RitualBrazier, SoulLantern, HealPylon, GreatUrn, OilJar, CrackedPillar, FireBowl, Crate, Cask, BoneHeap }
+        public enum Kind : byte { Urn, PowderBarrel, RitualBrazier, SoulLantern, HealPylon, GreatUrn, OilJar, CrackedPillar, FireBowl, Crate, Cask, BoneHeap, Rubble }
 
         public static bool Smashable(Kind k) => k == Kind.Urn || k == Kind.Crate || k == Kind.Cask || k == Kind.BoneHeap;
 
@@ -60,10 +60,11 @@ namespace Deepbound.World
                 fcap.radius = 0.4f; fcap.height = 1.3f; fcap.center = new Vector3(0f, 0.65f, 0f);
                 health.InvalidateBody();
             }
+            if (Type.Value == Kind.Rubble) SetUpRubble();
             if (!IsServer) return;
             int players = Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count);
             float tier = DungeonDirector.Tier(DungeonDirector.Layout != null ? DungeonDirector.Layout.Depth : 0);
-            health.ServerSetMax(Smashable(Type.Value) || Type.Value == Kind.OilJar ? 1f : Type.Value == Kind.FireBowl ? 12f : Type.Value == Kind.CrackedPillar ? PillarHealth + 30f * tier
+            health.ServerSetMax(Type.Value == Kind.Rubble ? RubbleMax(players, tier) : Smashable(Type.Value) || Type.Value == Kind.OilJar ? 1f : Type.Value == Kind.FireBowl ? 12f : Type.Value == Kind.CrackedPillar ? PillarHealth + 30f * tier
                 : Type.Value == Kind.GreatUrn ? GreatUrnHealth + 12f * tier : Type.Value == Kind.RitualBrazier ? 60f + 20f * tier
                 : Type.Value == Kind.HealPylon ? (140f + 70f * tier) * (1f + 0.4f * (players - 1)) : 10f, refill: true);
             health.Died += _ => ServerBreak();
@@ -146,6 +147,12 @@ namespace Deepbound.World
                 NetworkObject.Despawn();
                 return;
             }
+            if (Type.Value == Kind.Rubble)
+            {
+                RubbleFallRpc();
+                NetworkObject.Despawn();
+                return;
+            }
             if (Type.Value == Kind.CrackedPillar)
             {
                 var dir = AwayFromHitter();
@@ -215,7 +222,7 @@ namespace Deepbound.World
             foreach (var h in CombatQuery.Circle(at, BlastRadius, Team.Enemies))
             {
                 if (h == health) continue;
-                h.ServerDamage(BlastDamage, at, NetworkObjectId);
+                h.Tag("Blast").ServerDamage(BlastDamage, at, NetworkObjectId);
                 if (h.TryGetComponent<ICrowdControl>(out var cc))
                 {
                     var push = h.transform.position - at;
@@ -414,6 +421,9 @@ namespace Deepbound.World
             uint pick = (uint)NetworkObjectId;
             switch (Type.Value)
             {
+                case Kind.Rubble:
+                    BuildRubble();
+                    return;
                 case Kind.Crate:
                     if (Model(pick % 2 == 0 ? "wooden_crate_01" : "wooden_crate_02", 0.62f + (pick % 3) * 0.06f) != null) return;
                     break;

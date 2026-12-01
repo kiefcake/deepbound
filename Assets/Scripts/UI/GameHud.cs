@@ -3721,7 +3721,7 @@ namespace Deepbound.UI
         }
 
         private Player.PlayerDebuffs debuffs;
-        private bool wasPoison, wasFrost, wasCurse, wasMania, wasRoot, wasSilence, wasDaze, wasHex, wasBlind;
+        private bool wasPoison, wasFrost, wasCurse, wasMania, wasRoot, wasSilence, wasDaze, wasHex, wasBlind, wasSunder, wasBewildered;
         private string afflictText;
         private Color afflictColor;
         private float afflictAt = -10f;
@@ -3744,6 +3744,10 @@ namespace Deepbound.UI
             Alert(root, wasRoot, debuffs.Entangled ? "ENTANGLED  -  kill the Entling holding you" : "ROOTED  -  your feet are frozen", new Color(0.75f, 0.9f, 0.55f));
             Alert(daze, wasDaze, "DAZED  -  your head rings: turning is sluggish", new Color(0.95f, 0.85f, 0.55f));
             Alert(silence, wasSilence, "SILENCED  -  no abilities for a moment (Holy Water lifts it)", Enemies.CantorBrain.HushColor);
+            bool sunder = debuffs.Sundered, bewildered = debuffs.Bewildered;
+            Alert(sunder, wasSunder, "SUNDERED  -  your armour is broken: you take more damage", PlayerDebuffs.SunderColor);
+            Alert(bewildered, wasBewildered, "CONFUSED  -  your movement keys are turned around", PlayerDebuffs.ConfuseColor);
+            wasSunder = sunder; wasBewildered = bewildered;
             wasPoison = poison; wasFrost = frost; wasCurse = curse; wasMania = mania; wasRoot = root; wasSilence = silence; wasDaze = daze;
 
             var old = GUI.color;
