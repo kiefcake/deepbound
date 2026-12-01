@@ -47,7 +47,7 @@ namespace Deepbound.World
         {
             var p = annex.Passage;
             float y = annex.Center.y, h = annex.PassageHeight, wall = WallThickness;
-            bool alongX = p.width > p.height;
+            bool alongX = annex.PassageAlongX;
             float len = alongX ? p.width : p.height, inner = DungeonLayout.CorridorWidth;
             var mid = new Vector3(p.center.x, y, p.center.y);
             Vector3 Size(float l, float height, float across) => alongX ? new Vector3(l, height, across) : new Vector3(across, height, l);

@@ -152,7 +152,7 @@ namespace Deepbound.World
                 var passageRect = d.x == 0
                     ? new Rect(p0.x - pw, Mathf.Min(p0.z, p1.z), pw * 2f, Mathf.Abs(p1.z - p0.z))
                     : new Rect(Mathf.Min(p0.x, p1.x), p0.z - pw, Mathf.Abs(p1.x - p0.x), pw * 2f);
-                var outsideRect = lead > 0f ? Clip(passageRect, Footprint(host)) : passageRect;
+                var outsideRect = lead > 0f ? Clip(passageRect, Footprint(host), d.x != 0) : passageRect;
                 if (Blocked(layout, host, annexRect) || Blocked(layout, host, outsideRect)) continue;
 
                 var annex = new Room
@@ -168,6 +168,7 @@ namespace Deepbound.World
                     AnnexHost = host,
                     Passage = passageRect,
                     PassageHeight = height,
+                    PassageAlongX = d.x != 0,
                 };
                 annex.Doors[(side + 2) % 4] = true;
                 layout.Rooms.Add(annex);
@@ -186,11 +187,11 @@ namespace Deepbound.World
             return false;
         }
 
-        private static Rect Clip(Rect r, Rect cut)
+        private static Rect Clip(Rect r, Rect cut, bool alongX)
         {
             if (!r.Overlaps(cut)) return r;
             float xMin = r.xMin, xMax = r.xMax, yMin = r.yMin, yMax = r.yMax;
-            if (r.width > r.height)
+            if (alongX)
             {
                 if (cut.xMax < r.xMax && cut.xMax > r.xMin) xMin = cut.xMax;
                 else if (cut.xMin > r.xMin) xMax = cut.xMin;

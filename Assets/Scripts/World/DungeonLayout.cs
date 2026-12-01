@@ -48,6 +48,7 @@ namespace Deepbound.World
             public Room AnnexHost;
             public Rect Passage;
             public float PassageHeight;
+            public bool PassageAlongX;
             public readonly List<Opening> Openings = new List<Opening>();
             public Vector3 HatchSpot;
             public Vector3 CellarCenter => new Vector3(HatchSpot.x, Center.y - CellarDrop, HatchSpot.z);
