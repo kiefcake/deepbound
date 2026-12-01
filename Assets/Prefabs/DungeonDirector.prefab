@@ -77,6 +77,10 @@ MonoBehaviour:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
+  impPrefab: {fileID: 1476634181730374270, guid: 90dfaf7a4c5b5b642b8cc61f4b1daabf, type: 3}
+  fiendPrefab: {fileID: 3579692827370037877, guid: 7714247fd8da2cf40bd8980552f44936, type: 3}
+  sundererPrefab: {fileID: 1670708930935560522, guid: 9b5c4d56a80cbce44bf1004a2b8a8341, type: 3}
+  tormentorPrefab: {fileID: 3622053465585894668, guid: 632d1706024fb384c915c891b86088e2, type: 3}
   portcullisPrefab: {fileID: 718576205680989572, guid: 8705e581428d22d4aa7f589d23300b11, type: 3}
   leverPrefab: {fileID: 3093957043763054616, guid: 25e590880c995b944afa9a190517e20e, type: 3}
   fountainPrefab: {fileID: 7715955194514988750, guid: 175a93a42b3f5ae4f8d57f7ee7dcf047, type: 3}
