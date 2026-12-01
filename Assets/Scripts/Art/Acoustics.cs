@@ -61,10 +61,12 @@ namespace Deepbound.Art
             if (DungeonDirector.Instance == null || DungeonDirector.InLobby || layout == null) return Outdoors;
             if (DungeonDirector.InPit) return Cave;
             var room = layout.RoomAt(at, 0f);
-            if (room == null) return Corridor;
+            if (room == null) return at.y < DungeonLayout.UnderLine ? Cave : Corridor;
+            if (room.Under) return Cave;
             switch (room.Feature)
             {
                 case RoomFeature.Undercroft:
+                case RoomFeature.Descent:
                 case RoomFeature.Chasm:
                 case RoomFeature.Cistern:
                     return Cave;

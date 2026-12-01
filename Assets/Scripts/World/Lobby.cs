@@ -564,6 +564,8 @@ namespace Deepbound.World
 
         private enum StallKind { Plain, Merchant, Smith }
 
+        public const float AwningWidth = 3.84f, AwningThickness = 0.12f, AwningDepth = 3.2f;
+
         private static void Stall(Transform parent, MeshKit.Batcher d, Vector3 front, Vector3 facing, Color a, Color b, bool counter = true, StallKind kind = StallKind.Plain)
         {
             var rot = Quaternion.LookRotation(facing);
@@ -595,6 +597,10 @@ namespace Deepbound.World
                     front + right * (-1.6f + i * 0.64f) + back * 1.1f + Vector3.up * 2.95f, tilt.eulerAngles);
                 ArtLibrary.Tint(stripe.GetComponent<Renderer>(), i % 2 == 0 ? a : b);
             }
+            var awning = new GameObject("AwningSolid");
+            awning.transform.SetParent(parent, false);
+            awning.transform.SetPositionAndRotation(front + back * 1.1f + Vector3.up * 2.95f, tilt);
+            awning.AddComponent<BoxCollider>().size = new Vector3(AwningWidth, AwningThickness, AwningDepth);
 
             var edge = front + back * 1.1f + Vector3.up * 2.95f + tilt * new Vector3(0f, -0.03f, 1.6f);
             for (int i = 0; i < 12; i++)

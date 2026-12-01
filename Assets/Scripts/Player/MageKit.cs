@@ -401,7 +401,7 @@ namespace Deepbound.Player
         [Rpc(SendTo.ClientsAndHost)]
         private void MiniWarnRpc(Vector3 at, float delay)
         {
-            Telegraph.Show(at, MeteorRadius * 0.5f, delay, null, Telegraph.Friendly);
+            Telegraph.Show(at, MeteorRadius * 0.5f, delay, null, Telegraph.Friendly, keep: true);
             MeteorFall.Spawn(at, delay, (int)(at.x * 31f + at.z * 17f));
         }
 
@@ -581,7 +581,7 @@ namespace Deepbound.Player
         [Rpc(SendTo.ClientsAndHost)]
         private void MeteorWarnRpc(Vector3 at, bool twin)
         {
-            Telegraph.Show(at, MeteorRadius, MeteorDelay, null, Telegraph.Friendly);
+            Telegraph.Show(at, MeteorRadius, MeteorDelay, null, Telegraph.Friendly, keep: true);
             player.Act(RigAction.Summon, 0.7f);
             Sfx.Play(Sound.Fire, at + Vector3.up * 8f, 0.9f, 0.5f);
             int seed = (int)(at.x * 13f + at.z * 7f + Time.time * 100f);

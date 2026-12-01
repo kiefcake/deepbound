@@ -5,7 +5,7 @@ namespace Deepbound.World
 {
     public enum RoomKind { Start, Combat, Side, Boss }
 
-    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible }
+    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex }
 
     public enum BossArena : byte { Colonnade = 0, Dais = 1, Ruins = 2 }
 
@@ -42,6 +42,13 @@ namespace Deepbound.World
             public bool Peaceful;
 
             public bool Cellar;
+
+            public bool Under;
+
+            public Room AnnexHost;
+            public Rect Passage;
+            public float PassageHeight;
+            public readonly List<Opening> Openings = new List<Opening>();
             public Vector3 HatchSpot;
             public Vector3 CellarCenter => new Vector3(HatchSpot.x, Center.y - CellarDrop, HatchSpot.z);
 
@@ -54,8 +61,13 @@ namespace Deepbound.World
 
             public readonly List<(Rect r, float h)> Decks = new List<(Rect, float)>();
 
+            public readonly List<(Rect r, float y)> Tiers = new List<(Rect, float)>();
+
+            public readonly List<(Vector3 low, Vector3 high, float w)> Flights = new List<(Vector3, Vector3, float)>();
+
             public float RaisedAt(Vector3 p)
             {
+                if (Tiers.Count > 0) return DescentY(this, p);
                 float h = 0f;
                 foreach (var (r, top) in Raised) if (r.Contains(new Vector2(p.x, p.z)) && top > h) h = top;
                 return h;
@@ -102,6 +114,7 @@ namespace Deepbound.World
 
             public bool Contains(Vector3 p, float margin = 0f)
             {
+                if ((p.y < UnderLine) != Under) return false;
                 return Mathf.Abs(p.x - Center.x) <= Size.x / 2f + margin && Mathf.Abs(p.z - Center.z) <= Size.y / 2f + margin;
             }
         }
@@ -354,6 +367,8 @@ namespace Deepbound.World
             PlaceTripWires(layout, new System.Random(layout.Seed ^ 0x7121));
             PlaceWaterways(layout, new System.Random(layout.Seed ^ 0x3a7e));
             PlaceDeadfalls(layout, new System.Random(layout.Seed ^ 0x5d0f));
+            PlaceUnderlevel(layout, new System.Random(layout.Seed ^ 0x0d0e), depth);
+            PlaceAnnexes(layout, new System.Random(layout.Seed ^ 0x0a77), depth);
             return layout;
         }
 
@@ -415,7 +430,7 @@ namespace Deepbound.World
             bool Eligible(Room r, bool breach) =>
                 r.Kind != RoomKind.Start && r.Kind != RoomKind.Boss && (!breach || r.Kind == RoomKind.Combat) &&
                 r.Feature != RoomFeature.Chasm && r.Feature != RoomFeature.Vault && r.Feature != RoomFeature.Fountain && r.Holes.Count == 0 &&
-                !r.Special && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Decks.Count == 0 && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Ruin && r.Feature != RoomFeature.Rampart;
+                !r.Special && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Decks.Count == 0 && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Ruin && r.Feature != RoomFeature.Rampart;
 
             void Place(bool breach, int count, bool lever = false)
             {
@@ -521,6 +536,7 @@ namespace Deepbound.World
             extras.Add(RoomFeature.Rampart);
 
             if (layout.Depth >= 1) extras.Add(RoomFeature.Lightless);
+            if (!Flooded(layout.Depth)) extras.Add(RoomFeature.Descent);
             if (Flooded(layout.Depth)) extras.RemoveAll(IsTrapRoom);
             for (int i = extras.Count - 1; i > 0; i--)
             {
@@ -528,9 +544,10 @@ namespace Deepbound.World
                 (extras[i], extras[j]) = (extras[j], extras[i]);
             }
 
-            int hi = extras.FindIndex(f => f == RoomFeature.Mezzanine || f == RoomFeature.Belfry || f == RoomFeature.Undercroft || f == RoomFeature.Gallery || f == RoomFeature.Terrace || f == RoomFeature.Ziggurat);
+            int hi = extras.FindIndex(f => f == RoomFeature.Mezzanine || f == RoomFeature.Belfry || f == RoomFeature.Undercroft || f == RoomFeature.Descent || f == RoomFeature.Gallery || f == RoomFeature.Terrace || f == RoomFeature.Ziggurat);
             if (hi > 0) (extras[0], extras[hi]) = (extras[hi], extras[0]);
 
+            if (!Flooded(layout.Depth) && (ForceUnderlevel || rng.NextDouble() < UnderlevelChance(layout.Depth))) extras.Insert(0, RoomFeature.Stairwell);
             if (ForceFeatures != null)
                 for (int fi = ForceFeatures.Length - 1; fi >= 0; fi--) { extras.Remove(ForceFeatures[fi]); extras.Insert(0, ForceFeatures[fi]); }
             for (int k = 0; ; k++)
@@ -610,6 +627,12 @@ namespace Deepbound.World
             room.Feature = feature;
             switch (feature)
             {
+                case RoomFeature.Descent:
+                    ShapeDescent(room, rng);
+                    break;
+                case RoomFeature.Stairwell:
+                    ShapeStairwell(room);
+                    break;
                 case RoomFeature.Gallery:
 
                     room.Size = new Vector2(Mathf.Max(room.Size.x, 22f), Mathf.Max(room.Size.y, 22f));
@@ -895,6 +918,7 @@ namespace Deepbound.World
 
                 if (room.Feature == RoomFeature.Crypt || room.Feature == RoomFeature.Vault || room.Feature == RoomFeature.Fountain) continue;
                 if (room.Special && room.Feature != RoomFeature.Treasury) continue;
+                if (room.Feature == RoomFeature.Descent) { PlaceDescentSpawns(room, rng, depth); continue; }
 
                 int count = room.Kind == RoomKind.Side ? 2 : 3 + rng.Next(2) + Mathf.Min(depth, 3);
                 if (room.Feature == RoomFeature.GreatHall) count += 3;

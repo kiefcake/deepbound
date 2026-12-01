@@ -14,7 +14,7 @@ namespace Deepbound.UI
         {
             "breath", "pings", "history", "reach", "rift", "shieldcharge", "blink", "repulse", "breach", "bargain", "cellar", "jam", "choke",
             "flamevents", "expedition", "edges", "relictray", "hone", "purse", "falloff", "entling", "rare", "necro", "hiddenplates", "gravewarden", "silenced",
-            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
+            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "slime", "lurker", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
         };
 
         private static readonly System.Collections.Generic.HashSet<string> sessionSeen = new System.Collections.Generic.HashSet<string>();
@@ -183,6 +183,8 @@ namespace Deepbound.UI
                 if (b is InkLampreyBrain) Offer("lamprey", "INK LAMPREY: it spits ink where you are heading. Getting caught Blinds you. Sidestep the dark circle.");
                 if (b is WitheringHagBrain) Offer("hag", "WITHERING HAG: her Evil Eye targets a fixed lane. Getting caught Curses you (40% more damage taken) until she dies.");
                 if (b is BellringerBrain) Offer("bellringer", "BELL-RINGER: its ringing shockwave Silences anyone it passes under. Jump over it.");
+                if (b is LurkerBrain) Offer("lurker", "CEILING LURKER: it drops from above when you pass under it. Step out of the red circle.");
+                if (b is SlimeBrain) Offer("slime", "GRAVE OOZE: it splits into smaller oozes when killed. Its largest form poisons on hit.");
                 if (b is CantorBrain) Offer("cantor", "TONGUELESS CANTOR: step out of its closing circle or be Silenced. Stun it mid-cast or remove it with Holy Water. It is frail.");
                 if (b is BonePiperBrain) Offer("piper", "BONE PIPER: each tune fires a different pattern. It stands still while playing; hit the glowing bag.");
                 if (b is BonePiperBrain || b is OrbweaverBrain) Offer("graze", "GRAZE: near-misses from projectiles build a streak. Weave through patterns rather than fleeing them.");

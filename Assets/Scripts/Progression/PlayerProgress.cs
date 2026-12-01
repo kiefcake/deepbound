@@ -1236,7 +1236,7 @@ namespace Deepbound.Progression
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void JudgementWarnRpc(Vector3 at) => Telegraph.Show(at, 2.6f, 0.7f, null, new Color(1f, 0.8f, 0.35f, 0.3f));
+        private void JudgementWarnRpc(Vector3 at) => Telegraph.Show(at, 2.6f, 0.7f, null, new Color(1f, 0.8f, 0.35f, 0.3f), keep: true);
 
         [Rpc(SendTo.ClientsAndHost)]
         private void JudgementFxRpc(Vector3 at)
@@ -1285,7 +1285,7 @@ namespace Deepbound.Progression
         private void ShroudFxRpc()
         {
             Art.Sfx.Play(Art.Sound.Fire, transform.position + Vector3.up, 1f, 0.8f);
-            Telegraph.Show(transform.position, 4.5f, 0.5f, null, new Color(1f, 0.4f, 0.1f, 0.45f));
+            Telegraph.Show(transform.position, 4.5f, 0.5f, null, new Color(1f, 0.4f, 0.1f, 0.45f), keep: true);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -1317,7 +1317,7 @@ namespace Deepbound.Progression
         private void PhoenixFxRpc()
         {
             Art.Sfx.Play(Art.Sound.Revive, transform.position + Vector3.up, 1f, 0.8f);
-            Telegraph.Show(transform.position, 2.5f, 0.6f, null, new Color(1f, 0.6f, 0.15f, 0.4f));
+            Telegraph.Show(transform.position, 2.5f, 0.6f, null, new Color(1f, 0.6f, 0.15f, 0.4f), keep: true);
             UI.GameHud.Feed(name + " rises from the ashes!", Relics.GemColor(Relic.PhoenixFeather));
         }
 

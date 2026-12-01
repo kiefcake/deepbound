@@ -54,7 +54,7 @@ namespace Deepbound.World
                     if (rng.NextDouble() < 0.75) SpawnBreakable(Breakable.Kind.FireBowl, WallSpot(room, rng));
                 }
 
-                if (chandelierPrefab != null && !TestMode && rng.NextDouble() < 0.3 && room.Feature != RoomFeature.Lightless)
+                if (chandelierPrefab != null && !TestMode && rng.NextDouble() < 0.3 && room.Feature != RoomFeature.Lightless && room.Feature != RoomFeature.Descent)
                 {
                     var hang = room.Center + new Vector3((float)rng.NextDouble() * 4f - 2f, 0f, (float)rng.NextDouble() * 4f - 2f);
                     if (NavMesh.SamplePosition(hang, out var hh, 2f, NavMesh.AllAreas)) hang = hh.position;
@@ -82,6 +82,7 @@ namespace Deepbound.World
             if (vigilCandlePrefab != null && combat.Count > 0 && !TestMode && (rng.NextDouble() < (act == 3 ? 0.85 : 0.45)))
             {
                 var room = combat[rng.Next(combat.Count)];
+                if (room.Feature == RoomFeature.Descent) room = combat.Find(r => r.Feature != RoomFeature.Descent) ?? room;
                 byte id = nextVigil++;
                 for (int i = 0; i < VigilCandle.PerVigil; i++)
                 {

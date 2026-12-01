@@ -147,7 +147,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void MendTelegraphRpc(Vector3 at, float radius, float duration)
         {
-            Telegraph.Show(at, radius, duration, this, new Color(0.3f, 1f, 0.45f, 0.3f));
+            Telegraph.Show(at, radius, duration, this, new Color(0.3f, 1f, 0.45f, 0.3f), keep: true);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

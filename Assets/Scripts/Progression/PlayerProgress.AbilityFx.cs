@@ -71,14 +71,14 @@ namespace Deepbound.Progression
         public void AbilityCircleRpc(Vector3 at, float radius, float seconds, FxKind kind)
         {
             var c = FxColor(kind);
-            Telegraph.Show(at, radius, seconds, null, new Color(c.r, c.g, c.b, 0.24f));
+            Telegraph.Show(at, radius, seconds, null, new Color(c.r, c.g, c.b, 0.24f), keep: true);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
         public void AbilityLaneRpc(Vector3 origin, Vector3 dir, float length, float width, float seconds, FxKind kind)
         {
             var c = FxColor(kind);
-            Telegraph.ShowLine(origin, dir, length, width, seconds, null, new Color(c.r, c.g, c.b, 0.24f));
+            Telegraph.ShowLine(origin, dir, length, width, seconds, null, new Color(c.r, c.g, c.b, 0.24f), keep: true);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

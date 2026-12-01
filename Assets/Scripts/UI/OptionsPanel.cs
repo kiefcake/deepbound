@@ -143,6 +143,7 @@ namespace Deepbound.UI
             Settings.CrosshairColorIndex = PauseMenu.Choice(Settings.CrosshairColorIndex, Settings.CrosshairColorNames);
             GUILayout.Space(8);
             Settings.ShowFps = PauseMenu.Check(Settings.ShowFps, "Show frame rate");
+            Settings.ShowPing = PauseMenu.Check(Settings.ShowPing, "Show ping");
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
         }

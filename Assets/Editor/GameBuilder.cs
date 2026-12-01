@@ -64,6 +64,8 @@ namespace Deepbound.EditorTools
             var lamprey = BuildEnemyPrefab("InkLamprey", EnemyType.InkLamprey, loot);
             var hag = BuildEnemyPrefab("WitheringHag", EnemyType.WitheringHag, loot);
             var ringer = BuildEnemyPrefab("Bellringer", EnemyType.Bellringer, loot);
+            var slime = BuildEnemyPrefab("Slime", EnemyType.Slime, loot);
+            var lurker = BuildEnemyPrefab("Lurker", EnemyType.Lurker, loot);
 
             var wardens = new GameObject[5];
             for (int a = 0; a < wardens.Length; a++) wardens[a] = BuildEnemyPrefab("Warden" + a, EnemyType.Warden, loot, a);
@@ -108,6 +110,7 @@ namespace Deepbound.EditorTools
             var oilSlick = BuildObjectPrefab<OilSlick>("OilSlick", Vector3.zero);
             var chandelier = BuildObjectPrefab<Chandelier>("Chandelier", Vector3.zero);
             var vigilCandle = BuildObjectPrefab<VigilCandle>("VigilCandle", new Vector3(0.35f, 1.4f, 0.35f));
+            var wardStone = BuildObjectPrefab<WardStone>("WardStone", new Vector3(1.1f, 2.2f, 1.1f));
             var sluice = BuildObjectPrefab<SluiceWheel>("SluiceWheel", new Vector3(1.8f, 2.4f, 1f));
             var hearth = BuildObjectPrefab<HearthBrazier>("HearthBrazier", new Vector3(1.6f, 1.4f, 1.6f));
             var prisoner = BuildPrisonerPrefab();
@@ -169,6 +172,8 @@ namespace Deepbound.EditorTools
             dso.FindProperty("lampreyPrefab").objectReferenceValue = lamprey.GetComponent<NetworkObject>();
             dso.FindProperty("hagPrefab").objectReferenceValue = hag.GetComponent<NetworkObject>();
             dso.FindProperty("ringerPrefab").objectReferenceValue = ringer.GetComponent<NetworkObject>();
+            dso.FindProperty("slimePrefab").objectReferenceValue = slime.GetComponent<NetworkObject>();
+            dso.FindProperty("lurkerPrefab").objectReferenceValue = lurker.GetComponent<NetworkObject>();
             var wardenList = dso.FindProperty("wardenPrefabs");
             wardenList.arraySize = wardens.Length;
             for (int a = 0; a < wardens.Length; a++) wardenList.GetArrayElementAtIndex(a).objectReferenceValue = wardens[a].GetComponent<NetworkObject>();
@@ -188,6 +193,7 @@ namespace Deepbound.EditorTools
             dso.FindProperty("oilSlickPrefab").objectReferenceValue = oilSlick.GetComponent<NetworkObject>();
             dso.FindProperty("chandelierPrefab").objectReferenceValue = chandelier.GetComponent<NetworkObject>();
             dso.FindProperty("vigilCandlePrefab").objectReferenceValue = vigilCandle.GetComponent<NetworkObject>();
+            dso.FindProperty("wardStonePrefab").objectReferenceValue = wardStone.GetComponent<NetworkObject>();
             dso.FindProperty("sluicePrefab").objectReferenceValue = sluice.GetComponent<NetworkObject>();
             dso.FindProperty("hearthPrefab").objectReferenceValue = hearth.GetComponent<NetworkObject>();
             dso.FindProperty("prisonerPrefab").objectReferenceValue = prisoner.GetComponent<NetworkObject>();
@@ -221,7 +227,7 @@ namespace Deepbound.EditorTools
             RegisterNetworkPrefabs(lairs);
             RegisterNetworkPrefabs(vharoth, rift);
             RegisterNetworkPrefabs(wardens);
-            RegisterNetworkPrefabs(player, skeleton, archer, warden, lich, king, director, loot, dummy, ghoul, brute, necro, chest, altar, trap, breakable, gate, lever, fountain, sarcophagus, anvil, gearDrop, crackedWall, coffer, gong, shrine, rangeTarget, wraith, cardinal, unsung, shieldbearer, mimic, hoarder, fateWheel, bountyNotice, gargoyle, omenStone, plaguebearer, frostWight, hexer, soulSkull, mourner, reliquary, cat, slots, blackjack, lorePage, folkBody, phoenix, handTorch, questCargo, questTrinket, poker, oilSlick, chandelier, vigilCandle, sluice, prisoner, puzzleRoom, puzzleStatue, wellFishing, knifeBoard, bellFrame, armWrestle, puzzleMirror, scaleWeight, statDraught, bargainAltar, soulRift, cellarHatch, hearth, remains);
+            RegisterNetworkPrefabs(player, skeleton, archer, warden, lich, king, director, loot, dummy, ghoul, brute, necro, chest, altar, trap, breakable, gate, lever, fountain, sarcophagus, anvil, gearDrop, crackedWall, coffer, gong, shrine, rangeTarget, wraith, cardinal, unsung, shieldbearer, mimic, hoarder, fateWheel, bountyNotice, gargoyle, omenStone, plaguebearer, frostWight, hexer, soulSkull, mourner, reliquary, cat, slots, blackjack, lorePage, folkBody, phoenix, handTorch, questCargo, questTrinket, poker, oilSlick, chandelier, vigilCandle, wardStone, sluice, prisoner, puzzleRoom, puzzleStatue, wellFishing, knifeBoard, bellFrame, armWrestle, puzzleMirror, scaleWeight, statDraught, bargainAltar, soulRift, cellarHatch, hearth, remains);
             BuildScene(player, director);
 
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -326,7 +332,7 @@ namespace Deepbound.EditorTools
             return SavePrefab(root, "Player");
         }
 
-        private enum EnemyType { Skeleton, Archer, Gravewarden, TideLich, HollowKing, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Warden, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, MotherMarrow, LanternFisher, TwiceCrowned, MirrorNun, Vharoth }
+        private enum EnemyType { Skeleton, Archer, Gravewarden, TideLich, HollowKing, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Warden, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, MotherMarrow, LanternFisher, TwiceCrowned, MirrorNun, Vharoth, Slime, Lurker }
 
         private static readonly Art.CharacterArt.SkeletonKind[] WardenKinds =
         {
@@ -353,6 +359,7 @@ namespace Deepbound.EditorTools
             capsule.center = new Vector3(0f, 0.9f * scale, 0f);
 
             if (type == EnemyType.Mimic) { capsule.height = 1.1f; capsule.radius = 0.55f; capsule.center = new Vector3(0f, 0.55f, 0f); }
+            if (type == EnemyType.Slime) { capsule.height = 1.4f; capsule.radius = 0.7f; capsule.center = new Vector3(0f, 0.7f, 0f); }
             if (type == EnemyType.Mourner) { capsule.height = 2.2f; capsule.radius = 0.38f; capsule.center = new Vector3(0f, 1.1f, 0f); }
             if (type == EnemyType.Gargoyle) { capsule.height = 2.7f; capsule.radius = 0.45f; capsule.center = new Vector3(0f, 1.35f, 0f); }
             if (type == EnemyType.Wraith) { capsule.height = 2.0f; capsule.center = new Vector3(0f, 1.1f, 0f); }
@@ -398,6 +405,8 @@ namespace Deepbound.EditorTools
                 case EnemyType.InkLamprey: brain = root.AddComponent<InkLampreyBrain>(); break;
                 case EnemyType.WitheringHag: brain = root.AddComponent<WitheringHagBrain>(); break;
                 case EnemyType.Bellringer: brain = root.AddComponent<BellringerBrain>(); break;
+                case EnemyType.Slime: brain = root.AddComponent<SlimeBrain>(); break;
+                case EnemyType.Lurker: brain = root.AddComponent<LurkerBrain>(); break;
                 case EnemyType.MotherMarrow: brain = root.AddComponent<MotherMarrowBrain>(); break;
                 case EnemyType.LanternFisher: brain = root.AddComponent<LanternFisherBrain>(); break;
                 case EnemyType.TwiceCrowned: brain = root.AddComponent<TwiceCrownedBrain>(); break;
@@ -568,6 +577,18 @@ namespace Deepbound.EditorTools
                     Kind(Art.CharacterArt.SkeletonKind.Bellringer);
                     Set("maxHealth", 180f); Set("damage", 20f); Set("defense", 2f); Set("moveSpeed", 2.8f);
                     Set("attackRange", 2.6f); Set("windup", 0.75f); Set("recovery", 1.2f); Set("aggroRange", 18f);
+                    break;
+                case EnemyType.Lurker:
+
+                    Kind(Art.CharacterArt.SkeletonKind.Ghoul);
+                    Set("maxHealth", 80f); Set("damage", 16f); Set("defense", 1f); Set("moveSpeed", 4.6f);
+                    Set("attackRange", 1.9f); Set("windup", 0.45f); Set("recovery", 0.8f); Set("aggroRange", 16f);
+                    break;
+                case EnemyType.Slime:
+
+                    Kind(Art.CharacterArt.SkeletonKind.Slime);
+                    Set("maxHealth", 110f); Set("damage", 18f); Set("defense", 1f); Set("moveSpeed", 2.7f);
+                    Set("attackRange", 1.9f); Set("windup", 0.65f); Set("recovery", 1.0f); Set("aggroRange", 15f);
                     break;
                 case EnemyType.Cantor:
 

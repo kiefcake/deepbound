@@ -83,10 +83,10 @@ namespace Deepbound.Combat
             return m;
         }
 
-        public static void Show(Vector3 center, float radius, float duration, Object source, Color? tint = null)
+        public static void Show(Vector3 center, float radius, float duration, Object source, Color? tint = null, bool keep = false)
         {
             Cancel(source);
-            var t = Make("Telegraph", center, Quaternion.identity, duration, source, tint ?? Harm);
+            var t = Make("Telegraph", center, Quaternion.identity, duration, source, tint ?? Harm, keep);
             t.shape = Shape.Circle;
             t.radius = radius;
             t.zone = MeshKit.Part(t.transform, "Zone", Disc, Mat.Telegraph, Vector3.zero, Vector3.zero, new Vector3(radius, 1f, radius)).GetComponent<Renderer>();
@@ -99,12 +99,12 @@ namespace Deepbound.Combat
             t.Finish();
         }
 
-        public static void ShowLine(Vector3 origin, Vector3 direction, float length, float width, float duration, Object source, Color? tint = null)
+        public static void ShowLine(Vector3 origin, Vector3 direction, float length, float width, float duration, Object source, Color? tint = null, bool keep = false)
         {
             Cancel(source);
             direction.y = 0f;
             direction.Normalize();
-            var t = Make("LineTelegraph", origin, Quaternion.LookRotation(direction), duration, source, tint ?? Harm);
+            var t = Make("LineTelegraph", origin, Quaternion.LookRotation(direction), duration, source, tint ?? Harm, keep);
             t.shape = Shape.Line;
             t.lineLength = length;
             t.lineWidth = width;
@@ -125,12 +125,12 @@ namespace Deepbound.Combat
             t.Finish();
         }
 
-        public static void ShowCone(Vector3 apex, Vector3 direction, float angle, float radius, float duration, Object source, Color? tint = null)
+        public static void ShowCone(Vector3 apex, Vector3 direction, float angle, float radius, float duration, Object source, Color? tint = null, bool keep = false)
         {
             Cancel(source);
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.001f) direction = Vector3.forward;
-            var t = Make("ConeTelegraph", apex, Quaternion.LookRotation(direction.normalized), duration, source, tint ?? Harm);
+            var t = Make("ConeTelegraph", apex, Quaternion.LookRotation(direction.normalized), duration, source, tint ?? Harm, keep);
             t.shape = Shape.Cone;
             t.radius = radius;
             var fan = Fan(angle);
@@ -164,8 +164,9 @@ namespace Deepbound.Combat
             return c;
         }
 
-        private static Telegraph Make(string name, Vector3 at, Quaternion rot, float duration, Object source, Color tint)
+        private static Telegraph Make(string name, Vector3 at, Quaternion rot, float duration, Object source, Color tint, bool keep)
         {
+            if (!keep) tint = new Color(Harm.r, Harm.g, Harm.b, tint.a);
             tint = Accessible(tint);
             var go = new GameObject(name);
             at = Vfx.Floor(at);

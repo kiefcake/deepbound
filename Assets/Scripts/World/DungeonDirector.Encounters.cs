@@ -470,6 +470,18 @@ namespace Deepbound.World
                         ritualSummons = 0;
                         break;
 
+                    case RoomFeature.Annex when chestPrefab != null && room.FeatureSpots.Count >= 1:
+                        SpawnAnnexChest(room);
+                        break;
+
+                    case RoomFeature.Underward when wardStonePrefab != null && room.FeatureSpots.Count >= 1:
+                        SpawnWardStone(room);
+                        break;
+
+                    case RoomFeature.Descent when chestPrefab != null && room.FeatureSpots.Count >= 3:
+                        SpawnDescentChests(room, layout.Depth);
+                        break;
+
                     case RoomFeature.Belfry when chestPrefab != null && room.FeatureSpots.Count >= 1:
                     {
                         var face = room.Center - room.FeatureSpots[0];
@@ -679,6 +691,8 @@ namespace Deepbound.World
 
                 var pitRoom = Layout.RoomAt(p.transform.position);
                 if (pitRoom != null && pitRoom.Feature == RoomFeature.Undercroft && p.transform.position.y > -DungeonLayout.UndercroftDepth - 1.5f) continue;
+                if (pitRoom != null && pitRoom.Feature == RoomFeature.Descent && p.transform.position.y > DungeonLayout.DescentBottom - 1.5f) continue;
+                if (Layout.InUnderlevel(p.transform.position) || Layout.InPassage(p.transform.position) || (pitRoom != null && pitRoom.AnnexHost != null)) continue;
                 if (rescuedAt.TryGetValue(p, out var t) && Time.time - t < 2f) continue;
                 rescuedAt[p] = Time.time;
 
@@ -1278,7 +1292,7 @@ namespace Deepbound.World
         {
             foreach (var p in points)
             {
-                Telegraph.Show(p, 1.1f, 0.4f, null, new Color(0.15f, 0.05f, 0.2f, 0.6f));
+                Telegraph.Show(p, 1.1f, 0.4f, null, new Color(0.15f, 0.05f, 0.2f, 0.6f), keep: true);
             }
             if (points.Length > 0) Art.Sfx.Play(Art.Sound.BoneBreak, points[0], 1f, 0.7f);
         }

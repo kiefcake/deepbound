@@ -509,6 +509,28 @@ namespace Deepbound.Networking
                         ranger.LastSnareCaught >= 1 && snaredBy > 1.2f && dummy.Current.Value < dummy.Max.Value);
                 }
 
+                {
+                    var armsNp = me.GetComponent<NetworkPlayer>();
+                    var armsRoot = armsNp.ViewModelRoot;
+                    var armParts = armsRoot != null ? armsRoot.GetComponentsInChildren<Transform>() : new Transform[0];
+                    var restRots = armParts.Select(t => t.localRotation).ToArray();
+                    foreach (var act in new[] { Art.RigAction.Leap, Art.RigAction.Point, Art.RigAction.Draw, Art.RigAction.Leap })
+                    {
+                        armsNp.Act(act, 0.5f);
+                        yield return new WaitForSeconds(0.65f);
+                    }
+                    yield return new WaitForSeconds(0.4f);
+                    float worst = 0f;
+                    string worstName = "";
+                    for (int ai = 0; ai < armParts.Length; ai++)
+                    {
+                        if (armParts[ai] == null) continue;
+                        float drift = Quaternion.Angle(restRots[ai], armParts[ai].localRotation);
+                        if (drift > worst) { worst = drift; worstName = armParts[ai].name; }
+                    }
+                    Log("bow arms settle", armParts.Length + " parts, worst drift " + worst.ToString("F1") + " deg" + (worstName != "" ? " (" + worstName + ")" : ""), armParts.Length > 0 && worst < 2f);
+                }
+
                 progressMe.ClassId.Value = Classes.ClassId.Flagellant;
                 yield return new WaitForSeconds(0.5f);
                 {
@@ -1597,6 +1619,7 @@ namespace Deepbound.Networking
                         && UnityEngine.AI.NavMesh.SamplePosition(d.transform.position - inward * 2.2f, out var bh2, 1.5f, UnityEngine.AI.NavMesh.AllAreas)
                         && UnityEngine.AI.NavMesh.CalculatePath(ah.position, bh2.position, UnityEngine.AI.NavMesh.AllAreas, doorPath)
                         && doorPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete && doorPath.corners.Length > 0 && PathLength(doorPath) < 12f) doorsThrough++;
+                    else Debug.Log("[Smoke] door not passable at " + d.transform.position + " room " + (roomSide != null ? roomSide.Id + " " + roomSide.Feature + (roomSide.AnnexHost != null ? " annex" : "") + (roomSide.Under ? " under" : "") : "none"));
                 }
                 Log("doors passable", doorsThrough + " / " + doorsAll.Length + " doorways walkable straight through", doorsThrough == doorsAll.Length);
 
@@ -1615,7 +1638,8 @@ namespace Deepbound.Networking
                 var chests = FindObjectsByType<Chest>(FindObjectsSortMode.None);
                 int urns = FindObjectsByType<Breakable>(FindObjectsSortMode.None).Count(b => b.Type.Value == Breakable.Kind.Urn);
                 Log("dungeon objects", chests.Length + " chests for " + sideRooms + " side rooms, " + urns + " urns, " +
-                    FindObjectsByType<SpikeTrap>(FindObjectsSortMode.None).Length + " traps", chests.Length == sideRooms + DungeonDirector.Instance.VaultChestCount + layout.Rooms.Sum(r => r.Holes.Count(hh => !hh.Breach && !hh.Lever)) - CacheDraughts(layout) - FindObjectsByType<BargainAltar>(FindObjectsSortMode.None).Length + 2 * layout.Rooms.Count(r => r.Cellar) + layout.Rooms.Count(r => r.Feature == RoomFeature.Belfry && r.FeatureSpots.Count > 0) && urns > 0);
+                    FindObjectsByType<SpikeTrap>(FindObjectsSortMode.None).Length + " traps", chests.Length == sideRooms + DungeonDirector.Instance.VaultChestCount + layout.Rooms.Sum(r => r.Holes.Count(hh => !hh.Breach && !hh.Lever)) - CacheDraughts(layout) - FindObjectsByType<BargainAltar>(FindObjectsSortMode.None).Length + 2 * layout.Rooms.Count(r => r.Cellar) + layout.Rooms.Count(r => r.Feature == RoomFeature.Belfry && r.FeatureSpots.Count > 0)
+                    + layout.Rooms.Where(r => r.Feature == RoomFeature.Descent && r.FeatureSpots.Count >= 3).Sum(r => DungeonDirector.Act(layout.Depth) >= DungeonDirector.DescentDeepChestAct ? 3 : 2) + layout.Rooms.Count(r => r.AnnexHost != null && r.FeatureSpots.Count > 0) && urns > 0);
                 if (chests.Length > 0)
                 {
                     int dropsBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length;
@@ -2056,6 +2080,42 @@ namespace Deepbound.Networking
                             }
                             else Log("champion traits", "no skeletons", false);
                         }
+
+                        var floorOozes = new System.Collections.Generic.HashSet<SlimeBrain>(EnemyBrain.All.OfType<SlimeBrain>());
+                        var ooze = dd.ServerDebugSpawn("slime", local.transform.position + local.transform.forward * 12f, true) as SlimeBrain;
+                        if (ooze != null)
+                        {
+                            float bigMax = ooze.GetComponent<Health>().Max.Value;
+                            ooze.GetComponent<Health>().ServerDamage(1e6f, ooze.transform.position);
+                            yield return new WaitForSeconds(0.3f);
+                            var mids = EnemyBrain.All.OfType<SlimeBrain>().Where(s => s != null && !s.IsDead && s.Stage.Value == 1 && !floorOozes.Contains(s)).ToList();
+                            float midMax = mids.Count > 0 ? mids[0].GetComponent<Health>().Max.Value : 0f;
+                            foreach (var m in mids) m.GetComponent<Health>().ServerDamage(1e6f, m.transform.position);
+                            yield return new WaitForSeconds(0.3f);
+                            var smalls = EnemyBrain.All.OfType<SlimeBrain>().Where(s => s != null && !s.IsDead && s.Stage.Value == 2 && !floorOozes.Contains(s)).ToList();
+                            foreach (var m in smalls) m.GetComponent<Health>().ServerDamage(1e6f, m.transform.position);
+                            yield return new WaitForSeconds(0.3f);
+                            int left = EnemyBrain.All.OfType<SlimeBrain>().Count(s => s != null && !s.IsDead && !floorOozes.Contains(s));
+                            Log("slime splits", mids.Count + " then " + smalls.Count + ", left " + left + ", health " + bigMax.ToString("F0") + " / " + midMax.ToString("F0"),
+                                mids.Count == SlimeBrain.SplitCount && smalls.Count == SlimeBrain.SplitCount * SlimeBrain.SplitCount && left == 0 && midMax > 0f && midMax < bigMax * 0.6f);
+                        }
+                        else Log("slime splits", "no slime", false);
+
+                        var lurkRoom = DungeonDirector.Layout.StartRoom;
+                        var lurk = dd.ServerDebugSpawn("lurker", lurkRoom.Center + new Vector3(lurkRoom.Size.x * 0.25f, 0.1f, lurkRoom.Size.y * 0.25f), true) as LurkerBrain;
+                        if (lurk != null)
+                        {
+                            yield return new WaitForSeconds(0.3f);
+                            bool hung = lurk.Hanging.Value;
+                            float hangY = lurk.transform.position.y;
+                            lurk.ServerStun(0.05f);
+                            yield return new WaitForSeconds(1.6f);
+                            bool down = lurk != null && !lurk.Hanging.Value;
+                            float landY = lurk != null ? lurk.transform.position.y : 0f;
+                            Log("ceiling lurker", "hung " + hung + " at " + hangY.ToString("F1") + ", dropped " + down + " to " + landY.ToString("F1"), hung && down && hangY > landY + 2f);
+                            if (lurk != null) lurk.GetComponent<Health>().ServerDamage(1e6f, lurk.transform.position);
+                        }
+                        else Log("ceiling lurker", "no lurker", false);
 
                         var ct = dd.ServerDebugSpawn("cantor", local.transform.position + local.transform.forward * 9f, false) as CantorBrain;
                         if (ct != null)
@@ -5038,14 +5098,23 @@ namespace Deepbound.Networking
                         wh.ServerSetFraction(1f);
                         float th0 = toss != null ? toss.GetComponent<Health>().Current.Value : 0f;
                         float baseY = local.transform.position.y;
+                        int bursts = 0;
                         for (float w = 0f; w < DungeonDirector.VentPeriod + 2.5f && !(launched && tossed); w += 0.05f)
                         {
                             yield return new WaitForSeconds(0.05f);
+                            if (DungeonDirector.StateOf(v0) == DungeonDirector.VentState.Burst) bursts++;
                             peak = Mathf.Max(peak, local.transform.position.y - baseY);
                             launched = peak > 2f;
                             tossed = toss != null && toss.IsStunned && toss.GetComponent<Health>().Current.Value < th0;
                         }
                         if (toss != null && toss.IsSpawned) toss.GetComponent<Health>().ServerDamage(1e6f, toss.transform.position);
+                        if (!launched)
+                        {
+                            var ventRoom = wl.RoomAt(v0.At);
+                            float roof = Physics.Raycast(v0.At + Vector3.up * 0.3f, Vector3.up, out var roofHit, 30f, ~0, QueryTriggerInteraction.Ignore) ? roofHit.distance : -1f;
+                            Debug.Log("[Smoke] vent check: vent at " + v0.At + " room " + (ventRoom != null ? ventRoom.Id + " " + ventRoom.Feature : "none") + ", feet " + local.transform.position + " on vent " + DungeonDirector.OnVent(v0, local.transform.position)
+                                + ", burst frames " + bursts + ", flooded " + DungeonDirector.FloodedNow + ", pinned " + wm.Pinned + ", frozen " + wm.Frozen + ", roof " + roof.ToString("F1") + (roof > 0f ? " " + roofHit.collider.name : ""));
+                        }
                         yield return new WaitForSeconds(1.5f);
                     }
 
@@ -5279,6 +5348,86 @@ namespace Deepbound.Networking
                         if (r.Feature != RoomFeature.Mezzanine && r.Feature != RoomFeature.Belfry && r.Feature != RoomFeature.Undercroft && r.Decks.Count > 0) { perched++; if (r.Ramps.Count != r.Decks.Count) bad++; }
                     }
                 }
+                int pits = 0, pitBad = 0;
+                string pitWhy = "";
+                DungeonLayout.ForceFeatures = new[] { RoomFeature.Descent };
+                for (int seed = 1; seed <= 12; seed++)
+                {
+                    var pl = DungeonLayout.Generate(seed * 6271, seed % 2);
+                    foreach (var r in pl.Rooms)
+                    {
+                        if (r.Feature != RoomFeature.Descent) continue;
+                        pits++;
+                        var perTier = new int[DungeonLayout.DescentTiers];
+                        foreach (var sp in r.EnemySpawns)
+                        {
+                            int ti = DungeonLayout.DescentTierAt(r, sp);
+                            if (ti < 0 || Mathf.Abs(sp.y - 0.1f - r.Tiers[ti].y) > 0.01f) { pitBad++; pitWhy = "spawn off its tier"; }
+                            else perTier[ti]++;
+                        }
+                        if (r.Tiers.Count != DungeonLayout.DescentTiers || r.Flights.Count != DungeonLayout.DescentTiers || r.FeatureSpots.Count < 3) { pitBad++; pitWhy = "tiers " + r.Tiers.Count + " flights " + r.Flights.Count; }
+                        if (perTier.Any(n => n == 0)) { pitBad++; pitWhy = "tier spawns " + string.Join("/", perTier); }
+                        for (int fi = 0; fi < r.Flights.Count && fi < r.Tiers.Count; fi++)
+                        {
+                            var (flo, fhi, _) = r.Flights[fi];
+                            float above = fi == 0 ? 0f : r.Tiers[fi - 1].y;
+                            if (Mathf.Abs(flo.y - r.Tiers[fi].y) > 0.01f || Mathf.Abs(fhi.y - above) > 0.01f || DungeonLayout.DescentTierAt(r, flo) != fi) { pitBad++; pitWhy = "flight " + fi + " misplaced"; }
+                        }
+                        foreach (var spot in r.FeatureSpots)
+                            if (DungeonLayout.DescentTierAt(r, spot) != DungeonLayout.DescentTiers - 1) { pitBad++; pitWhy = "chest off the bottom"; }
+                    }
+                }
+                DungeonLayout.ForceFeatures = null;
+
+                int vaults = 0, vaultBad = 0;
+                string vaultWhy = "";
+                DungeonLayout.ForceUnderlevel = true;
+                for (int seed = 1; seed <= 12; seed++)
+                {
+                    var ul = DungeonLayout.Generate(seed * 4231, 1 + (seed % 2) * 3);
+                    if (DungeonLayout.Flooded(ul.Depth)) continue;
+                    var hub = ul.Undervault;
+                    var host = ul.Stairwell;
+                    if (hub == null || host == null) { vaultBad++; vaultWhy = "no undervault"; continue; }
+                    vaults++;
+                    var wards = ul.Rooms.Where(r => r.Feature == RoomFeature.Underward).ToList();
+                    int hubLinks = ul.Links.Count(l => l.A == hub.Id || l.B == hub.Id);
+                    if (wards.Count != 4 || hubLinks != 4 || wards.Any(w => w.FeatureSpots.Count != 1 || w.EnemySpawns.Count < 2)) { vaultBad++; vaultWhy = "wards " + wards.Count + " links " + hubLinks; }
+                    if (hub.EnemySpawns.Any(p => DungeonLayout.InWell(hub, p, 1f)) || host.EnemySpawns.Any(p => DungeonLayout.InWell(host, p, 1f))) { vaultBad++; vaultWhy = "spawn on the stair"; }
+                    if (ul.RoomAt(hub.Center + Vector3.up * 0.5f) != hub || ul.RoomAt(host.Center + Vector3.up * 0.5f) != host || !ul.InUnderlevel(wards[0].Center + Vector3.up)) { vaultBad++; vaultWhy = "level lookup"; }
+                    if (Mathf.Abs(DungeonLayout.StairFlight(host, DungeonLayout.StairFlights - 1).low.y - hub.Center.y) > 0.01f) { vaultBad++; vaultWhy = "stair does not reach the hub floor"; }
+                }
+                DungeonLayout.ForceUnderlevel = false;
+                int annexes = 0, annexBad = 0;
+                string annexWhy = "";
+                var annexKinds = new System.Collections.Generic.HashSet<RoomFeature>();
+                var annexHosts = new[] { RoomFeature.Gallery, RoomFeature.Belfry, RoomFeature.Mezzanine, RoomFeature.Terrace, RoomFeature.Descent };
+                for (int seed = 1; seed <= 30; seed++)
+                {
+                    DungeonLayout.ForceFeatures = new[] { annexHosts[seed % annexHosts.Length] };
+                    var al = DungeonLayout.Generate(seed * 3571, seed % 2);
+                    foreach (var ax in al.Rooms.Where(r => r.AnnexHost != null))
+                    {
+                        annexes++;
+                        annexKinds.Add(ax.AnnexHost.Feature);
+                        var axRect = new Rect(ax.Center.x - ax.Size.x / 2f, ax.Center.z - ax.Size.y / 2f, ax.Size.x, ax.Size.y);
+                        foreach (var other in al.Rooms)
+                        {
+                            if (other == ax || other.Under) continue;
+                            var oRect = new Rect(other.Center.x - other.Size.x / 2f, other.Center.z - other.Size.y / 2f, other.Size.x, other.Size.y);
+                            if (axRect.Overlaps(oRect)) { annexBad++; annexWhy = "annex overlaps room " + other.Id + " (" + other.Feature + ")"; }
+                        }
+                        if (ax.AnnexHost.Openings.Count == 0 || ax.EnemySpawns.Count < 2 || ax.FeatureSpots.Count < 1) { annexBad++; annexWhy = "annex unfurnished"; }
+                        if (ax.AnnexHost.Feature == RoomFeature.Descent && Mathf.Abs(ax.Center.y - DungeonLayout.DescentBottom) > 0.01f) { annexBad++; annexWhy = "pit annex off the bottom"; }
+                    }
+                }
+                DungeonLayout.ForceFeatures = null;
+                Log("annex rooms", $"annexes {annexes} from {string.Join("/", annexKinds)} bad {annexBad} {annexWhy}", annexes >= 12 && annexKinds.Count >= 4 && annexBad == 0);
+
+                Log("undervault layout", $"vaults {vaults} bad {vaultBad} {vaultWhy}", vaults >= 6 && vaultBad == 0);
+
+                Log("battle pit layout", $"pits {pits} bad {pitBad} {pitWhy}", pits >= 12 && pitBad == 0);
+
                 var vhp = local.GetComponent<Health>();
                 var vm = local.GetComponent<FirstPersonMotor>();
                 var vsr = DungeonDirector.Layout.StartRoom;
@@ -9265,6 +9414,158 @@ namespace Deepbound.Networking
                 yield return Shot(dir, "d_deadfall_crash");
                 yield return new WaitForSeconds(2.5f);
                 yield return Shot(dir, "d_deadfall_rubble");
+            }
+
+            if (part.Contains("v"))
+            {
+                DungeonLayout.ForceFeatures = new[] { RoomFeature.Descent };
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                DungeonLayout.ForceFeatures = null;
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.ServerStun(60f);
+                var pit = DungeonDirector.Layout.Rooms.FirstOrDefault(r => r.Feature == RoomFeature.Descent);
+                if (pit != null)
+                {
+                    void PitStand(Vector3 at, Vector3 look, float pitch)
+                    {
+                        motor.Teleport(at + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(look - at)));
+                        motor.SetPitch(pitch);
+                    }
+                    var pc = pit.Center;
+                    var (bottom, by) = pit.Tiers[pit.Tiers.Count - 1];
+                    var bc = new Vector3(bottom.center.x, by, bottom.center.y);
+                    PitStand(pc + new Vector3(pit.Size.x * 0.45f, 0f, pit.Size.y * 0.45f), pc, 32f);
+                    yield return new WaitForSeconds(1.4f);
+                    yield return Shot(dir, "v_pit_rim");
+                    yield return SamplePerf("v_pit_rim");
+                    for (int fi = 0; fi < pit.Flights.Count; fi++)
+                    {
+                        var (flo, fhi, _) = pit.Flights[fi];
+                        var run = Flat3(fhi - flo).normalized;
+                        PitStand(fhi + run * (DungeonLayout.DescentLanding + 3f), flo, 22f);
+                        yield return new WaitForSeconds(0.9f);
+                        yield return Shot(dir, "v_pit_flight" + fi);
+                    }
+                    var (ring, ry) = pit.Tiers[1];
+                    PitStand(new Vector3(ring.xMin + 2.2f, ry, ring.center.y), new Vector3(ring.xMin + 2.2f, ry, ring.yMax), 4f);
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot(dir, "v_pit_ring");
+                    PitStand(bc + new Vector3(bottom.width * 0.3f, 0f, -bottom.height * 0.3f), pc + Vector3.up * 4f, -38f);
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot(dir, "v_pit_bottom_up");
+                    var chestAt = pit.FeatureSpots[0];
+                    PitStand(bc + (bc - chestAt).normalized * 2.5f, chestAt, 18f);
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot(dir, "v_pit_chests");
+
+                    var oozeAt = bc + new Vector3(0f, 0.1f, 0f);
+                    var ooze = dd.ServerDebugSpawn("slime", oozeAt, true) as SlimeBrain;
+                    if (ooze != null)
+                    {
+                        ooze.ServerStun(30f);
+                        var eye = oozeAt + Flat3(chestAt - oozeAt).normalized * 3.2f;
+                        PitStand(eye, ooze.transform.position + Vector3.up * 0.5f, 12f);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(dir, "v_slime_close");
+                        ooze.GetComponent<Health>().ServerDamage(1e6f, ooze.transform.position);
+                        yield return new WaitForSeconds(0.25f);
+                        yield return Shot(dir, "v_slime_burst");
+                        foreach (var kid in EnemyBrain.All.OfType<SlimeBrain>().ToArray()) if (kid != null && !kid.IsDead) kid.ServerStun(30f);
+                        yield return new WaitForSeconds(1.2f);
+                        yield return Shot(dir, "v_slime_split");
+                    }
+                }
+
+                DungeonLayout.ForceFeatures = new[] { RoomFeature.Descent, RoomFeature.Mezzanine, RoomFeature.Terrace };
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                DungeonLayout.ForceFeatures = null;
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.ServerStun(60f);
+                int shotAnnex = 0;
+                foreach (var ax in DungeonDirector.Layout.Rooms.Where(r => r.AnnexHost != null).Take(4))
+                {
+                    var axHost = ax.AnnexHost;
+                    var toAnnex = Flat3(ax.Center - axHost.Center).normalized;
+                    var door = new Vector3(ax.Passage.center.x, ax.Center.y, ax.Passage.center.y);
+                    var look = axHost.Center + toAnnex * ((Mathf.Abs(toAnnex.x) > 0.5f ? axHost.Size.x : axHost.Size.y) / 2f);
+                    look.y = ax.Center.y + 1.5f;
+                    var eye = axHost.Center + Vector3.up * (axHost.Feature == RoomFeature.Descent ? DungeonLayout.DescentBottom : 0f) - toAnnex * 3f + new Vector3(toAnnex.z, 0f, -toAnnex.x) * 4f;
+                    motor.Teleport(eye + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(look - eye)));
+                    motor.SetPitch(-Mathf.Atan2(look.y - eye.y - 1.6f, Flat3(look - eye).magnitude) * Mathf.Rad2Deg);
+                    yield return new WaitForSeconds(1.1f);
+                    yield return Shot(dir, "w_annex" + shotAnnex + "_" + axHost.Feature + "_from_host");
+                    var inside = ax.Center + toAnnex * (ax.Size.x * 0.3f);
+                    motor.Teleport(inside + Vector3.up * 0.1f, Quaternion.LookRotation(-toAnnex));
+                    motor.SetPitch(4f);
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot(dir, "w_annex" + shotAnnex + "_" + axHost.Feature + "_inside");
+                    shotAnnex++;
+                }
+                Debug.Log("[Gallery] annexes shot " + shotAnnex);
+
+                DungeonLayout.ForceUnderlevel = true;
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                DungeonLayout.ForceUnderlevel = false;
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.ServerStun(60f);
+                var ul = DungeonDirector.Layout;
+                var host = ul.Stairwell;
+                var hub = ul.Undervault;
+                if (host != null && hub != null)
+                {
+                    void UStand(Vector3 at, Vector3 look, float pitch)
+                    {
+                        motor.Teleport(at + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(look - at)));
+                        motor.SetPitch(pitch);
+                    }
+                    var hc = host.Center;
+                    var path = new UnityEngine.AI.NavMeshPath();
+                    bool topOk = UnityEngine.AI.NavMesh.SamplePosition(hc + new Vector3(host.Size.x * 0.4f, 0f, host.Size.y * 0.4f), out var topHit, 3f, UnityEngine.AI.NavMesh.AllAreas);
+                    bool hubOk = UnityEngine.AI.NavMesh.SamplePosition(hub.FeatureSpots[0], out var hubHit, 3f, UnityEngine.AI.NavMesh.AllAreas);
+                    bool pathOk = topOk && hubOk && UnityEngine.AI.NavMesh.CalculatePath(topHit.position, hubHit.position, UnityEngine.AI.NavMesh.AllAreas, path);
+                    Debug.Log("[Gallery] undervault path " + path.status + " top " + topOk + " hub " + hubOk + " ok " + pathOk + " corners " + path.corners.Length + " wards " + WardStone.All.Count);
+                    UStand(hc + new Vector3(host.Size.x * 0.38f, 0f, host.Size.y * 0.38f), hc, 18f);
+                    yield return new WaitForSeconds(1.4f);
+                    yield return Shot(dir, "u_stairwell_room");
+                    yield return SamplePerf("u_stairwell_room");
+                    var landing0 = DungeonLayout.StairLandingRect(host, 0);
+                    var entry = new Vector3(landing0.center.x, hc.y, landing0.center.y);
+                    UStand(entry + new Vector3(-1.5f, 0f, 7.5f), DungeonLayout.StairFlight(host, 0).low, 28f);
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot(dir, "u_stair_top");
+                    var landing1 = DungeonLayout.StairLandingRect(host, 1);
+                    var mid = new Vector3(landing1.center.x, hc.y - DungeonLayout.StairDrop, landing1.center.y);
+                    UStand(mid, DungeonLayout.StairFlight(host, 1).low, 22f);
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot(dir, "u_stair_mid");
+                    UStand(hub.Center + new Vector3(hub.Size.x * 0.4f, 0f, -hub.Size.y * 0.4f), hub.Center + Vector3.up * 2f, -12f);
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot(dir, "u_hub");
+                    var ward = ul.Rooms.FirstOrDefault(r => r.Feature == RoomFeature.Underward);
+                    if (ward != null)
+                    {
+                        foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                            if (foe != null && foe.IsSpawned && !(foe is BossBrain) && ul.RoomAt(foe.transform.position, 2f) == ward) foe.NetworkObject.Despawn();
+                        var stone = ward.FeatureSpots[0];
+                        UStand(ward.Center + (ward.Center - stone).normalized * 2f, stone + Vector3.up, 4f);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(dir, "u_ward_cold");
+                        foreach (var w in WardStone.All.ToArray()) if (w != null) w.ServerDebugKindle();
+                        foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                            if (foe != null && foe.IsSpawned && !(foe is BossBrain) && ul.RoomAt(foe.transform.position, 2f) == ward) foe.NetworkObject.Despawn();
+                        UStand(ward.Center + (ward.Center - stone).normalized * 2f, stone + Vector3.up, 4f);
+                        yield return new WaitForSeconds(1.2f);
+                        yield return Shot(dir, "u_ward_lit");
+                    }
+                    UStand(hub.Center + new Vector3(-hub.Size.x * 0.1f, 0f, -hub.Size.y * 0.42f), hub.FeatureSpots[0], 10f);
+                    yield return new WaitForSeconds(1.2f);
+                    yield return Shot(dir, "u_hub_opened");
+                    yield return SamplePerf("u_hub_opened");
+                }
+                else Debug.Log("[Gallery] undervault missing");
             }
 
             if (part.Contains("f"))

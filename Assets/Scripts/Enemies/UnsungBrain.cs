@@ -374,7 +374,7 @@ namespace Deepbound.Enemies
             var dawn = new Color(1f, 0.85f, 0.45f, 0.3f);
             foreach (var at in pools)
             {
-                Telegraph.Show(at, radius, seconds, null, dawn);
+                Telegraph.Show(at, radius, seconds, null, dawn, keep: true);
                 Vfx.Flash(at + Vector3.up * 2f, new Color(1f, 0.85f, 0.5f), 3f, radius + 4f, seconds);
                 Vfx.Embers(at + Vector3.up * 0.3f, 10, new Color(1f, 0.85f, 0.5f), 1.5f, 0.05f, 1.5f);
             }

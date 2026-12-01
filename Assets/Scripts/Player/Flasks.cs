@@ -204,7 +204,7 @@ namespace Deepbound.Player
         private void SanctuaryFxRpc(Vector3 at)
         {
             var gold = new Color(1f, 0.9f, 0.55f, 0.28f);
-            Telegraph.Show(at, RareItems.SanctuaryRadius, RareItems.SanctuarySeconds, null, gold);
+            Telegraph.Show(at, RareItems.SanctuaryRadius, RareItems.SanctuarySeconds, null, gold, keep: true);
             Vfx.Ring(at, RareItems.SanctuaryRadius, new Color(1f, 0.9f, 0.55f), 0.8f);
             Vfx.Embers(at + Vector3.up, 30, new Color(1f, 0.9f, 0.55f), 5f, 0.06f, 1.4f);
             Sfx.Play(Sound.Revive, at + Vector3.up, 1f, 0.8f);

@@ -29,6 +29,8 @@ namespace Deepbound.UI
             new Entry { Type = "InkLampreyBrain", Name = "Ink Lamprey", Text = "Spits ink where you are going (a dark circle): under it you are BLINDED - no map, no health bars, a small clear hole to see through - and the ink pools a while. Sidestep; Holy Water washes your eyes." },
             new Entry { Type = "WitheringHagBrain", Name = "Withering Hag", Text = "Fixes her EVIL EYE down a lane; caught in it when it fills you are CURSED: +40% damage taken, until she dies. Step out of the lane." },
             new Entry { Type = "BellringerBrain", Name = "Bell-ringer", Text = "A sexton with a bell on its back. It heaves and RINGS: a low pale ring rolls out and SILENCES whoever it passes under. Jump it." },
+            new Entry { Type = "LurkerBrain", Name = "Ceiling Lurker", Text = "Clings to the ceiling out of sight. Walk beneath it and it drops: a red circle marks where it lands. Hitting it while it hangs brings it down early." },
+            new Entry { Type = "SlimeBrain", Name = "Grave Ooze", Text = "A mound of jelly full of old bones. Kill it and it SPLITS in two, twice over. The largest poisons what it touches; the glowing core is a weak point." },
             new Entry { Type = "CantorBrain", Name = "Tongueless Cantor", Text = "Its pale circle SILENCES whoever it closes on: no abilities for a few seconds. Step out; Holy Water lifts it." },
             new Entry { Type = "BonePiperBrain", Name = "Bone Piper", Text = "Plays tunes of soulfire: Rose, Scissors, Seedpods, March. Stands still to play; its bag is a weak point." },
             new Entry { Type = "OrbweaverBrain", Name = "Orbweaver", Text = "Conjures orbs that fire spirals, gapped rings and aimed bursts. Kill it and its orbs die." },

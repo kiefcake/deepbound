@@ -494,7 +494,7 @@ namespace Deepbound.Player
         [Rpc(SendTo.ClientsAndHost)]
         private void VolleyWarnRpc(Vector3 at)
         {
-            Telegraph.Show(at, VolleyRadius, VolleyDelay, null, Telegraph.Friendly);
+            Telegraph.Show(at, VolleyRadius, VolleyDelay, null, Telegraph.Friendly, keep: true);
             player.Act(RigAction.Draw, 0.5f);
 
             ClassFx.FallingStreak(transform.position + Vector3.up * 1.6f, transform.position + Vector3.up * 12f);

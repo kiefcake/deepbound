@@ -573,8 +573,9 @@ namespace Deepbound.UI
             var d = DungeonDirector.Instance;
             if (d == null || d.Quests.Count == 0) return;
             int n = d.Quests.Count;
-            Rect(14, 14, 360, 22 + n * 38, Panel);
-            GUI.Label(new Rect(22, 16, 340, 20), "QUESTS  " + n + " / " + DungeonDirector.MaxQuests, UiSkin.Derive(small, Gold, fontStyle: FontStyle.Bold));
+            float top = TopLeftInset;
+            Rect(14, 14 + top, 360, 22 + n * 38, Panel);
+            GUI.Label(new Rect(22, 16 + top, 340, 20), "QUESTS  " + n + " / " + DungeonDirector.MaxQuests, UiSkin.Derive(small, Gold, fontStyle: FontStyle.Bold));
             for (int i = 0; i < n; i++)
             {
                 var q = d.Quests[i];
@@ -590,7 +591,7 @@ namespace Deepbound.UI
                 if (racing && bellLeft > 0) line = Mathf.FloorToInt((float)bellLeft / 60f) + ":" + Mathf.FloorToInt((float)bellLeft % 60f).ToString("00") + "  " + line;
                 var col = state == DungeonDirector.ContractStatus.Fulfilled ? new Color(0.5f, 1f, 0.55f) : state == DungeonDirector.ContractStatus.Failed ? new Color(0.9f, 0.4f, 0.35f) : new Color(0.9f, 0.88f, 0.84f);
                 if (racing && bellLeft > 0 && bellLeft < 60) col = Color.Lerp(new Color(1f, 0.45f, 0.3f), new Color(1f, 0.85f, 0.6f), 0.5f + 0.5f * Mathf.Sin(Time.time * 8f));
-                float y = 36 + i * 38;
+                float y = 36 + top + i * 38;
                 GUI.Label(new Rect(22, y, 340, 18), Dialogue.NameOf(q.Who) + "  ·  " + DungeonDirector.ContractName(q.Contract).ToUpperInvariant() + (q.Special ? "  ★" : ""),
                     UiSkin.Derive(small, new Color(0.95f, 0.82f, 0.55f), fontStyle: FontStyle.Bold));
                 GUI.Label(new Rect(22, y + 17, 340, 18), UiSkin.Fit(line, small, 340), UiSkin.Derive(small, col));
@@ -1122,7 +1123,36 @@ namespace Deepbound.UI
             GUI.Label(new Rect(lp.x - 90, lp.y - 9, 180, 18), text, UiSkin.Derive(small, red, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter));
         }
 
-        private float fpsSmoothed = 60f;
+        private float fpsSmoothed = 60f, pingSmoothed = -1f, nextPingRead;
+        public const float PingRow = 20f, PingRead = 0.5f, PingGood = 80f, PingFair = 160f;
+
+        public static float TopLeftInset => Settings.ShowPing ? PingRow : 0f;
+
+        private void DrawPing()
+        {
+            if (!Settings.ShowPing) return;
+            var nm = Unity.Netcode.NetworkManager.Singleton;
+            if (nm == null || !nm.IsListening) return;
+            string text;
+            Color c;
+            if (nm.IsServer)
+            {
+                text = "Ping: host";
+                c = new Color(0.6f, 1f, 0.6f);
+            }
+            else
+            {
+                if (Time.unscaledTime >= nextPingRead)
+                {
+                    nextPingRead = Time.unscaledTime + PingRead;
+                    float rtt = nm.NetworkConfig.NetworkTransport.GetCurrentRtt(Unity.Netcode.NetworkManager.ServerClientId);
+                    pingSmoothed = pingSmoothed < 0f ? rtt : Mathf.Lerp(pingSmoothed, rtt, 0.4f);
+                }
+                text = "Ping: " + Mathf.RoundToInt(Mathf.Max(0f, pingSmoothed)) + " ms";
+                c = pingSmoothed <= PingGood ? new Color(0.6f, 1f, 0.6f) : pingSmoothed <= PingFair ? new Color(1f, 0.85f, 0.4f) : new Color(1f, 0.4f, 0.35f);
+            }
+            GUI.Label(new Rect(16, 2, 200, 18), text, UiSkin.Derive(small, c, fontStyle: FontStyle.Bold));
+        }
 
         private void DrawFps(float w)
         {
@@ -1537,7 +1567,7 @@ namespace Deepbound.UI
             DrawPage(w, h);
             UiTimer.Mark("DrawPage");
 
-            bool panel = shopOpen || forgeOpen || runeOpen || invOpen || statsHeld || pageShown >= 0;
+            bool panel = shopOpen || forgeOpen || runeOpen || invOpen || statsHeld || pageShown >= 0 || EventLog.Showing;
             if (!panel && !MenuOpen) DrawControlsHint(w, h);
             UiTimer.Mark("DrawControlsHint");
             DrawHold(w, h);
@@ -1560,6 +1590,7 @@ namespace Deepbound.UI
             UiTimer.Mark("DrawRunewright");
             DrawFps(w);
             UiTimer.Mark("DrawFps");
+            DrawPing();
 
             var toastPhase = World.DungeonDirector.Instance != null ? World.DungeonDirector.Instance.Phase.Value : RunPhase.Exploring;
             if (!panel && !PauseMenu.Open && toastPhase != RunPhase.Wiped && toastPhase != RunPhase.RunComplete) DrawToasts(w, h);
@@ -3635,6 +3666,7 @@ namespace Deepbound.UI
             if (brain is WraithBrain wr && !wr.Pinned) Tag("ETHEREAL", "8FA8D0");
             if (brain is ShieldbearerBrain shieldB) { if (shieldB.ShieldUp) Tag("SHIELDED", "C8B48C"); else if (shieldB.GuardDown) Tag("OPEN", "FFD98A"); }
             if (brain is GargoyleBrain garg && !garg.Woken.Value) { sb.Clear(); return sb; }
+            if (brain is LurkerBrain lurk && lurk.Hanging.Value) { sb.Clear(); return sb; }
             if (DungeonDirector.InRitualWard(brain != null ? brain.transform.position : hp.transform.position)) Tag("RITUAL WARD", "B266FF");
             if (brain is MournerBrain mo && mo.Seen.Value) Tag("WATCHED", "B8C4D6");
             return sb;

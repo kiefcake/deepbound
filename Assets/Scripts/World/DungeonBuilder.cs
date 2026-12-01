@@ -33,6 +33,7 @@ namespace Deepbound.World
 
             foreach (var room in layout.Rooms) BuildRoom(room, structure, dressing, lights);
             foreach (var room in layout.Rooms) if (room.Cellar) BuildCellar(room, structure, dressing, lights);
+            foreach (var room in layout.Rooms) if (room.AnnexHost != null) BuildPassage(room, structure, dressing);
             foreach (var link in layout.Links) BuildCorridor(layout.Rooms[link.A], layout.Rooms[link.B], link.Dir, structure, dressing, lights);
             for (int ti = 0; ti < layout.FlameTraps.Count; ti++) FlameJet.Build(lights, layout.FlameTraps[ti], dressing, ti);
             for (int wi = 0; wi < layout.TripWires.Count; wi++) Art.TripWireArt.Build(lights, layout.TripWires[wi], wi);
@@ -136,8 +137,11 @@ namespace Deepbound.World
             else if (room.Feature == RoomFeature.SunkenCourt) BuildLowFloor(room, DungeonLayout.SunkenDepth, 4.6f, structure, dressing, Mat.Flagstone);
             else if (room.Feature == RoomFeature.Cistern) BuildLowFloor(room, DungeonLayout.CisternDepth, 1.8f, structure, dressing, Mat.Rubble);
             else if (room.Feature == RoomFeature.Undercroft) BuildLowFloor(room, DungeonLayout.UndercroftDepth, 0f, structure, dressing, Mat.Rubble, edgeRamps: false);
+            else if (room.Feature == RoomFeature.Descent) BuildDescent(room, structure, dressing);
+            else if (room.Feature == RoomFeature.Stairwell) BuildStairFloor(room, structure);
             else structure.AddBox(c + Vector3.down * FloorThickness / 2f, new Vector3(w + WallThickness * 2f, FloorThickness, d + WallThickness * 2f), floorMat);
             if (room == liftRoom) BuildLiftShaft(room, structure, dressing, lights);
+            else if (room.Feature == RoomFeature.Undervault) BuildStairCeiling(room, structure);
             else structure.AddBox(c + Vector3.up * (h + FloorThickness / 2f), new Vector3(w + WallThickness * 2f, FloorThickness, d + WallThickness * 2f), Mat.StoneWall);
 
             foreach (var (rr, top) in room.Raised)
@@ -170,7 +174,7 @@ namespace Deepbound.World
             bool dark = room.Feature == RoomFeature.Lightless;
             if (!dark) PlaceWallTorches(room, lights, rng);
             WallBays(room, dressing, lights);
-            if (room.Kind != RoomKind.Start && !dark) PlaceLightShafts(room, lights, dressing, rng);
+            if (room.Kind != RoomKind.Start && !dark && room.Feature != RoomFeature.Descent && room.Feature != RoomFeature.Stairwell && !room.Under) PlaceLightShafts(room, lights, dressing, rng);
 
             var middle = Centrepieces.Of(room);
             if (middle != Centrepieces.Kind.None) Centrepieces.Build(room, middle, dressing, lights, new System.Random(room.Id * 7919 + 17));
@@ -198,6 +202,9 @@ namespace Deepbound.World
 
                 case RoomFeature.Mezzanine: case RoomFeature.Belfry: DressRoom(room, dressing, lights, rng, pillars: false); return;
                 case RoomFeature.Undercroft: return;
+                case RoomFeature.Descent: DressDescent(room, dressing, lights); return;
+                case RoomFeature.Stairwell: BuildGrandStair(room, structure, dressing, lights); return;
+                case RoomFeature.Undervault: case RoomFeature.Underward: case RoomFeature.Annex: DressUnder(room, dressing, lights, rng); return;
                 case RoomFeature.Ruin: DressRuin(room, dressing, lights, rng); return;
                 case RoomFeature.Rampart: DressRampart(room, dressing, lights, rng); return;
             }
@@ -258,7 +265,17 @@ namespace Deepbound.World
             Vector3 Along(float t) => alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t);
 
             var hole = room.HoleOn(side);
-            if (hole != null && room.Doors[side])
+            int opened = room.Openings.FindIndex(o => o.Side == side && o.Y >= 0f);
+            if (opened >= 0)
+            {
+                var op = room.Openings[opened];
+                float w = DungeonLayout.CorridorWidth, left = op.Along - w / 2f, right = op.Along + w / 2f, top = op.Y + op.Height;
+                b.AddBox(wallCenter + Along((-length / 2f + left) / 2f) + Vector3.up * h / 2f, Size(left + length / 2f, h), Mat.StoneWall);
+                b.AddBox(wallCenter + Along((right + length / 2f) / 2f) + Vector3.up * h / 2f, Size(length / 2f - right, h), Mat.StoneWall);
+                b.AddBox(wallCenter + Along(op.Along) + Vector3.up * op.Y / 2f, Size(w, op.Y), Mat.StoneWall);
+                if (h - top > 0.05f) b.AddBox(wallCenter + Along(op.Along) + Vector3.up * (top + (h - top) / 2f), Size(w, h - top), Mat.StoneWall);
+            }
+            else if (hole != null && room.Doors[side])
             {
                 float door = DungeonLayout.CorridorWidth, hw = WallHole.Width, a = hole.Along;
                 var gaps = new[] { (c: 0f, w: door, top: DungeonLayout.CorridorHeight), (c: a, w: hw, top: WallHole.Height) };
@@ -366,7 +383,7 @@ namespace Deepbound.World
             switch (room.Feature)
             {
                 case RoomFeature.GreatHall: case RoomFeature.Library: case RoomFeature.Gallery: case RoomFeature.Mezzanine: case RoomFeature.Belfry:
-                case RoomFeature.Chasm: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Undercroft: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
+                case RoomFeature.Chasm: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Undercroft: case RoomFeature.Descent: case RoomFeature.Stairwell: case RoomFeature.Undervault: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
                     return;
             }
             float spacing = arena ? 6.5f : 7f;

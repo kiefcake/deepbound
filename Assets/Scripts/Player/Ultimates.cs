@@ -526,7 +526,7 @@ namespace Deepbound.Player
         [Rpc(SendTo.ClientsAndHost)]
         private void MeteorWarnRpc(Vector3 at, int i)
         {
-            Telegraph.Show(at, MageKit.MeteorRadius, MageKit.MeteorDelay + 0.4f, null, new Color(1f, 0.5f, 0.15f, 0.3f));
+            Telegraph.Show(at, MageKit.MeteorRadius, MageKit.MeteorDelay + 0.4f, null, new Color(1f, 0.5f, 0.15f, 0.3f), keep: true);
             MeteorFall.Spawn(at, MageKit.MeteorDelay + 0.4f * 0f, 1000 + i);
 
             ClassFx.MeteorRing(at, MageKit.MeteorRadius, Mathf.Max(0.5f, 2.9f - 0.4f * i));

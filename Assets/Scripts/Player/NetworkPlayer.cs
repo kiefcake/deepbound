@@ -688,13 +688,14 @@ namespace Deepbound.Player
         {
             private readonly CharacterArt.ViewModel vm;
             private readonly Vector3 drawRest, bowRest;
-            private readonly Quaternion bowRot;
+            private readonly Quaternion drawRot, bowRot;
             private float charge, release = -10f, bob;
 
             public BowViewAnimator(CharacterArt.ViewModel vm)
             {
                 this.vm = vm;
                 drawRest = vm.SwordPivot.localPosition;
+                drawRot = vm.SwordPivot.localRotation;
                 bowRest = vm.ShieldPivot.localPosition;
                 bowRot = vm.ShieldPivot.localRotation;
             }
@@ -717,6 +718,7 @@ namespace Deepbound.Player
                 vm.ShieldPivot.localPosition = bowRest + run + down + aimLift + new Vector3(tremble, tremble, -0.03f * snap);
                 vm.ShieldPivot.localRotation = bowRot;
                 vm.SwordPivot.localPosition = drawRest + run + down + aimLift + new Vector3(0f, 0f, -0.22f * charge + 0.08f * snap);
+                vm.SwordPivot.localRotation = drawRot;
             }
         }
 

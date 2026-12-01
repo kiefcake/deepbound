@@ -173,11 +173,13 @@ namespace Deepbound.UI
             }
             float wallPx = Mathf.Max(2f, 0.9f * scale);
             var here = layout.RoomAt(player.transform.position, 1f);
+            bool below = player.transform.position.y < DungeonLayout.UnderLine;
 
             foreach (var link in layout.Links)
             {
                 var a = layout.Rooms[link.A];
                 var b = layout.Rooms[link.B];
+                if (a.Under != below) continue;
                 bool seenA = explored.Contains(a.Id), seenB = explored.Contains(b.Id);
                 if (!seenA && !seenB) continue;
                 var pa = ToMap(a.Center);
@@ -194,6 +196,7 @@ namespace Deepbound.UI
 
             foreach (var room in layout.Rooms)
             {
+                if (room.Under != below) continue;
                 bool seen = explored.Contains(room.Id);
                 bool boss = room.Kind == RoomKind.Boss;
                 bool hint = !seen && Neighbour(layout, room);
@@ -252,6 +255,22 @@ namespace Deepbound.UI
                     var low = WorldRect(room.Low.center.x, room.Low.center.y, room.Low.width, room.Low.height);
                     UiSkin.Rect(low, room.Feature == RoomFeature.Cistern ? new Color(0.12f, 0.28f, 0.33f, 0.95f) : fill * 0.65f);
                 }
+                if (room.AnnexHost != null)
+                    UiSkin.Rect(WorldRect(room.Passage.center.x, room.Passage.center.y, room.Passage.width, room.Passage.height), floor * 0.9f);
+                if (room.Feature == RoomFeature.Stairwell || room.Feature == RoomFeature.Undervault)
+                {
+                    float wx = (DungeonLayout.WellHalfX + DungeonLayout.StairWall) * 2f, wz = (DungeonLayout.WellHalfZ + DungeonLayout.StairWall) * 2f;
+                    UiSkin.Rect(WorldRect(room.Center.x, room.Center.z, wx, wz), new Color(0.05f, 0.05f, 0.06f, 0.95f));
+                    for (int fl = 0; fl < DungeonLayout.StairFlights; fl++)
+                        UiSkin.Rect(WorldRect(room.Center.x, room.Center.z + DungeonLayout.StairLaneZ(fl), DungeonLayout.StairRun, DungeonLayout.StairLane * 0.8f), fill * (0.85f - 0.2f * fl));
+                }
+                if (room.Feature == RoomFeature.Descent)
+                    for (int ti = 0; ti < room.Tiers.Count; ti++)
+                    {
+                        var tr = room.Tiers[ti].r;
+                        float k = 0.75f - 0.2f * ti;
+                        UiSkin.Rect(WorldRect(tr.center.x, tr.center.y, tr.width, tr.height), new Color(fill.r * k, fill.g * k, fill.b * k, fill.a));
+                    }
 
                 foreach (var (dr, dtop) in room.Decks) UiSkin.Rect(WorldRect(dr.center.x, dr.center.y, dr.width, dr.height), new Color(1f, 0.95f, 0.85f, 0.10f + 0.012f * dtop));
                 if (depth == 1 && DungeonDirector.Thickness > 0.05f) UiSkin.Rect(r, new Color(0.25f, 0.3f, 0.12f, 0.35f * DungeonDirector.Thickness));
@@ -318,6 +337,7 @@ namespace Deepbound.UI
 
                 if (Vector3.Distance(hp.transform.position, player.transform.position) > RadarRange * (me0 != null && me0.ClassId.Value == Classes.ClassId.Ranger ? 1.6f : 1f)) continue;
                 if (hp.TryGetComponent<Enemies.GargoyleBrain>(out var stone) && !stone.Woken.Value) continue;
+                if (hp.TryGetComponent<Enemies.LurkerBrain>(out var clinging) && clinging.Hanging.Value) continue;
                 if (hp.GetComponent<Enemies.BossBrain>() != null) continue;
                 var at = ToMap(hp.transform.position);
                 bool elite = hp.TryGetComponent<Enemies.EnemyBrain>(out var brain) && brain.Elite.Value;
@@ -739,8 +759,10 @@ namespace Deepbound.UI
         {
             float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
             void Take(float x0, float x1, float z0, float z1) { minX = Mathf.Min(minX, x0); maxX = Mathf.Max(maxX, x1); minZ = Mathf.Min(minZ, z0); maxZ = Mathf.Max(maxZ, z1); }
+            bool under = player.transform.position.y < DungeonLayout.UnderLine;
             foreach (var r in layout.Rooms)
             {
+                if (r.Under != under) continue;
                 if (!explored.Contains(r.Id) && r.Kind != RoomKind.Boss && !Neighbour(layout, r)) continue;
                 Take(r.Center.x - r.Size.x / 2f, r.Center.x + r.Size.x / 2f, r.Center.z - r.Size.y / 2f, r.Center.z + r.Size.y / 2f);
             }

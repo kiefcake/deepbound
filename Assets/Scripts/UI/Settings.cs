@@ -47,6 +47,8 @@ namespace Deepbound.UI
         public static bool ToggleSprint { get => (toggleSprint ??= Load("deepbound.togglesprint", 0f)) > 0.5f; set { toggleSprint = value ? 1f : 0f; Save("deepbound.togglesprint", toggleSprint.Value); } }
         private static float? toggleSprint;
         public static bool ShowFps { get => (fps ??= Load(FpsKey, 0f)) > 0.5f; set { fps = value ? 1f : 0f; Save(FpsKey, fps.Value); } }
+        public static bool ShowPing { get => (ping ??= Load("deepbound.ping", 0f)) > 0.5f; set { ping = value ? 1f : 0f; Save("deepbound.ping", ping.Value); } }
+        private static float? ping;
         public static bool ShowTips { get => (tips ??= Load(TipsKey, 1f)) > 0.5f; set { tips = value ? 1f : 0f; Save(TipsKey, tips.Value); } }
 
         public static bool AllTips { get => (allTips ??= Load("deepbound.alltips", 0f)) > 0.5f; set { allTips = value ? 1f : 0f; Save("deepbound.alltips", allTips.Value); } }

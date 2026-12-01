@@ -7,7 +7,7 @@ namespace Deepbound.UI
     public class EventLog : MonoBehaviour
     {
         public const int Capacity = 80, VisibleRows = 18;
-        public const float RowHeight = 22f, PanelWidth = 560f;
+        public const float RowHeight = 22f, PanelWidth = 560f, TopMargin = 20f, ChatClearance = 190f, PanelChrome = 80f;
 
         private struct Entry { public string Text; public Color Color; public float At; }
 
@@ -17,7 +17,7 @@ namespace Deepbound.UI
         public static bool Showing { get; private set; }
         public static int Count => entries.Count;
 
-        private int scroll;
+        private int scroll, shownRows = VisibleRows;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -61,7 +61,7 @@ namespace Deepbound.UI
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (mouse == null) return;
             float wheel = mouse.scroll.ReadValue().y;
-            if (wheel > 0.1f) scroll = Mathf.Min(scroll + 2, Mathf.Max(0, entries.Count - VisibleRows));
+            if (wheel > 0.1f) scroll = Mathf.Min(scroll + 2, Mathf.Max(0, entries.Count - shownRows));
             else if (wheel < -0.1f) scroll = Mathf.Max(0, scroll - 2);
         }
 
@@ -76,10 +76,13 @@ namespace Deepbound.UI
             useGUILayout = false;
             if (!Showing || NetworkPlayer.Local == null) return;
             UiSkin.Apply();
-            float w = UiScale.W, h = UiScale.H;
-            int rows = Mathf.Min(VisibleRows, Mathf.Max(1, entries.Count));
-            float ph = 54f + rows * RowHeight + 26f;
-            float x = 24f, y = Mathf.Max(20f, h * 0.45f - ph / 2f);
+            GUI.depth = -8;
+            float h = UiScale.H, floor = h - ChatClearance;
+            int fits = Mathf.Max(1, Mathf.FloorToInt((floor - TopMargin - PanelChrome) / RowHeight));
+            int rows = Mathf.Min(Mathf.Min(VisibleRows, fits), Mathf.Max(1, entries.Count));
+            shownRows = rows;
+            float ph = PanelChrome + rows * RowHeight;
+            float x = 24f, y = Mathf.Clamp(h * 0.45f - ph / 2f, TopMargin, Mathf.Max(TopMargin, floor - ph));
             GUI.color = new Color(0f, 0f, 0f, 0.82f);
             GUI.DrawTexture(new Rect(x, y, PanelWidth, ph), Texture2D.whiteTexture);
             GUI.color = Color.white;

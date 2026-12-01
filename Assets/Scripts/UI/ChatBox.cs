@@ -90,7 +90,7 @@ namespace Deepbound.UI
             int shown = 0;
             float now = Time.time;
             var body = new GUIStyle(UiSkin.Small) { wordWrap = true, fontSize = 14 };
-            for (int i = lines.Count - 1; i >= 0 && shown < Visible; i--)
+            for (int i = lines.Count - 1; i >= 0 && shown < Visible && (Typing || !EventLog.Showing); i--)
             {
                 var l = lines[i];
                 float age = now - l.At;
