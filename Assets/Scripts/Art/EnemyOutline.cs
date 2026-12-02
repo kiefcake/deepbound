@@ -7,7 +7,8 @@ namespace Deepbound.Art
 {
     public class EnemyOutline : MonoBehaviour
     {
-        public const float Width = 0.0022f, EliteWidth = 0.0036f, ChampionWidth = 0.0046f, BossWidth = 0.003f;
+        public const float Width = 0.0013f, EliteWidth = 0.0019f, ChampionWidth = 0.0023f, BossWidth = 0.0017f;
+        public const float Tone = 0.38f, MarkedTone = 0.7f;
         public static readonly Color EliteColor = new Color(1f, 0.8f, 0.25f);
         public static readonly Color ChampionColor = new Color(1f, 0.35f, 0.95f);
         public static readonly Color BossColor = new Color(1f, 0.15f, 0.1f);
@@ -161,7 +162,9 @@ namespace Deepbound.Art
         private void Restyle()
         {
             bool champion = brain.Title.Value.Length > 0;
-            var c = brain.Guardian ? BossColor : champion ? ChampionColor : brain.Elite.Value ? EliteColor : role;
+            bool marked = brain.Guardian || champion || brain.Elite.Value;
+            var c = (brain.Guardian ? BossColor : champion ? ChampionColor : brain.Elite.Value ? EliteColor : role) * (marked ? MarkedTone : Tone);
+            c.a = 1f;
             float w = brain.Guardian ? BossWidth : champion ? ChampionWidth : brain.Elite.Value ? EliteWidth : Width;
             var m = MaterialFor(c, w);
             if (m == current) return;
