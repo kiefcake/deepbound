@@ -202,6 +202,7 @@ namespace Deepbound.World
 
         public void ServerFreezeWater(Vector3 at, float radius)
         {
+            if (ServerCrustLava(at, radius)) return;
             if (!FloodedNow && (Layout == null || InLobby)) return;
             var surface = WaterSurface(at);
             if (!surface.HasValue || Drained) return;
@@ -231,6 +232,7 @@ namespace Deepbound.World
         private void TickWaterways()
         {
             Floes.RemoveAll(f => f.Until <= ClockNow);
+            TickCrusts();
             if (!FloodedNow || Layout == null) return;
 
             float sinceOpen = (float)(NetworkManager.ServerTime.Time - SluiceOpenedAt.Value);

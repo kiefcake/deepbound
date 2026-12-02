@@ -131,7 +131,7 @@ namespace Deepbound.World
             Progression.RunLog.Note("break", Type.Value + " by " + Combat.Health.NameOf(lastHitBy));
             if (Type.Value == Kind.OilJar)
             {
-                bool fire = OilSlick.BurningAt(transform.position);
+                bool fire = OilSlick.BurningAt(transform.position) || DungeonDirector.InMoltenLava(transform.position);
                 DungeonDirector.Instance?.ServerSpawnOil(transform.position, fire, lastHitBy);
                 OilJarFxRpc();
                 NetworkObject.Despawn();
@@ -238,6 +238,7 @@ namespace Deepbound.World
                 if (h.TryGetComponent<KnockbackReceiver>(out var k)) k.KnockbackRpc(push.normalized * 12f + Vector3.up * 5f);
             }
             OilSlick.ServerIgniteAt(at, NetworkObjectId, BlastRadius);
+            CrumbleFloor.ServerBlast(at, BlastRadius);
             ExplodeFxRpc(at);
             NetworkObject.Despawn();
         }

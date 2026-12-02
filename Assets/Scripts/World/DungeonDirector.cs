@@ -901,10 +901,12 @@ namespace Deepbound.World
             if (built != null) Destroy(built);
             Combat.Arrows.Clear();
             Floes.Clear();
+            Crusts.Clear();
 
             if (floor.y == LobbyDepth)
             {
                 Layout = null;
+                Art.ArtLibrary.Remap = null;
                 built = Lobby.Build();
             }
             else

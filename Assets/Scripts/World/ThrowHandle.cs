@@ -18,6 +18,7 @@ namespace Deepbound.World
         private Vector3 flightVelocity;
         private Team aimedAt = Team.Enemies;
         private ulong thrower = ulong.MaxValue;
+        public string LastLanding { get; private set; } = "";
 
         public static bool Throwable(Breakable.Kind k) => k == Breakable.Kind.PowderBarrel || k == Breakable.Kind.OilJar || k == Breakable.Kind.Urn || k == Breakable.Kind.Crate || k == Breakable.Kind.Cask;
 
@@ -35,7 +36,7 @@ namespace Deepbound.World
         public override float CarrySpeed => Kind == Breakable.Kind.PowderBarrel || Kind == Breakable.Kind.Crate ? 0.85f : 0.95f;
         protected override float DropFraction => 0.2f;
         public override float DeliverRange => -1f;
-        protected override Vector3 HoldOffset => new Vector3(0f, 0.75f, 0.65f);
+        protected override Vector3 HoldOffset => Kind == Breakable.Kind.Urn || Kind == Breakable.Kind.OilJar ? new Vector3(0.48f, 0.12f, 0.72f) : new Vector3(0.48f, 0.25f, 0.8f);
         public override Color MarkerColor => new Color(1f, 0.55f, 0.2f);
         protected override bool DeliversAtWaystone => false;
         public override string CarryingLine => "Carrying " + ItemName + ": attack to throw it, F to set it down";
@@ -125,12 +126,20 @@ namespace Deepbound.World
             flightVelocity += Vector3.down * ThrowGravity * dt;
             var step = flightVelocity * dt;
             var struck = StruckBody(from);
-            bool wall = Time.time - flightStarted > 0.12f && Physics.Raycast(from, step.normalized, out var hit, step.magnitude + 0.3f, ~0, QueryTriggerInteraction.Ignore) && hit.collider != body;
+            bool wall = false;
+            RaycastHit hit = default;
+            if (Time.time - flightStarted > 0.12f && Physics.Raycast(from, step.normalized, out hit, step.magnitude + 0.3f, ~0, QueryTriggerInteraction.Ignore) && hit.collider != body)
+            {
+                wall = true;
+                var hitBody = hit.collider.GetComponentInParent<Health>();
+                if (struck == null && hitBody != null && hitBody.IsAlive && CombatQuery.Matches(hitBody, aimedAt) && hitBody.Team != Team.Props && hitBody.NetworkObjectId != thrower) struck = hitBody;
+            }
             if (struck == null && !wall && Time.time <= flightEnds)
             {
                 Rest.Value = from + step;
                 return;
             }
+            LastLanding = struck != null ? "struck " + struck.name : wall ? "wall " + hit.collider.name + " at " + from.ToString("F1") : "timed out at " + from.ToString("F1");
             var land = struck != null ? from : Physics.Raycast(from, Vector3.down, out var ground, 6f, ~0, QueryTriggerInteraction.Ignore) ? ground.point : from;
             Flying.Value = false;
             Rest.Value = land;

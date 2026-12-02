@@ -20,6 +20,10 @@ namespace Deepbound.Art
         public const string Flame = "Flame";
         public const string Telegraph = "Telegraph";
         public const string Water = "Water";
+        public const string Basalt = "Basalt";
+        public const string Obsidian = "Obsidian";
+        public const string SeaStone = "SeaStone";
+        public const string Tidefloor = "Tidefloor";
 
         public const string Smoke = "Smoke";
     }
@@ -31,8 +35,11 @@ namespace Deepbound.Art
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static MaterialPropertyBlock block;
 
+        public static System.Func<string, string> Remap;
+
         public static Material Get(string name)
         {
+            if (Remap != null) name = Remap(name);
             if (Cache.TryGetValue(name, out var mat)) return mat;
 
             mat = Resources.Load<Material>("Materials/" + name);

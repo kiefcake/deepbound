@@ -33,11 +33,19 @@ namespace Deepbound.EditorTools
             BakeSurface("Leather", lit, LeatherSurface, 0.18f, 0f, 0.4f);
             BakeSurface("Rubble", lit, Rubble, 0.08f, 0f, 3f);
             BakeSurface("Marble", lit, Marble, 0.1f, 0f, 0.5f);
+            BakeSurface("Basalt", lit, BasaltColumns, 0.1f, 0f, 2.8f, BasaltGloss);
+            BakeSurface("Obsidian", lit, ObsidianSlabs, 0.7f, 0f, 1.4f, ObsidianGloss);
+            BakeSurface("SeaStone", lit, SeaStoneBlocks, 0.4f, 0f, 2.4f, SeaStoneGloss);
+            BakeSurface("Tidefloor", lit, TideMosaic, 0.35f, 0f, 1.8f, TideGloss);
 
             ApplyDetail("StoneWall", "Assets/Textures/Detail/rock_grain_normal.jpg", 7f, 0.55f);
             ApplyDetail("Flagstone", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.45f);
             ApplyDetail("Rubble", "Assets/Textures/Detail/rock_grain_normal.jpg", 4f, 0.7f);
             ApplyDetail("Marble", "Assets/Textures/Detail/rock_grain_normal.jpg", 6f, 0.2f);
+            ApplyDetail("Basalt", "Assets/Textures/Detail/rock_grain_normal.jpg", 6f, 0.7f);
+            ApplyDetail("Obsidian", "Assets/Textures/Detail/rock_grain_normal.jpg", 4f, 0.15f);
+            ApplyDetail("SeaStone", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.5f);
+            ApplyDetail("Tidefloor", "Assets/Textures/Detail/rock_grain_normal.jpg", 8f, 0.3f);
             ApplyDetail("Wood", "Assets/Textures/Detail/wood_grain_normal.jpg", 2f, 0.5f);
             ApplyDetail("Cloth", "Assets/Textures/Detail/cloth_weave_normal.jpg", 6f, 0.35f);
             ApplyDetail("Leather", "Assets/Textures/Detail/leather_grain_normal.jpg", 4f, 0.4f);
@@ -468,6 +476,109 @@ namespace Deepbound.EditorTools
             c.a = 0.6f + cloud * 0.3f - vein * 0.2f;
             return c;
         }
+
+        private static Color BasaltColumns(float u, float v)
+        {
+            float wu = u + (Fbm(u, v, 4f, 4f, 3, 96) - 0.5f) * 0.05f, wv = v + (Fbm(u, v, 4f, 4f, 3, 97) - 0.5f) * 0.05f;
+            Voronoi(wu * 4f, wv * 4f, 4, out float d1, out float d2, out float id);
+            float joint = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.11f, d2 - d1));
+            float bulge = Mathf.Clamp01(1f - d1 * 1.25f);
+            Voronoi(u * 28f, v * 28f, 28, out float vd, out float _, out float vid);
+            float vesicle = vid > 0.55f ? Mathf.Clamp01(1f - vd * 6f) : 0f;
+            float grain = Fbm(u, v, 24f, 24f, 4, 83);
+            float chip = Mathf.Clamp01(Fbm(u, v, 8f, 8f, 3, 84) - 0.64f) * 2.5f;
+            float ash = Mathf.Clamp01(Fbm(u, v, 6f, 6f, 3, 86) - 0.6f) * 1.6f;
+            float tone = 0.09f + id * 0.05f + grain * 0.05f;
+            var rock = new Color(tone, tone * 0.95f, tone * 1.02f) * (0.6f + bulge * 0.55f) * (1f - vesicle * 0.6f) * (1f - chip * 0.35f);
+            rock = Color.Lerp(rock, new Color(0.21f, 0.2f, 0.19f), ash * 0.6f);
+            var ember = new Color(0.2f, 0.05f, 0.02f);
+            var c = Color.Lerp(ember, rock, joint);
+            c.a = joint * (0.3f + bulge * 0.6f + grain * 0.15f) - vesicle * 0.35f - chip * 0.2f;
+            return c;
+        }
+
+        private static float BasaltGloss(float u, float v) => 0.08f + Mathf.Clamp01(Fbm(u, v, 9f, 9f, 2, 86) - 0.6f) * 0.5f;
+
+        private static Color ObsidianSlabs(float u, float v)
+        {
+            Voronoi(u * 3f, v * 3f, 3, out float d1, out float d2, out float id);
+            float gap = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.012f, 0.05f, d2 - d1));
+            float warp = Fbm(u, v, 3f, 3f, 3, 94);
+            float band = Mathf.Sin((v * 5f + u * 2f + warp * 2.2f + id * 3f) * Mathf.PI * 2f) * 0.5f + 0.5f;
+            float fracture = Mathf.Clamp01(1f - Mathf.Abs(Fbm(u, v, 6f, 6f, 4, 91) - 0.5f) * 70f) * (id > 0.35f ? 1f : 0f);
+            float chip = Mathf.Clamp01(Fbm(u, v, 18f, 18f, 3, 95) - 0.7f) * 3f;
+            float tone = 0.032f + id * 0.018f + band * 0.012f;
+            var glass = new Color(tone * 1.02f, tone * 0.92f, tone * 1.3f) + new Color(0.09f, 0.08f, 0.1f) * fracture + new Color(0.05f, 0.045f, 0.05f) * chip;
+            var seam = new Color(0.17f, 0.04f, 0.015f);
+            var c = Color.Lerp(seam, glass, gap);
+            c.a = gap * (0.8f + band * 0.06f) - fracture * 0.3f - chip * 0.2f;
+            return c;
+        }
+
+        private static float ObsidianGloss(float u, float v)
+        {
+            Voronoi(u * 3f, v * 3f, 3, out float d1, out float d2, out float _);
+            float gap = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.015f, 0.06f, d2 - d1));
+            return Mathf.Lerp(0.1f, 0.72f, gap) - Fbm(u, v, 12f, 12f, 2, 93) * 0.2f;
+        }
+
+        private static Color SeaStoneBlocks(float u, float v)
+        {
+            const int rows = 3, cols = 2;
+            float rowF = v * rows + (Fbm(u, 0.5f, 4f, 1f, 2, 107) - 0.5f) * 0.25f;
+            int row = Mathf.FloorToInt(rowF);
+            int wrow = Mod(row, rows);
+            float colF = u * cols + (wrow % 2) * 0.5f + Hash(wrow, 3, 101) * 0.3f;
+            int col = Mathf.FloorToInt(colF);
+            float bx = colF - col, by = rowF - row;
+            float wobble = (Fbm(u, v, 10f, 10f, 3, 108) - 0.5f) * 0.08f;
+            float edge = Mathf.Min(Mathf.Min(bx, 1f - bx) * 1.5f, Mathf.Min(by, 1f - by)) + wobble;
+            float inBlock = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.01f, 0.07f, edge));
+            float round = Mathf.Sqrt(Mathf.Clamp01(edge / 0.35f));
+            float id = Hash(Mod(col, cols), wrow, 102);
+            float grain = Fbm(u, v, 16f, 16f, 4, 103);
+            float pits = Mathf.Clamp01(Fbm(u, v, 34f, 34f, 2, 109) - 0.64f) * 3f;
+            float streak = Mathf.Clamp01(Fbm(u, v, 22f, 2f, 3, 104) - 0.45f) * 2f;
+            float algae = Mathf.Clamp01(Fbm(u, v, 5f, 5f, 3, 105) - 0.48f) * 2.4f;
+            Voronoi(u * 36f, v * 36f, 36, out float bd, out float _, out float bid);
+            float barnacle = (bid > 0.7f ? 1f : 0f) * Mathf.Clamp01(1f - bd * 3.2f) * Mathf.Clamp01(Fbm(u, v, 4f, 4f, 2, 106) * 2.4f - 1.05f);
+            float tone = 0.15f + id * 0.13f + grain * 0.06f;
+            var stone = Color.Lerp(new Color(tone * 0.9f, tone * 1.02f, tone * 0.98f), new Color(tone * 1.05f, tone * 0.98f, tone * 0.85f), Hash(Mod(col, cols), wrow, 110));
+            stone *= (0.55f + round * 0.45f) * (1f - streak * 0.3f) * (1f - pits * 0.35f);
+            stone = Color.Lerp(stone, new Color(0.08f, 0.16f, 0.09f), algae * 0.75f);
+            stone = Color.Lerp(stone, new Color(0.58f, 0.58f, 0.5f), barnacle);
+            var joint = new Color(0.04f, 0.07f, 0.06f);
+            var c = Color.Lerp(joint, stone, inBlock);
+            c.a = inBlock * (0.35f + round * 0.55f + grain * 0.15f) - pits * 0.25f + barnacle * 0.25f;
+            return c;
+        }
+
+        private static float SeaStoneGloss(float u, float v) => 0.3f + Mathf.Clamp01(Fbm(u, v, 22f, 2f, 3, 104) - 0.4f) * 1.1f;
+
+        private static Color TideMosaic(float u, float v)
+        {
+            const int n = 24;
+            float x = u * n, y = v * n;
+            int tx = Mathf.FloorToInt(x), ty = Mathf.FloorToInt(y);
+            float fx = x - tx, fy = y - ty;
+            float edge = Mathf.Min(Mathf.Min(fx, 1f - fx), Mathf.Min(fy, 1f - fy));
+            float inTile = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.14f, edge));
+            int cxm = Mod(tx, 12) - 6, cym = Mod(ty, 12) - 6;
+            int ring = Mathf.Abs(cxm) + Mathf.Abs(cym);
+            float pick = Hash(Mod(tx, n), Mod(ty, n), 111);
+            Color tile = ring % 4 == 0 ? new Color(0.16f, 0.32f, 0.33f) : ring % 4 == 2 ? new Color(0.48f, 0.36f, 0.2f) : new Color(0.5f, 0.48f, 0.4f);
+            tile *= 0.82f + pick * 0.3f;
+            float silt = Mathf.Clamp01((Fbm(u, v, 3f, 3f, 4, 112) - 0.52f) * 3.5f);
+            bool missing = Hash(Mod(tx, n), Mod(ty, n), 113) < 0.1f + silt * 0.5f;
+            var sand = new Color(0.34f, 0.31f, 0.24f) * (0.85f + Fbm(u, v, 40f, 40f, 2, 114) * 0.3f);
+            var grout = new Color(0.14f, 0.13f, 0.11f);
+            var c = missing ? sand : Color.Lerp(grout, tile, inTile);
+            c = Color.Lerp(c, sand, silt * 0.65f);
+            c.a = missing ? 0.15f + silt * 0.1f : inTile * 0.75f * (1f - silt * 0.5f);
+            return c;
+        }
+
+        private static float TideGloss(float u, float v) => 0.25f + Mathf.Clamp01(1f - Fbm(u, v, 3f, 3f, 4, 112) * 1.6f) * 0.4f;
 
         private static Color Tint(Color c, Color tint) => new Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a);
 

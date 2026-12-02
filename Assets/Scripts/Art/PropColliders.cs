@@ -5,7 +5,7 @@ namespace Deepbound.Art
     public static class PropColliders
     {
         private static readonly string[] SkipMaterials = { "Glow", "Flame", "Telegraph", "Water", "Smoke" };
-        private static readonly string[] SkipNames = { "Shaft", "Mote", "Water", "Rug", "Puddle", "Cobweb", "Chain", "Banner", "Beam", "Ring", "Ember", "Smoke", "Pennant", "Rune", "Torch", "Flame", "Candle", "Halo", "Glow", "Light", "Dust", "Bedroll", "Roof" };
+        private static readonly string[] SkipNames = { "Shaft", "Mote", "Water", "Rug", "Puddle", "Cobweb", "Chain", "Banner", "Beam", "Ring", "Ember", "Smoke", "Pennant", "Rune", "Torch", "Flame", "Candle", "Halo", "Glow", "Light", "Dust", "Bedroll", "Roof", "Decor", "Seep", "Fissure", "Channel", "SeaLamp" };
 
         public static int Add(Transform root)
         {

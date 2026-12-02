@@ -847,6 +847,13 @@ namespace Deepbound.World
             flat.y = 0f;
             var to = from + flat.normalized * Mathf.Min(4f, flat.magnitude * 0.3f);
             var room = Layout.RoomAt(to, 0.5f);
+            if (room != null && room.Feature == RoomFeature.Sinkhole && CrumbleFloor.OpenAt(to + Vector3.up * 0.1f))
+            {
+                brain.ServerFallIntoAbyss(to, by);
+                if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(by, out var pusher) && pusher.TryGetComponent<Progression.PlayerProgress>(out var pp)) pp.AbyssKicks.Value++;
+                AbyssFxRpc(to);
+                return;
+            }
             if (room != null && room.Feature == RoomFeature.Chasm && room.Pit.Contains(new Vector2(to.x, to.z)) &&
                 Mathf.Abs(to.x - room.Center.x) > 1.4f && Mathf.Abs(to.z - room.Center.z) > 1.4f)
             {

@@ -12,7 +12,7 @@ namespace Deepbound.World
 
         public static bool MoltenNow => Layout != null && !InLobby && DungeonLayout.Molten(Layout.Depth);
 
-        public static bool InMoltenLava(Vector3 at) => MoltenNow && DungeonLayout.InLavaPool(Layout.RoomAt(at, 0f), at);
+        public static bool InMoltenLava(Vector3 at) => MoltenNow && DungeonLayout.InLavaPool(Layout.RoomAt(at, 0f), at) && !OnCrust(at);
 
         public static bool LocalInLava
         {

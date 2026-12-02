@@ -539,7 +539,7 @@ namespace Deepbound.World
             extras.Add(RoomFeature.Rampart);
 
             if (layout.Depth >= 1) extras.Add(RoomFeature.Lightless);
-            if (layout.Depth >= 1) extras.Add(RoomFeature.Sinkhole);
+            if (layout.Depth >= 1 && !Flooded(layout.Depth)) extras.Add(RoomFeature.Sinkhole);
             if (!Flooded(layout.Depth)) extras.Add(RoomFeature.Descent);
             if (Flooded(layout.Depth)) extras.RemoveAll(IsTrapRoom);
             bool molten = Molten(layout.Depth);

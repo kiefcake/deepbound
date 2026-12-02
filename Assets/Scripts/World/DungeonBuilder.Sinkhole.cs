@@ -43,14 +43,17 @@ namespace Deepbound.World
             foreach (float x in new[] { pit.xMin, pit.xMax })
                 dressing.AddBox(new Vector3(x, 0.06f, pit.center.y), new Vector3(0.35f, 0.12f, pit.height + 0.35f), Mat.StoneWall);
 
-            var glow = new GameObject("SinkholeGlow").AddComponent<Light>();
-            glow.transform.SetParent(lights, false);
-            glow.transform.position = new Vector3(pit.center.x, -SinkholeDepth + 1.5f, pit.center.y);
-            glow.type = LightType.Point;
-            glow.color = theme.TorchColor * 0.6f;
-            glow.range = 9f;
-            glow.intensity = 1.2f;
-            glow.shadows = LightShadows.None;
+            foreach (var (height, range, power) in new[] { (-SinkholeDepth + 1.2f, 12f, 2.6f), (-SinkholeDepth * 0.45f, 9f, 1.1f), (-2.2f, 5f, 0.9f) })
+            {
+                var glow = new GameObject("SinkholeGlow").AddComponent<Light>();
+                glow.transform.SetParent(lights, false);
+                glow.transform.position = new Vector3(pit.center.x, height, pit.center.y);
+                glow.type = LightType.Point;
+                glow.color = Color.Lerp(theme.TorchColor, new Color(0.55f, 0.6f, 0.75f), 0.35f);
+                glow.range = range;
+                glow.intensity = power;
+                glow.shadows = LightShadows.None;
+            }
         }
     }
 }

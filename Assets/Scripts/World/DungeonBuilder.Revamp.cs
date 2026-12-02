@@ -120,17 +120,7 @@ namespace Deepbound.World
             }
             if (room.Kind != RoomKind.Start && ThemeWallSpot(room, rng, 0.3f, out var spot, out var inward))
             {
-                var spout = spot + Vector3.up * Mathf.Min(room.Height - 1f, 3.2f);
-                b.Add(MeshKit.Cylinder(0.3f, 0.3f, 0.5f, 8), Mat.StoneWall, Matrix4x4.TRS(spout, Quaternion.LookRotation(Vector3.up, inward) * Quaternion.Euler(90f, 0f, 0f), Vector3.one));
-                float fallHeight = spout.y - theme.WaterDepth;
-                var fall = MeshKit.Part(lights, "Spill", MeshKit.Box(new Vector3(0.5f, fallHeight, 0.12f)), Mat.Water, spout + inward * 0.45f + Vector3.down * fallHeight / 2f, Quaternion.LookRotation(inward).eulerAngles);
-                fall.AddComponent<WaterFlow>().Falling = true;
-                ArtLibrary.Tint(fall.GetComponent<Renderer>(), new Color(0.35f, 0.55f, 0.6f, 0.6f));
-                fall.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                var foam = MeshKit.Part(lights, "Foam", MeshKit.Cylinder(0.7f, 0.9f, 0.04f, 12), Mat.Water, new Vector3(spout.x, theme.WaterDepth + 0.02f, spout.z) + inward * 0.5f);
-                ArtLibrary.Tint(foam.GetComponent<Renderer>(), new Color(0.75f, 0.85f, 0.85f, 0.5f));
-                foam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                foam.AddComponent<WaterFlow>();
+                WaterSpout(b, lights, spot + Vector3.up * Mathf.Min(room.Height - 1f, 3.2f), inward, 0.5f);
             }
         }
 

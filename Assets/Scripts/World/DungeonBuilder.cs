@@ -20,6 +20,7 @@ namespace Deepbound.World
         public static GameObject Build(DungeonLayout layout)
         {
             theme = DungeonTheme.ForDepth(layout.Depth);
+            ArtLibrary.Remap = Themed ? KitMaterial : null;
             liftRoom = layout.BossRoom;
             liftHole = liftRoom != null ? layout.LiftSpot : Vector3.zero;
             Furnished.Clear();
@@ -48,9 +49,9 @@ namespace Deepbound.World
 
             Art.AmbientLife.Populate(lights, layout);
 
-            System.Func<string, Color> tint = mat => mat == Mat.StoneWall ? theme.StoneTint : mat == Mat.Flagstone ? theme.FloorTint : Color.white;
-            structure.Build(root.transform, "Structure", collide: true, tint);
-            dressing.Build(root.transform, "Dressing", collide: true, tint);
+            structure.Build(root.transform, "Structure", collide: true, KitTint);
+            dressing.Build(root.transform, "Dressing", collide: true, KitTint);
+            soft.Build(root.transform, "Decor", collide: false, KitTint);
 
             if (theme.WaterDepth > 0f) BuildWater(layout, root.transform);
 
@@ -164,14 +165,10 @@ namespace Deepbound.World
 
             var rng = new System.Random(room.DecorSeed);
 
-            bool beamsAlongX = w < d;
-            float span = beamsAlongX ? d : w;
-            for (float t = -span / 2f + 3f; t < span / 2f - 1f; t += 4f)
-            {
-                var pos = c + Vector3.up * (h - 0.3f) + (beamsAlongX ? new Vector3(0f, 0f, t) : new Vector3(t, 0f, 0f));
-                if (room == liftRoom && Mathf.Abs(beamsAlongX ? pos.z - liftHole.z : pos.x - liftHole.x) < LiftHoleHalf + 0.4f) continue;
-                dressing.AddBox(pos, beamsAlongX ? new Vector3(w, 0.5f, 0.4f) : new Vector3(0.4f, 0.5f, d), Mat.Wood);
-            }
+            var kitRng = new System.Random(room.DecorSeed ^ 0x7a11);
+            Ceiling(room, dressing, lights, kitRng);
+            if (DrownedTheme) TideLine(room, dressing);
+            if (Themed) ThemedFloor(room, dressing, lights, kitRng);
 
             bool dark = room.Feature == RoomFeature.Lightless;
             if (!dark) PlaceWallTorches(room, lights, rng);
@@ -223,6 +220,11 @@ namespace Deepbound.World
 
         private static void DoorTrim(Vector3 wallCenter, Vector2 dir, bool alongX, MeshKit.Batcher b)
         {
+            if (Themed)
+            {
+                ThemedDoorTrim(wallCenter, dir, alongX, b);
+                return;
+            }
             float door = DungeonLayout.CorridorWidth;
             Vector3 Size(float len, float height) => alongX ? new Vector3(len, height, WallThickness) : new Vector3(WallThickness, height, len);
             Vector3 Along(float t) => alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t);
@@ -248,7 +250,7 @@ namespace Deepbound.World
 
         private static void HangDoor(DungeonLayout.Room room, Vector3 wallCenter, Vector2 dir, bool alongX)
         {
-            if (doorParent == null || room.Kind == RoomKind.Boss || room.Feature == RoomFeature.Vault) return;
+            if (doorParent == null || room.Kind == RoomKind.Boss || room.Feature == RoomFeature.Vault || theme.Hell) return;
             var inward = -new Vector3(dir.x, 0f, dir.y);
             var tangent = alongX ? Vector3.right : Vector3.forward;
             var center = wallCenter + inward * (WallThickness / 2f + 0.14f);
@@ -423,6 +425,11 @@ namespace Deepbound.World
                     {
                         var col = hung++ % 2 == 0 ? Color.Lerp(theme.BrazierColor, new Color(0.1f, 0.08f, 0.1f), 0.55f) : new Color(0.36f, 0.05f, 0.07f);
                         Props.Banner(lights, foot - inward * 0.12f + Vector3.up * Mathf.Min(room.Height - 0.7f, 5.2f), inward, col);
+                        continue;
+                    }
+                    if (Themed)
+                    {
+                        ThemedBay(room, b, lights, foot, inward, hung++);
                         continue;
                     }
                     b.AddBox(foot + Vector3.up * room.Height / 2f, new Vector3(0.62f, room.Height, 0.34f), Mat.StoneWall, new Color(0.74f, 0.72f, 0.7f), rot);
@@ -858,7 +865,8 @@ namespace Deepbound.World
             throneAt.y = room.RaisedAt(throneAt);
             Props.Throne(b, throneAt, Quaternion.LookRotation(-back));
 
-            var cold = new Color(0.35f, 0.65f, 1f);
+            if (Themed) ThemedArena(room, b, lights, back, rng);
+            var cold = theme.Hell ? Hellfire : DrownedTheme ? new Color(0.3f, 0.85f, 0.75f) : new Color(0.35f, 0.65f, 1f);
             Props.Brazier(lights, c + new Vector3(5f, 0f, 5f), cold, true);
             Props.Brazier(lights, c + new Vector3(-5f, 0f, 5f), cold, true);
             Props.Brazier(lights, c + new Vector3(5f, 0f, -5f), cold, false);
@@ -888,20 +896,30 @@ namespace Deepbound.World
             b.AddBox(mid + side * (w / 2f + WallThickness / 2f) + Vector3.up * h / 2f, Size(length, h, WallThickness), Mat.StoneWall);
             b.AddBox(mid - side * (w / 2f + WallThickness / 2f) + Vector3.up * h / 2f, Size(length, h, WallThickness), Mat.StoneWall);
 
+            var crng = new System.Random(a.Id * 7919 + bRoom.Id * 104729 + 11);
             int sets = Mathf.Max(1, Mathf.FloorToInt(length / 3.5f));
             for (int i = 0; i < sets; i++)
             {
                 var p = start + axis * ((i + 0.5f) * length / sets);
+                if (Themed)
+                {
+                    ThemedCorridorRibs(p, axis, side, w, h, dressing, lights, crng);
+                    continue;
+                }
                 dressing.AddBox(p + side * (w / 2f - 0.15f) + Vector3.up * h / 2f, new Vector3(0.28f, h, 0.28f), Mat.Wood);
                 dressing.AddBox(p - side * (w / 2f - 0.15f) + Vector3.up * h / 2f, new Vector3(0.28f, h, 0.28f), Mat.Wood);
                 dressing.AddBox(p + Vector3.up * (h - 0.18f), Size(0.3f, 0.36f, w), Mat.Wood);
             }
 
-            var crng = new System.Random(a.Id * 7919 + bRoom.Id * 104729 + 11);
             for (float t = 2f; t < length - 2f; t += 2.5f + (float)crng.NextDouble() * 3f)
             {
                 float s = crng.Next(2) == 0 ? 1f : -1f;
                 var foot = start + axis * t + side * s * (w / 2f - 0.45f);
+                if (Themed)
+                {
+                    ThemedCorridorClutter(foot, axis, side, s, h, dressing, lights, crng);
+                    continue;
+                }
                 switch (crng.Next(6))
                 {
                     case 0: Props.BonePile(dressing, foot, crng); break;

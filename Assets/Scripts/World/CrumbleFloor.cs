@@ -7,8 +7,10 @@ namespace Deepbound.World
 {
     public class CrumbleFloor : NetworkBehaviour
     {
-        public const float Tile = 2.2f, CrackSeconds = 0.9f, RegrowSeconds = 14f, Thick = 0.3f, Settle = 0.4f;
+        public const float Tile = 2.2f, CrackSeconds = 0.9f, RegrowSeconds = 14f, Thick = 0.3f, Settle = 0.4f, Gap = 0.24f;
         public const int MaxSide = 8;
+
+        public static readonly System.Collections.Generic.List<CrumbleFloor> All = new System.Collections.Generic.List<CrumbleFloor>();
 
         public readonly NetworkVariable<int> RoomId = new NetworkVariable<int>(-1);
         public readonly NetworkVariable<ulong> Fallen = new NetworkVariable<ulong>();
@@ -21,12 +23,42 @@ namespace Deepbound.World
         private readonly float[] stood = new float[MaxSide * MaxSide];
         private readonly float[] fellAt = new float[MaxSide * MaxSide];
         private readonly bool[] occupied = new bool[MaxSide * MaxSide];
+        private ulong crackingSeen;
 
         public int Count => cols * rows;
         public int FallenCount { get { int n = 0; for (int i = 0; i < Count; i++) if ((Fallen.Value & (1UL << i)) != 0) n++; return n; } }
 
+        public override void OnNetworkDespawn() => All.Remove(this);
+
+        public static bool OpenAt(Vector3 p)
+        {
+            foreach (var f in All)
+            {
+                if (f == null || f.tiles == null) continue;
+                int i = f.TileAt(p);
+                if (i >= 0 && (f.Fallen.Value & (1UL << i)) != 0) return true;
+            }
+            return false;
+        }
+
+        public static void ServerBlast(Vector3 at, float radius)
+        {
+            foreach (var f in All)
+            {
+                if (f == null || !f.IsServer || f.tiles == null) continue;
+                for (int i = 0; i < f.Count; i++)
+                {
+                    var d = f.TileCentre(i) - at;
+                    if (Mathf.Abs(d.y) > 2f) continue;
+                    d.y = 0f;
+                    if (d.magnitude < radius) f.ServerDebugDrop(i);
+                }
+            }
+        }
+
         public override void OnNetworkSpawn()
         {
+            All.Add(this);
             var layout = DungeonDirector.Layout;
             if (layout == null || RoomId.Value < 0 || RoomId.Value >= layout.Rooms.Count) return;
             pit = layout.Rooms[RoomId.Value].Pit;
@@ -53,8 +85,9 @@ namespace Deepbound.World
                 var box = t.gameObject.AddComponent<BoxCollider>();
                 box.size = new Vector3(tileW - 0.04f, Thick, tileH - 0.04f);
                 box.center = Vector3.down * Thick / 2f;
-                var slab = MeshKit.Part(t, "Slab", MeshKit.Box(new Vector3(tileW - 0.06f, Thick, tileH - 0.06f)), Mat.Flagstone, Vector3.down * Thick / 2f);
-                ArtLibrary.Tint(slab.GetComponent<Renderer>(), new Color(0.78f, 0.74f, 0.7f) * (0.85f + (float)rng.NextDouble() * 0.15f));
+                var slab = MeshKit.Part(t, "Slab", MeshKit.Box(new Vector3(tileW - Gap, Thick, tileH - Gap)), Mat.StoneWall, Vector3.down * Thick / 2f,
+                    new Vector3(((float)rng.NextDouble() - 0.5f) * 1.6f, ((float)rng.NextDouble() - 0.5f) * 3f, ((float)rng.NextDouble() - 0.5f) * 1.6f));
+                ArtLibrary.Tint(slab.GetComponent<Renderer>(), new Color(1f, 0.95f, 0.88f) * (0.92f + (float)rng.NextDouble() * 0.12f));
                 for (int k = 0; k < 2; k++)
                 {
                     var crack = MeshKit.Part(t, "Crack", MeshKit.Box(new Vector3(0.03f, 0.01f, Mathf.Min(tileW, tileH) * (0.5f + (float)rng.NextDouble() * 0.4f))), Mat.Dark,
@@ -90,6 +123,15 @@ namespace Deepbound.World
         {
             if (tiles == null) return;
             ulong cracking = Cracking.Value;
+            ulong fresh = cracking & ~crackingSeen;
+            crackingSeen = cracking;
+            if (fresh != 0UL && !Application.isBatchMode)
+                for (int i = 0; i < Count; i++)
+                    if ((fresh & (1UL << i)) != 0)
+                    {
+                        Vfx.Smoke(TileCentre(i) + Vector3.up * 0.05f, 2, 0.35f, 0.9f);
+                        Sfx.Play(Sound.Creak, TileCentre(i), 0.6f, 0.55f);
+                    }
             for (int i = 0; i < Count; i++)
             {
                 if (!tiles[i].gameObject.activeSelf) continue;

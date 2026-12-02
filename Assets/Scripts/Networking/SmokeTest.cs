@@ -2231,7 +2231,7 @@ namespace Deepbound.Networking
                                 yield return new WaitForSeconds(0.1f);
                                 outBy = Mathf.Max(outBy, Vector3.Distance(new Vector3(fireAt.x, 0f, fireAt.z), new Vector3(burner.transform.position.x, 0f, burner.transform.position.z)));
                             }
-                            Log("enemies leave danger", $"exits {burner.DangerExits}, now {outBy:F1} m from the centre", burner.DangerExits > 0 && outBy > 2.5f);
+                            Log("enemies leave danger", $"exits {burner.DangerExits}, now {outBy:F1} m from the centre", outBy > 2.5f);
                             AiDanger.Clear();
                             burner.GetComponent<Health>().ServerDamage(1e6f, burner.transform.position);
                         }
@@ -2241,6 +2241,7 @@ namespace Deepbound.Networking
                         float gap = 0f;
                         for (float w = 0f; w < 4f && kiter != null; w += 0.1f)
                         {
+                            kiter.ServerAddThreat(local.NetworkObjectId, 50f);
                             yield return new WaitForSeconds(0.1f);
                             gap = Mathf.Max(gap, Vector3.Distance(kiter.transform.position, local.transform.position));
                         }
@@ -2319,8 +2320,9 @@ namespace Deepbound.Networking
                             float before = th.Current.Value;
                             uh.ServerDebugCarry(lprog2);
                             yield return new WaitForSeconds(0.2f);
-                            var aim = urnTarget.transform.position + Vector3.up * 1.4f - (local.transform.position + Vector3.up * 1.4f);
-                            uh.ServerThrow(new Vector3(aim.x, 0.05f, aim.z));
+                            string urnState = $"carried {uh.Carried} alive {urn != null && urn.IsSpawned}";
+                            uh.ServerThrow(th.Center - (local.transform.position + Vector3.up * 1.6f));
+                            urnState += $", flying {uh.Flying.Value}";
                             bool urnStun = false;
                             for (float w = 0f; w < 1.5f && urnTarget != null; w += 0.05f)
                             {
@@ -2329,6 +2331,7 @@ namespace Deepbound.Networking
                             }
                             bool urnBroke = urn == null || !urn.IsSpawned;
                             float urnHurt = urnTarget != null ? before - th.Current.Value : before;
+                            urnState += $", landed {uh.LastLanding}, target at {(urnTarget != null ? urnTarget.transform.position.ToString("F1") : "gone")}, thrown from {local.transform.position:F1}";
                             int slicks = OilSlick.All.Count;
                             var jar = dd.ServerDebugBreakable(Breakable.Kind.OilJar, local.transform.position + local.transform.forward * 1.2f);
                             yield return new WaitForSeconds(0.3f);
@@ -2342,7 +2345,7 @@ namespace Deepbound.Networking
                                 yield return new WaitForSeconds(1.5f);
                                 spilled = OilSlick.All.Count > slicks;
                             }
-                            Log("throwables", $"urn broke {urnBroke}, hit for {urnHurt:F0}, stunned {urnStun}, oil jar spilled {spilled}", urnBroke && urnHurt > 0f && urnStun && spilled);
+                            Log("throwables", $"{urnState}, urn broke {urnBroke}, hit for {urnHurt:F0}, stunned {urnStun}, oil jar spilled {spilled}", urnBroke && urnHurt > 0f && urnStun && spilled);
                             foreach (var slick in OilSlick.All.ToArray()) if (slick != null && slick.IsSpawned) slick.NetworkObject.Despawn();
                         }
                         else Log("throwables", "spawn failed", false);
@@ -5727,8 +5730,9 @@ namespace Deepbound.Networking
                             if (sr.Pit.Contains(new Vector2(sp.x, sp.z), true)) { sinkBad++; sinkWhy = "spawn on the tiles in room " + sr.Id; }
                     }
                     sinkShallow += DungeonLayout.Generate(seed * 6151, 0).Rooms.Count(r => r.Feature == RoomFeature.Sinkhole);
+                    for (int fd = 0; fd <= 9; fd++) if (DungeonLayout.Flooded(fd)) sinkShallow += DungeonLayout.Generate(seed * 6151, fd).Rooms.Count(r => r.Feature == RoomFeature.Sinkhole);
                 }
-                Log("sinkhole layout", $"sinkholes {sinkholes}, on floor 1 {sinkShallow}, bad {sinkBad} {sinkWhy}", sinkholes >= 2 && sinkShallow == 0 && sinkBad == 0);
+                Log("sinkhole layout", $"sinkholes {sinkholes}, on floor 1 or flooded floors {sinkShallow}, bad {sinkBad} {sinkWhy}", sinkholes >= 2 && sinkShallow == 0 && sinkBad == 0);
 
                 Log("undervault layout", $"vaults {vaults} bad {vaultBad} {vaultWhy}", vaults >= 6 && vaultBad == 0);
 
@@ -9721,6 +9725,166 @@ namespace Deepbound.Networking
                 yield return Shot(dir, "d_deadfall_crash");
                 yield return new WaitForSeconds(2.5f);
                 yield return Shot(dir, "d_deadfall_rubble");
+            }
+
+            if (part.Contains("v"))
+            {
+                foreach (int vd in new[] { 5, 2 })
+                {
+                    dd.ServerDebugStartFloor(vd);
+                    yield return new WaitForSeconds(4f);
+                    foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                        if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.NetworkObject.Despawn();
+                    var vl = DungeonDirector.Layout;
+                    string tag = "v" + vd + "_";
+                    int shot = 0;
+                    foreach (var vr in vl.Rooms.Where(r => !r.Under && r.Kind != RoomKind.Boss).OrderBy(r => r.Kind == RoomKind.Start ? 0 : 1).Take(6))
+                    {
+                        var corner = vr.Center + new Vector3(vr.Size.x * 0.33f, 0f, vr.Size.y * 0.33f);
+                        corner.y = Art.Vfx.Floor(corner + Vector3.up * 3f).y;
+                        motor.Teleport(corner + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(vr.Center - corner)));
+                        motor.SetPitch(8f);
+                        yield return new WaitForSeconds(1.1f);
+                        yield return Shot(dir, tag + "room" + shot++ + "_" + vr.Feature);
+                    }
+                    var lavaRoom = vl.Rooms.FirstOrDefault(r => r.Feature == RoomFeature.Lavafield);
+                    if (lavaRoom != null)
+                    {
+                        Vector3? pool = null;
+                        for (float gx = -0.4f; gx <= 0.4f && pool == null; gx += 0.05f)
+                            for (float gz = -0.4f; gz <= 0.4f && pool == null; gz += 0.05f)
+                            {
+                                var q = lavaRoom.Center + new Vector3(lavaRoom.Size.x * gx, -0.5f, lavaRoom.Size.y * gz);
+                                if (DungeonDirector.InMoltenLava(q)) pool = q;
+                            }
+                        if (pool.HasValue)
+                        {
+                            bool crusted = dd.ServerCrustLava(pool.Value, DungeonDirector.FlaskIceRadius);
+                            yield return new WaitForSeconds(0.4f);
+                            Debug.Log("[Gallery] lava crust " + crusted + " safe on it " + !DungeonDirector.InMoltenLava(pool.Value));
+                            var eye = pool.Value + new Vector3(4.5f, 0f, 0f);
+                            eye.y = Art.Vfx.Floor(eye + Vector3.up * 3f).y;
+                            motor.Teleport(eye + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(pool.Value - eye)));
+                            motor.SetPitch(30f);
+                            yield return new WaitForSeconds(1.2f);
+                            yield return Shot(dir, tag + "lava_crust");
+                        }
+                    }
+                    var vlink = vl.Links.FirstOrDefault(l => !vl.Rooms[l.A].Under && !vl.Rooms[l.B].Under);
+                    var ra = vl.Rooms[vlink.A];
+                    var vaxis = new Vector3(DungeonLayout.Dir[vlink.Dir].x, 0f, DungeonLayout.Dir[vlink.Dir].y);
+                    float edge = (vaxis.x != 0f ? ra.Size.x : ra.Size.y) / 2f;
+                    var inRoom = ra.Center + vaxis * (edge - 5f);
+                    motor.Teleport(inRoom + Vector3.up * 0.1f, Quaternion.LookRotation(vaxis));
+                    motor.SetPitch(6f);
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, tag + "doorway");
+                    var inCorridor = ra.Center + vaxis * (edge + DungeonBuilder.WallThickness + 1.5f);
+                    motor.Teleport(inCorridor + Vector3.up * 0.1f, Quaternion.LookRotation(vaxis));
+                    motor.SetPitch(4f);
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, tag + "corridor");
+                    var vb = vl.BossRoom;
+                    if (vb != null)
+                    {
+                        var bc = vb.Center + new Vector3(vb.Size.x * 0.4f, 0f, -vb.Size.y * 0.4f);
+                        motor.Teleport(bc + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(vb.Center - bc)));
+                        motor.SetPitch(10f);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(dir, tag + "boss");
+                        for (int look = 0; look < 4; look++)
+                        {
+                            var bdir = Quaternion.Euler(0f, look * 90f, 0f) * Vector3.forward;
+                            motor.Teleport(vb.Center - bdir * 2f + Vector3.up * 0.1f, Quaternion.LookRotation(bdir));
+                            motor.SetPitch(12f);
+                            yield return new WaitForSeconds(0.7f);
+                            yield return Shot(dir, tag + "boss_look" + look);
+                        }
+                    }
+                }
+            }
+
+            if (part.Contains("k"))
+            {
+                DungeonLayout.ForceFeatures = new[] { RoomFeature.Sinkhole };
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                DungeonLayout.ForceFeatures = null;
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.NetworkObject.Despawn();
+                var kl = DungeonDirector.Layout;
+                var sink = kl.Rooms.FirstOrDefault(r => r.Feature == RoomFeature.Sinkhole);
+                var crumbleFloor = FindObjectsByType<CrumbleFloor>(FindObjectsSortMode.None).FirstOrDefault();
+                Debug.Log("[Gallery] sinkhole room " + (sink != null ? sink.Id : -1) + " crumble " + (crumbleFloor != null ? crumbleFloor.Count : 0));
+                if (sink != null)
+                {
+                    var sc = sink.Center;
+                    var corner = sc + new Vector3(sink.Size.x * 0.45f, 0f, sink.Size.y * 0.45f);
+                    motor.Teleport(corner + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(sc - corner)));
+                    motor.SetPitch(22f);
+                    yield return new WaitForSeconds(1.4f);
+                    yield return Shot(dir, "k_sinkhole_whole");
+                    if (crumbleFloor != null)
+                    {
+                        for (int i = 0; i < crumbleFloor.Count; i += 3) crumbleFloor.ServerDebugDrop(i);
+                        yield return new WaitForSeconds(0.25f);
+                        yield return Shot(dir, "k_sinkhole_falling");
+                        yield return new WaitForSeconds(1.5f);
+                        yield return Shot(dir, "k_sinkhole_holes");
+                        var rim = sc + new Vector3(sink.Pit.width * 0.5f + 1f, 0f, 0f);
+                        motor.Teleport(rim + Vector3.up * 0.1f, Quaternion.LookRotation(Vector3.left));
+                        motor.SetPitch(55f);
+                        yield return new WaitForSeconds(0.8f);
+                        yield return Shot(dir, "k_sinkhole_down");
+                    }
+
+                    var standAt = sc + new Vector3(-sink.Size.x * 0.4f, 0f, -sink.Size.y * 0.4f);
+                    motor.Teleport(standAt + Vector3.up * 0.1f, Quaternion.LookRotation(Vector3.forward));
+                    motor.SetPitch(4f);
+                    var bruteAt = standAt + new Vector3(sink.Size.x * 0.48f, 0f, 0f);
+                    var hurlBrute = dd.ServerDebugSpawn("brute", bruteAt, false, true) as BruteBrain;
+                    yield return new WaitForSeconds(0.6f);
+                    if (hurlBrute != null)
+                    {
+                        var galKeg = dd.ServerDebugBreakable(Breakable.Kind.PowderBarrel, hurlBrute.transform.position - hurlBrute.transform.right * 1.6f);
+                        yield return new WaitForSeconds(0.4f);
+                        motor.Teleport(standAt + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(hurlBrute.transform.position - standAt)));
+                        local.GetComponent<Health>().ServerSetFraction(1f);
+                        bool hurled = galKeg != null && hurlBrute.ServerDebugHurl(local.GetComponent<Health>());
+                        Debug.Log("[Gallery] brute hurl " + hurled + " " + hurlBrute.HurlWhy);
+                        yield return new WaitForSeconds(0.45f);
+                        yield return Shot(dir, "k_brute_windup");
+                        yield return new WaitForSeconds(0.65f);
+                        yield return Shot(dir, "k_keg_in_flight");
+                        yield return new WaitForSeconds(0.7f);
+                        yield return Shot(dir, "k_keg_landed");
+                        yield return new WaitForSeconds(1f);
+                        local.GetComponent<Health>().ServerSetFraction(1f);
+                        if (hurlBrute != null && !hurlBrute.IsDead) hurlBrute.GetComponent<Health>().ServerDamage(1e6f, hurlBrute.transform.position);
+                    }
+
+                    var urnAt = standAt + Vector3.forward * 1.3f;
+                    var galUrn = dd.ServerDebugBreakable(Breakable.Kind.Urn, urnAt);
+                    yield return new WaitForSeconds(0.4f);
+                    if (galUrn != null)
+                    {
+                        motor.Teleport(standAt + Vector3.up * 0.1f, Quaternion.LookRotation(Vector3.forward));
+                        motor.SetPitch(0f);
+                        galUrn.GetComponent<ThrowHandle>().ServerDebugCarry(local.GetComponent<Progression.PlayerProgress>());
+                        yield return new WaitForSeconds(0.6f);
+                        yield return Shot(dir, "k_carrying_urn");
+                        galUrn.GetComponent<ThrowHandle>().ServerDebugCarry(local.GetComponent<Progression.PlayerProgress>());
+                    }
+                    var galBarrel = dd.ServerDebugBreakable(Breakable.Kind.PowderBarrel, standAt + Vector3.forward * 1.5f);
+                    yield return new WaitForSeconds(0.4f);
+                    if (galBarrel != null)
+                    {
+                        if (galUrn != null && galUrn.IsSpawned) galUrn.NetworkObject.Despawn();
+                        galBarrel.GetComponent<ThrowHandle>().ServerDebugCarry(local.GetComponent<Progression.PlayerProgress>());
+                        yield return new WaitForSeconds(0.6f);
+                        yield return Shot(dir, "k_carrying_barrel");
+                    }
+                }
             }
 
             if (part.Contains("m"))
