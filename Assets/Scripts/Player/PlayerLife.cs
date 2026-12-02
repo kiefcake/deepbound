@@ -64,6 +64,7 @@ namespace Deepbound.Player
         public static bool CanTarget(Health h) => h != null && h.IsAlive && (!h.TryGetComponent<PlayerLife>(out var p) || p.Targetable);
         public readonly NetworkVariable<float> ReviveProgress = new NetworkVariable<float>();
         private float reviveServer;
+        public PlayerLife ActiveReviver => Downed.Value && reviver != null && !reviver.Downed.Value && Time.time - lastReviverPing < 0.35f ? reviver : null;
         private PlayerLife helper;
         private float lastHelperPing = -10f;
 

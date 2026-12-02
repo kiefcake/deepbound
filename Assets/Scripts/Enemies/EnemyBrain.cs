@@ -753,6 +753,11 @@ namespace Deepbound.Enemies
                 return;
             }
 
+            if (!attacking)
+            {
+                TryDodge();
+                if (Ranged && target != null) TryKite(FlatDistance(target.transform.position));
+            }
             if (attacking)
             {
                 if (LocksSwing) transform.rotation = Quaternion.LookRotation(strikeDir);
@@ -771,7 +776,7 @@ namespace Deepbound.Enemies
                 float left = busyUntil - Time.time;
                 if (left > 0.25f && !IsStunned && !attacking) PlayActionRpc(RigAction.Recover, left);
             }
-            if (Time.time < busyUntil)
+            if (Time.time < busyUntil && !Planning)
             {
                 agent.isStopped = true;
                 return;
@@ -824,6 +829,7 @@ namespace Deepbound.Enemies
 
             float dist = FlatDistance(target.transform.position);
             if (TryBossDash(dist)) return;
+            if (TickTactics(dist)) return;
             if (ChooseSpecialAttack(dist)) return;
             if (TryLunge(dist)) return;
             if (TryLeapDown(dist)) return;
@@ -854,8 +860,7 @@ namespace Deepbound.Enemies
         {
             var t = target.transform.position;
             if (distanceToTarget > 6f) return t;
-            var slot = Quaternion.Euler(0f, surroundAngle, 0f) * Vector3.forward * (attackRange * 0.8f);
-            var p = t + slot;
+            var p = SpreadSlot(t, attackRange * 0.8f);
             return NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas) ? hit.position : t;
         }
 
@@ -1190,6 +1195,7 @@ namespace Deepbound.Enemies
             foreach (var p in PlayerLife.All)
                 if (p != null && PlayerLife.CanTarget(p.Health) && FlatDistance(p.transform.position) < attackRange + 1.8f)
                     ServerAddThreat(p.NetworkObjectId, 3f * dt);
+            PressureRevivers(dt);
 
             bool show = IsBoss || Elite.Value || IsChampion;
             if (!show || Time.time < nextThreatSync) return;

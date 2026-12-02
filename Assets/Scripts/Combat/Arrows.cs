@@ -104,6 +104,25 @@ namespace Deepbound.Combat
         private static Arrows instance;
         private readonly List<Arrow> live = new List<Arrow>();
 
+        public static bool Incoming(Vector3 at, float radius, float seconds, out Vector3 velocity)
+        {
+            velocity = Vector3.zero;
+            if (instance == null) return false;
+            foreach (var a in instance.live)
+            {
+                if (!a.ServerSide || a.Targets != Team.Enemies) continue;
+                var rel = at - a.Position;
+                float speed2 = a.Velocity.sqrMagnitude;
+                if (speed2 < 1f) continue;
+                float t = Vector3.Dot(rel, a.Velocity) / speed2;
+                if (t < 0f || t > seconds) continue;
+                if ((a.Position + a.Velocity * t - at).sqrMagnitude > radius * radius) continue;
+                velocity = a.Velocity;
+                return true;
+            }
+            return false;
+        }
+
         private static Arrows Instance
         {
             get

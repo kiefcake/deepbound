@@ -383,6 +383,7 @@ namespace Deepbound.Player
             volleys.Add(new Volley { At = at, Away = away.sqrMagnitude > 0.01f ? away.normalized : transform.forward, Next = Time.time + VolleyDelay, Left = waves, Hits = new Dictionary<Health, int>() });
 
             if (progress.B(AbilitySlot.E, 3)) AbilityKit.ServerDamageZone(at, VolleyRadius + 1f, VolleyDelay + waves * 0.33f, 0.8f, null, "Sheltering Rain");
+            Enemies.AiDanger.Mark(at, VolleyRadius + 0.5f, VolleyDelay + waves * 0.33f);
             VolleyWarnRpc(at);
         }
 

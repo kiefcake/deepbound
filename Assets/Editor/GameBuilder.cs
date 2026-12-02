@@ -786,6 +786,7 @@ namespace Deepbound.EditorTools
             capsule.center = new Vector3(0f, 0.45f, 0f);
             SetTeam(root.AddComponent<Health>(), Team.Props, 0.45f);
             root.AddComponent<Breakable>();
+            root.AddComponent<BarrelHandle>();
             return SavePrefab(root, "Breakable");
         }
 

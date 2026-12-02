@@ -298,6 +298,7 @@ namespace Deepbound.Player
             spot = Vfx.Settle(spot);
             var from = transform.position;
             meteors.Add(new PendingMeteor { At = spot, From = from, When = Time.time + MeteorDelay, Radius = MeteorRadius, Scale = 1f });
+            Enemies.AiDanger.Mark(spot, MeteorRadius + 0.6f, MeteorDelay + 0.2f);
 
             bool twin = progress.A(AbilitySlot.E, 2);
             if (twin) meteors.Add(new PendingMeteor { At = spot, From = from, When = Time.time + MeteorDelay + 0.7f, Radius = MeteorRadius, Scale = 1f });

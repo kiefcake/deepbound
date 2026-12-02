@@ -2169,6 +2169,109 @@ namespace Deepbound.Networking
                         }
                         else Log("rubble walls", "no rubble", false);
 
+                        var aiHome = local.transform.position;
+                        var aiFacing = local.transform.rotation;
+                        var arena = DungeonDirector.Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && !r.Under && r.Feature == RoomFeature.None).OrderByDescending(r => r.Size.x * r.Size.y).FirstOrDefault()
+                            ?? DungeonDirector.Layout.Rooms.Where(r => !r.Under).OrderByDescending(r => r.Size.x * r.Size.y).First();
+                        foreach (var e in EnemyBrain.All.ToArray()) if (e != null && !e.IsDead && !(e is BossBrain) && DungeonDirector.Layout.RoomAt(e.transform.position, 2f) == arena) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
+                        var lane = arena.Size.x >= arena.Size.y ? Vector3.right : Vector3.forward;
+                        var aiStand = arena.Center - lane * ((lane.x > 0f ? arena.Size.x : arena.Size.y) * 0.35f) + Vector3.up * 0.1f;
+                        local.GetComponent<FirstPersonMotor>().Teleport(aiStand, Quaternion.LookRotation(lane));
+                        yield return new WaitForSeconds(0.5f);
+                        var kegAt = local.transform.position + local.transform.forward * 1.5f;
+                        var keg = dd.ServerDebugBreakable(Breakable.Kind.PowderBarrel, kegAt);
+                        yield return new WaitForSeconds(0.3f);
+                        if (keg != null)
+                        {
+                            var handle = keg.GetComponent<BarrelHandle>();
+                            var lprog = local.GetComponent<Progression.PlayerProgress>();
+                            handle.ServerDebugCarry(lprog);
+                            yield return new WaitForSeconds(0.2f);
+                            bool held = handle.Carried && Vector3.Distance(keg.transform.position, local.transform.position) < 2f;
+                            var from = keg.transform.position;
+                            handle.ServerThrow(local.transform.forward + Vector3.up * 0.2f);
+                            yield return new WaitForSeconds(0.25f);
+                            bool flew = keg != null && handle.Flying.Value;
+                            float went = keg != null ? Vector3.Distance(from, keg.transform.position) : 0f;
+                            yield return new WaitForSeconds(2.5f);
+                            bool blew = keg == null || !keg.IsSpawned;
+                            Log("powder barrel carry", $"held {held}, flying {flew}, moved {went:F1} m, exploded {blew}", held && flew && went > 1.5f && blew);
+                        }
+                        else Log("powder barrel carry", "no barrel", false);
+                        local.GetComponent<Health>().ServerHeal(1e6f);
+
+                        EnemyBrain.ForceWits = 1f;
+                        var dodger = dd.ServerDebugSpawn("ghoul", local.transform.position + local.transform.forward * 9f, false);
+                        yield return new WaitForSeconds(0.5f);
+                        if (dodger != null)
+                        {
+                            for (int shot = 0; shot < 4 && dodger != null && dodger.Dodges == 0; shot++)
+                            {
+                                var eyeAt = local.transform.position + Vector3.up * 1.5f;
+                                Arrows.ServerFire(eyeAt, dodger.GetComponent<Health>().Center - eyeAt, 1f, Team.Enemies, local.NetworkObjectId, 14f);
+                                yield return new WaitForSeconds(1f);
+                                if (dodger != null && dodger.Dodges == 0) dodger.ServerDebugPlace(local.transform.position + local.transform.forward * 9f);
+                            }
+                            Log("enemy dodges", "dodges " + (dodger != null ? dodger.Dodges : -1) + ", " + (dodger != null ? dodger.TacticState : "") + ", you targetable " + local.GetComponent<PlayerLife>().Targetable, dodger != null && dodger.Dodges > 0);
+                            if (dodger != null) dodger.GetComponent<Health>().ServerDamage(1e6f, dodger.transform.position);
+                        }
+                        else Log("enemy dodges", "no ghoul", false);
+
+                        var burner = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 7f, false);
+                        yield return new WaitForSeconds(0.5f);
+                        if (burner != null)
+                        {
+                            var fireAt = burner.transform.position;
+                            AiDanger.Mark(fireAt, 2.5f, 5f);
+                            float outBy = 0f;
+                            for (float w = 0f; w < 3.5f && burner != null; w += 0.1f)
+                            {
+                                yield return new WaitForSeconds(0.1f);
+                                outBy = Mathf.Max(outBy, Vector3.Distance(new Vector3(fireAt.x, 0f, fireAt.z), new Vector3(burner.transform.position.x, 0f, burner.transform.position.z)));
+                            }
+                            Log("enemies leave danger", $"exits {burner.DangerExits}, now {outBy:F1} m from the centre", burner.DangerExits > 0 && outBy > 2.5f);
+                            AiDanger.Clear();
+                            burner.GetComponent<Health>().ServerDamage(1e6f, burner.transform.position);
+                        }
+                        else Log("enemies leave danger", "no skeleton", false);
+
+                        var kiter = dd.ServerDebugSpawn("archer", local.transform.position + local.transform.forward * 2.2f, false);
+                        float gap = 0f;
+                        for (float w = 0f; w < 4f && kiter != null; w += 0.1f)
+                        {
+                            yield return new WaitForSeconds(0.1f);
+                            gap = Mathf.Max(gap, Vector3.Distance(kiter.transform.position, local.transform.position));
+                        }
+                        if (kiter != null)
+                        {
+                            Log("ranged keep distance", $"kites {kiter.Kites}, gap {gap:F1} m, {kiter.TacticState}, you targetable {local.GetComponent<PlayerLife>().Targetable}", kiter.Kites > 0 && gap > 3.5f);
+                            kiter.GetComponent<Health>().ServerDamage(1e6f, kiter.transform.position);
+                        }
+                        else Log("ranged keep distance", "no archer", false);
+
+                        var mender = dd.ServerDebugSpawn("necromancer", local.transform.position + local.transform.forward * 9f, false);
+                        var fleer = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 3f, false);
+                        yield return new WaitForSeconds(0.6f);
+                        if (mender != null && fleer != null)
+                        {
+                            var hh = fleer.GetComponent<Health>();
+                            float startGap = Vector3.Distance(fleer.transform.position, mender.transform.position), nearest = startGap;
+                            hh.ServerDamage(hh.Max.Value * 0.8f, local.transform.position);
+                            for (float w = 0f; w < 3f && fleer != null && mender != null; w += 0.1f)
+                            {
+                                yield return new WaitForSeconds(0.1f);
+                                nearest = Mathf.Min(nearest, Vector3.Distance(fleer.transform.position, mender.transform.position));
+                            }
+                            bool closer = nearest < startGap - 2f;
+                            Log("retreat to healer", $"retreats {fleer.Retreats}, closer {closer} ({startGap:F1} -> {nearest:F1} m), {fleer.TacticState}", fleer.Retreats > 0 && closer);
+                        }
+                        else Log("retreat to healer", "spawn failed", false);
+                        foreach (var leftover in new[] { mender, fleer }) if (leftover != null && !leftover.IsDead) leftover.GetComponent<Health>().ServerDamage(1e6f, leftover.transform.position);
+                        EnemyBrain.ForceWits = -1f;
+                        local.GetComponent<Health>().ServerHeal(1e6f);
+                        local.GetComponent<FirstPersonMotor>().Teleport(aiHome, aiFacing);
+                        yield return new WaitForSeconds(0.3f);
+
                         var ct = dd.ServerDebugSpawn("cantor", local.transform.position + local.transform.forward * 9f, false) as CantorBrain;
                         if (ct != null)
                         {
@@ -5823,7 +5926,8 @@ namespace Deepbound.Networking
                 Log("new synergies", "War Band " + Relics.Has(synP, Relics.Synergy.WarBand) + ", Cold Steel " + Relics.Has(synP, Relics.Synergy.ColdSteel),
                     Relics.Has(synP, Relics.Synergy.WarBand) && Relics.Has(synP, Relics.Synergy.ColdSteel));
 
-                var shockT = Health.All.FirstOrDefault(hh => hh != null && hh.Team == Team.Enemies && hh.IsAlive && !hh.TryGetComponent<BossBrain>(out _));
+                var shockBrain = DungeonDirector.Instance.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 6f, false, true);
+                var shockT = shockBrain != null ? shockBrain.GetComponent<Health>() : null;
                 if (shockT != null)
                 {
                     shockT.ServerSetFraction(1f);
