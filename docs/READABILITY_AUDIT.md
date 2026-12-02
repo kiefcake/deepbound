@@ -152,3 +152,5 @@ silent swing, and the Orbweaver's silent aimed burst).
    it for all of them with one line per special.
 4. `Pace` compounds: frenzied (0.6) under Quickened Dead (0.83) halves a wind-up, so a ghoul swing is 0.17 s and a
    skeleton 0.3 s. Consider a floor (e.g. never under 0.3 s) where the multiplier is applied in `BeginAttack`.
+
+Status 2026-12-02: 1 done (a voiced creature whose attack call does not roll growls quietly instead, so no wind-up is silent); 2 was already done (leap rattle, Volatile fuse hiss); 3 done (`EnemyBrain.TellSpecial(seconds)` lights bit 4 until the special fires, cleared by a stun: ghoul pounce, wraith wail, frost wight nova, gargoyle dive, hexer curse, necromancer mend, brute keg hurl, cantor hush, abyssal eye beam; smoke "special tell glyph"); 4 was already done (`MinWindup` 0.3 s in `BeginAttack`).

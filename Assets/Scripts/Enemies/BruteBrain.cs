@@ -47,6 +47,7 @@ namespace Deepbound.Enemies
             look.y = 0f;
             if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(look);
             HurlWarnRpc(hurlAt, wind + HurlFlight + World.Breakable.FuseSeconds);
+            TellSpecial(wind);
             return true;
         }
 

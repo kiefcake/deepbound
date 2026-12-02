@@ -102,6 +102,7 @@ namespace Deepbound.Enemies
             diveDir.Normalize();
             diveAt = Time.time + diveWindup;
             DiveWarnRpc(transform.position, diveDir, Mathf.Min(diveLength, distanceToTarget + 3f));
+            TellSpecial(diveWindup);
             return true;
         }
 

@@ -57,6 +57,7 @@ namespace Deepbound.Enemies
             busyUntil = hushAt + 0.3f;
             PlayActionRpc(RigAction.Cast, windup);
             HushWarnRpc(at, HushRadius, windup);
+            TellSpecial(windup);
         }
 
         public void ServerDebugHush(Vector3 at, float windup) => BeginHush(at, windup);

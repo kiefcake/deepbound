@@ -50,6 +50,7 @@ namespace Deepbound.Enemies
             nextBeam = Time.time + BeamCooldown;
             fireAt = Time.time + LockSeconds * Difficulty.Tell(World.DungeonDirector.Instance != null ? World.DungeonDirector.Instance.Floor.Value.y : 0);
             busyUntil = fireAt + 0.4f;
+            TellSpecial(fireAt - Time.time);
             beamFrom = EyeAt;
 
             target = who;

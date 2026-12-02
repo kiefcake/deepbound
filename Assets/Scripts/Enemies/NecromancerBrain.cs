@@ -49,6 +49,7 @@ namespace Deepbound.Enemies
                 busyUntil = mendAt + 0.4f;
                 PlayActionRpc(RigAction.Cast, mendWindup);
                 MendTelegraphRpc(transform.position, mendRadius, mendWindup);
+                TellSpecial(mendWindup);
                 return true;
             }
 

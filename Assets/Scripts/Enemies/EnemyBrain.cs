@@ -1429,10 +1429,19 @@ namespace Deepbound.Enemies
 
         public readonly NetworkVariable<byte> Status = new NetworkVariable<byte>();
 
+        private float specialTellUntil;
+
+        protected void TellSpecial(float seconds)
+        {
+            if (IsServer) specialTellUntil = Mathf.Max(specialTellUntil, Time.time + seconds);
+        }
+
         private void ServerSyncStatus()
         {
             bool lungeTell = lungeStartAt > 0f || lunging;
-            byte s = (byte)((IsStunned ? 1 : 0) | (Taunter != null ? 2 : 0) | (attacking || lungeTell ? 4 : 0)
+            if (IsStunned) specialTellUntil = 0f;
+            bool special = Time.time < specialTellUntil;
+            byte s = (byte)((IsStunned ? 1 : 0) | (Taunter != null ? 2 : 0) | (attacking || lungeTell || special ? 4 : 0)
                 | (attacking && currentMove == Move.Heavy ? 8 : 0) | (attacking && currentMove == Move.Sweep ? 16 : 0) | (lungeTell ? 32 : 0) | (Recovering ? 64 : 0));
             if (Status.Value != s) Status.Value = s;
         }
@@ -1635,8 +1644,8 @@ namespace Deepbound.Enemies
                 case RigAction.WindSweep:
                 case RigAction.Windup:
                     if (voice > 0f && (Random.value < 0.35f || Elite.Value)) Sfx.Play(Sound.MonsterAttack, transform.position + Vector3.up * 1.4f, 0.7f, voice);
-
-                    else if (voice <= 0f) Sfx.Play(Sound.Rattle, transform.position + Vector3.up * 1.2f, 0.4f, 1.3f);
+                    else if (voice > 0f) Sfx.Play(Sound.Growl, transform.position + Vector3.up * 1.4f, 0.35f, voice * 1.1f);
+                    else Sfx.Play(Sound.Rattle, transform.position + Vector3.up * 1.2f, 0.4f, 1.3f);
                     break;
                 case RigAction.Death:
                     Sfx.Play(Sound.BoneBreak, transform.position + Vector3.up);

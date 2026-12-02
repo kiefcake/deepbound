@@ -32,6 +32,7 @@ namespace Deepbound.Enemies
             busyUntil = novaAt + 0.4f;
             PlayActionRpc(RigAction.Cast, novaWindup);
             NovaWarnRpc(transform.position, novaRadius, novaWindup);
+            TellSpecial(novaWindup);
             return true;
         }
 

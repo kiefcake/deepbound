@@ -69,6 +69,7 @@ namespace Deepbound.Enemies
                 busyUntil = wailAt + 0.5f;
                 PlayActionRpc(RigAction.Cast, wailWindup);
                 WailWarnRpc(wailSpot, wailRadius, wailWindup);
+                TellSpecial(wailWindup);
                 return true;
             }
             return false;

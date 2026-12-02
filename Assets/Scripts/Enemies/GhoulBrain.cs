@@ -62,6 +62,7 @@ namespace Deepbound.Enemies
             pounceAt = Time.time + pounceWindup;
             nextPounce = Time.time + pounceCooldown;
             PlayActionRpc(RigAction.Windup, pounceWindup);
+            TellSpecial(pounceWindup);
             HissRpc();
 
             PounceLaneRpc(transform.position, pounceDir, pounceLength + 1.3f, pounceWindup);

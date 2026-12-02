@@ -2402,6 +2402,9 @@ namespace Deepbound.Networking
                             hdeb.ServerCleanse();
                             hdeb.ServerResetGrace();
                             ct.ServerDebugHush(local.transform.position, 0.6f);
+                            yield return null;
+                            bool specialTell = ct != null && (ct.Status.Value & 4) != 0;
+                            Log("special tell glyph", "a cantor singing its hush shows the attack glyph: " + specialTell, specialTell);
                             for (float t = 0f; t < 1.2f && ct != null && ct.Hushes == 0; t += 0.1f) { local.GetComponent<Health>().ServerSetFraction(1f); ct.GetComponent<Health>().ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
                             yield return new WaitForSeconds(0.2f);
 

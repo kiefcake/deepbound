@@ -38,6 +38,7 @@ namespace Deepbound.Enemies
             busyUntil = curseAt + 0.3f;
             PlayActionRpc(RigAction.Cast, curseWindup);
             CurseWarnRpc(target.NetworkObjectId);
+            TellSpecial(curseWindup);
             return true;
         }
 
