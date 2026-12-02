@@ -5385,6 +5385,11 @@ namespace Deepbound.Networking
                         var v0 = wl.Vents[0];
                         foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (!(e is BossBrain) && Vector3.Distance(e.transform.position, v0.At) < 14f) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
                         var toss = dc.ServerDebugSpawn("skeleton", v0.At + Vector3.right * 0.8f, false, true);
+                        if (toss != null)
+                        {
+                            toss.ServerStun(DungeonDirector.VentPeriod + 4f);
+                            if (!DungeonDirector.OnVent(v0, toss.transform.position) && toss.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var tossAgent)) tossAgent.Warp(v0.At + Vector3.right * 0.5f);
+                        }
                         wm.Teleport(v0.At + Vector3.left * 0.5f + Vector3.up * 0.1f, Quaternion.identity);
                         wh.ServerSetFraction(1f);
                         float th0 = toss != null ? toss.GetComponent<Health>().Current.Value : 0f;
@@ -5398,6 +5403,7 @@ namespace Deepbound.Networking
                             launched = peak > 2f;
                             tossed = toss != null && toss.IsStunned && toss.GetComponent<Health>().Current.Value < th0;
                         }
+                        if (!tossed) Debug.Log("[Smoke] vent toss: skeleton " + (toss == null ? "not spawned" : "at " + toss.transform.position + " on vent " + DungeonDirector.OnVent(v0, toss.transform.position, 0.3f) + ", hp " + toss.GetComponent<Health>().Current.Value.ToString("F0") + "/" + th0.ToString("F0")) + ", vent " + v0.At + ", burst frames " + bursts);
                         if (toss != null && toss.IsSpawned) toss.GetComponent<Health>().ServerDamage(1e6f, toss.transform.position);
                         if (!launched)
                         {
