@@ -77,6 +77,7 @@ MonoBehaviour:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
+  crumblePrefab: {fileID: 2210723062411286543, guid: a72d5c01f639bf54da9dd5fd4fc03823, type: 3}
   impPrefab: {fileID: 1476634181730374270, guid: 90dfaf7a4c5b5b642b8cc61f4b1daabf, type: 3}
   fiendPrefab: {fileID: 3579692827370037877, guid: 7714247fd8da2cf40bd8980552f44936, type: 3}
   sundererPrefab: {fileID: 1670708930935560522, guid: 9b5c4d56a80cbce44bf1004a2b8a8341, type: 3}

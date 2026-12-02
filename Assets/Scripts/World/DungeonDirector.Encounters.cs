@@ -474,6 +474,10 @@ namespace Deepbound.World
                         SpawnAnnexChest(room);
                         break;
 
+                    case RoomFeature.Sinkhole when crumblePrefab != null:
+                        SpawnCrumble(room);
+                        break;
+
                     case RoomFeature.Underward when wardStonePrefab != null && room.FeatureSpots.Count >= 1:
                         SpawnWardStone(room);
                         break;

@@ -203,7 +203,7 @@ namespace Deepbound.World
             {
                 float sx = (i == 0 ? 1f : -1f) * (rng.NextDouble() < 0.5 ? 1f : -1f);
                 var p = room.Center + new Vector3(sx * room.Size.x * (0.18f + (float)rng.NextDouble() * 0.12f), 0f, (float)(rng.NextDouble() - 0.5) * room.Size.y * 0.5f);
-                if (room.Feature == RoomFeature.Chasm && room.Pit.Contains(new Vector2(p.x, p.z))) continue;
+                if (DungeonLayout.PitFloor(room.Feature) && room.Pit.Contains(new Vector2(p.x, p.z))) continue;
                 float floorY = DungeonLayout.InLowArea(room, p) ? -(room.Feature == RoomFeature.SunkenCourt ? DungeonLayout.SunkenDepth : DungeonLayout.CisternDepth) : 0f;
                 LightShaft(lights, new Vector3(p.x, floorY, p.z), room.Height - floorY, 1.3f + (float)rng.NextDouble() * 0.7f, theme.ShaftColor, b);
             }

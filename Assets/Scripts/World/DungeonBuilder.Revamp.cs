@@ -24,7 +24,7 @@ namespace Deepbound.World
                 for (int i = 0; i < cracks; i++)
                 {
                     var at = room.Center + new Vector3((R() - 0.5f) * room.Size.x * 0.75f, 0f, (R() - 0.5f) * room.Size.y * 0.75f);
-                    if (DungeonLayout.InLowArea(room, at) || room.RaisedAt(at) > 0.05f || room.Feature == RoomFeature.Chasm && room.Pit.Contains(new Vector2(at.x, at.z))) continue;
+                    if (DungeonLayout.InLowArea(room, at) || room.RaisedAt(at) > 0.05f || DungeonLayout.PitFloor(room.Feature) && room.Pit.Contains(new Vector2(at.x, at.z))) continue;
                     FloorCrack(lights, at, R() * 180f, rng);
                 }
                 WallSpikes(room, b, rng);

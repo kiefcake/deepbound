@@ -5,7 +5,7 @@ namespace Deepbound.World
 {
     public enum RoomKind { Start, Combat, Side, Boss }
 
-    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield }
+    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield, Sinkhole }
 
     public enum BossArena : byte { Colonnade = 0, Dais = 1, Ruins = 2 }
 
@@ -432,7 +432,7 @@ namespace Deepbound.World
         {
             bool Eligible(Room r, bool breach) =>
                 r.Kind != RoomKind.Start && r.Kind != RoomKind.Boss && (!breach || r.Kind == RoomKind.Combat) &&
-                r.Feature != RoomFeature.Chasm && r.Feature != RoomFeature.Vault && r.Feature != RoomFeature.Fountain && r.Holes.Count == 0 &&
+                !PitFloor(r.Feature) && r.Feature != RoomFeature.Vault && r.Feature != RoomFeature.Fountain && r.Holes.Count == 0 &&
                 !r.Special && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Decks.Count == 0 && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Ruin && r.Feature != RoomFeature.Rampart;
 
             void Place(bool breach, int count, bool lever = false)
@@ -539,6 +539,7 @@ namespace Deepbound.World
             extras.Add(RoomFeature.Rampart);
 
             if (layout.Depth >= 1) extras.Add(RoomFeature.Lightless);
+            if (layout.Depth >= 1) extras.Add(RoomFeature.Sinkhole);
             if (!Flooded(layout.Depth)) extras.Add(RoomFeature.Descent);
             if (Flooded(layout.Depth)) extras.RemoveAll(IsTrapRoom);
             bool molten = Molten(layout.Depth);
@@ -640,6 +641,11 @@ namespace Deepbound.World
                     break;
                 case RoomFeature.Lavafield:
                     ShapeLavafield(room, rng);
+                    break;
+                case RoomFeature.Sinkhole:
+                    room.Size = new Vector2(Mathf.Max(room.Size.x, 24f), Mathf.Max(room.Size.y, 24f));
+                    room.Height = 8f;
+                    room.Pit = new Rect(room.Center.x - room.Size.x * 0.3f, room.Center.z - room.Size.y * 0.3f, room.Size.x * 0.6f, room.Size.y * 0.6f);
                     break;
                 case RoomFeature.Gallery:
 
@@ -937,7 +943,7 @@ namespace Deepbound.World
                     var p = room.Center + new Vector3(x, 0.1f, z);
 
                     if (NearDoor(room, p)) continue;
-                    if (room.Feature == RoomFeature.Chasm && room.Pit.Contains(new Vector2(p.x, p.z), true)) continue;
+                    if (PitFloor(room.Feature) && room.Pit.Contains(new Vector2(p.x, p.z), true)) continue;
                     if (room.Feature == RoomFeature.Pyre && Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(room.Center.x, 0f, room.Center.z)) < PyreFire.CoreRadius + 1.2f) continue;
                     if (room.Feature == RoomFeature.Library && LibraryShelves(room).Exists(r => { var g = r; g.xMin -= 0.6f; g.yMin -= 0.6f; g.xMax += 0.6f; g.yMax += 0.6f; return g.Contains(new Vector2(p.x, p.z)); })) continue;
                     if (room.Feature == RoomFeature.SunkenCourt && room.Low.Contains(new Vector2(p.x, p.z))) p.y = -SunkenDepth + 0.1f;
@@ -1107,6 +1113,8 @@ namespace Deepbound.World
         }
 
         public static bool Flooded(int depth) => DungeonTheme.ForDepth(depth).WaterDepth > 0f;
+
+        public static bool PitFloor(RoomFeature f) => f == RoomFeature.Chasm || f == RoomFeature.Sinkhole;
 
         public static bool IsTrapRoom(RoomFeature f) => f == RoomFeature.Pendulums || f == RoomFeature.Pyre || f == RoomFeature.Gauntlet;
 

@@ -10,6 +10,81 @@ namespace Deepbound.Enemies
 
         protected override bool Heavy => true;
 
+        public const float HurlReach = 3.5f, HurlMin = 5f, HurlMax = 15f, HurlCooldown = 10f, HurlWindup = 0.85f, HurlFlight = 0.9f;
+        private float nextHurl, hurlRelease = -1f;
+        private World.ThrowHandle hurling;
+        private Vector3 hurlAt;
+        public int Hurls { get; private set; }
+
+        private World.ThrowHandle KegInReach()
+        {
+            World.ThrowHandle best = null;
+            float bestDist = HurlReach;
+            foreach (var c in World.Carryable.All)
+            {
+                if (!(c is World.ThrowHandle keg) || !keg.Ready || keg.GetComponent<World.Breakable>().Type.Value != World.Breakable.Kind.PowderBarrel) continue;
+                float d = FlatDistance(keg.transform.position);
+                if (d < bestDist) { bestDist = d; best = keg; }
+            }
+            return best;
+        }
+
+        protected override bool ChooseSpecialAttack(float distanceToTarget)
+        {
+            if (Time.time < nextHurl || distanceToTarget < HurlMin || distanceToTarget > HurlMax) return false;
+            nextHurl = Time.time + 1.5f;
+            var keg = KegInReach();
+            if (keg == null || !CombatQuery.ClearLine(transform.position + Vector3.up * 1.5f, target)) return false;
+            nextHurl = Time.time + HurlCooldown;
+            hurling = keg;
+            float wind = HurlWindup * Pace;
+            hurlAt = Aim.Lead(target, keg.transform.position, distanceToTarget / (wind + HurlFlight), LeadSkill);
+            hurlAt.y = target.transform.position.y;
+            hurlRelease = Time.time + wind;
+            busyUntil = hurlRelease + 0.6f;
+            agent.isStopped = true;
+            var look = target.transform.position - transform.position;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(look);
+            HurlWarnRpc(hurlAt, wind + HurlFlight + World.Breakable.FuseSeconds);
+            return true;
+        }
+
+        public string HurlWhy { get; private set; } = "";
+
+        public bool ServerDebugHurl(Health at)
+        {
+            target = at;
+            nextHurl = 0f;
+            var keg = KegInReach();
+            float d = FlatDistance(at.transform.position);
+            HurlWhy = $"distance {d:F1}, keg {(keg != null)}, line {CombatQuery.ClearLine(transform.position + Vector3.up * 1.5f, at)}";
+            return ChooseSpecialAttack(d);
+        }
+
+        protected override void Update()
+        {
+            if (IsServer && hurlRelease > 0f && Time.time >= hurlRelease && !IsDead)
+            {
+                hurlRelease = -1f;
+                if (hurling != null && hurling.Ready)
+                {
+                    hurling.ServerLob(hurlAt, HurlFlight, NetworkObjectId);
+                    Hurls++;
+                }
+                PlayActionRpc(RigAction.Slam, 0.3f);
+            }
+            base.Update();
+        }
+
+        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
+        private void HurlWarnRpc(Vector3 at, float seconds)
+        {
+            Telegraph.Show(at, World.Breakable.BlastRadius, seconds, this);
+            Rig?.Play(RigAction.Cast, HurlWindup);
+            Sfx.Play(Sound.Growl, transform.position + Vector3.up * 1.5f, 0.8f, 0.7f);
+        }
+
         protected override void BeginAttack()
         {
             base.BeginAttack();
@@ -42,6 +117,11 @@ namespace Deepbound.Enemies
 
         public override void ServerStun(float seconds)
         {
+            if (hurlRelease > 0f)
+            {
+                hurlRelease = -1f;
+                CancelTelegraphRpc();
+            }
             if (WindingUp) CancelTelegraphRpc();
             base.ServerStun(Mathf.Min(seconds, 0.8f));
         }

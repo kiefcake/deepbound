@@ -243,6 +243,31 @@ namespace Deepbound.Enemies
             return t + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * radius;
         }
 
+        public const float RallyRadius = 12f, RallySeconds = 6f;
+        private bool rallied;
+        public int Rallies { get; private set; }
+
+        private void MaybeRally()
+        {
+            if (rallied || IsBoss || !Elite.Value || health.Fraction > 0.5f || !Thinks) return;
+            rallied = true;
+            foreach (var e in All)
+            {
+                if (e == null || e == this || e.IsDead || e.IsBoss || FlatDistance(e.transform.position) > RallyRadius) continue;
+                e.ServerEnrage(RallySeconds);
+                Rallies++;
+            }
+            RallyRpc(transform.position);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void RallyRpc(Vector3 at)
+        {
+            Sfx.Play(Sound.WarCry, at + Vector3.up * 1.5f, 1f, 0.8f);
+            Vfx.Ring(at + Vector3.up * 0.05f, RallyRadius, new Color(1f, 0.3f, 0.15f), 0.6f);
+            Rig?.Play(RigAction.Cast, 0.6f);
+        }
+
         private void PressureRevivers(float dt)
         {
             if (!Thinks || target == null) return;

@@ -148,7 +148,7 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab;
         [SerializeField] private NetworkObject fateWheelPrefab;
 
-        private static bool WheelFloorOk(DungeonLayout.Room r) => r.Feature != RoomFeature.Chasm && r.Feature != RoomFeature.Crypt && r.Feature != RoomFeature.SunkenCourt
+        private static bool WheelFloorOk(DungeonLayout.Room r) => !DungeonLayout.PitFloor(r.Feature) && r.Feature != RoomFeature.Crypt && r.Feature != RoomFeature.SunkenCourt
             && r.Feature != RoomFeature.Cistern && r.Feature != RoomFeature.Lavafield && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Rampart && r.Feature != RoomFeature.Stairwell && !r.Under;
 
         private static Vector3 OnFloor(DungeonLayout.Room room, Vector3 at)
@@ -257,7 +257,7 @@ namespace Deepbound.World
 
         private System.Collections.Generic.List<Vector3> PatrolRoute(DungeonLayout layout, System.Random rng)
         {
-            bool Walkable(DungeonLayout.Room r) => r.Kind == RoomKind.Combat && !IsAmbushRoom(r) && r.Feature != RoomFeature.Chasm;
+            bool Walkable(DungeonLayout.Room r) => r.Kind == RoomKind.Combat && !IsAmbushRoom(r) && !DungeonLayout.PitFloor(r.Feature);
             var pool = layout.Rooms.FindAll(r => Walkable(r) && r.Id >= 2);
             if (pool.Count == 0) return null;
             var at = pool[rng.Next(pool.Count)];

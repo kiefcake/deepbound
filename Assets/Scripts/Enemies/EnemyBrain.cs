@@ -1495,6 +1495,7 @@ namespace Deepbound.Enemies
             if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var who) && who.TryGetComponent<Progression.PlayerProgress>(out var hitter))
                 ServerAddThreat(attackerId, amount * ClassThreat(hitter.ClassId.Value));
 
+            MaybeRally();
             if (!IsBoss && WindingUp && amount >= health.Max.Value * Difficulty.PoiseBreakFraction)
             {
                 InterruptWindup(0.6f);

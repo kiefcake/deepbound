@@ -1912,7 +1912,7 @@ namespace Deepbound.Networking
                     Log("peddler rooms peaceful", peddlers + " peddler rooms over 40 seeds, " + hostile + " with enemies", peddlers > 0 && hostile == 0);
                     {
                         int cru = 0, tre = 0, beg = 0, pro = 0, arm = 0, mir = 0, ter = 0, zig = 0, oat = 0, dark = 0, wat = 0, chi = 0, dra = 0, specialHostile = 0;
-                        for (int sd = 1; sd <= 40; sd++)
+                        for (int sd = 1; sd <= 80; sd++)
                         {
                             var gl = DungeonLayout.Generate(sd * 15485863, 1 + sd % 8);
                             foreach (var r in gl.Rooms)
@@ -1936,7 +1936,7 @@ namespace Deepbound.Networking
                                 if (r.Special && r.Feature != RoomFeature.Treasury && r.EnemySpawns.Count > 0) specialHostile++;
                             }
                         }
-                        Log("special rooms", "over 40 seeds: treasury " + tre + ", beggar " + beg + ", proving " + pro + ", armoury " + arm + ", mirror " + mir + ", terrace " + ter + ", ziggurat " + zig + ", oath " + oat + ", lightless " + dark + ", watchers " + wat + ", chimes " + chi + ", draught " + dra + ", crucible " + cru + "; special rooms with enemies " + specialHostile,
+                        Log("special rooms", "over 80 seeds: treasury " + tre + ", beggar " + beg + ", proving " + pro + ", armoury " + arm + ", mirror " + mir + ", terrace " + ter + ", ziggurat " + zig + ", oath " + oat + ", lightless " + dark + ", watchers " + wat + ", chimes " + chi + ", draught " + dra + ", crucible " + cru + "; special rooms with enemies " + specialHostile,
                             tre > 0 && beg > 0 && pro > 0 && arm > 0 && mir > 0 && ter > 0 && zig > 0 && oat > 0 && dark > 0 && wat > 0 && chi > 0 && dra > 0 && cru > 0 && specialHostile == 0);
                     }
                     {
@@ -2183,7 +2183,7 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.3f);
                         if (keg != null)
                         {
-                            var handle = keg.GetComponent<BarrelHandle>();
+                            var handle = keg.GetComponent<ThrowHandle>();
                             var lprog = local.GetComponent<Progression.PlayerProgress>();
                             handle.ServerDebugCarry(lprog);
                             yield return new WaitForSeconds(0.2f);
@@ -2205,8 +2205,9 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.5f);
                         if (dodger != null)
                         {
-                            for (int shot = 0; shot < 4 && dodger != null && dodger.Dodges == 0; shot++)
+                            for (int shot = 0; shot < 6 && dodger != null && dodger.Dodges == 0; shot++)
                             {
+                                dodger.ServerAddThreat(local.NetworkObjectId, 500f);
                                 var eyeAt = local.transform.position + Vector3.up * 1.5f;
                                 Arrows.ServerFire(eyeAt, dodger.GetComponent<Health>().Center - eyeAt, 1f, Team.Enemies, local.NetworkObjectId, 14f);
                                 yield return new WaitForSeconds(1f);
@@ -2221,6 +2222,7 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.5f);
                         if (burner != null)
                         {
+                            burner.ServerAddThreat(local.NetworkObjectId, 500f);
                             var fireAt = burner.transform.position;
                             AiDanger.Mark(fireAt, 2.5f, 5f);
                             float outBy = 0f;
@@ -2267,6 +2269,105 @@ namespace Deepbound.Networking
                         }
                         else Log("retreat to healer", "spawn failed", false);
                         foreach (var leftover in new[] { mender, fleer }) if (leftover != null && !leftover.IsDead) leftover.GetComponent<Health>().ServerDamage(1e6f, leftover.transform.position);
+
+                        var hurler = dd.ServerDebugSpawn("brute", local.transform.position + local.transform.forward * 9f, false, true) as BruteBrain;
+                        yield return new WaitForSeconds(0.4f);
+                        if (hurler != null)
+                        {
+                            var hurlKeg = dd.ServerDebugBreakable(Breakable.Kind.PowderBarrel, hurler.transform.position + hurler.transform.right * 1.8f);
+                            yield return new WaitForSeconds(0.3f);
+                            bool started = hurlKeg != null && hurler.ServerDebugHurl(local.GetComponent<Health>());
+                            for (float w = 0f; w < 3.5f && hurlKeg != null && hurlKeg.IsSpawned; w += 0.1f)
+                            {
+                                local.GetComponent<Health>().ServerSetFraction(1f);
+                                yield return new WaitForSeconds(0.1f);
+                            }
+                            bool hurlBlew = hurlKeg == null || !hurlKeg.IsSpawned;
+                            Log("brute hurls barrel", $"started {started} ({hurler.HurlWhy}), hurls {hurler.Hurls}, exploded {hurlBlew}", started && hurler.Hurls > 0 && hurlBlew);
+                            if (!hurler.IsDead) hurler.GetComponent<Health>().ServerDamage(1e6f, hurler.transform.position);
+                        }
+                        else Log("brute hurls barrel", "no brute", false);
+                        local.GetComponent<Health>().ServerHeal(1e6f);
+
+                        var rallier = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 10f, true, true);
+                        var rallyMates = new[]
+                        {
+                            dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 10f + local.transform.right * 2.5f, false, true),
+                            dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 10f - local.transform.right * 2.5f, false, true),
+                        };
+                        yield return new WaitForSeconds(0.4f);
+                        if (rallier != null)
+                        {
+                            var rhh = rallier.GetComponent<Health>();
+                            rhh.ServerSetFraction(0.45f);
+                            rhh.ServerDamage(1f, local.transform.position, local.NetworkObjectId);
+                            yield return new WaitForSeconds(0.2f);
+                            Log("elite rally", $"rallies {rallier.Rallies}", rallier.Rallies > 0);
+                        }
+                        else Log("elite rally", "no elite", false);
+                        foreach (var leftover in rallyMates.Append(rallier)) if (leftover != null && !leftover.IsDead) leftover.GetComponent<Health>().ServerDamage(1e6f, leftover.transform.position);
+
+                        EnemyBrain.ForceWits = 0f;
+                        var lprog2 = local.GetComponent<Progression.PlayerProgress>();
+                        var urnTarget = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 4f, false, true);
+                        var urn = dd.ServerDebugBreakable(Breakable.Kind.Urn, local.transform.position + local.transform.forward * 1.2f);
+                        yield return new WaitForSeconds(0.4f);
+                        if (urn != null && urnTarget != null)
+                        {
+                            var uh = urn.GetComponent<ThrowHandle>();
+                            var th = urnTarget.GetComponent<Health>();
+                            float before = th.Current.Value;
+                            uh.ServerDebugCarry(lprog2);
+                            yield return new WaitForSeconds(0.2f);
+                            var aim = urnTarget.transform.position + Vector3.up * 1.4f - (local.transform.position + Vector3.up * 1.4f);
+                            uh.ServerThrow(new Vector3(aim.x, 0.05f, aim.z));
+                            bool urnStun = false;
+                            for (float w = 0f; w < 1.5f && urnTarget != null; w += 0.05f)
+                            {
+                                yield return new WaitForSeconds(0.05f);
+                                urnStun |= urnTarget != null && urnTarget.IsStunned;
+                            }
+                            bool urnBroke = urn == null || !urn.IsSpawned;
+                            float urnHurt = urnTarget != null ? before - th.Current.Value : before;
+                            int slicks = OilSlick.All.Count;
+                            var jar = dd.ServerDebugBreakable(Breakable.Kind.OilJar, local.transform.position + local.transform.forward * 1.2f);
+                            yield return new WaitForSeconds(0.3f);
+                            bool spilled = false;
+                            if (jar != null)
+                            {
+                                var jh = jar.GetComponent<ThrowHandle>();
+                                jh.ServerDebugCarry(lprog2);
+                                yield return new WaitForSeconds(0.2f);
+                                jh.ServerThrow(local.transform.forward + Vector3.up * 0.1f);
+                                yield return new WaitForSeconds(1.5f);
+                                spilled = OilSlick.All.Count > slicks;
+                            }
+                            Log("throwables", $"urn broke {urnBroke}, hit for {urnHurt:F0}, stunned {urnStun}, oil jar spilled {spilled}", urnBroke && urnHurt > 0f && urnStun && spilled);
+                            foreach (var slick in OilSlick.All.ToArray()) if (slick != null && slick.IsSpawned) slick.NetworkObject.Despawn();
+                        }
+                        else Log("throwables", "spawn failed", false);
+                        if (urnTarget != null && !urnTarget.IsDead) urnTarget.GetComponent<Health>().ServerDamage(1e6f, urnTarget.transform.position);
+
+                        var crumbleRoom = DungeonDirector.Layout.RoomAt(local.transform.position, 2f) ?? arena;
+                        var savedPit = crumbleRoom.Pit;
+                        var tileAt = local.transform.position + local.transform.forward * 3f;
+                        crumbleRoom.Pit = new Rect(tileAt.x - CrumbleFloor.Tile / 2f, tileAt.z - CrumbleFloor.Tile / 2f, CrumbleFloor.Tile, CrumbleFloor.Tile);
+                        var crumble = dd.ServerDebugCrumble(crumbleRoom);
+                        yield return new WaitForSeconds(0.3f);
+                        if (crumble != null)
+                        {
+                            local.GetComponent<FirstPersonMotor>().Teleport(new Vector3(tileAt.x, local.transform.position.y + 0.1f, tileAt.z), local.transform.rotation);
+                            bool shook = false;
+                            for (float w = 0f; w < 2f && crumble.FallenCount == 0; w += 0.1f)
+                            {
+                                yield return new WaitForSeconds(0.1f);
+                                shook |= crumble.Cracking.Value != 0UL;
+                            }
+                            Log("crumbling floor", $"tiles {crumble.Count}, cracked {shook}, fallen {crumble.FallenCount}, you at {local.transform.position} over {crumbleRoom.Pit}", crumble.Count == 1 && shook && crumble.FallenCount == 1);
+                            crumble.NetworkObject.Despawn();
+                        }
+                        else Log("crumbling floor", "no crumble floor", false);
+                        crumbleRoom.Pit = savedPit;
                         EnemyBrain.ForceWits = -1f;
                         local.GetComponent<Health>().ServerHeal(1e6f);
                         local.GetComponent<FirstPersonMotor>().Teleport(aiHome, aiFacing);
@@ -5612,6 +5713,22 @@ namespace Deepbound.Networking
                 Log("molten floors", $"lava rooms {lavaRooms} on floors 6/8, {plainLava} elsewhere, bad {lavaBad} {lavaWhy}, theme {DungeonTheme.ForDepth(5).Name}", lavaRooms >= 12 && plainLava == 0 && lavaBad == 0);
                 float rubbleShare = rubbleLinks > 0 ? rubbleWalls / (float)rubbleLinks : 0f;
                 Log("rubble placement", $"{rubbleWalls} walls over {rubbleLinks} eligible corridors ({rubbleShare:P0}), bad {rubbleBad}", rubbleShare > 0.15f && rubbleShare < 0.5f && rubbleBad == 0);
+
+                int sinkholes = 0, sinkBad = 0, sinkShallow = 0;
+                string sinkWhy = "";
+                for (int seed = 1; seed <= 40; seed++)
+                {
+                    var sl = DungeonLayout.Generate(seed * 6151, 1 + seed % 9);
+                    foreach (var sr in sl.Rooms.Where(r => r.Feature == RoomFeature.Sinkhole))
+                    {
+                        sinkholes++;
+                        if (sr.Pit.width < 8f || sr.Pit.height < 8f) { sinkBad++; sinkWhy = "small pit in room " + sr.Id; }
+                        foreach (var sp in sr.EnemySpawns)
+                            if (sr.Pit.Contains(new Vector2(sp.x, sp.z), true)) { sinkBad++; sinkWhy = "spawn on the tiles in room " + sr.Id; }
+                    }
+                    sinkShallow += DungeonLayout.Generate(seed * 6151, 0).Rooms.Count(r => r.Feature == RoomFeature.Sinkhole);
+                }
+                Log("sinkhole layout", $"sinkholes {sinkholes}, on floor 1 {sinkShallow}, bad {sinkBad} {sinkWhy}", sinkholes >= 2 && sinkShallow == 0 && sinkBad == 0);
 
                 Log("undervault layout", $"vaults {vaults} bad {vaultBad} {vaultWhy}", vaults >= 6 && vaultBad == 0);
 

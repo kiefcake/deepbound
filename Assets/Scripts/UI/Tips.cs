@@ -14,7 +14,7 @@ namespace Deepbound.UI
         {
             "breath", "pings", "history", "reach", "rift", "shieldcharge", "blink", "repulse", "breach", "bargain", "cellar", "jam", "choke",
             "flamevents", "expedition", "edges", "relictray", "hone", "purse", "falloff", "entling", "rare", "necro", "hiddenplates", "gravewarden", "silenced",
-            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "slime", "lurker", "sunderer", "tormentor", "lava", "rubble", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
+            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "slime", "lurker", "sunderer", "tormentor", "lava", "rubble", "sinkhole", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
         };
 
         private static readonly System.Collections.Generic.HashSet<string> sessionSeen = new System.Collections.Generic.HashSet<string>();
@@ -228,6 +228,7 @@ namespace Deepbound.UI
                 if (room.Feature == RoomFeature.Mirror) Offer("mirror", "DARK MIRROR: grants a relic and gold, but takes a fifth of your health until you return to camp.");
                 if (room.Feature == RoomFeature.Pyre) Offer("pyre", "PYRE HALL: fire erupts on a rhythm. Leave the red ring before it fills.");
                 if (room.Feature == RoomFeature.Gauntlet) Offer("gauntlet", "SPIKE GAUNTLET: rows glow before they fire. Move between them; a row that hits you pins you briefly.");
+                if (room.Feature == RoomFeature.Sinkhole) Offer("sinkhole", "CRUMBLING FLOOR: the tiles give way if you stand still on them. Keep moving.");
                 if (room.Feature == RoomFeature.Lavafield) Offer("lava", "LAVA: it burns fast. Keep to the rock bridges; jump to climb back out.");
                 if (room.Feature == RoomFeature.Cistern) Offer("cistern", "CISTERN: water slows everyone, and frost freezes anything standing in it.");
             }

@@ -68,6 +68,7 @@ namespace Deepbound.Art
                 case RoomFeature.Undercroft:
                 case RoomFeature.Descent:
                 case RoomFeature.Chasm:
+                case RoomFeature.Sinkhole:
                 case RoomFeature.Cistern:
                 case RoomFeature.Lavafield:
                     return Cave;

@@ -134,6 +134,7 @@ namespace Deepbound.World
             string floorMat = Mat.Flagstone;
 
             if (room.Feature == RoomFeature.Chasm) BuildChasmFloor(room, structure, dressing, lights);
+            else if (room.Feature == RoomFeature.Sinkhole) BuildSinkholeFloor(room, structure, dressing, lights);
             else if (room.Feature == RoomFeature.SunkenCourt) BuildLowFloor(room, DungeonLayout.SunkenDepth, 4.6f, structure, dressing, Mat.Flagstone);
             else if (room.Feature == RoomFeature.Cistern) BuildLowFloor(room, DungeonLayout.CisternDepth, 1.8f, structure, dressing, Mat.Rubble);
             else if (room.Feature == RoomFeature.Undercroft) BuildLowFloor(room, DungeonLayout.UndercroftDepth, 0f, structure, dressing, Mat.Rubble, edgeRamps: false);
@@ -190,7 +191,7 @@ namespace Deepbound.World
                 case RoomFeature.Pendulums: DressPendulums(room, dressing, lights, lights); return;
                 case RoomFeature.Ritual: DressRitual(room, dressing, lights, rng); return;
                 case RoomFeature.GreatHall: DressGreatHall(room, dressing, lights); return;
-                case RoomFeature.Chasm: return;
+                case RoomFeature.Chasm: case RoomFeature.Sinkhole: return;
                 case RoomFeature.Crypt: DressCrypt(room, dressing, lights, rng); return;
                 case RoomFeature.Vault: DressVault(room, dressing, lights, rng); return;
                 case RoomFeature.Fountain: return;
@@ -386,7 +387,7 @@ namespace Deepbound.World
             switch (room.Feature)
             {
                 case RoomFeature.GreatHall: case RoomFeature.Library: case RoomFeature.Gallery: case RoomFeature.Mezzanine: case RoomFeature.Belfry:
-                case RoomFeature.Chasm: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Lavafield: case RoomFeature.Undercroft: case RoomFeature.Descent: case RoomFeature.Stairwell: case RoomFeature.Undervault: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
+                case RoomFeature.Chasm: case RoomFeature.Sinkhole: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Lavafield: case RoomFeature.Undercroft: case RoomFeature.Descent: case RoomFeature.Stairwell: case RoomFeature.Undervault: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
                     return;
             }
             float spacing = arena ? 6.5f : 7f;

@@ -20,7 +20,7 @@ namespace Deepbound.World
         public const float GreatUrnHealth = 36f;
         [SerializeField] private NetworkObject lootPrefab;
 
-        private const float BlastRadius = 3.8f, BlastDamage = 55f, FuseSeconds = 0.7f;
+        public const float BlastRadius = 3.8f, BlastDamage = 55f, FuseSeconds = 0.7f;
         private Health health;
         private bool broken;
 

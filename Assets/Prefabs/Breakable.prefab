@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 285323723326354199}
   - component: {fileID: 6066908277272456397}
   - component: {fileID: 5468950231116345915}
-  - component: {fileID: 3266393937791007268}
+  - component: {fileID: 7678986319935262957}
   m_Layer: 0
   m_Name: Breakable
   m_TagString: Untagged
@@ -115,7 +115,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Deepbound.World.Breakable
   ShowTopMostFoldoutHeaderGroup: 1
   lootPrefab: {fileID: 0}
---- !u!114 &3266393937791007268
+--- !u!114 &7678986319935262957
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -124,7 +124,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 6740109859961332349}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e3ce4470a5643de4386a5bcdd9e4e0da, type: 3}
+  m_Script: {fileID: 11500000, guid: 5de23588a09f88a4dbeb89eed0909d41, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Deepbound.World.BarrelHandle
+  m_EditorClassIdentifier: Assembly-CSharp::Deepbound.World.ThrowHandle
   ShowTopMostFoldoutHeaderGroup: 1

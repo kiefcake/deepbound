@@ -247,7 +247,7 @@ namespace Deepbound.Networking
 
                     foreach (var room in layout.Rooms)
                     {
-                        if (room.Feature == RoomFeature.Vault || room.Feature == RoomFeature.Chasm) continue;
+                        if (room.Feature == RoomFeature.Vault || DungeonLayout.PitFloor(room.Feature)) continue;
                         if (!NavMesh.SamplePosition(start, out var sp, 4f, NavMesh.AllAreas)) break;
                         int pockets = 0; string first = null;
                         for (float gx = -room.Size.x / 2f + 1f; gx < room.Size.x / 2f; gx += 2f)
