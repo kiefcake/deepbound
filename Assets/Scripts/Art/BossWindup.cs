@@ -21,7 +21,7 @@ namespace Deepbound.Art
             {
                 w.body = rig.transform;
                 w.baseScale = rig.transform.localScale;
-                w.color = rig.GlowColor;
+                w.color = Combat.Arrows.HostileRed;
             }
             w.height = height;
             return w;

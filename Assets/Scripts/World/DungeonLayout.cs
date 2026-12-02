@@ -92,9 +92,12 @@ namespace Deepbound.World
             public readonly List<Vector3> FeatureSpots = new List<Vector3>();
 
             public Rect Pit;
+            public Rect Shaft;
+            public Rect Hollow => Shaft.width > 0f ? Shaft : Pit;
 
             public readonly List<int> Balconies = new List<int>();
             public Rect Low;
+            public LavaShape Lava;
 
             public Room VaultHost;
 
@@ -504,6 +507,7 @@ namespace Deepbound.World
 
                 float pw = chasm.Size.x * 0.55f, pd = chasm.Size.y * 0.5f;
                 chasm.Pit = new Rect(chasm.Center.x - pw / 2f, chasm.Center.z - pd / 2f, pw, pd);
+                chasm.Shaft = chasm.Pit;
             }
 
             var crypt = Take();
@@ -646,6 +650,7 @@ namespace Deepbound.World
                     room.Size = new Vector2(Mathf.Max(room.Size.x, 24f), Mathf.Max(room.Size.y, 24f));
                     room.Height = 8f;
                     room.Pit = new Rect(room.Center.x - room.Size.x * 0.3f, room.Center.z - room.Size.y * 0.3f, room.Size.x * 0.6f, room.Size.y * 0.6f);
+                    room.Shaft = new Rect(room.Pit.xMin, room.Pit.yMin - PitStairWidth, room.Pit.width, room.Pit.height + PitStairWidth);
                     break;
                 case RoomFeature.Gallery:
 
@@ -665,10 +670,36 @@ namespace Deepbound.World
                     room.Height = 7f;
                     room.Low = new Rect(room.Center.x - room.Size.x / 2f + 2.5f, room.Center.z - room.Size.y / 2f + 2.5f, room.Size.x - 5f, room.Size.y - 5f);
 
-                    for (float x = -room.Size.x / 2f + 6f; x <= room.Size.x / 2f - 6f; x += 5.5f)
-                        for (float z = -room.Size.y / 2f + 6f; z <= room.Size.y / 2f - 6f; z += 5.5f)
-                            if (rng.NextDouble() < 0.6)
-                                room.FeatureSpots.Add(room.Center + new Vector3(x + (float)(rng.NextDouble() - 0.5) * 1.5f, 0f, z + (float)(rng.NextDouble() - 0.5) * 1.5f));
+                    switch (rng.Next(3))
+                    {
+                        case 0:
+                            for (float x = -room.Size.x / 2f + 6f; x <= room.Size.x / 2f - 6f; x += 5.5f)
+                                for (float z = -room.Size.y / 2f + 6f; z <= room.Size.y / 2f - 6f; z += 5.5f)
+                                    if (rng.NextDouble() < 0.6)
+                                        room.FeatureSpots.Add(room.Center + new Vector3(x + (float)(rng.NextDouble() - 0.5) * 1.5f, 0f, z + (float)(rng.NextDouble() - 0.5) * 1.5f));
+                            break;
+                        case 1:
+                            room.FeatureSpots.Add(room.Center);
+                            for (int side = 0; side < 4; side++)
+                            {
+                                if (!room.Doors[side]) continue;
+                                var d = Dir[side];
+                                float reach = (d.x != 0 ? room.Size.x : room.Size.y) / 2f - 3.4f;
+                                for (float t = 2.4f; t <= reach; t += 2.4f)
+                                    room.FeatureSpots.Add(room.Center + new Vector3(d.x, 0f, d.y) * t + new Vector3(-d.y, 0f, d.x) * (float)(rng.NextDouble() - 0.5) * 0.5f);
+                            }
+                            break;
+                        default:
+                            room.FeatureSpots.Add(room.Center);
+                            float ring = Mathf.Min(room.Size.x, room.Size.y) * 0.25f;
+                            int stones = 8 + rng.Next(3);
+                            for (int i = 0; i < stones; i++)
+                            {
+                                float a = (i + (float)rng.NextDouble() * 0.3f) / stones * Mathf.PI * 2f;
+                                room.FeatureSpots.Add(room.Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * ring);
+                            }
+                            break;
+                    }
                     break;
                 case RoomFeature.Pendulums:
 
@@ -943,7 +974,7 @@ namespace Deepbound.World
                     var p = room.Center + new Vector3(x, 0.1f, z);
 
                     if (NearDoor(room, p)) continue;
-                    if (PitFloor(room.Feature) && room.Pit.Contains(new Vector2(p.x, p.z), true)) continue;
+                    if (PitFloor(room.Feature) && room.Hollow.Contains(new Vector2(p.x, p.z), true)) continue;
                     if (room.Feature == RoomFeature.Pyre && Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(room.Center.x, 0f, room.Center.z)) < PyreFire.CoreRadius + 1.2f) continue;
                     if (room.Feature == RoomFeature.Library && LibraryShelves(room).Exists(r => { var g = r; g.xMin -= 0.6f; g.yMin -= 0.6f; g.xMax += 0.6f; g.yMax += 0.6f; return g.Contains(new Vector2(p.x, p.z)); })) continue;
                     if (room.Feature == RoomFeature.SunkenCourt && room.Low.Contains(new Vector2(p.x, p.z))) p.y = -SunkenDepth + 0.1f;
@@ -1115,6 +1146,44 @@ namespace Deepbound.World
         public static bool Flooded(int depth) => DungeonTheme.ForDepth(depth).WaterDepth > 0f;
 
         public static bool PitFloor(RoomFeature f) => f == RoomFeature.Chasm || f == RoomFeature.Sinkhole;
+
+        public const float PitDepth = 10f, PitStairWidth = 2.2f, PitStairSlope = 0.62f, PitLanding = 2.4f;
+
+        public static (Vector3 high, Vector3 low, float width)[] PitStairs(Room room)
+        {
+            var s = room.Hollow;
+            float w = PitStairWidth, lane = s.yMin + w / 2f, column = s.xMin + w / 2f;
+            float firstRun = s.width - PitLanding;
+            float firstDrop = Mathf.Min(PitDepth - 1.5f, firstRun * PitStairSlope);
+            float secondRun = (PitDepth - firstDrop) / PitStairSlope;
+            return new[]
+            {
+                (new Vector3(s.xMax, 0f, lane), new Vector3(s.xMax - firstRun, -firstDrop, lane), w),
+                (new Vector3(column, -firstDrop, s.yMin + PitLanding), new Vector3(column, -PitDepth, s.yMin + PitLanding + secondRun), w),
+            };
+        }
+
+        public static bool OnPitStair(Room room, Vector3 p)
+        {
+            if (!PitFloor(room.Feature)) return false;
+            var flat = new Vector2(p.x, p.z);
+            if (PitStairLanding(room).Contains(flat)) return true;
+            foreach (var (high, low, w) in PitStairs(room))
+            {
+                var a = new Vector2(high.x, high.z);
+                var b = new Vector2(low.x, low.z);
+                var ab = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(flat - a, ab) / ab.sqrMagnitude);
+                if (Vector2.Distance(flat, a + ab * t) < w / 2f + 0.3f) return true;
+            }
+            return false;
+        }
+
+        public static Rect PitStairLanding(Room room)
+        {
+            var s = room.Hollow;
+            return new Rect(s.xMin, s.yMin, PitLanding, PitLanding);
+        }
 
         public static bool IsTrapRoom(RoomFeature f) => f == RoomFeature.Pendulums || f == RoomFeature.Pyre || f == RoomFeature.Gauntlet;
 

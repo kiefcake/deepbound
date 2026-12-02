@@ -275,11 +275,24 @@ namespace Deepbound.World
             if (opened >= 0)
             {
                 var op = room.Openings[opened];
-                float w = DungeonLayout.CorridorWidth, left = op.Along - w / 2f, right = op.Along + w / 2f, top = op.Y + op.Height;
-                b.AddBox(wallCenter + Along((-length / 2f + left) / 2f) + Vector3.up * h / 2f, Size(left + length / 2f, h), Mat.StoneWall);
-                b.AddBox(wallCenter + Along((right + length / 2f) / 2f) + Vector3.up * h / 2f, Size(length / 2f - right, h), Mat.StoneWall);
-                b.AddBox(wallCenter + Along(op.Along) + Vector3.up * op.Y / 2f, Size(w, op.Y), Mat.StoneWall);
-                if (h - top > 0.05f) b.AddBox(wallCenter + Along(op.Along) + Vector3.up * (top + (h - top) / 2f), Size(w, h - top), Mat.StoneWall);
+                var gaps = new System.Collections.Generic.List<(float c, float w, float bottom, float top)> { (op.Along, DungeonLayout.CorridorWidth, op.Y, op.Y + op.Height) };
+                if (room.Doors[side]) gaps.Add((0f, DungeonLayout.CorridorWidth, 0f, DungeonLayout.CorridorHeight));
+                gaps.Sort((p, q) => p.c.CompareTo(q.c));
+                float cursor = -length / 2f;
+                foreach (var g in gaps)
+                {
+                    float left = g.c - g.w / 2f;
+                    if (left - cursor > 0.01f) b.AddBox(wallCenter + Along((cursor + left) / 2f) + Vector3.up * h / 2f, Size(left - cursor, h), Mat.StoneWall);
+                    if (g.bottom > 0.05f) b.AddBox(wallCenter + Along(g.c) + Vector3.up * g.bottom / 2f, Size(g.w, g.bottom), Mat.StoneWall);
+                    if (h - g.top > 0.05f) b.AddBox(wallCenter + Along(g.c) + Vector3.up * (g.top + (h - g.top) / 2f), Size(g.w, h - g.top), Mat.StoneWall);
+                    cursor = g.c + g.w / 2f;
+                }
+                if (length / 2f - cursor > 0.01f) b.AddBox(wallCenter + Along((cursor + length / 2f) / 2f) + Vector3.up * h / 2f, Size(length / 2f - cursor, h), Mat.StoneWall);
+                if (room.Doors[side])
+                {
+                    DoorTrim(wallCenter, dir, alongX, b);
+                    HangDoor(room, wallCenter, dir, alongX);
+                }
             }
             else if (hole != null && room.Doors[side])
             {
@@ -601,7 +614,8 @@ namespace Deepbound.World
                 dressing.AddBox(new Vector3(c.x + s * (bridge / 2f + 0.1f), 0.25f, c.z + pit.height / 4f + bridge / 4f), new Vector3(0.2f, 0.5f, pit.height / 2f - bridge / 2f), Mat.StoneWall);
             }
 
-            const float depth = 10f;
+            const float depth = DungeonLayout.PitDepth;
+            PitStairs(room, b, dressing, lights);
             b.AddBox(new Vector3(pit.center.x, -depth / 2f, pit.yMin - 0.3f), new Vector3(pit.width, depth, 0.6f), Mat.Rubble);
             b.AddBox(new Vector3(pit.center.x, -depth / 2f, pit.yMax + 0.3f), new Vector3(pit.width, depth, 0.6f), Mat.Rubble);
             b.AddBox(new Vector3(pit.xMin - 0.3f, -depth / 2f, pit.center.y), new Vector3(0.6f, depth, pit.height), Mat.Rubble);

@@ -617,7 +617,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void PatternVolleyRpc(Vector3 origin, float angle, byte arms, float speed, byte kind, float range, byte id)
         {
-            PatternEmitter.Volley(this, id, origin, angle, arms, Arrows.BoltColor((ProjectileKind)kind));
+            PatternEmitter.Volley(this, id, origin, angle, arms, Arrows.HostileColor((ProjectileKind)kind));
             for (int a = 0; a < arms; a++)
                 Arrows.SpawnVisual(origin, Quaternion.Euler(0f, angle + a * 360f / arms, 0f) * Vector3.forward, (ProjectileKind)kind, speed, range);
         }
@@ -1043,7 +1043,7 @@ namespace Deepbound.Enemies
             if (local != null && Vector3.Distance(local.transform.position, at) < 7f) local.AddShake(0.2f);
         }
 
-        private static float LanceReach(Vector3 from, Vector3 dir)
+        protected static float LanceReach(Vector3 from, Vector3 dir)
         {
             var to = from + dir * LanceLength;
             return UnityEngine.AI.NavMesh.Raycast(from, to, out var hit, UnityEngine.AI.NavMesh.AllAreas) ? Mathf.Max(2f, hit.distance) : LanceLength;

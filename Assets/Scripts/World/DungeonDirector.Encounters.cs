@@ -691,26 +691,13 @@ namespace Deepbound.World
             if (Layout == null) return;
             foreach (var p in PlayerLife.All)
             {
-                if (p == null || p.transform.position.y > -3f || Layout.InCellar(p.transform.position)) continue;
-
-                var pitRoom = Layout.RoomAt(p.transform.position);
-                if (pitRoom != null && pitRoom.Feature == RoomFeature.Undercroft && p.transform.position.y > -DungeonLayout.UndercroftDepth - 1.5f) continue;
-                if (pitRoom != null && pitRoom.Feature == RoomFeature.Descent && p.transform.position.y > DungeonLayout.DescentBottom - 1.5f) continue;
-                if (Layout.InUnderlevel(p.transform.position) || Layout.InPassage(p.transform.position) || (pitRoom != null && pitRoom.AnnexHost != null)) continue;
+                if (p == null) continue;
+                var at = p.transform.position;
+                if (!FellOutOfWorld(p, at)) continue;
                 if (rescuedAt.TryGetValue(p, out var t) && Time.time - t < 2f) continue;
                 rescuedAt[p] = Time.time;
-
-                var room = Layout.RoomAt(p.transform.position, 2f) ?? Layout.StartRoom;
-                var safe = room.Center;
-                for (int side = 0; side < 4; side++)
-                {
-                    if (!room.Doors[side]) continue;
-                    var d = DungeonLayout.Dir[side];
-                    bool alongX = side == 0 || side == 2;
-                    safe = room.Center + new Vector3(d.x, 0f, d.y) * ((alongX ? room.Size.y : room.Size.x) / 2f - 1.5f);
-                    break;
-                }
-                p.Health.ServerDamage(p.Health.Max.Value * 0.2f, p.transform.position);
+                var room = Layout.RoomAt(at, 2f) ?? Layout.StartRoom;
+                var safe = DropSpots.Stand(room.Center, room.Center, 0.45f);
                 p.GetComponent<NetworkPlayer>().RescueRpc(safe + Vector3.up * 0.1f);
             }
         }
@@ -797,6 +784,7 @@ namespace Deepbound.World
             TickEruptions();
             TickVault();
             TickFalls();
+            TickFallDamage();
             TickBreaches();
             TickPendulums();
             TickRoomHazards();
@@ -847,6 +835,7 @@ namespace Deepbound.World
             flat.y = 0f;
             var to = from + flat.normalized * Mathf.Min(4f, flat.magnitude * 0.3f);
             var room = Layout.RoomAt(to, 0.5f);
+            if (room != null && DungeonLayout.OnPitStair(room, to)) room = null;
             if (room != null && room.Feature == RoomFeature.Sinkhole && CrumbleFloor.OpenAt(to + Vector3.up * 0.1f))
             {
                 brain.ServerFallIntoAbyss(to, by);

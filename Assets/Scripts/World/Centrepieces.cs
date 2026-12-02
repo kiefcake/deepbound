@@ -3,25 +3,27 @@ using UnityEngine;
 
 namespace Deepbound.World
 {
-    public static class Centrepieces
+    public static partial class Centrepieces
     {
-        public enum Kind { None, Hearth, Bell, Columns, Statue, Well }
+        public enum Kind { None, Hearth, Bell, Columns, Statue, Well, Forge, Brimstone, Spires, Gibbet, Wreck, KelpBed, Shrine, Clam }
 
         public static bool Off;
 
-        public static float Radius(Kind k) => k switch { Kind.Hearth => 1.2f, Kind.Bell => 2.1f, Kind.Columns => 3.6f, Kind.Statue => 2.4f, Kind.Well => 1.4f, _ => 0f };
+        public static float Radius(Kind k) => k switch { Kind.Hearth => 1.2f, Kind.Bell => 2.1f, Kind.Columns => 3.6f, Kind.Statue => 2.4f, Kind.Well => 1.4f, Kind.Forge => 2.4f, Kind.Brimstone => 2.1f, Kind.Spires => 2f, Kind.Gibbet => 2.2f,
+            Kind.Wreck => 3.8f, Kind.KelpBed => 3f, Kind.Shrine => 2.5f, Kind.Clam => 2.4f, _ => 0f };
 
         public static Kind Of(DungeonLayout.Room room)
         {
             if (Off || room == null || room.Kind != RoomKind.Combat || room.Size.x < 16f || room.Size.y < 16f) return Kind.None;
             var f = room.Feature;
-            if (f != RoomFeature.None && f != RoomFeature.GreatHall && f != RoomFeature.Crypt && f != RoomFeature.Lightless) return Kind.None;
+            if (f != RoomFeature.None && f != RoomFeature.GreatHall && f != RoomFeature.Crypt && f != RoomFeature.Lightless && f != RoomFeature.Lavafield) return Kind.None;
             unchecked
             {
                 int h = room.Id * 73856093 ^ Mathf.RoundToInt(room.Center.x * 7f) * 19349663 ^ Mathf.RoundToInt(room.Center.z * 13f) * 83492791;
                 h = (h ^ (h >> 13)) * 1274126177;
                 int roll = (h & 0x7fffffff) % 100;
-                if (roll < 22) return Kind.None;
+                if (ThemedDepth) return Themed(room, roll);
+                if (f == RoomFeature.Lavafield || roll < 22) return Kind.None;
 
                 if (f == RoomFeature.Lightless) return Kind.Hearth;
                 if (roll < 44) return Kind.Hearth;
@@ -39,6 +41,9 @@ namespace Deepbound.World
             var rot = Quaternion.Euler(0f, yaw, 0f);
             switch (kind)
             {
+                case Kind.Forge: case Kind.Brimstone: case Kind.Spires: case Kind.Gibbet: case Kind.Wreck: case Kind.KelpBed: case Kind.Shrine: case Kind.Clam:
+                    BuildThemed(room, kind, b, lights, rng, rot);
+                    break;
                 case Kind.Hearth:
 
                     b.Add(MeshKit.Cylinder(1.25f, 1.35f, 0.12f, 6), Mat.Flagstone, Matrix4x4.TRS(c + Vector3.up * 0.0f, rot, Vector3.one));

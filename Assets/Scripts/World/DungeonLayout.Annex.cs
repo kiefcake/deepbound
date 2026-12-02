@@ -7,8 +7,8 @@ namespace Deepbound.World
     {
         public struct Opening { public int Side; public float Along, Y, Height; }
 
-        public const float AnnexMinLevel = 1.5f, AnnexPassage = 3f, AnnexHeight = 5f, PitTunnelHeight = 2.8f, AnnexClearance = 0.8f;
-        public static readonly float[] AnnexSizes = { 11f, 9f, 7f };
+        public const float DoorClearance = 1.4f, AnnexMinLevel = 1.5f, AnnexPassage = 3f, AnnexHeight = 5f, PitTunnelHeight = 2.8f, AnnexClearance = 0.8f;
+        public static readonly float[] AnnexSizes = { 11f, 9f, 7f, 6f };
 
         private static readonly HashSet<RoomFeature> AnnexHosts = new HashSet<RoomFeature>
         {
@@ -99,19 +99,25 @@ namespace Deepbound.World
                 for (int k = 0; k < 4 && !placed; k++)
                 {
                     int side = (sides + k) % 4;
-                    if (room.Doors[side] || room.HoleOn(side) != null) continue;
-                    if (room.Feature == RoomFeature.Descent) placed = TryPitAnnex(layout, room, side, rng, depth);
-                    else
-                        foreach (var (level, y) in Levels(room))
+                    if (room.HoleOn(side) != null) continue;
+                    if (room.Feature == RoomFeature.Descent)
+                    {
+                        if (!room.Doors[side]) placed = TryPitAnnex(layout, room, side, rng, depth);
+                        continue;
+                    }
+                    foreach (var (level, y) in Levels(room))
+                    {
+                        if (!Touches(level, room, side, out float from, out float to) || to - from < CorridorWidth + 0.4f) continue;
+                        float height = Mathf.Min(CorridorHeight, room.Height - y - 0.4f);
+                        if (height < 2.6f) continue;
+                        float lo = from + CorridorWidth / 2f, hi = to - CorridorWidth / 2f;
+                        foreach (float along in new[] { (lo + hi) / 2f, lo, hi, Mathf.Lerp(lo, hi, 0.25f), Mathf.Lerp(lo, hi, 0.75f) })
                         {
-                            if (!Touches(level, room, side, out float from, out float to) || to - from < CorridorWidth + 0.4f) continue;
-                            float height = Mathf.Min(CorridorHeight, room.Height - y - 0.4f);
-                            if (height < 2.6f) continue;
-                            float lo = from + CorridorWidth / 2f, hi = to - CorridorWidth / 2f;
-                            foreach (float along in new[] { (lo + hi) / 2f, lo, hi })
-                                if (TryAnnex(layout, room, side, along, y, height, 0f, rng, depth)) { placed = true; break; }
-                            if (placed) break;
+                            if (room.Doors[side] && Mathf.Abs(along) < CorridorWidth + DoorClearance) continue;
+                            if (TryAnnex(layout, room, side, along, y, height, 0f, rng, depth)) { placed = true; break; }
                         }
+                        if (placed) break;
+                    }
                 }
             }
         }
@@ -182,6 +188,9 @@ namespace Deepbound.World
                     annex.EnemySpawns.Add(p);
                     i++;
                 }
+                foreach (float s in new[] { -1f, 1f })
+                    if (annex.EnemySpawns.Count < 2)
+                        annex.EnemySpawns.Add(centre + outward * (size / 2f - 1.2f) + across * s * (size / 2f - 1.2f) + Vector3.up * 0.1f);
                 return true;
             }
             return false;

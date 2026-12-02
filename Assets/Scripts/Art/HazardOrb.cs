@@ -12,7 +12,7 @@ namespace Deepbound.Art
         private float life, born;
         private Transform ringA, ringB, core;
         private Light glow;
-        private static readonly Color Amber = new Color(1f, 0.62f, 0.2f);
+        private static Color Amber => Combat.Telegraph.Accessible(new Color(1f, 0.2f, 0.1f));
 
         private static double Now => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening ? NetworkManager.Singleton.ServerTime.Time : Time.timeAsDouble;
 
@@ -24,7 +24,7 @@ namespace Deepbound.Art
             o.core = MeshKit.Part(go.transform, "Core", MeshKit.Ball(0.3f, 12, 8), Mat.Glow, Vector3.zero).transform;
             ArtLibrary.SetGlow(o.core.GetComponent<Renderer>(), Amber * 1.4f);
             var halo = MeshKit.Part(go.transform, "Halo", MeshKit.Ball(0.48f, 12, 8), Mat.Smoke, Vector3.zero);
-            ArtLibrary.Tint(halo.GetComponent<Renderer>(), new Color(1f, 0.55f, 0.2f, 0.18f));
+            ArtLibrary.Tint(halo.GetComponent<Renderer>(), new Color(Amber.r, Amber.g, Amber.b, 0.18f));
             var ringMesh = MeshKit.Lathe("orbRing", new[] { new Vector2(0.55f, -0.02f), new Vector2(0.6f, 0f), new Vector2(0.55f, 0.02f) }, 24, false);
             o.ringA = MeshKit.Part(go.transform, "RingA", ringMesh, Mat.Glow, Vector3.zero).transform;
             ArtLibrary.SetGlow(o.ringA.GetComponent<Renderer>(), Amber);

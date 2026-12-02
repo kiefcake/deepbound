@@ -62,6 +62,7 @@ namespace Deepbound.EditorTools
             BakeUnlit("Flame", unlit, new Color(1f, 0.55f, 0.15f), transparent: false);
             BakeUnlit("Telegraph", unlit, new Color(1f, 0.15f, 0.1f, 0.45f), transparent: true);
             BakeUnlit("Smoke", unlit, new Color(0.17f, 0.15f, 0.2f, 0.32f), transparent: true);
+            BakeOutline();
             BakeWater("Water", lit);
             BakeTrail("Trail");
             BakeFxSprites();
@@ -261,6 +262,16 @@ namespace Deepbound.EditorTools
             }
 
             BakeUnlit("Cards", shader, Color.white, false);
+        }
+
+        private static void BakeOutline()
+        {
+            var shader = Shader.Find("Deepbound/Outline");
+            if (shader == null) { Debug.LogError("[ArtBaker] Deepbound/Outline shader missing"); return; }
+            var mat = GetOrCreateMaterial("Outline", shader);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Width", 0.0022f);
+            EditorUtility.SetDirty(mat);
         }
 
         private static void BakeUnlit(string name, Shader shader, Color color, bool transparent)

@@ -462,11 +462,7 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.Owner)]
-        public void RescueRpc(Vector3 at)
-        {
-            motor.Teleport(at, transform.rotation);
-            UI.GameHud.Feed("You climb out of the depths, battered.", new Color(1f, 0.5f, 0.4f));
-        }
+        public void RescueRpc(Vector3 at) => motor.Teleport(at, transform.rotation);
 
         private void OnLocalHurt(float amount)
         {

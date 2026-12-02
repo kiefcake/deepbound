@@ -21,6 +21,8 @@ namespace Deepbound.Enemies
         private readonly HashSet<Health> struck = new HashSet<Health>();
         private Transform wingL, wingR;
 
+        public override bool Disguised => !Woken.Value;
+
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();

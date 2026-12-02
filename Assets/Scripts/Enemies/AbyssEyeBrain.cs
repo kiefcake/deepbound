@@ -104,7 +104,7 @@ namespace Deepbound.Enemies
             base.ServerStun(seconds);
         }
 
-        private static readonly Color Violet = new Color(0.62f, 0.35f, 1f);
+        private static Color Violet => Telegraph.Accessible(new Color(1f, 0.12f, 0.16f));
 
         [Rpc(SendTo.ClientsAndHost)]
         private void MoteRpc(Vector3 origin, Vector3 dir)

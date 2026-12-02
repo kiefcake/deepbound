@@ -19,6 +19,8 @@ namespace Deepbound.Enemies
         private CapsuleCollider body;
         private Vector3 standCenter;
 
+        public override bool Disguised => Hanging.Value;
+
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();

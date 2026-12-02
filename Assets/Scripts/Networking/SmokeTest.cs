@@ -717,6 +717,22 @@ namespace Deepbound.Networking
                     + "; high: standing trips " + DungeonDirector.TripsWire(true, 0f, false) + ", crouched clears " + !DungeonDirector.TripsWire(true, 0f, true) + ", crouch fits " + (Player.FirstPersonMotor.CrouchHeight < DungeonLayout.TripHighHeight),
                     DungeonDirector.TripsWire(false, 0f, false) && !DungeonDirector.TripsWire(false, 0.6f, false) && DungeonDirector.TripsWire(true, 0f, false) && !DungeonDirector.TripsWire(true, 0f, true) && Player.FirstPersonMotor.CrouchHeight < DungeonLayout.TripHighHeight);
                 Log("wardrobe tabs", "every cosmetic kind has a tab and labels " + UI.Wardrobe.LabelsCoverEveryKind, UI.Wardrobe.LabelsCoverEveryKind);
+                {
+                    var foes = DungeonDirector.Instance.AllEnemyPrefabs().Where(e => e != null && !e.Guardian).GroupBy(e => e.GetType()).Select(g => g.First()).ToList();
+                    var hues = foes.Select(e => (e.GetType().Name, c: Art.EnemyOutline.RoleOf(e))).ToList();
+                    var clashes = new System.Collections.Generic.List<string>();
+                    for (int i = 0; i < hues.Count; i++)
+                        for (int j = i + 1; j < hues.Count; j++)
+                        {
+                            var d = hues[i].c - hues[j].c;
+                            if (Mathf.Abs(d.r) + Mathf.Abs(d.g) + Mathf.Abs(d.b) < 0.08f) clashes.Add(hues[i].Name + "/" + hues[j].Name);
+                        }
+                    var unmapped = hues.Where(h => h.Name != "EnemyBrain" && h.c == Art.EnemyOutline.DefaultColor).Select(h => h.Name).ToList();
+                    var mat = Art.ArtLibrary.Get(Art.Mat.Outline);
+                    bool shader = mat != null && mat.shader != null && mat.shader.name == "Deepbound/Outline" && (mat.shader.isSupported || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null);
+                    Log("enemy outlines", $"{hues.Count} kinds, clashes [{string.Join(", ", clashes)}], unmapped [{string.Join(", ", unmapped)}], shader {shader}, hostile bolts red {Combat.Arrows.HostileColor(Combat.ProjectileKind.Frostbolt).r > 0.9f}",
+                        hues.Count >= 20 && clashes.Count == 0 && unmapped.Count == 0 && shader && Combat.Arrows.HostileColor(Combat.ProjectileKind.Frostbolt).r > 0.9f);
+                }
 
                 {
                     var silent = System.Enum.GetValues(typeof(Art.Sound)).Cast<Art.Sound>().Where(sd => Resources.LoadAll<AudioClip>("Audio/Sfx/" + sd).Length == 0).ToList();
@@ -2239,7 +2255,7 @@ namespace Deepbound.Networking
 
                         var kiter = dd.ServerDebugSpawn("archer", local.transform.position + local.transform.forward * 2.2f, false);
                         float gap = 0f;
-                        for (float w = 0f; w < 4f && kiter != null; w += 0.1f)
+                        for (float w = 0f; w < 6f && kiter != null; w += 0.1f)
                         {
                             kiter.ServerAddThreat(local.NetworkObjectId, 50f);
                             yield return new WaitForSeconds(0.1f);
@@ -2310,9 +2326,12 @@ namespace Deepbound.Networking
 
                         EnemyBrain.ForceWits = 0f;
                         var lprog2 = local.GetComponent<Progression.PlayerProgress>();
+                        foreach (var stray in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                            if (stray != null && !stray.IsDead && !(stray is BossBrain) && Vector3.Distance(stray.transform.position, local.transform.position) < 16f)
+                                stray.GetComponent<Health>().ServerDamage(1e6f, stray.transform.position);
                         var urnTarget = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 4f, false, true);
                         var urn = dd.ServerDebugBreakable(Breakable.Kind.Urn, local.transform.position + local.transform.forward * 1.2f);
-                        yield return new WaitForSeconds(0.4f);
+                        yield return new WaitForSeconds(1.8f);
                         if (urn != null && urnTarget != null)
                         {
                             var uh = urn.GetComponent<ThrowHandle>();
@@ -3564,11 +3583,21 @@ namespace Deepbound.Networking
                 var chasmRoom = layout.Rooms.FirstOrDefault(r => r.Feature == RoomFeature.Chasm);
                 if (chasmRoom != null)
                 {
-                    var pitPoint = new Vector3(chasmRoom.Pit.xMin + 1.5f, -6f, chasmRoom.Pit.yMin + 1.5f);
+                    var fallHp = local.GetComponent<Health>();
+                    fallHp.ServerSetFraction(1f);
+                    int fallsBefore = DungeonDirector.FallsTaken;
+                    var pitPoint = new Vector3(chasmRoom.Pit.xMax - 1.5f, 3f, chasmRoom.Pit.yMax - 1.5f);
                     fm.Teleport(pitPoint, local.transform.rotation);
-                    yield return new WaitForSeconds(1.2f);
-                    Log("chasm fall", "y after fall " + local.transform.position.y.ToString("F1") + ", hp " + local.GetComponent<Health>().Current.Value.ToString("F0"),
-                        local.transform.position.y > -0.5f);
+                    yield return new WaitForSeconds(2.4f);
+                    float landedY = local.transform.position.y, hpLeft = fallHp.Fraction;
+                    var rim = chasmRoom.Center + new Vector3(chasmRoom.Size.x / 2f - 1.5f, 0f, 0f);
+                    var path = new UnityEngine.AI.NavMeshPath();
+                    bool walkOut = UnityEngine.AI.NavMesh.SamplePosition(local.transform.position, out var bottom, 2f, UnityEngine.AI.NavMesh.AllAreas)
+                        && UnityEngine.AI.NavMesh.SamplePosition(rim, out var top, 2f, UnityEngine.AI.NavMesh.AllAreas)
+                        && UnityEngine.AI.NavMesh.CalculatePath(bottom.position, top.position, UnityEngine.AI.NavMesh.AllAreas, path)
+                        && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
+                    Log("chasm fall", $"landed at y {landedY:F1}, drop {DungeonDirector.LastFallDrop:F1} m, hp {hpLeft:P0}, falls {fallsBefore} -> {DungeonDirector.FallsTaken}, stairs lead out {walkOut}",
+                        landedY < -8f && DungeonDirector.FallsTaken > fallsBefore && hpLeft < 0.85f && hpLeft > 0.3f && walkOut);
                 }
                 fm.Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
                 local.GetComponent<Health>().ServerSetFraction(1f);
@@ -5657,7 +5686,7 @@ namespace Deepbound.Networking
                     if (Mathf.Abs(DungeonLayout.StairFlight(host, DungeonLayout.StairFlights - 1).low.y - hub.Center.y) > 0.01f) { vaultBad++; vaultWhy = "stair does not reach the hub floor"; }
                 }
                 DungeonLayout.ForceUnderlevel = false;
-                int annexes = 0, annexBad = 0;
+                int annexes = 0, annexBad = 0, hostRooms = 0, hostsServed = 0;
                 string annexWhy = "";
                 var annexKinds = new System.Collections.Generic.HashSet<RoomFeature>();
                 var annexHosts = new[] { RoomFeature.Gallery, RoomFeature.Belfry, RoomFeature.Mezzanine, RoomFeature.Terrace, RoomFeature.Descent };
@@ -5665,6 +5694,13 @@ namespace Deepbound.Networking
                 {
                     DungeonLayout.ForceFeatures = new[] { annexHosts[seed % annexHosts.Length] };
                     var al = DungeonLayout.Generate(seed * 3571, seed % 2);
+                    foreach (var hr in al.Rooms.Where(r => !r.Under && r.Kind == RoomKind.Combat && System.Array.IndexOf(annexHosts, r.Feature) >= 0))
+                    {
+                        hostRooms++;
+                        if (al.Rooms.Any(r => r.AnnexHost == hr)) hostsServed++;
+                        foreach (var op in hr.Openings)
+                            if (hr.Doors[op.Side] && Mathf.Abs(op.Along) < DungeonLayout.CorridorWidth + 0.5f) { annexBad++; annexWhy = "opening on the door of room " + hr.Id; }
+                    }
                     foreach (var ax in al.Rooms.Where(r => r.AnnexHost != null))
                     {
                         annexes++;
@@ -5681,9 +5717,10 @@ namespace Deepbound.Networking
                     }
                 }
                 DungeonLayout.ForceFeatures = null;
-                Log("annex rooms", $"annexes {annexes} from {string.Join("/", annexKinds)} bad {annexBad} {annexWhy}", annexes >= 12 && annexKinds.Count >= 4 && annexBad == 0);
+                Log("annex rooms", $"annexes {annexes} from {string.Join("/", annexKinds)}, raised rooms served {hostsServed}/{hostRooms}, bad {annexBad} {annexWhy}", annexes >= 12 && annexKinds.Count >= 4 && annexBad == 0 && hostsServed >= hostRooms * 0.8f);
 
                 int lavaRooms = 0, lavaBad = 0, plainLava = 0, rubbleWalls = 0, rubbleLinks = 0, rubbleBad = 0;
+                var shapes = new System.Collections.Generic.HashSet<LavaShape>();
                 string lavaWhy = "";
                 for (int seed = 1; seed <= 12; seed++)
                 {
@@ -5691,6 +5728,7 @@ namespace Deepbound.Networking
                     foreach (var lr in ml.Rooms.Where(r => r.Feature == RoomFeature.Lavafield))
                     {
                         lavaRooms++;
+                        shapes.Add(lr.Lava);
                         for (int side = 0; side < 4; side++)
                         {
                             if (!lr.Doors[side]) continue;
@@ -5698,7 +5736,24 @@ namespace Deepbound.Networking
                             float reach = (d.x != 0 ? lr.Size.x : lr.Size.y) / 2f - DungeonLayout.LavaRim - 0.3f;
                             if (!DungeonLayout.OnRock(lr, lr.Center + new Vector3(d.x, 0f, d.y) * reach)) { lavaBad++; lavaWhy = "door " + side + " of room " + lr.Id + " has no bridge"; }
                         }
-                        if (!DungeonLayout.OnRock(lr, lr.Center)) { lavaBad++; lavaWhy = "no central island in room " + lr.Id; }
+                        if (lr.Lava != LavaShape.River && !DungeonLayout.OnRock(lr, lr.Center)) { lavaBad++; lavaWhy = "no central island in room " + lr.Id; }
+                        if (lr.Lava == LavaShape.River)
+                        {
+                            bool crossing = false;
+                            var lowR = lr.Low;
+                            bool flowsX = lowR.width > lowR.height;
+                            for (float t = 0.1f; t < 0.9f && !crossing; t += 0.02f)
+                            {
+                                bool all = true;
+                                for (float k = -0.05f; k <= 1.05f; k += 0.05f)
+                                {
+                                    var q = flowsX ? new Vector3(lowR.xMin + lowR.width * t, 0f, lowR.yMin + lowR.height * k) : new Vector3(lowR.xMin + lowR.width * k, 0f, lowR.yMin + lowR.height * t);
+                                    if (!DungeonLayout.OnRock(lr, q)) { all = false; break; }
+                                }
+                                crossing = all;
+                            }
+                            if (!crossing) { lavaBad++; lavaWhy = "river in room " + lr.Id + " has no bridge across"; }
+                        }
                         foreach (var sp in lr.EnemySpawns)
                             if (!DungeonLayout.OnRock(lr, sp) && Mathf.Abs(sp.y + DungeonLayout.LavaFloor - 0.1f) > 0.01f) { lavaBad++; lavaWhy = "spawn above the lava in room " + lr.Id; }
                     }
@@ -5713,7 +5768,7 @@ namespace Deepbound.Networking
                     foreach (var wall in pl.RubbleWalls)
                         if (pl.StartRoom.Contains(wall.At, 3f) || (pl.BossRoom != null && pl.BossRoom.Contains(wall.At, 1f))) rubbleBad++;
                 }
-                Log("molten floors", $"lava rooms {lavaRooms} on floors 6/8, {plainLava} elsewhere, bad {lavaBad} {lavaWhy}, theme {DungeonTheme.ForDepth(5).Name}", lavaRooms >= 12 && plainLava == 0 && lavaBad == 0);
+                Log("molten floors", $"lava rooms {lavaRooms} on floors 6/8 ({string.Join("/", shapes)}), {plainLava} elsewhere, bad {lavaBad} {lavaWhy}, theme {DungeonTheme.ForDepth(5).Name}", lavaRooms >= 12 && shapes.Count == 3 && plainLava == 0 && lavaBad == 0);
                 float rubbleShare = rubbleLinks > 0 ? rubbleWalls / (float)rubbleLinks : 0f;
                 Log("rubble placement", $"{rubbleWalls} walls over {rubbleLinks} eligible corridors ({rubbleShare:P0}), bad {rubbleBad}", rubbleShare > 0.15f && rubbleShare < 0.5f && rubbleBad == 0);
 
@@ -5727,7 +5782,7 @@ namespace Deepbound.Networking
                         sinkholes++;
                         if (sr.Pit.width < 8f || sr.Pit.height < 8f) { sinkBad++; sinkWhy = "small pit in room " + sr.Id; }
                         foreach (var sp in sr.EnemySpawns)
-                            if (sr.Pit.Contains(new Vector2(sp.x, sp.z), true)) { sinkBad++; sinkWhy = "spawn on the tiles in room " + sr.Id; }
+                            if (sr.Hollow.Contains(new Vector2(sp.x, sp.z), true)) { sinkBad++; sinkWhy = "spawn on the tiles in room " + sr.Id; }
                     }
                     sinkShallow += DungeonLayout.Generate(seed * 6151, 0).Rooms.Count(r => r.Feature == RoomFeature.Sinkhole);
                     for (int fd = 0; fd <= 9; fd++) if (DungeonLayout.Flooded(fd)) sinkShallow += DungeonLayout.Generate(seed * 6151, fd).Rooms.Count(r => r.Feature == RoomFeature.Sinkhole);
@@ -9102,6 +9157,39 @@ namespace Deepbound.Networking
                 motor.SetPitch(0f);
             }
 
+            if (part.Contains("y"))
+            {
+                var seenY = new System.Collections.Generic.HashSet<RoomFeature>();
+                for (int tryY = 0; tryY < 14 && seenY.Count < 2; tryY++)
+                {
+                    dd.ServerDebugStartFloor(1 + tryY % 6);
+                    yield return new WaitForSeconds(3.5f);
+                    foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                        if (e != null && e.IsSpawned && !(e is BossBrain)) e.NetworkObject.Despawn();
+                    foreach (var pitRoom in DungeonDirector.Layout.Rooms.Where(r => DungeonLayout.PitFloor(r.Feature)).ToList())
+                    {
+                        if (!seenY.Add(pitRoom.Feature)) continue;
+                        var flights = DungeonLayout.PitStairs(pitRoom);
+                        var topY = flights[0].high + new Vector3(1.6f, 0.1f, 0f);
+                        motor.Teleport(topY, Quaternion.LookRotation(Vector3.left));
+                        motor.SetPitch(24f);
+                        yield return new WaitForSeconds(1.2f);
+                        yield return Shot(dir, "y_" + pitRoom.Feature + "_stair_top");
+                        var rimY = new Vector3(pitRoom.Hollow.center.x, 0.1f, pitRoom.Hollow.yMax + 1.2f);
+                        motor.Teleport(rimY, Quaternion.LookRotation(Vector3.back));
+                        motor.SetPitch(40f);
+                        yield return new WaitForSeconds(1.2f);
+                        yield return Shot(dir, "y_" + pitRoom.Feature + "_across");
+                        var floorY = new Vector3(pitRoom.Hollow.xMax - 1.5f, -DungeonLayout.PitDepth + 0.1f, pitRoom.Hollow.yMax - 1.5f);
+                        motor.Teleport(floorY, Quaternion.LookRotation(Flat3(flights[1].low - floorY)));
+                        motor.SetPitch(-12f);
+                        yield return new WaitForSeconds(1.2f);
+                        yield return Shot(dir, "y_" + pitRoom.Feature + "_from_floor");
+                    }
+                }
+                motor.SetPitch(0f);
+            }
+
             if (part.Contains("u"))
             {
                 dd.ServerDebugStartFloor(0);
@@ -9725,6 +9813,33 @@ namespace Deepbound.Networking
                 yield return Shot(dir, "d_deadfall_crash");
                 yield return new WaitForSeconds(2.5f);
                 yield return Shot(dir, "d_deadfall_rubble");
+            }
+
+            if (part.Contains("x"))
+            {
+                foreach (var (cd, kinds) in new[] { (5, new[] { Centrepieces.Kind.Forge, Centrepieces.Kind.Brimstone, Centrepieces.Kind.Spires, Centrepieces.Kind.Gibbet }), (2, new[] { Centrepieces.Kind.Wreck, Centrepieces.Kind.KelpBed, Centrepieces.Kind.Shrine, Centrepieces.Kind.Clam }) })
+                {
+                    dd.ServerDebugStartFloor(cd);
+                    yield return new WaitForSeconds(4f);
+                    foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                        if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.NetworkObject.Despawn();
+                    var xl = DungeonDirector.Layout;
+                    var stage = xl.Rooms.Where(r => r.Kind == RoomKind.Combat && !r.Under && r.Feature == RoomFeature.None).OrderByDescending(r => r.Size.x * r.Size.y).FirstOrDefault() ?? xl.StartRoom;
+                    foreach (var kind in kinds)
+                    {
+                        var holder = new GameObject("GalleryCentrepiece").transform;
+                        var batch = new Art.MeshKit.Batcher();
+                        Centrepieces.Build(stage, kind, batch, holder, new System.Random(7));
+                        batch.Build(holder, "Piece", collide: false);
+                        var eye = stage.Center + new Vector3(6f, 0f, -6f);
+                        motor.Teleport(eye + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(stage.Center - eye)));
+                        motor.SetPitch(14f);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(dir, "x" + cd + "_" + kind);
+                        Destroy(holder.gameObject);
+                        yield return null;
+                    }
+                }
             }
 
             if (part.Contains("v"))

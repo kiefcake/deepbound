@@ -288,6 +288,8 @@ namespace Deepbound.Enemies
         private bool wardUp;
 
         protected virtual bool IsBoss => false;
+        public bool Guardian => IsBoss;
+        public virtual bool Disguised => false;
 
         protected virtual bool Heavy => false;
 
@@ -336,6 +338,7 @@ namespace Deepbound.Enemies
             {
                 if (VisualScale != 1f) Rig.transform.localScale *= VisualScale;
                 DressRig(Rig);
+                if (!IsBoss && Rig.GlowColor == DefaultEyes) Rig.GlowColor = EnemyOutline.RoleOf(this);
 
                 if (World.DungeonDirector.MoltenNow && !IsBoss && !(this is ImpBrain || this is FiendBrain || this is SundererBrain || this is TormentorBrain))
                     CharacterArt.Bedevil(Rig, new CharacterArt.DevilLook { Horns = 0.9f, Tail = true });
@@ -359,6 +362,7 @@ namespace Deepbound.Enemies
             if (GetComponent<EnemyStatusFx>() == null) gameObject.AddComponent<EnemyStatusFx>();
             Elite.OnValueChanged += (_, now) => ApplyEliteVisual(now);
             if (Elite.Value) ApplyEliteVisual(true);
+            EnemyOutline.Attach(this);
 
             if (!IsServer) return;
 
@@ -662,6 +666,7 @@ namespace Deepbound.Enemies
             Sfx.Play(Sound.Hit, transform.position + Vector3.up * 1.2f, 0.9f, 0.6f);
         }
 
+        private static readonly Color DefaultEyes = new Color(1f, 0.2f, 0.1f);
         private bool eliteGrown;
 
         private void ApplyEliteVisual(bool elite)

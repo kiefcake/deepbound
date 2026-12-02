@@ -12,7 +12,7 @@ namespace Deepbound.Enemies
 
         [SerializeField] private float preferredRange = 11f, songCooldown = 6.5f;
         public const float SoulSpeed = 7f, SoulRange = 22f;
-        public static readonly Color Soul = new Color(0.4f, 1f, 0.9f);
+        public static Color Soul => Arrows.HostileColor(ProjectileKind.Soul);
 
         private float nextSong, songStartAt = -1f, songEnds = -1f, songBegan, nextTick;
         private int step;

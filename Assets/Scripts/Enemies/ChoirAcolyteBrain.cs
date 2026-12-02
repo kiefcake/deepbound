@@ -114,7 +114,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void HymnBeginRpc(Vector3 at)
         {
-            Telegraph.Show(at, HymnRadius, HymnSeconds, this, Gilt, keep: true);
+            Telegraph.Show(at, HymnRadius, HymnSeconds, this, new Color(0.85f, 0.12f, 0.1f, 0.24f), keep: true);
             Sfx.Play(Sound.Toll, at + Vector3.up * 1.6f, 0.7f, 0.7f);
             Sfx.Play(Sound.Whisper, at + Vector3.up * 1.6f, 0.8f, 1.3f);
         }

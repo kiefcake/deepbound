@@ -248,8 +248,8 @@ namespace Deepbound.UI
 
                 foreach (var (rr, top) in room.Raised) UiSkin.Rect(WorldRect(rr.center.x, rr.center.y, rr.width, rr.height), new Color(1f, 1f, 1f, 0.06f + 0.03f * top));
 
-                if (DungeonLayout.PitFloor(room.Feature) && room.Pit.width > 0f)
-                    UiSkin.Rect(WorldRect(room.Pit.center.x, room.Pit.center.y, room.Pit.width, room.Pit.height), new Color(0f, 0f, 0f, 0.92f));
+                if (DungeonLayout.PitFloor(room.Feature) && room.Hollow.width > 0f)
+                    UiSkin.Rect(WorldRect(room.Hollow.center.x, room.Hollow.center.y, room.Hollow.width, room.Hollow.height), new Color(0f, 0f, 0f, 0.92f));
                 if ((room.Feature == RoomFeature.SunkenCourt || room.Feature == RoomFeature.Cistern || room.Feature == RoomFeature.Undercroft) && room.Low.width > 0f)
                 {
                     var low = WorldRect(room.Low.center.x, room.Low.center.y, room.Low.width, room.Low.height);

@@ -167,7 +167,7 @@ namespace Deepbound.Enemies
             VolleysFired++;
         }
 
-        private static readonly Color Amber = new Color(1f, 0.62f, 0.2f);
+        private static Color Amber => Telegraph.Accessible(new Color(1f, 0.2f, 0.1f));
 
         [Rpc(SendTo.ClientsAndHost)]
         private void BoltRpc(Vector3 origin, Vector3 dir)

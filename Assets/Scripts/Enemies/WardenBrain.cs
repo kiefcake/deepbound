@@ -354,7 +354,6 @@ namespace Deepbound.Enemies
                 if (volleyAt > 0f)
                 {
                     agent.isStopped = true;
-                    FaceTarget(0.3f);
                     if (Time.time >= volleyAt) ReleaseVolley();
                     return;
                 }
@@ -630,17 +629,32 @@ namespace Deepbound.Enemies
             }
         }
 
-        public const float VolleyTell = 0.6f;
+        public const float VolleyTell = 0.95f, VolleySpread = 9f, VolleyLaneWidth = 1.1f;
         private float volleyAt = -1f, volleySpeed, volleyRange;
         private ProjectileKind volleyKind;
-        private int volleyCount;
         private bool volleyCurse;
+        private Vector3 volleyOrigin;
+        private readonly List<Vector3> volleyLanes = new List<Vector3>();
 
         private void BeginVolley(ProjectileKind kind, int count, float speed, float range, bool curse)
         {
             if (target == null) return;
             float tell = Tell(VolleyTell);
-            volleyKind = kind; volleyCount = count; volleySpeed = speed; volleyRange = range; volleyCurse = curse;
+            volleyKind = kind; volleySpeed = speed; volleyRange = range; volleyCurse = curse;
+            var flat = target.transform.position - transform.position;
+            flat.y = 0f;
+            if (flat.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(flat);
+            volleyOrigin = transform.position + Vector3.up * 2.4f + transform.forward * 0.8f;
+            var at = AimDir(volleyOrigin, speed);
+            volleyLanes.Clear();
+            var ground = new Vector3(volleyOrigin.x, transform.position.y + 0.05f, volleyOrigin.z);
+            for (int i = 0; i < count; i++)
+            {
+                var dir = Quaternion.AngleAxis((i - (count - 1) / 2f) * VolleySpread, Vector3.up) * at;
+                volleyLanes.Add(dir);
+                var lane = new Vector3(dir.x, 0f, dir.z).normalized;
+                FreeLineTelegraphRpc(ground, lane, Mathf.Min(range * 1.6f, LanceReach(ground, lane)), VolleyLaneWidth, tell);
+            }
             volleyAt = Time.time + tell;
             busyUntil = volleyAt + 0.9f;
             PlayActionRpc(RigAction.Hurl, tell + 0.3f);
@@ -650,20 +664,17 @@ namespace Deepbound.Enemies
         private void ReleaseVolley()
         {
             volleyAt = -1f;
-            Volley(volleyKind, volleyCount, volleySpeed, volleyRange);
+            Volley(volleyKind, volleySpeed, volleyRange);
             if (volleyCurse && target != null && target.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerCurse(8f, NetworkObjectId);
         }
 
-        private void Volley(ProjectileKind kind, int count, float speed, float range)
+        private void Volley(ProjectileKind kind, float speed, float range)
         {
-            if (target == null) return;
-            var origin = transform.position + Vector3.up * 2.4f + transform.forward * 0.8f;
-            var at = AimDir(origin, speed);
+            var origin = volleyOrigin;
             PlayActionRpc(RigAction.Hurl, 0.6f);
             busyUntil = Time.time + 0.9f;
-            for (int i = 0; i < count; i++)
+            foreach (var dir in volleyLanes)
             {
-                var dir = Quaternion.AngleAxis((i - (count - 1) / 2f) * 9f, Vector3.up) * at;
                 if (kind == ProjectileKind.Spit)
                     Arrows.ServerFire(origin, dir, damage * 0.5f, Team.Players, NetworkObjectId, speed, hit =>
                     {

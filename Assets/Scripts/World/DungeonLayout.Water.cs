@@ -47,7 +47,7 @@ namespace Deepbound.World
             foreach (var room in layout.Rooms)
             {
                 if (room.Kind != RoomKind.Combat || room.Special || room.Peaceful) continue;
-                bool open = room.Low.width <= 0f && room.Raised.Count == 0 && room.Pit.width <= 0f;
+                bool open = room.Low.width <= 0f && room.Raised.Count == 0 && room.Hollow.width <= 0f;
                 int side = room.Doors[0] && room.Doors[2] ? 0 : room.Doors[1] && room.Doors[3] ? 1 : -1;
                 if (open && side >= 0 && rng.NextDouble() < RoomCurrentChance)
                 {
@@ -80,7 +80,7 @@ namespace Deepbound.World
                         at.y = 0f;
                         if (Vector3.Distance(new Vector3(at.x, 0f, at.z), new Vector3(room.Center.x, 0f, room.Center.z)) < VentClear) continue;
                         if (room.Low.width > 0f && room.Low.Contains(new Vector2(at.x, at.z))) continue;
-                        if (room.Pit.width > 0f && room.Pit.Contains(new Vector2(at.x, at.z))) continue;
+                        if (room.Hollow.width > 0f && room.Hollow.Contains(new Vector2(at.x, at.z))) continue;
                         if (OnCurrent(layout, at, 1.5f)) continue;
                         at.y = room.RaisedAt(at);
                     }
