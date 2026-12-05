@@ -31,7 +31,7 @@ namespace Deepbound.World
                 var end = b.Center - axis * ((alongX ? b.Size.x : b.Size.y) / 2f + 2f);
                 if (Vector3.Distance(start, end) < 7f) continue;
                 var at = Vector3.Lerp(start, end, 0.25f + (float)rng.NextDouble() * 0.5f);
-                at.y = 0f;
+                at.y = Mathf.Min(a.Center.y, b.Center.y);
                 if (layout.TripWires.Exists(t => Vector3.Distance(t.At, at) < DeadfallGap)) continue;
                 if (layout.FlameTraps.Exists(f => Vector3.Distance(f.At, at) < DeadfallGap)) continue;
                 layout.Deadfalls.Add(new Deadfall { At = at, Along = axis });

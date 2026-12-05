@@ -2287,7 +2287,18 @@ namespace Deepbound.Networking
                         else Log("retreat to healer", "spawn failed", false);
                         foreach (var leftover in new[] { mender, fleer }) if (leftover != null && !leftover.IsDead) leftover.GetComponent<Health>().ServerDamage(1e6f, leftover.transform.position);
 
-                        var hurler = dd.ServerDebugSpawn("brute", local.transform.position + local.transform.forward * 9f, false, true) as BruteBrain;
+                        var hurlFrom = local.transform.forward;
+                        for (int k = 0; k < 8; k++)
+                        {
+                            var dirK = Quaternion.Euler(0f, 45f * k, 0f) * local.transform.forward;
+                            dirK.y = 0f;
+                            dirK.Normalize();
+                            var eyeK = local.transform.position + Vector3.up * 1.5f;
+                            if (Physics.Linecast(eyeK, eyeK + dirK * 10f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                            hurlFrom = dirK;
+                            break;
+                        }
+                        var hurler = dd.ServerDebugSpawn("brute", local.transform.position + hurlFrom * 9f, false, true) as BruteBrain;
                         yield return new WaitForSeconds(0.4f);
                         if (hurler != null)
                         {
@@ -5471,7 +5482,7 @@ namespace Deepbound.Networking
                     fallHp.DamagedServer -= onFallLost;
                     float fallDist = fall >= 0 ? Vector3.Distance(Flat3(local.transform.position), Flat3(DungeonDirector.Layout.Deadfalls[fall].At)) : -1f;
                     bool dropped = fall >= 0 && (dc.DeadfallSprung.Value & (1UL << fall)) != 0;
-                    Log("deadfall", "slot " + fall + " of " + DungeonDirector.Layout.Deadfalls.Count + ", before the drop " + early.ToString("F0") + ", lost " + fallLost.ToString("F0") + " of " + fallHp.Max.Value.ToString("F0") + ", dropped " + dropped + ", stood " + fallDist.ToString("F1") + " m off, shield " + fallHp.Shield.Value.ToString("F0") + ", modifiers " + fallHp.IncomingModifiers.Count,
+                    Log("deadfall", "slot " + fall + " of " + DungeonDirector.Layout.Deadfalls.Count + ", before the drop " + early.ToString("F0") + ", lost " + fallLost.ToString("F0") + " of " + fallHp.Max.Value.ToString("F0") + ", dropped " + dropped + ", stood " + fallDist.ToString("F1") + " m off at height " + local.transform.position.y.ToString("F1") + ", shield " + fallHp.Shield.Value.ToString("F0") + ", modifiers " + fallHp.IncomingModifiers.Count,
                         fall >= 0 && fallLost >= fallHp.Max.Value * 0.2f && dropped);
                 }
                 {

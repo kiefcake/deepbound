@@ -81,7 +81,6 @@ namespace Deepbound.World
         public int ServerDebugDeadfall(Vector3 at, Vector3 along)
         {
             if (Layout == null || Layout.Deadfalls.Count >= DungeonLayout.MaxDeadfalls) return -1;
-            at.y = 0f;
             Layout.Deadfalls.Add(new DungeonLayout.Deadfall { At = at, Along = along });
             int i = Layout.Deadfalls.Count - 1;
             if (built != null) Art.DeadfallArt.Build(built.transform, Layout.Deadfalls[i], i);
