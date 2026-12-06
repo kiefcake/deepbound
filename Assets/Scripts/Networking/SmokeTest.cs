@@ -13,6 +13,14 @@ namespace Deepbound.Networking
 {
     public class SmokeTest : MonoBehaviour
     {
+        private static bool SideOf(DungeonLayout lay, DungeonLayout.Link l, DungeonLayout.Room host, int side)
+        {
+            side %= 4;
+            if (l.A == host.Id) return l.Dir == side && lay.Rooms[l.B].Kind == RoomKind.Side;
+            if (l.B == host.Id) return (l.Dir + 2) % 4 == side && lay.Rooms[l.A].Kind == RoomKind.Side;
+            return false;
+        }
+
         private static Vector3 Flat3(Vector3 v) { v.y = 0f; return v; }
 
         private static int CacheDraughts(DungeonLayout layout) => FindObjectsByType<StatDraught>(FindObjectsSortMode.None)
@@ -46,7 +54,7 @@ namespace Deepbound.Networking
             World.Centrepieces.Off = true;
             StartCoroutine(Sequence(seconds));
 
-            Invoke(nameof(Timeout), seconds * 13f);
+            Invoke(nameof(Timeout), seconds * 15f);
         }
 
         private void Timeout()
@@ -1565,17 +1573,17 @@ namespace Deepbound.Networking
                     var stand = farRoom.Center + Vector3.up * 0.1f;
 
                     bool longX = farRoom.Size.x > farRoom.Size.y;
-                    float reach = Mathf.Min(9f, (longX ? farRoom.Size.x : farRoom.Size.y) / 2f - 3.5f);
+                    float reach = Mathf.Clamp((longX ? farRoom.Size.x : farRoom.Size.y) / 2f - 2.5f, 5.5f, 9f);
                     var mAt = farRoom.Center + (longX ? Vector3.right : Vector3.forward) * reach;
                     if (UnityEngine.AI.NavMesh.SamplePosition(mAt, out var mh, 3f, UnityEngine.AI.NavMesh.AllAreas)) mAt = mh.position;
 
                     bool clearLine = false;
                     foreach (var dirM in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back, new Vector3(1f, 0f, 1f).normalized, new Vector3(-1f, 0f, 1f).normalized, new Vector3(1f, 0f, -1f).normalized, new Vector3(-1f, 0f, -1f).normalized })
-                    foreach (float rf in new[] { 1f, 0.6f })
+                    foreach (float rf in new[] { 1f, 0.8f })
                     {
                         if (clearLine) break;
                         var cand = farRoom.Center + dirM * reach * rf;
-                        if (!UnityEngine.AI.NavMesh.SamplePosition(cand, out var ch2, 3f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                        if (!UnityEngine.AI.NavMesh.SamplePosition(cand, out var ch2, 3f, UnityEngine.AI.NavMesh.AllAreas) || Vector3.Distance(Flat3(stand), Flat3(ch2.position)) < 5f) continue;
                         bool blockedM = false;
                         foreach (var hit in Physics.RaycastAll(stand + Vector3.up * 1.5f, (ch2.position + Vector3.up * 1.2f) - (stand + Vector3.up * 1.5f), Vector3.Distance(stand, ch2.position), ~0, QueryTriggerInteraction.Ignore))
                             if (hit.collider.GetComponentInParent<Health>() == null) { blockedM = true; break; }
@@ -3767,6 +3775,62 @@ namespace Deepbound.Networking
                     Log("arena devices placed", placed + " devices in a " + ar.Size.x.ToString("F0") + "x" + ar.Size.y.ToString("F0") + " arena" + (outside.Length == 0 ? ", all inside and reachable" : ";" + outside), placed >= 8 && outside.Length == 0);
                 }
                 {
+                    var ar = layout.BossRoom;
+                    var sd = DungeonDirector.Instance;
+                    var lh = local.GetComponent<Health>();
+                    var motor = local.GetComponent<FirstPersonMotor>();
+                    var standAt = ar.Center + new Vector3(ar.Size.x * 0.22f, 0f, ar.Size.y * 0.22f);
+                    if (UnityEngine.AI.NavMesh.SamplePosition(standAt, out var sh, 3f, UnityEngine.AI.NavMesh.AllAreas)) standAt = sh.position;
+                    motor.Teleport(standAt + Vector3.up * 0.1f, local.transform.rotation);
+                    yield return new WaitForSeconds(0.3f);
+                    string casts = "";
+                    bool allCast = true;
+                    foreach (var k in new[] { ArenaShift.Graves, ArenaShift.Surge, ArenaShift.Collapse, ArenaShift.Fissures, ArenaShift.Searchlights })
+                    {
+                        bool ok = sd.CastArenaShift(k, 2);
+                        allCast &= ok;
+                        casts += " " + k + (ok ? "" : "(none)");
+                    }
+                    int zones = sd.ActiveShiftZones;
+                    sd.ServerDebugEndShifts();
+
+                    local.GetComponent<PlayerDebuffs>().ServerResetGrace();
+                    lh.ServerSetFraction(1f);
+                    int hits0 = sd.ArenaShiftHits;
+                    sd.CastArenaShift(ArenaShift.Graves, 0);
+                    yield return new WaitForSeconds(DungeonDirector.GraveWarn + 0.4f);
+                    int graveHits = sd.ArenaShiftHits - hits0;
+                    sd.ServerDebugEndShifts();
+
+                    lh.ServerSetFraction(1f);
+                    bool voidCast = sd.CastArenaShift(ArenaShift.Voidfall, 2);
+                    yield return new WaitForSeconds(DungeonDirector.VoidWarnSeconds(layout.Depth) + 0.3f);
+                    var grid = DungeonDirector.GridOf(ar);
+                    int cell = -1;
+                    for (int ci = 0; ci < grid.Count && cell < 0; ci++) if ((sd.ArenaVoid.Value & (1UL << ci)) != 0) cell = ci;
+                    bool rescued = false;
+                    if (cell >= 0)
+                    {
+                        int hits1 = sd.ArenaShiftHits;
+                        motor.Teleport(grid.Centre(cell) + Vector3.up * 0.1f, local.transform.rotation);
+                        yield return new WaitForSeconds(0.5f);
+                        rescued = grid.IndexAt(local.transform.position) != cell && sd.ArenaShiftHits > hits1;
+                    }
+                    sd.ServerDebugEndShifts();
+                    yield return null;
+                    bool cleared = sd.ArenaVoid.Value == 0 && sd.ArenaCrack.Value == 0 && sd.ActiveShiftZones == 0;
+
+                    var masAt = standAt + Vector3.right * 4f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(masAt, out var mh, 3f, UnityEngine.AI.NavMesh.AllAreas)) masAt = mh.position;
+                    var mas = sd.ServerDebugMasonry(masAt);
+                    yield return new WaitForSeconds(0.3f);
+                    bool masonryOk = mas != null && mas.IsSpawned && mas.GetComponent<BoxCollider>() != null;
+                    if (mas != null && mas.IsSpawned) mas.NetworkObject.Despawn();
+                    lh.ServerSetFraction(1f);
+                    Log("arena shifts", "cast" + casts + ", zones " + zones + ", grave hits " + graveHits + ", void cast " + voidCast + " cell " + cell + " rescued " + rescued + ", cleared " + cleared + ", masonry " + masonryOk,
+                        allCast && zones >= 5 && graveHits > 0 && voidCast && rescued && cleared && masonryOk);
+                }
+                {
                     var bq = layout.BossRoom;
                     Log("arena", "shape " + bq.Arena + ", quirk " + bq.Quirk, true);
                     bool wasAsleep = boss.Dormant;
@@ -5808,6 +5872,41 @@ namespace Deepbound.Networking
                     for (int fd = 0; fd <= 9; fd++) if (DungeonLayout.Flooded(fd)) sinkShallow += DungeonLayout.Generate(seed * 6151, fd).Rooms.Count(r => r.Feature == RoomFeature.Sinkhole);
                 }
                 Log("sinkhole layout", $"sinkholes {sinkholes}, on floor 1 or flooded floors {sinkShallow}, bad {sinkBad} {sinkWhy}", sinkholes >= 2 && sinkShallow == 0 && sinkBad == 0);
+                {
+                    int planBad = 0, loops = 0, loopFloors = 0, crosses = 0, crossFloors = 0, wings = 0, wingFloors = 0;
+                    string planWhy = "";
+                    var plans = new System.Collections.Generic.HashSet<LayoutPlan>();
+                    for (int seed = 1; seed <= 12; seed++)
+                        for (int pd = 0; pd <= 9; pd++)
+                        {
+                            var lay = DungeonLayout.Generate(seed * 4099 + pd * 31, pd);
+                            plans.Add(lay.Plan);
+                            if (!lay.AllReachable()) { planBad++; planWhy = $"floor {pd + 1} seed {seed}: a room is cut off"; }
+                            if (lay.DoorCount(lay.BossRoom) != 1) { planBad++; planWhy = $"floor {pd + 1} seed {seed}: the guardian room has {lay.DoorCount(lay.BossRoom)} doors"; }
+                            var cells = new System.Collections.Generic.HashSet<Vector2Int>();
+                            foreach (var r in lay.Rooms)
+                                if (!r.Under && r.AnnexHost == null && !cells.Add(r.Cell)) { planBad++; planWhy = $"floor {pd + 1} seed {seed}: two rooms share cell {r.Cell}"; }
+                            if (lay.Plan == LayoutPlan.Cruciform)
+                            {
+                                crossFloors++;
+                                if (lay.Crossing != null && lay.DoorCount(lay.Crossing) == 4 && lay.Crossing.Feature == RoomFeature.GreatHall) crosses++;
+                            }
+                            else if (lay.Plan == LayoutPlan.Procession)
+                            {
+                                wingFloors++;
+                                bool paired = lay.Rooms.Exists(h => h.Kind == RoomKind.Combat && Enumerable.Range(0, 2).Any(sd =>
+                                    lay.Links.Any(l => SideOf(lay, l, h, sd)) && lay.Links.Any(l => SideOf(lay, l, h, sd + 2))));
+                                if (paired && lay.Antechamber != null && lay.Antechamber.Feature == RoomFeature.GreatHall) wings++;
+                            }
+                            else
+                            {
+                                loopFloors++;
+                                if (lay.HasLoop()) loops++;
+                            }
+                        }
+                    Log("layout plans", $"plans {plans.Count}, loops on {loops}/{loopFloors} catacomb/cistern/abyss floors, crossings {crosses}/{crossFloors}, palace wings {wings}/{wingFloors}, bad {planBad} {planWhy}",
+                        planBad == 0 && plans.Count == 5 && loops >= loopFloors * 0.6f && crosses >= crossFloors * 0.8f && wings >= wingFloors * 0.7f);
+                }
 
                 Log("undervault layout", $"vaults {vaults} bad {vaultBad} {vaultWhy}", vaults >= 6 && vaultBad == 0);
 
@@ -9862,14 +9961,76 @@ namespace Deepbound.Networking
                 }
             }
 
+            if (part.Contains("z"))
+            {
+                foreach (int zd in new[] { 1, 3, 4, 5, 6, 8 })
+                {
+                    dd.ServerDebugStartFloor(zd);
+                    yield return new WaitForSeconds(4f);
+                    BossBrain zb = null;
+                    foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                    {
+                        if (foe == null || !foe.IsSpawned) continue;
+                        if (foe is BossBrain fb) zb = fb;
+                        else foe.NetworkObject.Despawn();
+                    }
+                    var zr = DungeonDirector.Layout.BossRoom;
+                    var kind = DungeonDirector.FloorShift;
+                    var mid = zr.Center + new Vector3(zr.Size.x * 0.08f, 0f, zr.Size.y * 0.08f);
+                    if (UnityEngine.AI.NavMesh.SamplePosition(mid, out var zm, 4f, UnityEngine.AI.NavMesh.AllAreas)) mid = zm.position;
+                    var eye = zr.Center + new Vector3(-zr.Size.x * 0.3f, 0f, -zr.Size.y * 0.3f);
+                    if (UnityEngine.AI.NavMesh.SamplePosition(eye, out var zh, 3f, UnityEngine.AI.NavMesh.AllAreas)) eye = zh.position;
+                    var look = Quaternion.LookRotation(Flat3(zr.Center - eye));
+                    motor.Teleport(mid + Vector3.up * 0.1f, look);
+                    yield return new WaitForSeconds(1.6f);
+                    if (zb != null) zb.ServerDebugPose(Art.RigAction.None, 600f);
+                    motor.Teleport(eye + Vector3.up * 0.1f, look);
+                    motor.SetPitch(14f);
+                    yield return new WaitForSeconds(1.2f);
+                    string tag = "z" + zd + "_" + kind;
+                    yield return Shot(dir, tag + "_0arena");
+                    float warn = Difficulty.Tell(zd) * (kind == ArenaShift.Graves ? DungeonDirector.GraveWarn : kind == ArenaShift.Surge ? DungeonDirector.SurgeWarn
+                        : kind == ArenaShift.Collapse ? DungeonDirector.MasonryWarn : kind == ArenaShift.Fissures ? DungeonDirector.FissureWarn
+                        : kind == ArenaShift.Searchlights ? DungeonDirector.LightWarn : DungeonDirector.VoidWarn);
+                    motor.Teleport(mid + Vector3.up * 0.1f, look);
+                    yield return new WaitForSeconds(1.2f);
+                    dd.CastArenaShift(kind, 2);
+                    motor.Teleport(eye + Vector3.up * 0.1f, look);
+                    motor.SetPitch(14f);
+                    yield return new WaitForSeconds(warn * 0.6f);
+                    yield return Shot(dir, tag + "_1warn");
+                    yield return new WaitForSeconds(warn * 0.4f + (kind == ArenaShift.Surge ? 0.9f : 0.35f));
+                    yield return Shot(dir, tag + "_2live");
+                    yield return new WaitForSeconds(kind == ArenaShift.Searchlights ? 2.5f : 1.6f);
+                    yield return Shot(dir, tag + "_3after");
+                    if (kind == ArenaShift.Voidfall)
+                    {
+                        dd.CastArenaShift(kind, 2);
+                        yield return new WaitForSeconds(warn + 1.6f);
+                        yield return Shot(dir, tag + "_4more");
+                        dd.ServerDebugEndShifts();
+                        yield return new WaitForSeconds(0.6f);
+                        yield return Shot(dir, tag + "_5knit");
+                    }
+                    dd.ServerDebugEndShifts();
+                    motor.SetPitch(0f);
+                }
+                dd.ServerDebugCamp();
+                yield return new WaitForSeconds(4f);
+            }
+
             if (part.Contains("v"))
             {
-                foreach (int vd in new[] { 5, 2 })
+                foreach (int vd in new[] { 5, 2, 0, 4, 6, 8 })
                 {
                     dd.ServerDebugStartFloor(vd);
                     yield return new WaitForSeconds(4f);
                     foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
-                        if (foe != null && foe.IsSpawned && !(foe is BossBrain)) foe.NetworkObject.Despawn();
+                    {
+                        if (foe == null || !foe.IsSpawned) continue;
+                        if (foe is BossBrain held) held.ServerDebugPose(Art.RigAction.None, 600f);
+                        else foe.NetworkObject.Despawn();
+                    }
                     var vl = DungeonDirector.Layout;
                     string tag = "v" + vd + "_";
                     int shot = 0;

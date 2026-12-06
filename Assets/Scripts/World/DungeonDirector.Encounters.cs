@@ -358,6 +358,7 @@ namespace Deepbound.World
             bossGates.Clear();
             bossSealed = false;
             if (IsServer) BossSealedSync.Value = false;
+            ResetArenaShift();
             ambush = null;
             lair = null;
             vault = null;
@@ -654,11 +655,11 @@ namespace Deepbound.World
                 if (hollow != null && Mathf.Abs(t - hollow.Along) < WallHole.Width / 2f + 1.4f) continue;
                 var n = new Vector3(d.x, 0f, d.y);
                 face = -n;
-                float off = (alongX ? room.Size.y : room.Size.x) / 2f - 0.06f;
+                float off = (alongX ? room.Size.y : room.Size.x) / 2f - 0.06f - DungeonBuilder.WallInset;
                 return room.Center + n * off + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
             }
             face = Vector3.back;
-            return room.Center + Vector3.forward * (room.Size.y / 2f - 0.06f);
+            return room.Center + Vector3.forward * (room.Size.y / 2f - 0.06f - DungeonBuilder.WallInset);
         }
 
         private void TickVault()
@@ -778,6 +779,7 @@ namespace Deepbound.World
         private void TickEncounters()
         {
             TickBossArena();
+            TickArenaShift();
             TickAmbush();
             TickLair();
             TickRoomClears();
@@ -836,6 +838,13 @@ namespace Deepbound.World
             var to = from + flat.normalized * Mathf.Min(4f, flat.magnitude * 0.3f);
             var room = Layout.RoomAt(to, 0.5f);
             if (room != null && DungeonLayout.OnPitStair(room, to)) room = null;
+            if (InArenaVoid(to))
+            {
+                brain.ServerFallIntoAbyss(to, by);
+                if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(by, out var shover) && shover.TryGetComponent<Progression.PlayerProgress>(out var sp)) sp.AbyssKicks.Value++;
+                AbyssFxRpc(to);
+                return;
+            }
             if (room != null && room.Feature == RoomFeature.Sinkhole && CrumbleFloor.OpenAt(to + Vector3.up * 0.1f))
             {
                 brain.ServerFallIntoAbyss(to, by);

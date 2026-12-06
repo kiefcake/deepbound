@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace Deepbound.EditorTools
 {
-    public static class ArtBaker
+    public static partial class ArtBaker
     {
         private const string TextureDir = "Assets/Art/Generated";
         private const string MaterialDir = "Assets/Resources/Materials";
@@ -37,6 +37,15 @@ namespace Deepbound.EditorTools
             BakeSurface("Obsidian", lit, ObsidianSlabs, 0.7f, 0f, 1.4f, ObsidianGloss);
             BakeSurface("SeaStone", lit, SeaStoneBlocks, 0.4f, 0f, 2.4f, SeaStoneGloss);
             BakeSurface("Tidefloor", lit, TideMosaic, 0.35f, 0f, 1.8f, TideGloss);
+            BakeSurface("Tufa", lit, TufaRock, 0.2f, 0f, 2.6f, TufaGloss);
+            BakeSurface("Charnel", lit, CharnelBones, 0.15f, 0f, 3.2f, CharnelGloss);
+            BakeSurface("Earthen", lit, EarthenFloor, 0.25f, 0f, 2.2f, EarthenGloss);
+            BakeSurface("Royal", lit, RoyalMarble, 0.6f, 0f, 1.6f, RoyalGloss);
+            BakeSurface("Court", lit, CourtFloor, 0.6f, 0f, 1.4f, CourtGloss);
+            BakeSurface("Ashlar", lit, AshlarSoot, 0.2f, 0f, 2.4f, AshlarGloss);
+            BakeSurface("Tomb", lit, TombSlabs, 0.4f, 0f, 2f, TombGloss);
+            BakeSurface("Voidstone", lit, VoidRock, 0.35f, 0f, 2.6f, VoidGloss);
+            BakeSurface("Rift", lit, RiftFloor, 0.4f, 0f, 2.2f, RiftGloss);
 
             ApplyDetail("StoneWall", "Assets/Textures/Detail/rock_grain_normal.jpg", 7f, 0.55f);
             ApplyDetail("Flagstone", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.45f);
@@ -46,6 +55,15 @@ namespace Deepbound.EditorTools
             ApplyDetail("Obsidian", "Assets/Textures/Detail/rock_grain_normal.jpg", 4f, 0.15f);
             ApplyDetail("SeaStone", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.5f);
             ApplyDetail("Tidefloor", "Assets/Textures/Detail/rock_grain_normal.jpg", 8f, 0.3f);
+            ApplyDetail("Tufa", "Assets/Textures/Detail/rock_grain_normal.jpg", 6f, 0.6f);
+            ApplyDetail("Charnel", "Assets/Textures/Detail/bone_pores_normal.jpg", 5f, 0.3f);
+            ApplyDetail("Earthen", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.4f);
+            ApplyDetail("Royal", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.12f);
+            ApplyDetail("Court", "Assets/Textures/Detail/rock_grain_normal.jpg", 4f, 0.12f);
+            ApplyDetail("Ashlar", "Assets/Textures/Detail/rock_grain_normal.jpg", 6f, 0.5f);
+            ApplyDetail("Tomb", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.35f);
+            ApplyDetail("Voidstone", "Assets/Textures/Detail/rock_grain_normal.jpg", 6f, 0.55f);
+            ApplyDetail("Rift", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.45f);
             ApplyDetail("Wood", "Assets/Textures/Detail/wood_grain_normal.jpg", 2f, 0.5f);
             ApplyDetail("Cloth", "Assets/Textures/Detail/cloth_weave_normal.jpg", 6f, 0.35f);
             ApplyDetail("Leather", "Assets/Textures/Detail/leather_grain_normal.jpg", 4f, 0.4f);

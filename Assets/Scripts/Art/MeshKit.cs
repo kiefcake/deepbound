@@ -305,7 +305,7 @@ namespace Deepbound.Art
                 });
             }
 
-            public void Build(Transform parent, string name, bool collide, System.Func<string, Color> tint = null)
+            public void Build(Transform parent, string name, bool collide, System.Func<string, Color> tint = null, bool shadows = true)
             {
                 foreach (var pair in parts)
                 {
@@ -317,7 +317,9 @@ namespace Deepbound.Art
                     go.transform.SetParent(parent, false);
                     go.isStatic = true;
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    go.AddComponent<MergedMesh>().Mesh = mesh;
                     var renderer = go.AddComponent<MeshRenderer>();
+                    if (!shadows) renderer.shadowCastingMode = ShadowCastingMode.Off;
                     int hash = pair.Key.IndexOf('#');
                     string matName = hash >= 0 ? pair.Key.Substring(0, hash) : pair.Key;
                     if (matName.StartsWith("@"))

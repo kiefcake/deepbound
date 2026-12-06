@@ -31,7 +31,7 @@ namespace Deepbound.World
             j.trap = trap;
 
             foreach (float s in new[] { -1f, 1f })
-                b.AddBox(trap.At + trap.Across * s * (DungeonLayout.CorridorWidth / 2f - 0.05f) + Vector3.up * 0.5f,
+                b.AddBox(trap.At + trap.Across * s * (DungeonLayout.CorridorWidth / 2f - 0.05f - DungeonBuilder.WallInset) + Vector3.up * 0.5f,
                     trap.Across.x != 0f ? new Vector3(0.12f, 0.5f, 0.9f) : new Vector3(0.9f, 0.5f, 0.12f), Mat.Steel);
             j.vents = MeshKit.Part(go.transform, "VentGlow", MeshKit.Box(trap.Across.x != 0f ? new Vector3(DungeonLayout.CorridorWidth - 0.05f, 0.04f, HalfWidth * 2f) : new Vector3(HalfWidth * 2f, 0.04f, DungeonLayout.CorridorWidth - 0.05f)),
                 Mat.Glow, Vector3.up * 0.02f).GetComponent<Renderer>();

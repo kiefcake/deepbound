@@ -124,14 +124,13 @@ namespace Deepbound.Art
 
         public static void Smoke(Vector3 at, int count, float spread = 1f, float life = 2.2f)
         {
-            count *= 3;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count * 2; i++)
             {
-                var p = at + new Vector3(Random.Range(-spread, spread), Random.Range(0f, 0.6f), Random.Range(-spread, spread));
-                Spawn(Ball, Mat.Rubble, p, Vector3.up * Random.Range(0.5f, 1.4f) + Random.insideUnitSphere * 0.5f, life * Random.Range(0.4f, 0.8f), Random.Range(0.12f, 0.28f), 0f, null, -0.3f, 1.2f);
+                var p = at + new Vector3(Random.Range(-spread, spread), Random.Range(0.1f, 0.8f), Random.Range(-spread, spread));
+                Spawn(Cube, Mat.Rubble, p, Random.insideUnitSphere * 1.6f + Vector3.up * Random.Range(1f, 2.4f), life * Random.Range(0.3f, 0.5f), Random.Range(0.04f, 0.08f), 0.02f, null, 9f, 0.4f);
             }
 
-            int clouds = Mathf.Clamp(count / 3, 1, 4);
+            int clouds = Mathf.Clamp(count, 2, 6);
             for (int i = 0; i < clouds; i++)
             {
                 var p = at + new Vector3(Random.Range(-spread, spread) * 0.6f, Random.Range(0.2f, 0.7f), Random.Range(-spread, spread) * 0.6f);

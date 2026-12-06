@@ -11,7 +11,7 @@ namespace Deepbound.World
     [RequireComponent(typeof(Health))]
     public partial class Breakable : NetworkBehaviour
     {
-        public enum Kind : byte { Urn, PowderBarrel, RitualBrazier, SoulLantern, HealPylon, GreatUrn, OilJar, CrackedPillar, FireBowl, Crate, Cask, BoneHeap, Rubble }
+        public enum Kind : byte { Urn, PowderBarrel, RitualBrazier, SoulLantern, HealPylon, GreatUrn, OilJar, CrackedPillar, FireBowl, Crate, Cask, BoneHeap, Rubble, Masonry }
 
         public static bool Smashable(Kind k) => k == Kind.Urn || k == Kind.Crate || k == Kind.Cask || k == Kind.BoneHeap;
 
@@ -61,10 +61,11 @@ namespace Deepbound.World
                 health.InvalidateBody();
             }
             if (Type.Value == Kind.Rubble) SetUpRubble();
+            if (Type.Value == Kind.Masonry) SetUpMasonry();
             if (!IsServer) return;
             int players = Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count);
             float tier = DungeonDirector.Tier(DungeonDirector.Layout != null ? DungeonDirector.Layout.Depth : 0);
-            health.ServerSetMax(Type.Value == Kind.Rubble ? RubbleMax(players, tier) : Smashable(Type.Value) || Type.Value == Kind.OilJar ? 1f : Type.Value == Kind.FireBowl ? 12f : Type.Value == Kind.CrackedPillar ? PillarHealth + 30f * tier
+            health.ServerSetMax(Type.Value == Kind.Rubble ? RubbleMax(players, tier) : Type.Value == Kind.Masonry ? MasonryMax(players, tier) : Smashable(Type.Value) || Type.Value == Kind.OilJar ? 1f : Type.Value == Kind.FireBowl ? 12f : Type.Value == Kind.CrackedPillar ? PillarHealth + 30f * tier
                 : Type.Value == Kind.GreatUrn ? GreatUrnHealth + 12f * tier : Type.Value == Kind.RitualBrazier ? 60f + 20f * tier
                 : Type.Value == Kind.HealPylon ? (140f + 70f * tier) * (1f + 0.4f * (players - 1)) : 10f, refill: true);
             health.Died += _ => ServerBreak();
@@ -150,6 +151,12 @@ namespace Deepbound.World
             if (Type.Value == Kind.Rubble)
             {
                 RubbleFallRpc();
+                NetworkObject.Despawn();
+                return;
+            }
+            if (Type.Value == Kind.Masonry)
+            {
+                MasonryFallRpc();
                 NetworkObject.Despawn();
                 return;
             }
@@ -424,6 +431,9 @@ namespace Deepbound.World
             {
                 case Kind.Rubble:
                     BuildRubble();
+                    return;
+                case Kind.Masonry:
+                    BuildMasonry();
                     return;
                 case Kind.Crate:
                     if (Model(pick % 2 == 0 ? "wooden_crate_01" : "wooden_crate_02", 0.62f + (pick % 3) * 0.06f) != null) return;

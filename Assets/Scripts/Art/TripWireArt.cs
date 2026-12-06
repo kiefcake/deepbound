@@ -24,7 +24,7 @@ namespace Deepbound.Art
             ArtLibrary.SetGlow(line.GetComponent<Renderer>(), new Color(0.75f, 0.7f, 0.6f) * 0.35f);
             line.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             foreach (float s in new[] { -1f, 1f })
-                MeshKit.Part(go.transform, "Peg", MeshKit.Cylinder(0.03f, 0.05f, 0.22f, 6), Mat.Steel, new Vector3(0f, y, s * (half - 0.05f)), new Vector3(90f * s, 0f, 0f));
+                MeshKit.Part(go.transform, "Peg", MeshKit.Cylinder(0.03f, 0.05f, 0.22f, 6), Mat.Steel, new Vector3(0f, y, s * (half - 0.05f - DungeonBuilder.WallInset)), new Vector3(90f * s, 0f, 0f));
             var keg = MeshKit.Pivot(go.transform, "Keg", new Vector3(0.45f, 0f, half - 0.45f));
             MeshKit.Part(keg, "Barrel", MeshKit.Cylinder(0.28f, 0.28f, 0.6f, 10), Mat.Wood, Vector3.up * 0.3f);
             foreach (float band in new[] { 0.1f, 0.5f })

@@ -50,7 +50,7 @@ namespace Deepbound.Art
             return p;
         }
 
-        private static readonly string[] Smokes = { "smoke_01", "smoke_04", "smoke_07", "smoke_10" };
+        private static readonly string[] Smokes = { "smoke_01", "smoke_04", "smoke_07" };
         private static readonly string[] Scorches = { "scorch_01", "scorch_02", "scorch_03" };
         private static readonly string[] Stars = { "star_01", "star_06", "star_08" };
         private static readonly string[] Magics = { "magic_01", "magic_03", "magic_05" };

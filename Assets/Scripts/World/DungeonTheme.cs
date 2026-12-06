@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace Deepbound.World
 {
+    public enum ThemeKit : byte { Brick, Hell, Drowned, Ossuary, Throne, Cathedral, Abyss }
+
     public class DungeonTheme
     {
         public string Name;
@@ -21,12 +23,14 @@ namespace Deepbound.World
 
         public float ArcherChance;
         public bool Hell;
+        public ThemeKit Kit;
+        public float Shade = 1f;
 
         public static readonly DungeonTheme[] ByDepth =
         {
             new DungeonTheme
             {
-                Name = "The Ossuary",
+                Name = "The Ossuary", Kit = ThemeKit.Ossuary,
                 Fog = new Color(0.018f, 0.02f, 0.028f), FogDensity = 0.042f,
                 AmbientSky = new Color(0.07f, 0.075f, 0.095f), AmbientEquator = new Color(0.05f, 0.05f, 0.06f), AmbientGround = new Color(0.03f, 0.028f, 0.026f),
                 TorchColor = new Color(1f, 0.62f, 0.32f), BrazierColor = new Color(1f, 0.55f, 0.25f),
@@ -34,7 +38,7 @@ namespace Deepbound.World
             },
             new DungeonTheme
             {
-                Name = "The Drowned Vaults",
+                Name = "The Drowned Vaults", Kit = ThemeKit.Drowned,
                 Fog = new Color(0.012f, 0.03f, 0.03f), FogDensity = 0.05f,
                 AmbientSky = new Color(0.05f, 0.09f, 0.085f), AmbientEquator = new Color(0.035f, 0.06f, 0.055f), AmbientGround = new Color(0.02f, 0.035f, 0.03f),
                 TorchColor = new Color(0.85f, 0.75f, 0.45f), BrazierColor = new Color(0.45f, 0.95f, 0.7f),
@@ -45,7 +49,7 @@ namespace Deepbound.World
             },
             new DungeonTheme
             {
-                Name = "The Hollow Throne",
+                Name = "The Hollow Throne", Kit = ThemeKit.Throne,
                 Fog = new Color(0.02f, 0.018f, 0.035f), FogDensity = 0.038f,
                 AmbientSky = new Color(0.085f, 0.08f, 0.14f), AmbientEquator = new Color(0.06f, 0.055f, 0.095f), AmbientGround = new Color(0.036f, 0.03f, 0.048f),
                 TorchColor = new Color(0.55f, 0.7f, 1f), BrazierColor = new Color(0.35f, 0.65f, 1f),
@@ -55,7 +59,7 @@ namespace Deepbound.World
             },
             new DungeonTheme
             {
-                Name = "The Black Cathedral",
+                Name = "The Black Cathedral", Kit = ThemeKit.Cathedral,
                 Fog = new Color(0.03f, 0.012f, 0.016f), FogDensity = 0.036f,
 
                 AmbientSky = new Color(0.12f, 0.06f, 0.072f), AmbientEquator = new Color(0.085f, 0.042f, 0.048f), AmbientGround = new Color(0.048f, 0.024f, 0.024f),
@@ -66,7 +70,7 @@ namespace Deepbound.World
             },
             new DungeonTheme
             {
-                Name = "The Abyss",
+                Name = "The Abyss", Kit = ThemeKit.Abyss,
                 Fog = new Color(0.012f, 0.006f, 0.022f), FogDensity = 0.043f,
                 AmbientSky = new Color(0.075f, 0.045f, 0.125f), AmbientEquator = new Color(0.05f, 0.028f, 0.088f), AmbientGround = new Color(0.026f, 0.015f, 0.044f),
                 TorchColor = new Color(0.7f, 0.45f, 1f), BrazierColor = new Color(0.55f, 0.3f, 1f),
@@ -82,7 +86,7 @@ namespace Deepbound.World
 
         public static readonly DungeonTheme Pit = new DungeonTheme
         {
-            Name = "The Cinder Pit", ActIndex = 4,
+            Name = "The Cinder Pit", ActIndex = 4, Kit = ThemeKit.Hell,
             Fog = new Color(0.05f, 0.015f, 0.01f), FogDensity = 0.04f,
             AmbientSky = new Color(0.14f, 0.05f, 0.03f), AmbientEquator = new Color(0.1f, 0.035f, 0.02f), AmbientGround = new Color(0.07f, 0.025f, 0.015f),
             TorchColor = new Color(1f, 0.5f, 0.2f), BrazierColor = new Color(1f, 0.4f, 0.12f),
@@ -127,6 +131,7 @@ namespace Deepbound.World
             t.TorchColor = Color.Lerp(t.TorchColor, new Color(1f, 0.35f, 0.2f), 0.2f);
             t.StoneTint *= 0.88f;
             t.FloorTint *= 0.9f;
+            t.Shade = 0.88f;
             t.ShaftColor *= 0.75f;
             return deeper[act] = t;
         }

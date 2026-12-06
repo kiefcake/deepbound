@@ -299,20 +299,27 @@ namespace Deepbound.World
         private static DungeonLayout TryGenerate(int seed, int depth)
         {
             var rng = new System.Random(seed);
-            var layout = new DungeonLayout { Depth = depth };
+            var plan = PlanFor(depth);
+            var rules = RulesFor(plan);
+            var layout = new DungeonLayout { Depth = depth, Plan = plan };
             var occupied = new Dictionary<Vector2Int, Room>();
 
             int mainLength = 5 + Mathf.Min(depth, 3);
+            if ((rules.LoopCount > 0 || plan == LayoutPlan.Cruciform) && mainLength > 5) mainLength--;
             var cell = Vector2Int.zero;
             int lastDir = 0;
+            var main = new List<Room>();
+            var inDir = new List<int>();
 
             Room previous = null;
             for (int i = 0; i <= mainLength; i++)
             {
                 RoomKind kind = i == 0 ? RoomKind.Start : i == mainLength ? RoomKind.Boss : RoomKind.Combat;
-                var room = AddRoom(layout, occupied, cell, kind, rng);
+                var room = AddRoom(layout, occupied, cell, kind, rng, rules);
 
                 if (previous != null) Connect(layout, previous, room, lastDir);
+                main.Add(room);
+                inDir.Add(lastDir);
                 previous = room;
 
                 if (i == mainLength) break;
@@ -322,8 +329,7 @@ namespace Deepbound.World
                 {
                     if (occupied.ContainsKey(cell + Dir[d])) continue;
                     if (FreeNeighbours(occupied, cell + Dir[d]) == 0 && i < mainLength - 1) continue;
-                    options.Add(d);
-                    if (d == lastDir) { options.Add(d); options.Add(d); }
+                    for (int w = d == lastDir ? rules.Straight : rules.Turn; w > 0; w--) options.Add(d);
                 }
                 if (options.Count == 0) return null;
 
@@ -333,18 +339,25 @@ namespace Deepbound.World
 
             layout.BossRoom = previous;
 
-            int sideCount = 3 + (depth > 1 ? 1 : 0) + (depth > 4 ? 1 : 0);
-            var mainRooms = new List<Room>(layout.Rooms);
+            var hosts = main.GetRange(1, main.Count - 2);
+            int sideCount = 3 + (depth > 1 ? 1 : 0) + (depth > 4 ? 1 : 0) + rules.ExtraSides;
+            if (rules.LoopCount > 0) layout.Loops = AddLoops(layout, occupied, main, hosts, rules, rng);
+            if (plan == LayoutPlan.Cruciform) sideCount -= AddTransepts(layout, occupied, main, inDir, hosts, rules, rng);
+            if (plan == LayoutPlan.Procession)
+            {
+                layout.Antechamber = main[main.Count - 2];
+                sideCount -= AddWings(layout, occupied, main, inDir, sideCount, rng, rules);
+            }
             for (int s = 0, tries = 0; s < sideCount && tries < 50; tries++)
             {
-                var host = mainRooms[1 + rng.Next(mainRooms.Count - 2)];
+                var host = hosts[rng.Next(hosts.Count)];
                 int d = rng.Next(4);
                 var target = host.Cell + Dir[d];
                 if (occupied.ContainsKey(target)) continue;
 
                 if (IsNeighbour(target, layout.BossRoom.Cell)) continue;
 
-                var side = AddRoom(layout, occupied, target, RoomKind.Side, rng);
+                var side = AddRoom(layout, occupied, target, RoomKind.Side, rng, rules);
                 Connect(layout, host, side, d);
                 s++;
             }
@@ -378,7 +391,7 @@ namespace Deepbound.World
             return layout;
         }
 
-        private static Room AddRoom(DungeonLayout layout, Dictionary<Vector2Int, Room> occupied, Vector2Int cell, RoomKind kind, System.Random rng)
+        private static Room AddRoom(DungeonLayout layout, Dictionary<Vector2Int, Room> occupied, Vector2Int cell, RoomKind kind, System.Random rng, PlanRules rules)
         {
             Vector2 size;
             float height;
@@ -387,7 +400,7 @@ namespace Deepbound.World
                 case RoomKind.Start: size = new Vector2(12f, 12f); height = 5f; break;
                 case RoomKind.Boss: size = new Vector2(30f, 30f); height = 12f; break;
                 case RoomKind.Side: size = new Vector2(Even(rng, 14, 18), Even(rng, 14, 18)); height = 5.5f; break;
-                default: size = new Vector2(Even(rng, 18, 32), Even(rng, 18, 32)); height = 6f + rng.Next(3); break;
+                default: size = new Vector2(Even(rng, rules.MinSize, rules.MaxSize), Even(rng, rules.MinSize, rules.MaxSize)); height = rules.MinHeight + rng.Next(rules.MaxHeight - rules.MinHeight + 1); break;
             }
 
             var room = new Room
@@ -486,6 +499,8 @@ namespace Deepbound.World
                 int j = rng.Next(i + 1);
                 (combat[i], combat[j]) = (combat[j], combat[i]);
             }
+            var stately = layout.Crossing ?? layout.Antechamber;
+            if (stately != null && combat.Remove(stately)) combat.Insert(0, stately);
 
             int next = 0;
             Room Take() => next < combat.Count ? combat[next++] : null;

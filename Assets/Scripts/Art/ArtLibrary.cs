@@ -25,6 +25,15 @@ namespace Deepbound.Art
         public const string Obsidian = "Obsidian";
         public const string SeaStone = "SeaStone";
         public const string Tidefloor = "Tidefloor";
+        public const string Tufa = "Tufa";
+        public const string Charnel = "Charnel";
+        public const string Earthen = "Earthen";
+        public const string Royal = "Royal";
+        public const string Court = "Court";
+        public const string Ashlar = "Ashlar";
+        public const string Tomb = "Tomb";
+        public const string Voidstone = "Voidstone";
+        public const string Rift = "Rift";
 
         public const string Smoke = "Smoke";
     }

@@ -31,11 +31,20 @@ namespace Deepbound.World
             var lights = new GameObject("Lights").transform;
             lights.SetParent(root.transform, false);
             doorParent = lights;
+            fineParent = root.transform;
 
-            foreach (var room in layout.Rooms) BuildRoom(room, structure, dressing, lights);
+            foreach (var room in layout.Rooms)
+            {
+                BuildRoom(room, structure, dressing, lights);
+                FlushFine();
+            }
             foreach (var room in layout.Rooms) if (room.Cellar) BuildCellar(room, structure, dressing, lights);
             foreach (var room in layout.Rooms) if (room.AnnexHost != null) BuildPassage(room, structure, dressing);
-            foreach (var link in layout.Links) BuildCorridor(layout.Rooms[link.A], layout.Rooms[link.B], link.Dir, structure, dressing, lights);
+            foreach (var link in layout.Links)
+            {
+                BuildCorridor(layout.Rooms[link.A], layout.Rooms[link.B], link.Dir, structure, dressing, lights);
+                FlushFine();
+            }
             for (int ti = 0; ti < layout.FlameTraps.Count; ti++) FlameJet.Build(lights, layout.FlameTraps[ti], dressing, ti);
             for (int wi = 0; wi < layout.TripWires.Count; wi++) Art.TripWireArt.Build(lights, layout.TripWires[wi], wi);
             for (int di = 0; di < layout.Deadfalls.Count; di++) Art.DeadfallArt.Build(lights, layout.Deadfalls[di], di);
@@ -49,9 +58,11 @@ namespace Deepbound.World
 
             Art.AmbientLife.Populate(lights, layout);
 
+            FlushFine();
             structure.Build(root.transform, "Structure", collide: true, KitTint);
             dressing.Build(root.transform, "Dressing", collide: true, KitTint);
             soft.Build(root.transform, "Decor", collide: false, KitTint);
+            ReleaseTransientMeshes();
 
             if (theme.WaterDepth > 0f) BuildWater(layout, root.transform);
 
@@ -165,15 +176,16 @@ namespace Deepbound.World
 
             var rng = new System.Random(room.DecorSeed);
 
+            bool dark = room.Feature == RoomFeature.Lightless;
+            if (!dark) PlaceWallTorches(room, lights);
+            WallBays(room, dressing, lights);
+            shaftHoles.Clear();
+            if (room.Kind != RoomKind.Start && !dark && room.Feature != RoomFeature.Descent && room.Feature != RoomFeature.Lavafield && room.Feature != RoomFeature.Stairwell && !room.Under) PlaceLightShafts(room, lights, dressing, rng);
+
             var kitRng = new System.Random(room.DecorSeed ^ 0x7a11);
             Ceiling(room, dressing, lights, kitRng);
-            if (DrownedTheme) TideLine(room, dressing);
+            KitWalls(room, dressing);
             if (Themed) ThemedFloor(room, dressing, lights, kitRng);
-
-            bool dark = room.Feature == RoomFeature.Lightless;
-            if (!dark) PlaceWallTorches(room, lights, rng);
-            WallBays(room, dressing, lights);
-            if (room.Kind != RoomKind.Start && !dark && room.Feature != RoomFeature.Descent && room.Feature != RoomFeature.Lavafield && room.Feature != RoomFeature.Stairwell && !room.Under) PlaceLightShafts(room, lights, dressing, rng);
 
             Revamp(room, dressing, lights);
             var middle = Centrepieces.Of(room);
@@ -218,11 +230,11 @@ namespace Deepbound.World
             }
         }
 
-        private static void DoorTrim(Vector3 wallCenter, Vector2 dir, bool alongX, MeshKit.Batcher b)
+        private static void DoorTrim(Vector3 wallCenter, Vector2 dir, bool alongX, MeshKit.Batcher b, float roomHeight)
         {
             if (Themed)
             {
-                ThemedDoorTrim(wallCenter, dir, alongX, b);
+                ThemedDoorTrim(wallCenter, dir, alongX, b, roomHeight);
                 return;
             }
             float door = DungeonLayout.CorridorWidth;
@@ -250,7 +262,7 @@ namespace Deepbound.World
 
         private static void HangDoor(DungeonLayout.Room room, Vector3 wallCenter, Vector2 dir, bool alongX)
         {
-            if (doorParent == null || room.Kind == RoomKind.Boss || room.Feature == RoomFeature.Vault || theme.Hell) return;
+            if (doorParent == null || room.Kind == RoomKind.Boss || room.Feature == RoomFeature.Vault || theme.Hell || theme.Kit == ThemeKit.Abyss) return;
             var inward = -new Vector3(dir.x, 0f, dir.y);
             var tangent = alongX ? Vector3.right : Vector3.forward;
             var center = wallCenter + inward * (WallThickness / 2f + 0.14f);
@@ -290,7 +302,7 @@ namespace Deepbound.World
                 if (length / 2f - cursor > 0.01f) b.AddBox(wallCenter + Along((cursor + length / 2f) / 2f) + Vector3.up * h / 2f, Size(length / 2f - cursor, h), Mat.StoneWall);
                 if (room.Doors[side])
                 {
-                    DoorTrim(wallCenter, dir, alongX, b);
+                    DoorTrim(wallCenter, dir, alongX, b, h);
                     HangDoor(room, wallCenter, dir, alongX);
                 }
             }
@@ -309,7 +321,7 @@ namespace Deepbound.World
                 }
                 if (length / 2f - cursor > 0.01f) b.AddBox(wallCenter + Along((cursor + length / 2f) / 2f) + Vector3.up * h / 2f, Size(length / 2f - cursor, h), Mat.StoneWall);
                 BuildNiche(wallCenter + Along(a), new Vector3(dir.x, 0f, dir.y), alongX, hole.Breach, b);
-                DoorTrim(wallCenter, dir, alongX, b);
+                DoorTrim(wallCenter, dir, alongX, b, h);
                 HangDoor(room, wallCenter, dir, alongX);
             }
             else if (hole != null && !room.Doors[side])
@@ -334,7 +346,7 @@ namespace Deepbound.World
                 float lintel = h - DungeonLayout.CorridorHeight;
                 b.AddBox(wallCenter + Vector3.up * (DungeonLayout.CorridorHeight + lintel / 2f) + Along(0f), Size(door, lintel), Mat.StoneWall);
 
-                DoorTrim(wallCenter, dir, alongX, b);
+                DoorTrim(wallCenter, dir, alongX, b, h);
                 HangDoor(room, wallCenter, dir, alongX);
             }
 
@@ -393,49 +405,81 @@ namespace Deepbound.World
             }
         }
 
-        private static void WallBays(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
-        {
-            if (room.Height < 4.5f) return;
+        private static float WallSpacing(DungeonLayout.Room room) => room.Kind == RoomKind.Boss ? 6.5f : 7f;
 
-            bool arena = room.Kind == RoomKind.Boss;
-            int hung = 0;
+        private static float WallLength(DungeonLayout.Room room, int side) => side == 0 || side == 2 ? room.Size.x : room.Size.y;
+
+        private static System.Collections.Generic.List<float> TorchSlots(DungeonLayout.Room room, int side)
+        {
+            var slots = new System.Collections.Generic.List<float>();
+            float len = WallLength(room, side);
+            int count = Mathf.Max(1, Mathf.FloorToInt(len / WallSpacing(room)));
+            var hole = room.HoleOn(side);
+            for (int i = 0; i < count; i++)
+            {
+                float t = -len / 2f + (i + 0.5f) * len / count;
+                if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth) t += t >= 0f ? DungeonLayout.CorridorWidth : -DungeonLayout.CorridorWidth;
+                if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width) continue;
+                if (Mathf.Abs(t) > len / 2f - 0.8f) continue;
+                slots.Add(t);
+            }
+            return slots;
+        }
+
+        private static bool HasBays(DungeonLayout.Room room)
+        {
+            if (room.Height < 4.5f) return false;
             switch (room.Feature)
             {
                 case RoomFeature.GreatHall: case RoomFeature.Library: case RoomFeature.Gallery: case RoomFeature.Mezzanine: case RoomFeature.Belfry:
                 case RoomFeature.Chasm: case RoomFeature.Sinkhole: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Lavafield: case RoomFeature.Undercroft: case RoomFeature.Descent: case RoomFeature.Stairwell: case RoomFeature.Undervault: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
-                    return;
+                    return false;
+                default:
+                    return true;
             }
-            float spacing = arena ? 6.5f : 7f;
+        }
+
+        private static System.Collections.Generic.List<float> BaySlots(DungeonLayout.Room room, int side)
+        {
+            var slots = new System.Collections.Generic.List<float>();
+            if (!HasBays(room) || room.Balconies.Contains(side)) return slots;
+            float len = WallLength(room, side);
+            int count = Mathf.Max(1, Mathf.FloorToInt(len / WallSpacing(room)));
+            var torches = TorchSlots(room, side);
+            var hole = room.HoleOn(side);
+            for (int i = 1; i < count; i++)
+            {
+                float t = -len / 2f + i * len / count;
+                if (torches.Exists(tt => Mathf.Abs(tt - t) < 1.1f)) continue;
+                if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth + 0.9f) continue;
+                if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width + 0.6f) continue;
+                slots.Add(t);
+            }
+            return slots;
+        }
+
+        private static bool TorchNear(DungeonLayout.Room room, int side, float t, float pad) =>
+            room.Feature != RoomFeature.Lightless && TorchSlots(room, side).Exists(tt => Mathf.Abs(tt - t) < pad);
+
+        private static bool BayNear(DungeonLayout.Room room, int side, float t, float pad) => BaySlots(room, side).Exists(tt => Mathf.Abs(tt - t) < pad);
+
+        private static void WallBays(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
+        {
+            bool arena = room.Kind == RoomKind.Boss;
+            int hung = 0, entry = 0;
+            for (int s = 0; s < 4; s++) if (room.Doors[s]) entry = s;
             for (int side = 0; side < 4; side++)
             {
-                if (room.Balconies.Contains(side)) continue;
                 bool alongX = side == 0 || side == 2;
-                float len = alongX ? room.Size.x : room.Size.y;
                 var dir = DungeonLayout.Dir[side];
                 var inward = -new Vector3(dir.x, 0f, dir.y);
                 float offset = (alongX ? room.Size.y : room.Size.x) / 2f;
-                int count = Mathf.Max(1, Mathf.FloorToInt(len / spacing));
-                var hole = room.HoleOn(side);
-
-                var torchAt = new System.Collections.Generic.List<float>();
-                for (int k = 0; k < count; k++)
+                foreach (float t in BaySlots(room, side))
                 {
-                    float tt = -len / 2f + (k + 0.5f) * len / count;
-                    if (room.Doors[side] && Mathf.Abs(tt) < DungeonLayout.CorridorWidth) tt += tt >= 0f ? DungeonLayout.CorridorWidth : -DungeonLayout.CorridorWidth;
-                    torchAt.Add(tt);
-                }
-                for (int i = 1; i < count; i++)
-                {
-                    float t = -len / 2f + i * len / count;
-                    bool byTorch = false;
-                    foreach (var tt in torchAt) if (Mathf.Abs(tt - t) < 1.1f) byTorch = true;
-                    if (byTorch) continue;
-                    if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth + 0.9f) continue;
-                    if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width + 0.6f) continue;
                     var foot = room.Center + new Vector3(dir.x, 0f, dir.y) * offset + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t)) + inward * 0.17f;
-                    var rot = Quaternion.LookRotation(inward);
                     if (arena)
                     {
+                        if (Themed && side == (entry + 2) % 4 && Mathf.Abs(t) < 5f) continue;
                         var col = hung++ % 2 == 0 ? Color.Lerp(theme.BrazierColor, new Color(0.1f, 0.08f, 0.1f), 0.55f) : new Color(0.36f, 0.05f, 0.07f);
                         Props.Banner(lights, foot - inward * 0.12f + Vector3.up * Mathf.Min(room.Height - 0.7f, 5.2f), inward, col);
                         continue;
@@ -445,6 +489,7 @@ namespace Deepbound.World
                         ThemedBay(room, b, lights, foot, inward, hung++);
                         continue;
                     }
+                    var rot = Quaternion.LookRotation(inward);
                     b.AddBox(foot + Vector3.up * room.Height / 2f, new Vector3(0.62f, room.Height, 0.34f), Mat.StoneWall, new Color(0.74f, 0.72f, 0.7f), rot);
                     b.AddBox(foot + inward * 0.05f + Vector3.up * 0.25f, new Vector3(0.82f, 0.5f, 0.44f), Mat.StoneWall, new Color(0.74f, 0.72f, 0.7f), rot);
                     b.AddBox(foot + inward * 0.07f + Vector3.up * 0.56f, new Vector3(0.72f, 0.12f, 0.48f), Mat.StoneWall, new Color(0.74f, 0.72f, 0.7f), rot);
@@ -453,30 +498,19 @@ namespace Deepbound.World
             }
         }
 
-        private static void PlaceWallTorches(DungeonLayout.Room room, Transform lights, System.Random rng)
+        private static void PlaceWallTorches(DungeonLayout.Room room, Transform lights)
         {
-            float spacing = room.Kind == RoomKind.Boss ? 6.5f : 7f;
             int shadowBudget = room.Kind == RoomKind.Boss ? 0 : 2;
             float y = Mathf.Min(2.6f, room.Height - 1f);
-
             for (int side = 0; side < 4; side++)
             {
                 bool alongX = side == 0 || side == 2;
-                float len = alongX ? room.Size.x : room.Size.y;
                 var dir = DungeonLayout.Dir[side];
                 var outward = -new Vector3(dir.x, 0f, dir.y);
                 float offset = (alongX ? room.Size.y : room.Size.x) / 2f;
-
-                int count = Mathf.Max(1, Mathf.FloorToInt(len / spacing));
-                for (int i = 0; i < count; i++)
+                float ty = room.Balconies.Contains(side) ? DungeonLayout.BalconyHeight + 1.7f : y;
+                foreach (float t in TorchSlots(room, side))
                 {
-                    float t = -len / 2f + (i + 0.5f) * len / count;
-                    if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth) t += t >= 0f ? DungeonLayout.CorridorWidth : -DungeonLayout.CorridorWidth;
-                    var holeHere = room.HoleOn(side);
-                    if (holeHere != null && Mathf.Abs(t - holeHere.Along) < WallHole.Width) continue;
-                    if (Mathf.Abs(t) > len / 2f - 0.8f) continue;
-
-                    float ty = room.Balconies.Contains(side) ? DungeonLayout.BalconyHeight + 1.7f : y;
                     var p = room.Center + new Vector3(dir.x, 0f, dir.y) * offset + (alongX ? new Vector3(t, ty, 0f) : new Vector3(0f, ty, t));
                     Props.WallTorch(lights, p, outward, shadowBudget-- > 0, theme.TorchColor);
                 }
@@ -535,10 +569,11 @@ namespace Deepbound.World
             if (pillars && room.Size.x >= 16f && room.Size.y >= 16f)
             {
                 float px = hx * 0.5f, pz = hz * 0.5f;
-                Props.Pillar(b, c + new Vector3(px, 0f, pz), room.Height);
-                Props.Pillar(b, c + new Vector3(-px, 0f, pz), room.Height);
-                Props.Pillar(b, c + new Vector3(px, 0f, -pz), room.Height);
-                Props.Pillar(b, c + new Vector3(-px, 0f, -pz), room.Height);
+                foreach (var (sx, sz) in new[] { (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
+                {
+                    var at = c + new Vector3(sx * px, 0f, sz * pz);
+                    Props.Pillar(b, at, PillarHeight(room, at));
+                }
             }
 
             for (int corner = 0; corner < 4; corner++)
@@ -732,8 +767,11 @@ namespace Deepbound.World
             for (int i = 0; i < 4; i++)
             {
                 float z = -room.Size.y / 2f + room.Size.y * (i + 0.5f) / 4f;
-                Props.Pillar(b, c + new Vector3(-room.Size.x * 0.28f, 0f, z), room.Height);
-                Props.Pillar(b, c + new Vector3(room.Size.x * 0.28f, 0f, z), room.Height);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    var at = c + new Vector3(sx * room.Size.x * 0.28f, 0f, z);
+                    Props.Pillar(b, at, PillarHeight(room, at));
+                }
             }
             for (int i = 0; i < 2; i++)
             {
@@ -849,14 +887,18 @@ namespace Deepbound.World
                     for (int i = 0; i < 8; i++)
                     {
                         float a = i * Mathf.PI / 4f + Mathf.PI / 8f;
-                        Props.Pillar(b, c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 9.5f, room.Height);
+                        var at = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 9.5f;
+                        Props.Pillar(b, at, PillarHeight(room, at));
                     }
                     break;
                 case BossArena.Dais:
 
                     foreach (var (rr, top) in room.Raised)
                         foreach (var (sx, sz) in new[] { (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
-                            Props.Pillar(b, new Vector3(rr.center.x + sx * (rr.width / 2f - 0.6f), top, rr.center.y + sz * (rr.height / 2f - 0.6f)), room.Height - top);
+                        {
+                            var at = new Vector3(rr.center.x + sx * (rr.width / 2f - 0.6f), top, rr.center.y + sz * (rr.height / 2f - 0.6f));
+                            Props.Pillar(b, at, PillarHeight(room, at) - top);
+                        }
                     break;
                 case BossArena.Ruins:
 
@@ -880,7 +922,15 @@ namespace Deepbound.World
             Props.Throne(b, throneAt, Quaternion.LookRotation(-back));
 
             if (Themed) ThemedArena(room, b, lights, back, rng);
-            var cold = theme.Hell ? Hellfire : DrownedTheme ? new Color(0.3f, 0.85f, 0.75f) : new Color(0.35f, 0.65f, 1f);
+            var cold = theme.Kit switch
+            {
+                ThemeKit.Hell => Hellfire,
+                ThemeKit.Drowned => new Color(0.3f, 0.85f, 0.75f),
+                ThemeKit.Ossuary => CorpseLight,
+                ThemeKit.Cathedral => new Color(1f, 0.38f, 0.22f),
+                ThemeKit.Abyss => new Color(0.62f, 0.38f, 1f),
+                _ => new Color(0.35f, 0.65f, 1f),
+            };
             Props.Brazier(lights, c + new Vector3(5f, 0f, 5f), cold, true);
             Props.Brazier(lights, c + new Vector3(-5f, 0f, 5f), cold, true);
             Props.Brazier(lights, c + new Vector3(5f, 0f, -5f), cold, false);
@@ -909,6 +959,7 @@ namespace Deepbound.World
             b.AddBox(mid + Vector3.up * (h + FloorThickness / 2f), Size(length, FloorThickness, w + WallThickness * 2f), Mat.StoneWall);
             b.AddBox(mid + side * (w / 2f + WallThickness / 2f) + Vector3.up * h / 2f, Size(length, h, WallThickness), Mat.StoneWall);
             b.AddBox(mid - side * (w / 2f + WallThickness / 2f) + Vector3.up * h / 2f, Size(length, h, WallThickness), Mat.StoneWall);
+            CorridorWalls(mid, axis, side, length, w, dressing);
 
             var crng = new System.Random(a.Id * 7919 + bRoom.Id * 104729 + 11);
             int sets = Mathf.Max(1, Mathf.FloorToInt(length / 3.5f));

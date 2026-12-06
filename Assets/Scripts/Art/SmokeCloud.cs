@@ -6,7 +6,7 @@ namespace Deepbound.Art
     {
         public const int Puffs = 38;
         public const float SpriteScale = 2.1f, GrowSeconds = 0.35f, FadeSeconds = 1.2f, NearFade = 2.2f, NearClip = 0.6f, DriftSpeed = 2.5f;
-        private static readonly string[] Sprites = { "smoke_01", "smoke_04", "smoke_07", "smoke_10" };
+        private static readonly string[] Sprites = { "smoke_01", "smoke_04", "smoke_07" };
 
         private Transform[] puffs;
         private Vector3[] home;

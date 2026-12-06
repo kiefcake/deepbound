@@ -199,6 +199,10 @@ namespace Deepbound.Networking
                 {
                     dd.ServerDebugStartFloor(depth);
                     yield return new WaitForSeconds(2.5f);
+                    bool cleared = false;
+                    foreach (var heap in FindObjectsByType<Breakable>(FindObjectsSortMode.None))
+                        if (heap != null && heap.IsSpawned && heap.IsRubble) { heap.NetworkObject.Despawn(); cleared = true; }
+                    if (cleared) yield return new WaitForSeconds(0.6f);
                     var layout = DungeonDirector.Layout;
                     floorNo = depth;
                     if (layout == null) { L("no layout"); continue; }

@@ -648,7 +648,7 @@ namespace Deepbound.Enemies
             var hand = transform.position + Vector3.up * 2.3f + transform.forward * 0.9f;
             QuickTellRpc(hand, (byte)QuickKind.Value);
             yield return new WaitForSeconds(0.4f);
-            for (int i = 0; i < shots && target != null && !IsDead; i++)
+            for (int i = 0; i < shots && target != null && !IsDead && IsSpawned; i++)
             {
                 FaceTarget(1f);
                 var origin = transform.position + Vector3.up * 2.3f + transform.forward * 0.9f;
@@ -833,7 +833,7 @@ namespace Deepbound.Enemies
 
         public void ServerEntrance()
         {
-            heldUntil = Time.time + BossEntranceSeconds;
+            heldUntil = Mathf.Max(heldUntil, Time.time + BossEntranceSeconds);
 
             Vector3 sum = Vector3.zero; int n = 0;
             foreach (var p in Player.PlayerLife.All) if (p != null && !p.Downed.Value) { sum += p.transform.position; n++; }

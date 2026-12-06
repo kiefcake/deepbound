@@ -10,35 +10,159 @@ namespace Deepbound.World
 
         private static readonly MeshKit.Batcher soft = new MeshKit.Batcher();
 
-        private static bool DrownedTheme => theme.WaterDepth > 0f && !theme.Hell;
+        private static bool DrownedTheme => theme.Kit == ThemeKit.Drowned;
 
-        private static bool Themed => theme.Hell || DrownedTheme;
+        private static bool Themed => theme.Kit != ThemeKit.Brick;
+
+        public static float WallInset => theme.Kit switch
+        {
+            ThemeKit.Ossuary => CharnelDepth,
+            ThemeKit.Throne => DadoDepth,
+            ThemeKit.Cathedral => PlinthDepth,
+            _ => 0f,
+        };
+
+        private static readonly System.Collections.Generic.List<Vector3> shaftHoles = new System.Collections.Generic.List<Vector3>();
 
         private static string KitMaterial(string mat)
         {
-            if (theme.Hell)
+            bool wall = mat == Mat.StoneWall;
+            if (!wall && mat != Mat.Flagstone) return mat;
+            switch (theme.Kit)
             {
-                if (mat == Mat.StoneWall) return Mat.Basalt;
-                if (mat == Mat.Flagstone) return Mat.Obsidian;
+                case ThemeKit.Hell: return wall ? Mat.Basalt : Mat.Obsidian;
+                case ThemeKit.Drowned: return wall ? Mat.SeaStone : Mat.Tidefloor;
+                case ThemeKit.Ossuary: return wall ? Mat.Tufa : Mat.Earthen;
+                case ThemeKit.Throne: return wall ? Mat.Royal : Mat.Court;
+                case ThemeKit.Cathedral: return wall ? Mat.Ashlar : Mat.Tomb;
+                case ThemeKit.Abyss: return wall ? Mat.Voidstone : Mat.Rift;
+                default: return mat;
             }
-            else if (DrownedTheme)
-            {
-                if (mat == Mat.StoneWall) return Mat.SeaStone;
-                if (mat == Mat.Flagstone) return Mat.Tidefloor;
-            }
-            return mat;
         }
 
         private static Color KitTint(string mat)
         {
-            if (Themed) return Color.white;
-            if (mat == Mat.StoneWall) return theme.StoneTint;
-            if (mat == Mat.Flagstone) return theme.FloorTint;
-            return Color.white;
+            if (mat != Mat.StoneWall && mat != Mat.Flagstone) return Color.white;
+            switch (theme.Kit)
+            {
+                case ThemeKit.Brick: return mat == Mat.StoneWall ? theme.StoneTint : theme.FloorTint;
+                case ThemeKit.Hell: case ThemeKit.Drowned: return Color.white;
+                default: return new Color(theme.Shade, theme.Shade, theme.Shade, 1f);
+            }
+        }
+
+        private static int SideFacing(Vector3 outward)
+        {
+            for (int s = 0; s < 4; s++)
+                if (outward.x * DungeonLayout.Dir[s].x + outward.z * DungeonLayout.Dir[s].y > 0.7f) return s;
+            return 0;
+        }
+
+        private static System.Collections.Generic.List<(float a, float b)> WallRuns(DungeonLayout.Room room, int side, float yLow, float yHigh, float margin = 0f, float doorTop = DungeonLayout.CorridorHeight)
+        {
+            bool alongX = side == 0 || side == 2;
+            float len = alongX ? room.Size.x : room.Size.y;
+            float door = DungeonLayout.CorridorWidth / 2f + margin;
+            var gaps = new System.Collections.Generic.List<(float a, float b)>();
+            if (room.Doors[side] && yLow < doorTop) gaps.Add((-door, door));
+            var hole = room.HoleOn(side);
+            if (hole != null && yLow < WallHole.Height) gaps.Add((hole.Along - WallHole.Width / 2f - margin, hole.Along + WallHole.Width / 2f + margin));
+            foreach (var op in room.Openings)
+                if (op.Side == side && yLow < op.Y + op.Height && yHigh > op.Y) gaps.Add((op.Along - door, op.Along + door));
+            gaps.Sort((p, q) => p.a.CompareTo(q.a));
+            var runs = new System.Collections.Generic.List<(float a, float b)>();
+            float cursor = -len / 2f;
+            foreach (var g in gaps)
+            {
+                if (g.a > cursor) runs.Add((cursor, g.a));
+                cursor = Mathf.Max(cursor, g.b);
+            }
+            if (cursor < len / 2f) runs.Add((cursor, len / 2f));
+            return runs;
+        }
+
+        private static bool WallFree(DungeonLayout.Room room, int side, float along, float margin, float yLow, float yHigh)
+        {
+            foreach (var (a, b) in WallRuns(room, side, yLow, yHigh, margin))
+                if (along >= a && along <= b) return true;
+            return false;
+        }
+
+        private static bool NearShaft(Vector3 p, float pad)
+        {
+            foreach (var s in shaftHoles)
+                if (new Vector2(p.x - s.x, p.z - s.z).magnitude < s.y + pad) return true;
+            return false;
+        }
+
+        private static bool NearLift(DungeonLayout.Room room, Vector3 p, float pad) =>
+            room == liftRoom && new Vector2(p.x - liftHole.x, p.z - liftHole.z).magnitude < LiftHoleHalf + pad;
+
+        private static void SegmentArch(MeshKit.Batcher b, Vector3 mid, Vector3 axis, float across, float spring, float rise, float width, float depth, string mat, int segs = 9)
+        {
+            float half = across / 2f;
+            float radius = (half * half + rise * rise) / (2f * rise);
+            float a0 = Mathf.Asin(Mathf.Clamp(half / radius, -1f, 1f));
+            var centre = mid + Vector3.up * (spring + rise - radius);
+            Vector3 P(int i)
+            {
+                float a = Mathf.Lerp(-a0, a0, i / (float)segs);
+                return centre + axis * (Mathf.Sin(a) * radius) + Vector3.up * (Mathf.Cos(a) * radius);
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                var p0 = P(i);
+                var p1 = P(i + 1);
+                var m = (p0 + p1) / 2f;
+                b.AddBox(m + (m - centre).normalized * (depth / 2f), new Vector3(width, depth, (p1 - p0).magnitude + 0.05f), mat, Quaternion.LookRotation(p1 - p0, (m - centre).normalized));
+            }
+        }
+
+        private static float PointedRise(float u, float rho = 1.6f) =>
+            Mathf.Sqrt(Mathf.Max(0f, rho * rho - Sq(Mathf.Clamp01(u) - 1f + rho))) / Mathf.Sqrt(2f * rho - 1f);
+
+        private static float Sq(float x) => x * x;
+
+        private static void PointedArch(MeshKit.Batcher b, Vector3 mid, Vector3 axis, float across, float spring, float rise, float width, float depth, string mat, int segs = 6)
+        {
+            float half = across / 2f;
+            Vector3 P(float x) => mid + axis * x + Vector3.up * (spring + rise * PointedRise(Mathf.Abs(x) / half));
+            foreach (float s in new[] { -1f, 1f })
+            {
+                for (int i = 0; i < segs; i++)
+                {
+                    float t0 = 1f - Mathf.Sin(i / (float)segs * Mathf.PI / 2f), t1 = 1f - Mathf.Sin((i + 1) / (float)segs * Mathf.PI / 2f);
+                    var p0 = P(s * half * t0);
+                    var p1 = P(s * half * t1);
+                    var dir = p1 - p0;
+                    var outward = Vector3.Cross(Vector3.Cross(axis, Vector3.up), dir).normalized;
+                    if (Vector3.Dot(outward, axis * s + Vector3.up) < 0f) outward = -outward;
+                    b.AddBox((p0 + p1) / 2f + outward * (depth / 2f), new Vector3(width, depth, dir.magnitude + 0.05f), mat, Quaternion.LookRotation(dir, outward));
+                }
+            }
+        }
+
+        private static void KitWalls(DungeonLayout.Room room, MeshKit.Batcher b)
+        {
+            switch (theme.Kit)
+            {
+                case ThemeKit.Drowned: TideLine(room, b); break;
+                case ThemeKit.Ossuary: CharnelBand(room, b); break;
+                case ThemeKit.Throne: RoyalDado(room, b); break;
+                case ThemeKit.Cathedral: PlinthCourse(room, b); break;
+                case ThemeKit.Abyss: AbyssSkirt(room); break;
+            }
         }
 
         private static void Ceiling(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
         {
+            switch (theme.Kit)
+            {
+                case ThemeKit.Ossuary: OssuaryCeiling(room, b, lights, rng); return;
+                case ThemeKit.Throne: ThroneCeiling(room, lights, rng); return;
+                case ThemeKit.Cathedral: CathedralCeiling(room, b, rng); return;
+                case ThemeKit.Abyss: AbyssCeiling(room, lights, rng); return;
+            }
             var c = room.Center;
             float w = room.Size.x, d = room.Size.y, h = room.Height;
             bool alongX = w < d;
@@ -49,8 +173,9 @@ namespace Deepbound.World
                 var pos = c + Vector3.up * (h - 0.3f) + (alongX ? new Vector3(0f, 0f, t) : new Vector3(t, 0f, 0f));
                 if (room == liftRoom && Mathf.Abs(alongX ? pos.z - liftHole.z : pos.x - liftHole.x) < LiftHoleHalf + 0.4f) continue;
                 var axis = alongX ? Vector3.right : Vector3.forward;
+                if (DrownedTheme && !(WallFree(room, SideFacing(axis), t, 0.5f, 0f, h) && WallFree(room, SideFacing(-axis), t, 0.5f, 0f, h))) continue;
                 if (theme.Hell) RockRib(soft, pos + Vector3.up * 0.05f, axis, across, rng);
-                else if (DrownedTheme) VaultRib(b, lights, new Vector3(pos.x, 0f, pos.z), axis, across, h, rng);
+                else if (DrownedTheme) VaultRib(b, lights, new Vector3(pos.x, c.y, pos.z), axis, across, h, rng);
                 else b.AddBox(pos, alongX ? new Vector3(w, 0.5f, 0.4f) : new Vector3(0.4f, 0.5f, d), Mat.Wood);
             }
             if (theme.Hell) Stalactites(room, soft, lights, rng);
@@ -142,6 +267,13 @@ namespace Deepbound.World
         private static void ThemedBay(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, Vector3 foot, Vector3 inward, int index)
         {
             var rng = new System.Random(room.DecorSeed * 31 + index * 7 + 3);
+            switch (theme.Kit)
+            {
+                case ThemeKit.Ossuary: OssuaryBay(room, b, lights, foot, inward, index, rng); return;
+                case ThemeKit.Throne: ThroneBay(room, b, lights, foot, inward, index, rng); return;
+                case ThemeKit.Cathedral: CathedralBay(room, b, foot, inward, index, rng); return;
+                case ThemeKit.Abyss: AbyssBay(room, b, foot, inward, index, rng); return;
+            }
             if (theme.Hell)
             {
                 if (index % 3 == 1) LavaSeep(room, b, lights, foot, inward, rng);
@@ -287,7 +419,7 @@ namespace Deepbound.World
             b.AddBox(mid + Vector3.up * (band + 0.6f), S(len, 0.03f, 0.03f), Mat.StoneWall, SeaDark * 0.8f);
         }
 
-        private static void ThemedDoorTrim(Vector3 wallCenter, Vector2 dir, bool alongX, MeshKit.Batcher b)
+        private static void ThemedDoorTrim(Vector3 wallCenter, Vector2 dir, bool alongX, MeshKit.Batcher b, float roomHeight)
         {
             float door = DungeonLayout.CorridorWidth, ch = DungeonLayout.CorridorHeight;
             var normal = new Vector3(dir.x, 0f, dir.y);
@@ -296,6 +428,14 @@ namespace Deepbound.World
             var face = Quaternion.LookRotation(-normal);
             var rng = new System.Random(Mathf.RoundToInt(wallCenter.x * 13f + wallCenter.z * 7f));
             float R() => (float)rng.NextDouble();
+            var front = wallCenter - normal * (WallThickness / 2f);
+            switch (theme.Kit)
+            {
+                case ThemeKit.Ossuary: OssuaryDoor(front, normal, tangent, roomHeight, b, rng); return;
+                case ThemeKit.Throne: ThroneDoor(front, normal, tangent, roomHeight, b, rng); return;
+                case ThemeKit.Cathedral: CathedralDoor(front, normal, tangent, roomHeight, b); return;
+                case ThemeKit.Abyss: AbyssDoor(front, normal, tangent, roomHeight, b, rng); return;
+            }
             if (theme.Hell)
             {
                 foreach (float s in new[] { -1f, 1f })
@@ -340,6 +480,13 @@ namespace Deepbound.World
         private static void ThemedCorridorRibs(Vector3 p, Vector3 axis, Vector3 side, float w, float h, MeshKit.Batcher dressing, Transform lights, System.Random rng)
         {
             float R() => (float)rng.NextDouble();
+            switch (theme.Kit)
+            {
+                case ThemeKit.Ossuary: OssuaryRib(p, axis, side, w, h, dressing, rng); return;
+                case ThemeKit.Throne: ThroneRib(p, axis, side, w, h, dressing, rng); return;
+                case ThemeKit.Cathedral: CathedralRib(p, side, w, h, dressing, rng); return;
+                case ThemeKit.Abyss: AbyssRib(p, axis, side, w, h, dressing, rng); return;
+            }
             if (theme.Hell)
             {
                 foreach (float s in new[] { -1f, 1f })
@@ -366,6 +513,13 @@ namespace Deepbound.World
         private static void ThemedCorridorClutter(Vector3 foot, Vector3 axis, Vector3 side, float s, float h, MeshKit.Batcher dressing, Transform lights, System.Random rng)
         {
             float R() => (float)rng.NextDouble();
+            switch (theme.Kit)
+            {
+                case ThemeKit.Ossuary: OssuaryClutter(foot, axis, side, s, h, dressing, lights, rng); return;
+                case ThemeKit.Throne: ThroneClutter(foot, axis, side, s, h, dressing, lights, rng); return;
+                case ThemeKit.Cathedral: CathedralClutter(foot, axis, side, s, h, dressing, lights, rng); return;
+                case ThemeKit.Abyss: AbyssClutter(foot, axis, side, s, dressing, rng); return;
+            }
             if (theme.Hell)
             {
                 switch (rng.Next(4))
@@ -398,6 +552,13 @@ namespace Deepbound.World
         {
             float R() => (float)rng.NextDouble();
             if (room.Feature == RoomFeature.Lavafield || DungeonLayout.PitFloor(room.Feature)) return;
+            switch (theme.Kit)
+            {
+                case ThemeKit.Ossuary: OssuaryFloor(room, b, lights, rng); return;
+                case ThemeKit.Throne: ThroneFloor(room, b, lights, rng); return;
+                case ThemeKit.Cathedral: CathedralFloor(room, rng); return;
+                case ThemeKit.Abyss: AbyssFloor(room, rng); return;
+            }
             if (theme.Hell)
             {
                 for (int i = 0; i < 3 + rng.Next(3); i++)
@@ -469,6 +630,13 @@ namespace Deepbound.World
             var across = Vector3.Cross(Vector3.up, back);
             float depth = Mathf.Abs(back.x) > 0.5f ? room.Size.x : room.Size.y, width = Mathf.Abs(back.x) > 0.5f ? room.Size.y : room.Size.x;
             var wall = c + back * (depth / 2f - 0.05f);
+            switch (theme.Kit)
+            {
+                case ThemeKit.Ossuary: OssuaryArena(room, b, lights, back, across, wall, width, rng); return;
+                case ThemeKit.Throne: ThroneArena(room, b, lights, back, across, wall, width, rng); return;
+                case ThemeKit.Cathedral: CathedralArena(room, b, lights, back, across, wall, width, rng); return;
+                case ThemeKit.Abyss: AbyssArena(room, b, lights, back, across, wall, rng); return;
+            }
             if (theme.Hell)
             {
                 var skull = wall - back * 0.9f + Vector3.up * Mathf.Min(room.Height * 0.45f, 4.2f);
