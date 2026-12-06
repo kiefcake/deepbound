@@ -1280,7 +1280,11 @@ namespace Deepbound.UI
                 if (floorTimesRun != dd.RunStartedAt.Value) { floorTimesRun = dd.RunStartedAt.Value; FloorTimes.Clear(); }
                 FloorTimes.Add(took);
                 bool best = Records.SubmitFloorTime(took);
-                if (dd.DailyRun.Value) Deeds.Earn(Deeds.Deed.DailyFloor, "A daily descent");
+                if (dd.DailyRun.Value)
+                {
+                    Deeds.Earn(Deeds.Deed.DailyFloor, "A daily descent");
+                    Feats.Earn(Feats.Feat.DailyFloor);
+                }
                 Feed((best ? "NEW RECORD - fastest floor: " : "Floor cleared in ") + Records.Clock(took), best ? new Color(1f, 0.85f, 0.4f) : new Color(0.85f, 0.8f, 0.7f));
             }
             lastPhase = phase;

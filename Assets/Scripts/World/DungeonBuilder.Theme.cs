@@ -42,6 +42,7 @@ namespace Deepbound.World
                 }
             }
             ActExtras(room, b, lights, rng, depth);
+            if (room.Kind != RoomKind.Boss) PlaceWallPieces(room, b, lights, new System.Random(room.DecorSeed ^ 0x3a11));
         }
 
         private static int DepthOf(DungeonTheme t)

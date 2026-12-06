@@ -312,7 +312,7 @@ namespace Deepbound.UI
                 bool own = Cosmetics.Owns(tab, i);
                 if (tab == Cosmetics.Kind.Regalia && i > 0 && items[i].ForClass != progress.ClassId.Value) continue;
                 if (filter == 1 && !own) continue;
-                if (filter == 2 && (own || !Cosmetics.Unlocked(tab, i) || Cosmetics.Renown < items[i].Cost)) continue;
+                if (filter == 2 && (own || items[i].NeedsFeat.HasValue || !Cosmetics.Unlocked(tab, i) || Cosmetics.Renown < items[i].Cost)) continue;
                 shown.Add(i);
             }
             var view = new Rect(panel.x + 16, top + 48, pw - 32, panel.yMax - top - 90);
@@ -325,10 +325,18 @@ namespace Deepbound.UI
                 int i = shown[si];
                 var row = new Rect(0, si * rowH, content.width, rowH - 6);
                 bool wearing = WornNow(tab) == i;
-                if (row.Contains(Event.current.mousePosition)) hovered = i;
+                bool secret = Cosmetics.Hidden(tab, i);
+                if (!secret && row.Contains(Event.current.mousePosition)) hovered = i;
                 UiSkin.Rect(row, wearing ? new Color(0.92f, 0.74f, 0.36f, 0.16f) : new Color(1f, 1f, 1f, hovered == i ? 0.07f : 0.03f));
 
                 var item = items[i];
+                if (secret)
+                {
+                    UiSkin.Rect(new Rect(row.x + 8, row.y + 6, 38, 28), Color.black);
+                    UiSkin.Rect(new Rect(row.x + 52, row.y + 4, row.width - 60, row.height - 8), new Color(0f, 0f, 0f, 0.55f));
+                    GUI.Label(new Rect(row.x + 58, row.y + 4, 260, 32), "???", UiSkin.Derive(UiSkin.Body, new Color(0.38f, 0.36f, 0.34f), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleLeft));
+                    continue;
+                }
                 if (tab == Cosmetics.Kind.Cloak)
                 {
                     var cloak = i == 0 ? player.SlotColor * 0.6f : item.Cloak;
@@ -381,7 +389,7 @@ namespace Deepbound.UI
 
                 GUI.Label(new Rect(row.x + 58, row.y + 4, 260, 22), item.Name, UiSkin.Derive(UiSkin.Body, UiSkin.Body.normal.textColor, fontStyle: FontStyle.Bold));
                 bool owns = Cosmetics.Owns(tab, i), unlocked = Cosmetics.Unlocked(tab, i);
-                string sub = i == 0 ? (tab == Cosmetics.Kind.Cloak ? "Each class's own colours" : tab == Cosmetics.Kind.Heraldry ? "Your party colour" : tab == Cosmetics.Kind.Pattern ? "No pattern" : tab == Cosmetics.Kind.Pet ? "No companion" : tab == Cosmetics.Kind.Trinket ? "No trinket" : "Nothing about you") : owns ? (Cosmetics.AllFree ? "Free" : "Owned")
+                string sub = i == 0 ? (tab == Cosmetics.Kind.Cloak ? "Each class's own colours" : tab == Cosmetics.Kind.Heraldry ? "Your party colour" : tab == Cosmetics.Kind.Pattern ? "No pattern" : tab == Cosmetics.Kind.Pet ? "No companion" : tab == Cosmetics.Kind.Trinket ? "No trinket" : "Nothing about you") : owns ? (item.NeedsFeat.HasValue ? "Earned" : Cosmetics.AllFree ? "Free" : "Owned")
                     : !unlocked ? (tab == Cosmetics.Kind.Regalia ? "Finish a full descent as a " + Classes.ClassDefinition.For(item.ForClass ?? Classes.ClassId.Knight).Name + " to unlock" : "Fell " + BossName(item.NeedsBoss) + " to unlock") : tab == Cosmetics.Kind.Regalia ? "Unlocked"  : item.Cost + " Renown";
                 if (tab == Cosmetics.Kind.Pet && i > 0) sub = Player.PetPerks.Short((Player.PetCompanion.Kind)i) + "   ·   " + sub;
                 GUI.Label(new Rect(row.x + 58, row.y + 22, row.width - 58 - 124, 18), sub, UiSkin.Derive(UiSkin.Small, !unlocked ? new Color(0.7f, 0.45f, 0.4f) : UiSkin.Small.normal.textColor));

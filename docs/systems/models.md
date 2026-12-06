@@ -14,7 +14,7 @@ The user set it on reviewing the first batch: "you are being lazy in this task b
 
 ## The "model library" check
 
-Smoke "model library" (in `tools/run_tests.py` REQUIRED) builds every model off-site and expects `SetPieceKits * SetPiecesPerKit + Cosmetics.Pets.Length - 1 + 6 kinds * 4 acts + TrinketArt.Count` = 36 + 15 + 24 + 24 = 99. It requires at least one renderer per model, at least 4 transforms named `Garb...` per enemy kind x act, and at least 3 parts per trinket, each within 0.6 m of the body's axis and 0.15-2.6 m up. The check also builds the 11 original pets, so the batch's new models are 36 + 4 + 24 + 24 = 88; the wall pieces take it past 100. Each new family joins this check and the gallery.
+Smoke "model library" (in `tools/run_tests.py` REQUIRED) builds every model off-site and expects `SetPieceKits * (SetPiecesPerKit + WallPiecesPerKit) + Cosmetics.Pets.Length - 1 + 6 kinds * 4 acts + TrinketArt.Count` = 36 + 36 + 15 + 24 + 24 = 135. It requires at least one renderer per model; per enemy kind x act at least 4 transforms named `Garb...` spread over at least 2 regions (head = under `rig.Head`, held = under Grip/BowGrip/TowerShield, arms, body); per trinket at least 3 parts, each within 0.6 m of the body's axis and 0.15-2.6 m up. The batch's new models are 36 set pieces + 36 wall pieces + 4 pets + 24 trinkets + 24 garbs = 124. Each new family joins this check and the gallery.
 
 ## Set pieces (36)
 
@@ -35,20 +35,20 @@ Smoke "model library" (in `tools/run_tests.py` REQUIRED) builds every model off-
 
 **Fixed after the first render:** Chained Cauldron and Brimstone Brazier burn real flames; Hollow Gate is a dark void ellipse with 24 rim stones along its tangent, three spiral arms of 8 tapering shards and a core; Reliquary Cabinet doors are wooden frames with lead cames and bars, the jar obsidian with a gold cap; Drowned Bell is a smooth bronze lathe (`flat: false`) with brass bands; the Kelp Saint's basin holds a glowing pool tilted with it.
 
-## Wall pieces (planned, about 36)
+## Wall pieces (36)
 
-About 6 a kit, hung on the wall or standing flat against it, distinct from the set pieces and from the kit walls' own bays and door trims (`DungeonBuilder.<Kit>.cs`).
+`World/DungeonBuilder.WallPieces.cs` holds the table (`WallPieceNames`, `WallPieceBuilders`, `WallPiecesPerKit` 6), `WallPiece(kit, index, batcher, lights, at, face, ceiling, rng)` (same `Spot` as the set pieces, kit = `SetPieceKit(theme)`), placement and shared helpers (`GlowAt` with a rotation, `RingMesh`/`Ring` torus, `DiscMesh`/`Disc` facing the room, `WallSpikeMesh`, `Chain` with sag, `Branch` recursive coral/antler). The pieces live in `.WallPieces.Crypt.cs` (Ossuary, Drowned), `.Court.cs` (Court, Cathedral), `.Deep.cs` (Abyss, Hell). Local frame: z = 0 is the wall face, +z into the room, y up from the floor; nothing reaches past z 1 m.
 
-| Kit | Candidates |
+| Kit | Pieces |
 |---|---|
-| Ossuary | skull-niche rows, femur racks, bone sconces, epitaph plaques, manacles on chains |
-| Drowned | nets with cork floats, a barnacled porthole, anchor chain on hooks, a coral-crusted relief |
-| Court | tapestries, portraits, mounted shields and antlers, weapon racks |
-| Cathedral | votive shelves, memorial plaques, a stations-of-the-cross relief, wall candelabra |
-| Abyss | eyes in the wall, crystal veins, void cracks with tendrils, rune slabs, a delver half-sunk in stone |
-| Hell | meat hooks with chains, wall cages, flayed hides, rows of horned skulls, a brimstone vent |
+| 0 Ossuary | Skull Niches, Femur Rack, Bone Sconce, Epitaph Stone, Hanging Manacles, Charnel Frieze |
+| 1 Drowned | Cork Net, Barnacled Porthole, Anchor Chain, Coral Relief, Ship's Wheel, Lobster Pots |
+| 2 Court | Tapestry, Portrait, Mounted Arms, Antler Trophy, Weapon Rack, Gilded Mirror |
+| 3 Cathedral | Votive Shelf, Memorial Tablet, Stations Relief, Wall Candelabrum, Saint's Niche, Rose Window |
+| 4 Abyss | Wall of Eyes, Crystal Vein, Void Crack, Rune Slab, Sunken Delver, Ammonite Fossil |
+| 5 Hell | Meat Hooks, Wall Cage, Hide Frames, Horned Skull Shelf, Brimstone Vent, Branding Rack |
 
-**Placement:** along all four walls with `KitParts` `AlongWalls`/`WallRuns` (they break at doors) or `ThemeWallSpot`; keep clear of doorways, `WallHole`s, wall torches, `FeatureSpots`, the lift shaft (`InLiftShaft`), decks and ramps (`OnDeckOrRamp`) and used `ThemeSpots`. Hang height 1.4-2.4 m by piece; floor-standing pieces sit 0.2-0.5 m off the wall. Batch through `MeshKit.Batcher`; add a light only for a real flame (`Art/LightBudget`).
+**Placement** (`PlaceWallPieces`, called at the end of `ThemeDressing` with its own `Random(DecorSeed ^ 0x3a11)` so the older dressing rolls do not shift): not in boss rooms, Descent/Stairwell rooms or rooms under 3.4 m; 1 in the start room, else 1-3, each piece once a room. A spot comes from a `WallRuns(room, side, 0, 3.2, 0.9)` run (breaks at doors, openings and wall holes), 1.3 m + half a piece (1.1) from the corners, not by a wall torch (`TorchNear` 1.6) or bay (`BayNear` 2.1), with its probe point 0.8 m in clear of the lift shaft, decks/ramps, low areas, raised floors, `FeatureSpots` (2 m), `ThemeSpots` (2.4 m) and other wall pieces (3 m). Spots go into `WallPieceSpots` (cleared with `ThemeSpots`). Real flames (Bone Sconce, Brimstone Vent, Branding Rack) use `Spot.Fire`; only the Branding Rack's coal bowl carries a light. Candles are glow only.
 
 ## Pets (15)
 
@@ -73,13 +73,22 @@ The roster is set at 15 by the user. Cut and gone (enum values and builders dele
 
 Wardrobe: a TRINKETS tab; tabs wrap to two rows past six; the preview turns to show the trinket's side. Fixed after the first render: brighter keys on a bigger ring; the ledger 1.3x at the hip with red covers; the rosary a U of 15 beads with teeth on every other bead and a cross; the spade's blade on the end of its haft.
 
-## Enemy act garb (24, being rebuilt)
+## Enemy act garb (24)
 
 `Art/ActGarb.Dress(rig, kind, act, variant)` dresses Warrior, Archer, Ghoul, Brute, Shieldbearer and Necromancer for acts 1-4 (act 0 keeps the Ossuary skeleton), seeded `variant * 31 + act`. It runs in `EnemyBrain.OnNetworkSpawn` (`DungeonDirector.Act(Layout.Depth)`, `CharacterArt.SkeletonVariant`) before `MeshKit.MergeRig`, and in SmokeTest (model library, gallery).
 
-**Status:** the current looks were rejected as recolours: most re-tint bones and cloth (`Bones`, `Recolour`, `Skin`, `Robes`) and add small bits. The shape helpers carry over (`Anchor`, `Fishbone`, `Starfish`, `Kelp`, `Barnacles`, `Net`, `Tendril`, `Shard`, `Strip`, `Seek`; meshes ShardMesh, SpineMesh, ThornMesh, CrownPoint, StarArm, BarnacleMesh), as does the palette (DrownedBone, CourtBone, AshBone, VoidBone, Weed, Shell, Verdigris, Rust, Iron, Rotwood, Ebony, Velvet, Tarnish, Brass, Linen, Parchment, Crimson, Rope, Cord, Hide, VoidShell, VoidSkin, ClawDark; glows VoidFire, HolyFire, SeaFire).
+**Files:** `ActGarb.cs` (palette, dispatch, helpers), `ActGarb.Drowned.cs`, `.Court.cs`, `.Cathedral.cs`, `.Abyss.cs` (one method per kind, e.g. `DiverWarrior`, `AnchorBrute`). Helpers: `Hat(rig)` = the "Garb" pivot on the Head; `Grip(rig, keep...)`, `Shield(rig)`, `Bow(rig)` empty those pivots (keeping named children, e.g. the necromancer's `Orb`, which holds `OrbLight` and is in `GlowRenderers`: move it, never delete it); `BareHead` strips KettleHelm/BrokenHelm/Helm/Hood/Horn/Hair; `StripKit` strips pauldron, round shield, tabard, quiver, arrows, cloak, scarf; `Eyes(rig, l, r, scale)` moves or grows the eye glows; `Spikes`, `Tendril`, `Kelp`, `Barnacles`, `Net`, `Shard`, `Strip`, `Recolour`, `Bones`; meshes ShardMesh, SpineMesh, CrownPoint, BarnacleMesh. Every new part goes through `Dressing.Wear`/`Glow` (named Garb/GarbGlow).
 
-**Rebuild rules:** each kind x act changes at least two silhouette regions (head, weapon, off-hand/shield, shoulders/chest, back, body parts); a new part replaces the old one (`Strip`) rather than sitting on top of it. Split the file into partials: `ActGarb.cs` (dispatch + shared helpers: clear the grip, bare the head, replace the shield face, replace the bow, strip cloak/quiver/tabard) and `ActGarb.Drowned.cs` / `.Court.cs` / `.Cathedral.cs` / `.Abyss.cs`.
+| Kind | Act 1 Drowned | Act 2 Court | Act 3 Cathedral | Act 4 Abyss |
+|---|---|---|---|---|
+| Warrior | brass diving helmet with portholes, corselet, hose, cork bandolier, harpoon, ball and chain | plumed armet with visor, cuirass, faulds, halberd | bucket helm, surcoat, penitent cross on the back, morning star | shard crown, third eye, tendrils, jagged obsidian blade |
+| Archer | sou'wester, whalebone bow, creel, net with floats | cocked brim, plume, ruff, doublet, puffed sleeves, gilded recurve (mantle stripped) | capotain, long coat (sweep 300), stake bandolier, black bow | one big eye (x2.8), spines, tendril bow |
+| Ghoul | crab pincer arm, angler lure, fins | two-colour cap with 3 belled tips, motley, marotte | scold's bridle, back cross, scourge | mandibles on the JawHinge, 9 eyes, back and shoulder spines |
+| Brute | anchor weapon, barrel armour (sweep 290), rope coils | pointed hood, cape, apron, headsman's axe | censer slab raised to y 0.98 with a post so the back weak point stays visible, chains, shoulder candles, censer flail | 6-segment horns, back shards, crystal club |
+| Shieldbearer | conch helm, clam fan shield with a closed backing plate (pivot euler (0,0,128), child (90,0,0)), trident | crowned great helm, pavise, glaive | candle sallet, triptych shield, processional cross | obsidian helm, horns, rift slab, crystal lance |
+| Necromancer | coral antlers, net shawl, driftwood lantern staff (Orb moved into the lantern) | tall hat, crescent, stars, armillary staff | mitre, cope, crozier (Orb at the curl) | broken halos, eye stalks, floating-eye staff |
+
+**Fixed after renders:** the court archer's ruff sat under the mantle (mantle stripped, ruff at y 0.58); the act-4 ghoul was too subtle (mandibles and nine eyes); the censer slab hid the brute's weak point; the act-4 brute's horns curled into a handle (joint bend (-8, 0, side*15)); the clam shield's backing plate faced into the shield.
 
 **Keep working:**
 - Head garb hangs under a "Garb" pivot on `rig.Head`, so `HitZones.MeasureHead` ignores it; a helm meant to count as head sits on Head.
@@ -97,31 +106,37 @@ Wardrobe: a TRINKETS tab; tabs wrap to two rows past six; the preview turns to s
 - SHIELDBEARER: TowerShield (Face, RimTop, RimBottom, RimSide, Boss, SigilV, SigilH), Shaft/Spearhead, Helm.
 - NECROMANCER (`BuildLich`): Robe (hips), Mantle, Hood; grip Staff, Knop, Orb, Claw0-3, OrbLight; `CasterHorns` (Horn pivots with HornSeg/HornJoint); MantleSpine x5.
 
-**Planned looks** (the design call is made; build these):
-
-| Kind | Act 1 Drowned | Act 2 Court | Act 3 Cathedral (penitent) | Act 4 Abyss |
-|---|---|---|---|---|
-| Warrior | brass diving helmet, boat hook or harpoon, cork floats, ball and chain | plumed armet, cuirass, halberd | templar bucket helm, morning star | crystal crown or an extra eye, jagged obsidian blade, tendrils |
-| Archer | sou'wester, whalebone bow, creel on the back, net cape | cavalier hat, ruff, puffed sleeves, gilded recurve | witch-hunter capotain, stake bandolier, long coat | one-eyed skull, tendril bow |
-| Ghoul | one crab-claw arm, anglerfish lure from the brow, fins | jester: belled cap, motley, marotte | scold's bridle, cross on the back, scourge | dorsal spines, split jaw, many eyes |
-| Brute | anchor as the weapon, barrel armour | executioner: hood, headsman's axe, apron | censer flail, shoulder candles | crystal club, crystal growth on the back, horns |
-| Shieldbearer | clam-shell shield, trident, conch helm | crowned great helm, gilded pavise, glaive | triptych shield, processional cross, candle sallet | obsidian rift slab, crystal lance, horned helm |
-| Necromancer | coral antlers, float-net shawl, driftwood lantern staff | astrologer: tall hat, armillary staff | mitre and crozier | broken halo rings, eye-stalk crown, floating-eye staff |
-
 ## Gallery (`-galpart o`)
 
 Windowed, for when the user is not playing: `cd Builds/DeepboundNext3 && ./Deepbound.exe -gallery "<ABS Windows dir>" -galpart o -port 7820 -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -retrosize 0 -logFile "<dir>\gallery.log"`, output in `Builds/gallery_models`.
 
 `SmokeTest.ModelLineup` builds a stage at (5000, -4000, 0) on a dark cloth disc (radius 9) with a 30 deg FOV camera and stage lamps; `Frame(bounds, name, yaw, pitch)` fits the eight bound corners with a 1.08 margin. Shots: `o_piece<kit><i>_<slug>_a` (yaw 215, pitch 18) / `_b` (145, 30); `o_pet<NN>_<slug>_a` (215, 16) / `_side` (270, 6); `o_foe_<Kind>_act<0-4>_front` (200, 8) / `_bust` (195, 4, top 54% of the bounds) / `_back` (30, 10); `o_trinket<NN>_<slug>_close` / `_body`. Contact sheets need a short PIL script (none in the repo).
 
-**Open:** foe shots come out far too small. `BoundsOf` takes every renderer under the holder and something on the built skeleton has huge bounds: log the biggest renderers' names, then leave out particle, trail and line renderers and any bounds over ~3 m.
+`-galonly "<families>"` (any of `piece wall pet foe trinket`, space separated, default all) limits the lineup, e.g. `-galonly foe` for the garb alone. Wall pieces render in front of a 4.5 x 4 m stone slab that is left out of the framing bounds: `o_wall<kit><i>_<slug>_a` (yaw 180, pitch 8, straight on) / `_b` (215, 20).
 
-## Feat unlocks (decided, not built)
+**Framing (checked 2026-12-06):** `BoundsOf` skips particle, trail and line renderers. The foes' bounds are about 2 m and fill ~80% of the frame height; they only looked small in contact sheets of uncropped 16:9 shots. Crop to the middle ~45% for foe sheets.
 
-Candidates in `docs/UNLOCKS_BRAINSTORM.md` (pets, trinkets, auras, weapon glows, titles, patterns, each tied to a dungeon feat). The user's rules (2026-12-06):
-1. Only the player who performs the feat earns the unlock.
-2. Every unlock stays secret until earned; the player can then share the method.
-3. In the wardrobe, a locked feat item is blacked out and named "???", with no hint text.
-4. Feat items cannot be bought.
+## Feat unlocks (14)
 
-Mechanism: `Cosmetics.Item.NeedsDeed` checked in `Unlocked()` beside `NeedsBoss`; each feat a `Deeds.Deed` appended after `PitLord` 21 (the Hall of Records lists it once earned); deed items stay locked whatever `Cosmetics.AllFree` says; earning one shows a title card and a feed line to the earner.
+Candidates and the user's decisions are in `docs/UNLOCKS_BRAINSTORM.md`. The rules (the user, 2026-12-06): only the player who performs the feat earns it; every unlock stays secret until earned; a locked feat item is blacked out in the wardrobe and named "???" with no hint; feat items cannot be bought.
+
+**Code:** `Progression/Feats.cs`: `Feat` enum (append only, at most 31), bits in Prefs `deepbound.feats` (in memory while `Deeds.TestMode`). `Cosmetics.Item.NeedsFeat` marks a feat item (Cost 0, `NeedsBoss` -1): `Owns`/`Unlocked` return `Feats.Has` whatever `AllFree` says, `Hidden(kind, i)` is true until earned, `Worn` falls back to 0 for an unearned feat item, `Rewarding(feat)` names the item. Earning: the server calls `Feats.ServerGrant(PlayerProgress | playerObjectId, feat)` -> `PlayerProgress.FeatRpc` (`SendTo.Owner`) -> `Feats.Earn` on the doer's machine, which shows the title card "UNLOCKED: <ITEM>" and a feed line. Feats every player does on their own machine (a daily floor, reaching the Abyss) call `Feats.Earn` locally. Kills are credited to `Health.LastHitFrom` (the killing blow's player object id) through `Health.AnyDied` (server only). Wardrobe: a hidden row draws a black icon and "???", no subtitle, no button and no hover preview; "Show: can buy" skips feat items; an earned one reads "Earned".
+
+| Item | Feat | Hook |
+|---|---|---|
+| Reliquary Vial | carry the Reliquary to the waystone | `Reliquary.ServerDelivered` carrier |
+| Gambler's Bones | spin the Jackpot | `FateWheel.Resolve` spinner |
+| Grave Bell | drive off the Tallyman with Holy Water | `Flasks` Holy splash thrower |
+| Chained Ledger | outrun the Tallyman | `Tallyman.ServerLeave`, every living player |
+| Pilgrim's Scallop | finish a Daily Descent floor | `GameHud` beside the DailyFloor deed |
+| Order Pennon | keep an oath | `OathPlates.ServerTick`, the players standing on a plate |
+| Bone Totem | fell a Warden | killing blow |
+| Fat Purse | kill a Bone Hoarder (before it escapes) | killing blow |
+| Shoulder Shrine | make the offering that fills a blood altar's chalice | `BloodAltar.ServerUse` |
+| Abyssal Eye | reach the Abyss | `DungeonDirector.AbyssArrivalRpc`, after the Abyss card |
+| Sunburst Medallion | fell the Pale Cardinal | killing blow |
+| Castle Kitten | pet the cat below | `ShaftCat.ServerUse` |
+| Mimic Pup | kill a mimic | killing blow |
+| Gargoyle Whelp | shatter a gargoyle while it is still stone | killing blow while `GargoyleBrain.Woken` is false |
+
+The other brainstorm feats (bone hound piles, lightless hall, vigil candles, mirror room and so on) need new counters; their items keep their Renown price until then. Smoke "feat unlocks" (REQUIRED): every feat maps to exactly one item, no feat item has a price, the Jackpot trinket is hidden and unowned before, a grant to the client does not reach the host, a grant to the host does.

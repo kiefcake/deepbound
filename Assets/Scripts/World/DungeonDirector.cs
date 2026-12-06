@@ -1736,6 +1736,7 @@ namespace Deepbound.World
             Progression.Deeds.Add(Progression.Deeds.Deed.SawAbyss);
             UI.GameHud.ShowTitleCard(seals >= SealTotal ? "THE SEALS ARE BROKEN" : "THE ABYSS  (" + seals + " / " + SealTotal + " SEALS)",
                 seals >= SealTotal ? "Below the hymn, something wakes weak and afraid" : "Every Seal you left whole is strength for what waits on the tenth floor");
+            Progression.Feats.Earn(Progression.Feats.Feat.ReachedAbyss);
             Art.Sfx.Play2D(Art.Sound.Slam, 1f);
         }
 

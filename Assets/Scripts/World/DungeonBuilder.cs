@@ -26,6 +26,7 @@ namespace Deepbound.World
             Furnished.Clear();
             var root = new GameObject("Dungeon (seed " + layout.Seed + ", depth " + layout.Depth + ")");
             ThemeSpots.Clear();
+            WallPieceSpots.Clear();
             var structure = new MeshKit.Batcher();
             var dressing = new MeshKit.Batcher();
             var lights = new GameObject("Lights").transform;

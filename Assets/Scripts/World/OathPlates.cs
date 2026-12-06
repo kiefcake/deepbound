@@ -65,6 +65,9 @@ namespace Deepbound.World
             Held.Value = Mathf.Min(HoldSeconds, held);
             if (Held.Value < HoldSeconds) return;
             Kept.Value = true;
+            foreach (var pl in PlayerLife.All)
+                if (pl != null && !pl.Soul.Value && (OnPlate(PlateA.Value, pl.transform.position) || OnPlate(PlateB.Value, pl.transform.position)) && pl.TryGetComponent<Progression.PlayerProgress>(out var keeper))
+                    Progression.Feats.ServerGrant(keeper, Progression.Feats.Feat.KeptOath);
             KeptRpc(Coffer.Value);
             DungeonDirector.Instance?.ServerOathKept(this);
         }

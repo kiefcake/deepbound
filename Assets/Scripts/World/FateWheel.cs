@@ -101,7 +101,7 @@ namespace Deepbound.World
                     break;
                 case Fate.Ambush: d?.ServerSpawnPack(front, 3, true); break;
                 case Fate.Jackpot:
-
+                    Progression.Feats.ServerGrant(who, Progression.Feats.Feat.Jackpot);
                     for (int i = 0; i < 10; i++)
                         d?.ServerDropLoot(front + Quaternion.Euler(0f, i * 36f, 0f) * Vector3.forward * 1.6f, LootKind.Gold, 15 + 10 * depth);
                     d?.ServerDropEmbers(front, 20 + 6 * depth);

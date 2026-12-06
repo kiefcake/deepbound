@@ -17,6 +17,7 @@ namespace Deepbound.Progression
             public Motif Motif;
             public bool Glows, Gilded;
             public ClassId? ForClass;
+            public Feats.Feat? NeedsFeat;
         }
 
         public static readonly Item[] Dyes =
@@ -162,15 +163,15 @@ namespace Deepbound.Progression
             new Item { Name = "Gallows Raven", Cloak = new Color(0.1f, 0.1f, 0.12f), Cost = 80, NeedsBoss = -1 },
             new Item { Name = "Cellar Rat", Cloak = new Color(0.4f, 0.36f, 0.32f), Cost = 60, NeedsBoss = -1 },
             new Item { Name = "Bone Hound", Cloak = new Color(0.86f, 0.82f, 0.72f), Cost = 160, NeedsBoss = 0 },
-            new Item { Name = "Castle Kitten", Cloak = new Color(0.45f, 0.4f, 0.36f), Cost = 120, NeedsBoss = -1 },
+            new Item { Name = "Castle Kitten", Cloak = new Color(0.45f, 0.4f, 0.36f), NeedsBoss = -1, NeedsFeat = Feats.Feat.PettedCat },
             new Item { Name = "Lantern Wisp", Cloak = new Color(0.6f, 0.85f, 1f), Cost = 220, NeedsBoss = 3 },
             new Item { Name = "Grave Bat", Cloak = new Color(0.2f, 0.16f, 0.18f), Cost = 100, NeedsBoss = -1 },
             new Item { Name = "Plague Toad", Cloak = new Color(0.4f, 0.52f, 0.22f), Cost = 90, NeedsBoss = -1 },
             new Item { Name = "Candle Imp", Cloak = new Color(0.55f, 0.3f, 0.22f), Cost = 180, NeedsBoss = 1 },
             new Item { Name = "Mourning Moth", Cloak = new Color(0.85f, 0.8f, 0.65f), Cost = 140, NeedsBoss = -1 },
             new Item { Name = "Ember Salamander", Cloak = new Color(0.95f, 0.45f, 0.15f), Cost = 170, NeedsBoss = 2 },
-            new Item { Name = "Mimic Pup", Cloak = new Color(0.55f, 0.35f, 0.18f), Cost = 200, NeedsBoss = -1 },
-            new Item { Name = "Gargoyle Whelp", Cloak = new Color(0.5f, 0.49f, 0.47f), Cost = 200, NeedsBoss = 2 },
+            new Item { Name = "Mimic Pup", Cloak = new Color(0.55f, 0.35f, 0.18f), NeedsBoss = -1, NeedsFeat = Feats.Feat.MimicSlain },
+            new Item { Name = "Gargoyle Whelp", Cloak = new Color(0.5f, 0.49f, 0.47f), NeedsBoss = -1, NeedsFeat = Feats.Feat.GargoyleInStone },
             new Item { Name = "Jarred Homunculus", Cloak = new Color(1f, 0.68f, 0.32f), Cost = 180, NeedsBoss = 1 },
             new Item { Name = "Skull Crab", Cloak = new Color(0.72f, 0.26f, 0.14f), Cost = 140, NeedsBoss = 1 },
             new Item { Name = "Void Jelly", Cloak = new Color(0.55f, 0.32f, 1f), Cost = 240, NeedsBoss = 3 },
@@ -198,29 +199,29 @@ namespace Deepbound.Progression
         public static readonly Item[] Trinkets =
         {
             new Item { Name = "No Trinket", NeedsBoss = -1 },
-            new Item { Name = "Reliquary Vial", Cloak = new Color(1f, 0.82f, 0.45f), Trim = new Color(0.88f, 0.84f, 0.72f), Cost = 90, NeedsBoss = -1 },
+            new Item { Name = "Reliquary Vial", Cloak = new Color(1f, 0.82f, 0.45f), Trim = new Color(0.88f, 0.84f, 0.72f), NeedsBoss = -1, NeedsFeat = Feats.Feat.ReliquaryDelivered },
             new Item { Name = "Skull Lantern", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(1f, 0.62f, 0.25f), Cost = 120, NeedsBoss = 0 },
-            new Item { Name = "Gambler's Bones", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(0.88f, 0.84f, 0.72f), Cost = 60, NeedsBoss = -1 },
+            new Item { Name = "Gambler's Bones", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(0.88f, 0.84f, 0.72f), NeedsBoss = -1, NeedsFeat = Feats.Feat.Jackpot },
             new Item { Name = "Brass Hourglass", Cloak = new Color(0.62f, 0.44f, 0.24f), Trim = new Color(0.86f, 0.7f, 0.4f), Cost = 110, NeedsBoss = 1 },
-            new Item { Name = "Grave Bell", Cloak = new Color(0.62f, 0.44f, 0.24f), Trim = new Color(0.42f, 0.3f, 0.2f), Cost = 80, NeedsBoss = -1 },
+            new Item { Name = "Grave Bell", Cloak = new Color(0.62f, 0.44f, 0.24f), Trim = new Color(0.42f, 0.3f, 0.2f), NeedsBoss = -1, NeedsFeat = Feats.Feat.HolyRepel },
             new Item { Name = "Gaoler's Keys", Cloak = new Color(0.32f, 0.31f, 0.33f), Trim = new Color(0.62f, 0.44f, 0.24f), Cost = 70, NeedsBoss = -1 },
-            new Item { Name = "Chained Ledger", Cloak = new Color(0.36f, 0.04f, 0.05f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 100, NeedsBoss = 0 },
-            new Item { Name = "Pilgrim's Scallop", Cloak = new Color(0.94f, 0.86f, 0.72f), Trim = new Color(0.55f, 0.1f, 0.08f), Cost = 50, NeedsBoss = -1 },
+            new Item { Name = "Chained Ledger", Cloak = new Color(0.36f, 0.04f, 0.05f), Trim = new Color(1f, 0.82f, 0.45f), NeedsBoss = -1, NeedsFeat = Feats.Feat.OutranTallyman },
+            new Item { Name = "Pilgrim's Scallop", Cloak = new Color(0.94f, 0.86f, 0.72f), Trim = new Color(0.55f, 0.1f, 0.08f), NeedsBoss = -1, NeedsFeat = Feats.Feat.DailyFloor },
             new Item { Name = "Straw Poppet", Cloak = new Color(0.82f, 0.7f, 0.42f), Trim = new Color(0.77f, 0.08f, 0.1f), Cost = 70, NeedsBoss = -1 },
             new Item { Name = "Vial Bandolier", Cloak = new Color(0.2f, 0.13f, 0.09f), Trim = new Color(0.4f, 1f, 0.35f), Cost = 130, NeedsBoss = 1 },
             new Item { Name = "Rosary of Teeth", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.2f, 0.13f, 0.09f), Cost = 90, NeedsBoss = 0 },
-            new Item { Name = "Fat Purse", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 150, NeedsBoss = 2 },
-            new Item { Name = "Order Pennon", Cloak = new Color(0.55f, 0.06f, 0.07f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 160, NeedsBoss = 1 },
+            new Item { Name = "Fat Purse", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(1f, 0.82f, 0.45f), NeedsBoss = -1, NeedsFeat = Feats.Feat.HoarderSlain },
+            new Item { Name = "Order Pennon", Cloak = new Color(0.55f, 0.06f, 0.07f), Trim = new Color(1f, 0.82f, 0.45f), NeedsBoss = -1, NeedsFeat = Feats.Feat.KeptOath },
             new Item { Name = "Lantern Pole", Cloak = new Color(0.24f, 0.17f, 0.12f), Trim = new Color(1f, 0.62f, 0.25f), Cost = 180, NeedsBoss = 2 },
-            new Item { Name = "Bone Totem", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.4f, 0.34f, 0.26f), Cost = 140, NeedsBoss = 0 },
+            new Item { Name = "Bone Totem", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.4f, 0.34f, 0.26f), NeedsBoss = -1, NeedsFeat = Feats.Feat.WardenFelled },
             new Item { Name = "Scroll Case", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 100, NeedsBoss = -1 },
             new Item { Name = "Gravedigger's Spade", Cloak = new Color(0.45f, 0.36f, 0.28f), Trim = new Color(0.42f, 0.3f, 0.2f), Cost = 90, NeedsBoss = -1 },
             new Item { Name = "Shrine Bell", Cloak = new Color(0.62f, 0.44f, 0.24f), Trim = new Color(0.55f, 0.06f, 0.07f), Cost = 170, NeedsBoss = 3 },
             new Item { Name = "Ossuary Epaulette", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.2f, 0.13f, 0.09f), Cost = 150, NeedsBoss = 0 },
-            new Item { Name = "Shoulder Shrine", Cloak = new Color(0.42f, 0.3f, 0.2f), Trim = new Color(1f, 0.62f, 0.25f), Cost = 190, NeedsBoss = 3 },
+            new Item { Name = "Shoulder Shrine", Cloak = new Color(0.42f, 0.3f, 0.2f), Trim = new Color(1f, 0.62f, 0.25f), NeedsBoss = -1, NeedsFeat = Feats.Feat.ChaliceFilled },
             new Item { Name = "Raven Charm", Cloak = new Color(0.07f, 0.07f, 0.1f), Trim = new Color(0.88f, 0.84f, 0.72f), Cost = 80, NeedsBoss = -1 },
-            new Item { Name = "Abyssal Eye", Cloak = new Color(0.12f, 0.08f, 0.16f), Trim = new Color(0.62f, 0.35f, 1f), Cost = 240, NeedsBoss = 3 },
-            new Item { Name = "Sunburst Medallion", Cloak = new Color(1f, 0.82f, 0.45f), Trim = new Color(1f, 0.92f, 0.7f), Cost = 200, NeedsBoss = 2 },
+            new Item { Name = "Abyssal Eye", Cloak = new Color(0.12f, 0.08f, 0.16f), Trim = new Color(0.62f, 0.35f, 1f), NeedsBoss = -1, NeedsFeat = Feats.Feat.ReachedAbyss },
+            new Item { Name = "Sunburst Medallion", Cloak = new Color(1f, 0.82f, 0.45f), Trim = new Color(1f, 0.92f, 0.7f), NeedsBoss = -1, NeedsFeat = Feats.Feat.CardinalFelled },
             new Item { Name = "Fang Necklace", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.55f, 0.06f, 0.07f), Cost = 70, NeedsBoss = -1 },
         };
 
@@ -282,7 +283,12 @@ namespace Deepbound.Progression
 
         public static int ActsBeaten => BossMask;
 
-        public static int Worn(Kind kind) => TestMode ? 0 : Mathf.Clamp(Prefs.GetInt(KeyWorn(kind), 0), 0, Of(kind).Length - 1);
+        public static int Worn(Kind kind)
+        {
+            if (TestMode) return 0;
+            int i = Mathf.Clamp(Prefs.GetInt(KeyWorn(kind), 0), 0, Of(kind).Length - 1);
+            return Of(kind)[i].NeedsFeat.HasValue && !Owns(kind, i) ? 0 : i;
+        }
         public static int Equipped => Worn(Kind.Cloak);
 
         public const bool AllFree = true;
@@ -308,11 +314,27 @@ namespace Deepbound.Progression
 
         public static void ResetTestWins() => testClassWins = 0;
 
-        public static bool Owns(Kind kind, int i) => kind == Kind.Regalia ? Unlocked(kind, i) : AllFree || i == 0 || (Prefs.GetInt(KeyOwned(kind), 0) & (1 << i)) != 0;
+        public static bool Owns(Kind kind, int i)
+        {
+            if (kind == Kind.Regalia) return Unlocked(kind, i);
+            if (Of(kind)[i].NeedsFeat is Feats.Feat f) return Feats.Has(f);
+            return AllFree || i == 0 || (Prefs.GetInt(KeyOwned(kind), 0) & (1 << i)) != 0;
+        }
+
+        public static bool Hidden(Kind kind, int i) => Of(kind)[i].NeedsFeat is Feats.Feat f && !Feats.Has(f);
+
+        public static (Kind kind, string name)? Rewarding(Feats.Feat f)
+        {
+            foreach (var kind in new[] { Kind.Pet, Kind.Trinket })
+                foreach (var item in Of(kind))
+                    if (item.NeedsFeat == f) return (kind, item.Name);
+            return null;
+        }
         public static bool BossFelled(int depth) => (BossMask & (1 << depth)) != 0;
         public static bool Unlocked(Kind kind, int i)
         {
             if (kind == Kind.Regalia) return i == 0 || (Regalia[i].ForClass is ClassId c && WonAs(c));
+            if (Of(kind)[i].NeedsFeat is Feats.Feat f) return Feats.Has(f);
             return AllFree || Of(kind)[i].NeedsBoss < 0 || BossFelled(Of(kind)[i].NeedsBoss);
         }
 

@@ -254,7 +254,7 @@ namespace Deepbound.World
             if (ventCycles == null || ventCycles.Length != vents.Count)
             {
                 ventCycles = new int[vents.Count];
-                for (int i = 0; i < vents.Count; i++) ventCycles[i] = VentCycle(vents[i]);
+                for (int i = 0; i < vents.Count; i++) ventCycles[i] = VentCycle(vents[i]) - 1;
             }
             for (int i = 0; i < vents.Count; i++)
             {

@@ -150,6 +150,12 @@ namespace Deepbound.Progression
         [Rpc(SendTo.ClientsAndHost)]
         private void AmendsMadeRpc(byte who) => UI.CampChatter.Forgiven((World.FolkId)who, name);
 
+        [Rpc(SendTo.Owner)]
+        public void FeatRpc(byte feat)
+        {
+            if (System.Enum.IsDefined(typeof(Feats.Feat), (int)feat)) Feats.Earn((Feats.Feat)feat);
+        }
+
         public static PlayerProgress ForClient(ulong clientId)
         {
             foreach (var life in Player.PlayerLife.All)

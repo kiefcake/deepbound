@@ -445,7 +445,11 @@ namespace Deepbound.Player
                     }
 
                     var tally = World.Tallyman.Active;
-                    if (tally != null && Vector3.Distance(tally.transform.position, at) <= 4.5f) tally.ServerRepel(World.Tallyman.RepelSeconds);
+                    if (tally != null && Vector3.Distance(tally.transform.position, at) <= 4.5f)
+                    {
+                        tally.ServerRepel(World.Tallyman.RepelSeconds);
+                        Progression.Feats.ServerGrant(NetworkObjectId, Progression.Feats.Feat.HolyRepel);
+                    }
                     foreach (var ally in CombatQuery.Circle(at, 4f, Team.Players))
                     {
                         if (ally.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerCleanse();

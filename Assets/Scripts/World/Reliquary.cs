@@ -63,6 +63,7 @@ namespace Deepbound.World
 
         protected override void ServerDelivered(NetworkObject carrier, DungeonLayout layout)
         {
+            if (carrier != null) Progression.Feats.ServerGrant(carrier.NetworkObjectId, Progression.Feats.Feat.ReliquaryDelivered);
             var (gold, embers, sigil) = Reward(Integrity.Value, layout.Depth);
             bool relic = Integrity.Value >= RelicIntegrity;
             foreach (var p in PlayerLife.All)

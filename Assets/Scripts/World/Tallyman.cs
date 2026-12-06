@@ -124,7 +124,11 @@ namespace Deepbound.World
             if (!IsServer || Leaving.Value) return;
             Leaving.Value = true;
             var dd = DungeonDirector.Instance;
-            if (dd != null && dd.BossSealed && !ServerStay) OutranRpc();
+            if (dd != null && dd.BossSealed && !ServerStay)
+            {
+                OutranRpc();
+                Progression.Feats.ServerGrantAll(Progression.Feats.Feat.OutranTallyman);
+            }
         }
 
         [Rpc(SendTo.ClientsAndHost)]

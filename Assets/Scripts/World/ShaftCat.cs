@@ -29,6 +29,7 @@ namespace Deepbound.World
                 life.Health.ServerHeal(life.Health.Max.Value * Mend);
                 if (who.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerCleanse();
             }
+            Progression.Feats.ServerGrant(who, Progression.Feats.Feat.PettedCat);
             PettedRpc(who.name);
             Invoke(nameof(ServerGone), 3.2f);
         }

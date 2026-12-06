@@ -56,7 +56,11 @@ namespace Deepbound.World
 
             DungeonDirector.Instance?.ServerNoise(hp, transform.position, 12f);
             OfferFxRpc(who.name, Filled.Value);
-            if (Filled.Value >= Offerings) ServerBrim();
+            if (Filled.Value >= Offerings)
+            {
+                Progression.Feats.ServerGrant(who, Progression.Feats.Feat.ChaliceFilled);
+                ServerBrim();
+            }
         }
 
         private void ServerBrim()
