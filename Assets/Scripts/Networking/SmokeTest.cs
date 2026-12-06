@@ -726,6 +726,63 @@ namespace Deepbound.Networking
                     DungeonDirector.TripsWire(false, 0f, false) && !DungeonDirector.TripsWire(false, 0.6f, false) && DungeonDirector.TripsWire(true, 0f, false) && !DungeonDirector.TripsWire(true, 0f, true) && Player.FirstPersonMotor.CrouchHeight < DungeonLayout.TripHighHeight);
                 Log("wardrobe tabs", "every cosmetic kind has a tab and labels " + UI.Wardrobe.LabelsCoverEveryKind, UI.Wardrobe.LabelsCoverEveryKind);
                 {
+                    var lab = new GameObject("ModelLab").transform;
+                    lab.position = new Vector3(0f, -2600f, 0f);
+                    var broken = new System.Collections.Generic.List<string>();
+                    int built = 0;
+                    void Check(string name, System.Action<Transform> make)
+                    {
+                        var holder = new GameObject(name).transform;
+                        holder.SetParent(lab, false);
+                        try { make(holder); }
+                        catch (System.Exception e) { broken.Add(name + ": " + e.Message); return; }
+                        if (holder.GetComponentsInChildren<Renderer>(true).Length == 0) broken.Add(name + ": nothing built");
+                        else built++;
+                    }
+                    for (int kit = 0; kit < DungeonBuilder.SetPieceKits; kit++)
+                        for (int i = 0; i < DungeonBuilder.SetPiecesPerKit; i++)
+                            Check(DungeonBuilder.SetPieceNames[kit][i], h =>
+                            {
+                                var b = new Art.MeshKit.Batcher();
+                                DungeonBuilder.SetPiece(kit, i, b, h, h.position, Quaternion.identity, 6f, new System.Random(kit * 7 + i));
+                                b.Build(h, "Piece", collide: false);
+                            });
+                    for (int k = 1; k < Cosmetics.Pets.Length; k++)
+                        Check(Cosmetics.Pets[k].Name, h => PetCompanion.Model((PetCompanion.Kind)k).SetParent(h, false));
+                    var garbed = new[] { Art.CharacterArt.SkeletonKind.Warrior, Art.CharacterArt.SkeletonKind.Archer, Art.CharacterArt.SkeletonKind.Ghoul, Art.CharacterArt.SkeletonKind.Brute, Art.CharacterArt.SkeletonKind.Shieldbearer, Art.CharacterArt.SkeletonKind.Necromancer };
+                    foreach (var kind in garbed)
+                        for (int act = 1; act <= 4; act++)
+                            Check(kind + " act " + act, h =>
+                            {
+                                Art.CharacterArt.SkeletonVariant = act * 3;
+                                var rig = Art.CharacterArt.BuildSkeleton(h, kind);
+                                Art.ActGarb.Dress(rig, kind, act, act * 3);
+                                int garb = h.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("Garb"));
+                                if (garb < 4) throw new System.Exception(garb + " garb parts");
+                                Art.MeshKit.MergeRig(rig);
+                            });
+                    Art.CharacterArt.SkeletonVariant = 0;
+                    var classes = (Classes.ClassId[])System.Enum.GetValues(typeof(Classes.ClassId));
+                    for (int t = 1; t <= Art.TrinketArt.Count; t++)
+                        Check(Cosmetics.Trinkets[t].Name, h =>
+                        {
+                            var rig = NetworkPlayer.BuildBody(classes[t % classes.Length], h, Color.grey, 0, 0, 0, t);
+                            var worn = rig.Torso.Find("Trinket");
+                            var parts = worn != null ? worn.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+                            if (parts.Length < 3) throw new System.Exception(parts.Length + " parts");
+                            foreach (var r in parts)
+                            {
+                                var off = r.bounds.center - h.position;
+                                if (new Vector2(off.x, off.z).magnitude > 0.6f || off.y < 0.15f || off.y > 2.6f) throw new System.Exception(r.name + " floats at " + off.ToString("F2"));
+                            }
+                        });
+                    int expected = DungeonBuilder.SetPieceKits * DungeonBuilder.SetPiecesPerKit + Cosmetics.Pets.Length - 1 + garbed.Length * 4 + Art.TrinketArt.Count;
+                    bool listed = Cosmetics.Trinkets.Length == Art.TrinketArt.Count + 1;
+                    Destroy(lab.gameObject);
+                    Log("model library", built + " of " + expected + " models built, trinkets listed " + listed + (broken.Count == 0 ? "" : "; broken: " + string.Join(", ", broken.Take(6))),
+                        broken.Count == 0 && built == expected && listed);
+                }
+                {
                     var foes = DungeonDirector.Instance.AllEnemyPrefabs().Where(e => e != null && !e.Guardian).GroupBy(e => e.GetType()).Select(g => g.First()).ToList();
                     var hues = foes.Select(e => (e.GetType().Name, c: Art.EnemyOutline.RoleOf(e))).ToList();
                     var clashes = new System.Collections.Generic.List<string>();
@@ -2999,6 +3056,7 @@ namespace Deepbound.Networking
                             }
                             else { lok = false; lwhy += ", no twins"; }
 
+                            LairBrain.EchoHits.Clear();
                             var mn = dd.ServerDebugSpawnLair(3, lc, lsize) as MirrorNunBrain;
                             if (mn != null)
                             {
@@ -3008,7 +3066,7 @@ namespace Deepbound.Networking
                                 int copies = glass.Count;
                                 if (glass.Count > 0) glass[0].Health.ServerDamage(50f, glass[0].transform.position + Vector3.forward, local.NetworkObjectId);
                                 yield return new WaitForSeconds(0.5f);
-                                lwhy += ", nun copies " + copies + " shattered " + mn.Shattered;
+                                lwhy += ", nun copies " + copies + " shattered " + mn.Shattered + " by [" + string.Join("; ", LairBrain.EchoHits) + "]";
                                 lok &= copies >= 3 && mn.Shattered == 1;
                                 mn.Health.ServerDamage(BossBrain.KillDamage, mn.transform.position, local.NetworkObjectId);
                                 yield return new WaitForSeconds(1f);
@@ -10504,8 +10562,145 @@ namespace Deepbound.Networking
                     yield return Shot(dir, "e_warded_front");
                 }
             }
+            if (part.Contains("o")) yield return ModelLineup(dir);
             Debug.Log("[Gallery] done");
             Application.Quit();
+        }
+
+        private static IEnumerator ModelLineup(string dir)
+        {
+            var stageAt = new Vector3(5000f, -4000f, 0f);
+            var stage = new GameObject("ModelStage").transform;
+            var floor = new Art.MeshKit.Batcher();
+            floor.Add(Art.MeshKit.Cylinder(9f, 9f, 0.2f, 32), Art.Mat.Cloth + "#" + ColorUtility.ToHtmlStringRGB(new Color(0.16f, 0.15f, 0.15f)), Matrix4x4.Translate(stageAt + Vector3.down * 0.2f));
+            floor.Build(stage, "StageFloor", collide: false);
+            var cam = new GameObject("ModelCam").AddComponent<Camera>();
+            cam.transform.SetParent(stage, false);
+            cam.depth = 50f;
+            cam.fieldOfView = 30f;
+            cam.nearClipPlane = 0.03f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.06f, 0.06f, 0.075f);
+            cam.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().renderPostProcessing = true;
+            Light Lamp(Color c, bool shadows)
+            {
+                var l = new GameObject("StageLamp").AddComponent<Light>();
+                l.transform.SetParent(stage, false);
+                l.type = LightType.Point;
+                l.color = c;
+                l.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+                return l;
+            }
+            var key = Lamp(new Color(1f, 0.9f, 0.78f), true);
+            var fill = Lamp(new Color(0.62f, 0.7f, 1f), false);
+            var rim = Lamp(new Color(1f, 0.86f, 0.7f), false);
+            void Place(Light l, Vector3 at, Vector3 centre, float strength)
+            {
+                l.transform.position = at;
+                float d = Vector3.Distance(at, centre);
+                l.range = d * 2.5f;
+                l.intensity = strength * d * d / 12f;
+            }
+            Bounds BoundsOf(Transform t)
+            {
+                var rs = t.GetComponentsInChildren<Renderer>();
+                if (rs.Length == 0) return new Bounds(t.position, Vector3.one);
+                var b = rs[0].bounds;
+                foreach (var r in rs) b.Encapsulate(r.bounds);
+                return b;
+            }
+            IEnumerator Frame(Bounds focus, string name, float yaw, float pitch)
+            {
+                float lit = Mathf.Max(0.45f, focus.extents.magnitude);
+                var look = Quaternion.Euler(pitch, yaw, 0f);
+                var flat = Quaternion.Euler(0f, yaw, 0f);
+                var c = focus.center;
+                Vector3 forward = look * Vector3.forward, right = look * Vector3.right, up = look * Vector3.up;
+                float tanV = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), tanH = tanV * cam.aspect, dist = 0.3f;
+                for (int k = 0; k < 8; k++)
+                {
+                    var o = Vector3.Scale(focus.extents, new Vector3((k & 1) == 0 ? -1f : 1f, (k & 2) == 0 ? -1f : 1f, (k & 4) == 0 ? -1f : 1f));
+                    float depth = Vector3.Dot(o, forward);
+                    dist = Mathf.Max(dist, Mathf.Abs(Vector3.Dot(o, right)) / tanH - depth, Mathf.Abs(Vector3.Dot(o, up)) / tanV - depth);
+                }
+                cam.transform.SetPositionAndRotation(c - forward * dist * 1.08f, look);
+                Place(key, c + flat * new Vector3(-lit * 2.2f, lit * 2.4f, -lit * 2.4f), c, 9f);
+                Place(fill, c + flat * new Vector3(lit * 2.6f, lit * 0.6f, -lit * 2f), c, 3.5f);
+                Place(rim, c + flat * new Vector3(lit, lit * 2.2f, lit * 2.6f), c, 7f);
+                yield return null;
+                yield return Shot(dir, name);
+            }
+            string Slug(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray());
+
+            for (int kit = 0; kit < DungeonBuilder.SetPieceKits; kit++)
+                for (int i = 0; i < DungeonBuilder.SetPiecesPerKit; i++)
+                {
+                    var holder = new GameObject("Piece").transform;
+                    holder.SetParent(stage, false);
+                    var b = new Art.MeshKit.Batcher();
+                    DungeonBuilder.SetPiece(kit, i, b, holder, stageAt, Quaternion.identity, 4.5f, new System.Random(kit * 7 + i));
+                    b.Build(holder, "Piece", collide: false);
+                    yield return new WaitForSeconds(0.15f);
+                    var at = BoundsOf(holder);
+                    string nm = "o_piece" + kit + i + "_" + Slug(DungeonBuilder.SetPieceNames[kit][i]);
+                    yield return Frame(at, nm + "_a", 215f, 18f);
+                    yield return Frame(at, nm + "_b", 145f, 30f);
+                    Destroy(holder.gameObject);
+                }
+
+            for (int k = 1; k < Cosmetics.Pets.Length; k++)
+            {
+                var pet = PetCompanion.Model((PetCompanion.Kind)k);
+                pet.position = stageAt;
+                yield return new WaitForSeconds(0.1f);
+                var at = BoundsOf(pet);
+                string nm = "o_pet" + k.ToString("D2") + "_" + Slug(Cosmetics.Pets[k].Name);
+                yield return Frame(at, nm + "_a", 215f, 16f);
+                yield return Frame(at, nm + "_side", 270f, 6f);
+                Destroy(pet.gameObject);
+            }
+
+            var garbed = new[] { Art.CharacterArt.SkeletonKind.Warrior, Art.CharacterArt.SkeletonKind.Archer, Art.CharacterArt.SkeletonKind.Ghoul, Art.CharacterArt.SkeletonKind.Brute, Art.CharacterArt.SkeletonKind.Shieldbearer, Art.CharacterArt.SkeletonKind.Necromancer };
+            foreach (var kind in garbed)
+                for (int act = 0; act <= 4; act++)
+                {
+                    var holder = new GameObject("Foe").transform;
+                    holder.SetParent(stage, false);
+                    holder.position = stageAt;
+                    Art.CharacterArt.SkeletonVariant = 5;
+                    var rig = Art.CharacterArt.BuildSkeleton(holder, kind);
+                    if (act > 0) Art.ActGarb.Dress(rig, kind, act, 5);
+                    Art.MeshKit.MergeRig(rig);
+                    yield return new WaitForSeconds(0.35f);
+                    var at = BoundsOf(holder);
+                    string nm = "o_foe_" + kind + "_act" + act;
+                    yield return Frame(at, nm + "_front", 200f, 8f);
+                    yield return Frame(new Bounds(new Vector3(at.center.x, at.max.y - at.size.y * 0.27f, at.center.z), new Vector3(at.size.x, at.size.y * 0.54f, at.size.z)), nm + "_bust", 195f, 4f);
+                    yield return Frame(at, nm + "_back", 30f, 10f);
+                    Destroy(holder.gameObject);
+                }
+            Art.CharacterArt.SkeletonVariant = 0;
+
+            var classes = (Classes.ClassId[])System.Enum.GetValues(typeof(Classes.ClassId));
+            for (int t = 1; t <= Art.TrinketArt.Count; t++)
+            {
+                var holder = new GameObject("Wearer").transform;
+                holder.SetParent(stage, false);
+                holder.position = stageAt;
+                var rig = NetworkPlayer.BuildBody(classes[t % classes.Length], holder, new Color(0.45f, 0.12f, 0.1f), 0, 0, 0, t);
+                var worn = rig.Torso.Find("Trinket");
+                var focus = worn != null ? BoundsOf(worn) : BoundsOf(holder);
+                Art.MeshKit.MergeRig(rig);
+                yield return new WaitForSeconds(0.35f);
+                var slot = Art.TrinketArt.SlotOf(t);
+                float yaw = slot == Art.TrinketArt.Slot.Belt ? 135f : slot == Art.TrinketArt.Slot.Back ? 20f : slot == Art.TrinketArt.Slot.Shoulder ? 120f : 190f;
+                focus.Expand(0.12f);
+                string nm = "o_trinket" + t.ToString("D2") + "_" + Slug(Cosmetics.Trinkets[t].Name);
+                yield return Frame(focus, nm + "_close", yaw, 10f);
+                yield return Frame(BoundsOf(holder), nm + "_body", yaw, 8f);
+                Destroy(holder.gameObject);
+            }
+            Destroy(stage.gameObject);
         }
 
         private IEnumerator PortraitSequence(string dir, NetworkLauncher launcher)

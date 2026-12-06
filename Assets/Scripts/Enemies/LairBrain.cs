@@ -32,6 +32,8 @@ namespace Deepbound.Enemies
 
         protected LairBrain Master;
 
+        public static readonly List<string> EchoHits = new List<string>();
+
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
@@ -43,6 +45,8 @@ namespace Deepbound.Enemies
                 health.IncomingModifiers.Insert(0, (dmg, from) =>
                 {
                     if (!IsEcho || dmg >= KillDamage) return dmg;
+                    if (World.DungeonDirector.TestMode && EchoHits.Count < 12)
+                        EchoHits.Add(Health.NameOf(health.LastHitFrom) + (Health.InTagName != null ? " (" + Health.InTagName + ")" : "") + " " + dmg.ToString("F0") + " from " + Vector3.Distance(from, transform.position).ToString("F1") + " m");
                     if (!shattered) EchoHit(dmg, from);
                     return 0f;
                 });

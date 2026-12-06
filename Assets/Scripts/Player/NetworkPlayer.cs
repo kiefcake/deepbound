@@ -45,6 +45,20 @@ namespace Deepbound.Player
 
         public readonly NetworkVariable<byte> Pattern = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public readonly NetworkVariable<byte> RegaliaCos = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public readonly NetworkVariable<byte> TrinketCos = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        public NetworkVariable<byte> CosmeticSlot(Cosmetics.Kind kind) => kind switch
+        {
+            Cosmetics.Kind.Aura => Aura,
+            Cosmetics.Kind.Heraldry => Heraldry,
+            Cosmetics.Kind.Pattern => Pattern,
+            Cosmetics.Kind.WeaponGlow => WeaponGlowCos,
+            Cosmetics.Kind.Title => TitleCos,
+            Cosmetics.Kind.Pet => PetKind,
+            Cosmetics.Kind.Regalia => RegaliaCos,
+            Cosmetics.Kind.Trinket => TrinketCos,
+            _ => CloakDye,
+        };
 
         public readonly NetworkVariable<byte> WeaponGlowCos = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public readonly NetworkVariable<byte> TitleCos = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -162,16 +176,10 @@ namespace Deepbound.Player
             Heraldry.OnValueChanged += (_, __) => BuildVisuals();
             Pattern.OnValueChanged += (_, __) => BuildVisuals();
             RegaliaCos.OnValueChanged += (_, __) => BuildVisuals();
+            TrinketCos.OnValueChanged += (_, __) => BuildVisuals();
             if (IsOwner)
             {
-                CloakDye.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.Cloak);
-                Aura.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.Aura);
-                Heraldry.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.Heraldry);
-                Pattern.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.Pattern);
-                RegaliaCos.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.Regalia);
-                WeaponGlowCos.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.WeaponGlow);
-                TitleCos.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.Title);
-                PetKind.Value = (byte)Cosmetics.Worn(Cosmetics.Kind.Pet);
+                foreach (Cosmetics.Kind kind in System.Enum.GetValues(typeof(Cosmetics.Kind))) CosmeticSlot(kind).Value = (byte)Cosmetics.Worn(kind);
                 LegacyBits.Value = Legacy.Bits;
             }
             gameObject.AddComponent<PetCompanion>().Init(this);
@@ -228,7 +236,7 @@ namespace Deepbound.Player
 
             var cls = progress.ClassId.Value;
             bool mage = cls == ClassId.Mage, cleric = cls == ClassId.Cleric, rogue = cls == ClassId.Rogue, ranger = cls == ClassId.Ranger;
-            Rig = BuildBody(cls, transform, DressColor, CloakDye.Value, Pattern.Value, RegaliaCos.Value);
+            Rig = BuildBody(cls, transform, DressColor, CloakDye.Value, Pattern.Value, RegaliaCos.Value, TrinketCos.Value);
             MeshKit.MergeRig(Rig);
 
             if (!IsOwner)
@@ -307,7 +315,7 @@ namespace Deepbound.Player
         public static bool DebugShowHands;
         public Transform ViewModelRoot => viewModel?.Root;
 
-        public static HumanoidRig BuildBody(ClassId cls, Transform root, Color slot, int dye, int pattern = 0, int regalia = 0)
+        public static HumanoidRig BuildBody(ClassId cls, Transform root, Color slot, int dye, int pattern = 0, int regalia = 0, int trinket = 0)
         {
             var d = Cosmetics.Get(dye);
             GothicKit.CloakOverride = d?.Cloak;
@@ -323,6 +331,7 @@ namespace Deepbound.Player
                     : cls == ClassId.PlagueDoctor ? CharacterArt.BuildPlagueDoctor(root, slot)
                     : CharacterArt.BuildKnight(root, slot);
                 Art.Regalia.Dress(rig, cls, regalia);
+                Art.TrinketArt.Dress(rig, trinket);
                 return rig;
             }
             finally

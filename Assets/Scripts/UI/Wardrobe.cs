@@ -17,7 +17,7 @@ namespace Deepbound.UI
         private PlayerProgress progress;
         private PlayerLife life;
         private GameObject mannequin;
-        private int mannequinDye = -1, mannequinHeraldry = -1, mannequinPattern = -1, mannequinRegalia = -1, previewIndex = -1;
+        private int mannequinDye = -1, mannequinHeraldry = -1, mannequinPattern = -1, mannequinRegalia = -1, mannequinTrinket = -1, previewIndex = -1;
         private Classes.ClassId mannequinClass;
         private Cosmetics.Kind tab = Cosmetics.Kind.Cloak;
         private Vector2 scroll;
@@ -31,7 +31,7 @@ namespace Deepbound.UI
         private Transform turntable;
         private Camera stageCam;
         private RenderTexture portrait;
-        private int portraitDye = -1, portraitHeraldry = -1, portraitPattern = -1, portraitRegalia = -1;
+        private int portraitDye = -1, portraitHeraldry = -1, portraitPattern = -1, portraitRegalia = -1, portraitTrinket = -1;
         private Classes.ClassId portraitClass = (Classes.ClassId)255;
 
         public void Init(NetworkPlayer owner)
@@ -58,11 +58,10 @@ namespace Deepbound.UI
         private bool Near => DungeonDirector.InLobby && life != null && !life.Downed.Value &&
                              FolkPlaces.InReach(FolkId.Vey, player.transform.position, 1f);
 
-        private int WornNow(Cosmetics.Kind kind) => kind == Cosmetics.Kind.Aura ? player.Aura.Value : kind == Cosmetics.Kind.Heraldry ? player.Heraldry.Value
-            : kind == Cosmetics.Kind.Pattern ? player.Pattern.Value : kind == Cosmetics.Kind.WeaponGlow ? player.WeaponGlowCos.Value : kind == Cosmetics.Kind.Title ? player.TitleCos.Value : kind == Cosmetics.Kind.Regalia ? player.RegaliaCos.Value : kind == Cosmetics.Kind.Pet ? player.PetKind.Value : player.CloakDye.Value;
+        private int WornNow(Cosmetics.Kind kind) => player.CosmeticSlot(kind).Value;
 
-        private static readonly string[] SlotNames = { "Cloak", "Aura", "Heraldry", "Pattern", "Glow", "Title", "Pet", "Regalia" };
-        private static readonly string[] TabNames = { "CLOAKS", "AURAS", "HERALDRY", "PATTERNS", "GLOWS", "TITLES", "PETS", "REGALIA" };
+        private static readonly string[] SlotNames = { "Cloak", "Aura", "Heraldry", "Pattern", "Glow", "Title", "Pet", "Regalia", "Trinket" };
+        private static readonly string[] TabNames = { "CLOAKS", "AURAS", "HERALDRY", "PATTERNS", "GLOWS", "TITLES", "PETS", "REGALIA", "TRINKETS" };
 
         public static bool LabelsCoverEveryKind
         {
@@ -73,7 +72,7 @@ namespace Deepbound.UI
             }
         }
 
-        private static readonly Cosmetics.Kind[] TabOrder = { Cosmetics.Kind.Cloak, Cosmetics.Kind.Pattern, Cosmetics.Kind.Heraldry, Cosmetics.Kind.Aura, Cosmetics.Kind.WeaponGlow, Cosmetics.Kind.Title, Cosmetics.Kind.Pet, Cosmetics.Kind.Regalia };
+        private static readonly Cosmetics.Kind[] TabOrder = { Cosmetics.Kind.Cloak, Cosmetics.Kind.Pattern, Cosmetics.Kind.Heraldry, Cosmetics.Kind.Trinket, Cosmetics.Kind.Aura, Cosmetics.Kind.WeaponGlow, Cosmetics.Kind.Title, Cosmetics.Kind.Pet, Cosmetics.Kind.Regalia };
 
         private void Update()
         {
@@ -108,7 +107,7 @@ namespace Deepbound.UI
             previewIndex = -1;
         }
 
-        private (int dye, int heraldry, int aura, int pattern, int regalia) Shown()
+        private (int dye, int heraldry, int aura, int pattern, int regalia, int trinket) Shown()
         {
             bool previewing = previewIndex >= 0;
             int dye = previewing && tab == Cosmetics.Kind.Cloak ? previewIndex : player.CloakDye.Value;
@@ -116,7 +115,8 @@ namespace Deepbound.UI
             int aura = previewing && tab == Cosmetics.Kind.Aura ? previewIndex : player.Aura.Value;
             int pattern = previewing && tab == Cosmetics.Kind.Pattern ? previewIndex : player.Pattern.Value;
             int regalia = previewing && tab == Cosmetics.Kind.Regalia ? previewIndex : player.RegaliaCos.Value;
-            return (dye, heraldry, aura, pattern, regalia);
+            int trinket = previewing && tab == Cosmetics.Kind.Trinket ? previewIndex : player.TrinketCos.Value;
+            return (dye, heraldry, aura, pattern, regalia, trinket);
         }
 
         private Color DressFor(int heraldry) => Cosmetics.HeraldryColor(heraldry) ?? player.SlotColor;
@@ -131,7 +131,7 @@ namespace Deepbound.UI
                 return;
             }
             if (mannequin != null) mannequin.transform.Rotate(0f, 30f * Time.deltaTime, 0f);
-            var (dye, heraldry, aura, pattern, regalia) = Shown();
+            var (dye, heraldry, aura, pattern, regalia, trinket) = Shown();
             var auraColor = Cosmetics.AuraColor(aura);
             if (mannequin != null && auraColor.HasValue && Time.time >= nextMote)
             {
@@ -141,14 +141,15 @@ namespace Deepbound.UI
             }
 
             var cls = progress.ClassId.Value;
-            if (mannequin != null && dye == mannequinDye && heraldry == mannequinHeraldry && pattern == mannequinPattern && regalia == mannequinRegalia && cls == mannequinClass) return;
+            if (mannequin != null && dye == mannequinDye && heraldry == mannequinHeraldry && pattern == mannequinPattern && regalia == mannequinRegalia && trinket == mannequinTrinket && cls == mannequinClass) return;
             Quaternion? old = mannequin != null ? mannequin.transform.rotation : (Quaternion?)null;
             if (mannequin != null) Destroy(mannequin);
             mannequin = new GameObject("TailorMannequin");
             mannequin.transform.SetPositionAndRotation(Lobby.MannequinSpot, old ?? Quaternion.LookRotation(Lobby.TailorFacing));
-            NetworkPlayer.BuildBody(cls, mannequin.transform, DressFor(heraldry), dye, pattern, regalia);
+            NetworkPlayer.BuildBody(cls, mannequin.transform, DressFor(heraldry), dye, pattern, regalia, trinket);
             mannequinPattern = pattern;
             mannequinRegalia = regalia;
+            mannequinTrinket = trinket;
             mannequinDye = dye;
             mannequinHeraldry = heraldry;
             mannequinClass = cls;
@@ -201,15 +202,17 @@ namespace Deepbound.UI
             }
             if (stage == null) BuildStage();
             if (!stage.activeSelf) stage.SetActive(true);
-            var (dye, heraldry, _, pattern, regalia) = Shown();
+            var (dye, heraldry, _, pattern, regalia, trinket) = Shown();
             var cls = progress.ClassId.Value;
-            if (dye != portraitDye || heraldry != portraitHeraldry || pattern != portraitPattern || regalia != portraitRegalia || cls != portraitClass)
+            if (dye != portraitDye || heraldry != portraitHeraldry || pattern != portraitPattern || regalia != portraitRegalia || trinket != portraitTrinket || cls != portraitClass)
             {
-                if (pattern != portraitPattern && portraitPattern >= 0 && tab == Cosmetics.Kind.Pattern) spinTarget = Mathf.Round((spinTarget - 20f) / 360f) * 360f + 20f;
+                if (pattern != portraitPattern && portraitPattern >= 0 && tab == Cosmetics.Kind.Pattern) spinTarget = TurnTo(20f);
+                if (trinket != portraitTrinket && trinket > 0 && tab == Cosmetics.Kind.Trinket) spinTarget = TurnTo(TrinketArt.OnBack(trinket) ? 20f : 200f);
                 portraitPattern = pattern;
                 portraitRegalia = regalia;
+                portraitTrinket = trinket;
                 foreach (Transform c in turntable) Destroy(c.gameObject);
-                NetworkPlayer.BuildBody(cls, turntable, DressFor(heraldry), dye, pattern, regalia);
+                NetworkPlayer.BuildBody(cls, turntable, DressFor(heraldry), dye, pattern, regalia, trinket);
                 portraitDye = dye;
                 portraitHeraldry = heraldry;
                 portraitClass = cls;
@@ -220,7 +223,9 @@ namespace Deepbound.UI
             turntable.rotation = Quaternion.Euler(0f, spin, 0f);
         }
 
-                private void OnGUI()
+        private float TurnTo(float facing) => Mathf.Round((spinTarget - facing) / 360f) * 360f + facing;
+
+        private void OnGUI()
         {
             UiTimer.Begin();
             OnGUIBody();
@@ -238,14 +243,15 @@ namespace Deepbound.UI
             GUI.depth = -3;
             var items = Cosmetics.Of(tab);
             int longest = Mathf.Max(Mathf.Max(Cosmetics.Dyes.Length, Cosmetics.Patterns.Length), Mathf.Max(Cosmetics.Auras.Length, Cosmetics.Heraldries.Length));
-            float pw = 520f, rowH = 46f, ph = Mathf.Min(h - 80f, 186f + longest * rowH);
+            int tabRows = TabOrder.Length > 6 ? 2 : 1, perRow = (TabOrder.Length + tabRows - 1) / tabRows;
+            float tabsH = tabRows * 36f, pw = 560f, rowH = 46f, ph = Mathf.Min(h - 80f, 150f + tabsH + longest * rowH);
             float portraitW = Mathf.Min(360f, w - pw - 90f), total = pw + 20f + portraitW;
             var panel = new Rect(w / 2f - total / 2f + portraitW + 20f, h / 2f - ph / 2f, pw, ph);
             var shot = new Rect(w / 2f - total / 2f, panel.y, portraitW, ph);
 
             UiSkin.Panel(shot, 0.95f);
 
-            float wornH = 7 * 17f + 30f;
+            float wornH = TabOrder.Length * 17f + 30f;
             var pic = new Rect(shot.x + 10, shot.y + 10, shot.width - 20, shot.height - 64 - wornH - 26f);
             if (portrait != null) GUI.DrawTexture(pic, portrait, ScaleMode.ScaleAndCrop);
             {
@@ -268,34 +274,37 @@ namespace Deepbound.UI
                     wy += 17f;
                 }
             }
-            if (GUI.Button(new Rect(shot.x + 10, shot.yMax - 46, shot.width / 2f - 15, 34), "Front", UiSkin.Button)) spinTarget = Mathf.Round((spinTarget - 200f) / 360f) * 360f + 200f;
-            if (GUI.Button(new Rect(shot.x + shot.width / 2f + 5, shot.yMax - 46, shot.width / 2f - 15, 34), "Back", UiSkin.Button)) spinTarget = Mathf.Round((spinTarget - 20f) / 360f) * 360f + 20f;
+            if (GUI.Button(new Rect(shot.x + 10, shot.yMax - 46, shot.width / 2f - 15, 34), "Front", UiSkin.Button)) spinTarget = TurnTo(200f);
+            if (GUI.Button(new Rect(shot.x + shot.width / 2f + 5, shot.yMax - 46, shot.width / 2f - 15, 34), "Back", UiSkin.Button)) spinTarget = TurnTo(20f);
 
             UiSkin.Panel(panel, 0.95f);
             UiSkin.Shadowed(new Rect(panel.x, panel.y + 10, pw, 40), "Mistress Vey, Tailor", UiSkin.Derive(UiSkin.Title, UiSkin.Title.normal.textColor, fontSize: 28));
             GUI.Label(new Rect(panel.x, panel.y + 50, pw, 22), Cosmetics.AllFree ? "EVERYTHING IS UNLOCKED  ·  pick and wear" : "RENOWN  " + Cosmetics.Renown + "      ·      earned at the end of every run",
                 UiSkin.Derive(UiSkin.Small, UiSkin.Gold, fontSize: 14, align: TextAnchor.MiddleCenter));
 
-            float tabW = Mathf.Min(112f, (pw - 20f) / TabOrder.Length - 6f);
+            float tabW = Mathf.Min(112f, (pw - 20f) / perRow - 6f);
             for (int t = 0; t < TabOrder.Length; t++)
             {
                 var k = TabOrder[t];
-                var r = new Rect(panel.x + pw / 2f - TabOrder.Length * (tabW + 6f) / 2f + t * (tabW + 6f), panel.y + 76, tabW, 30);
+                int row = t / perRow, col = t % perRow, inRow = Mathf.Min(perRow, TabOrder.Length - row * perRow);
+                var r = new Rect(panel.x + pw / 2f - inRow * (tabW + 6f) / 2f + col * (tabW + 6f) + 3f, panel.y + 76 + row * 36f, tabW, 30);
                 bool on = tab == k;
                 if (GUI.Button(r, TabNames[(int)k], UiSkin.Derive(UiSkin.Button, on ? UiSkin.Gold : new Color(0.7f, 0.67f, 0.62f), fontSize: TabOrder.Length > 4 ? 13 : UiSkin.Button.fontSize, fontStyle: on ? FontStyle.Bold : FontStyle.Normal)) && !on) SwitchTab(k);
             }
+            float top = panel.y + 76 + tabsH - 4f;
             string blurb = tab == Cosmetics.Kind.Cloak ? "The cloak on your back, and its trim." : tab == Cosmetics.Kind.Pattern ? "Bones sewn on the back of your cloak, in any dye."
                 : tab == Cosmetics.Kind.Heraldry ? "Your colours: tabard, plume, sash, hat band - on every class."
                 : tab == Cosmetics.Kind.WeaponGlow ? "A burning edge on your weapon, and the colour of your swings."
                 : tab == Cosmetics.Kind.Title ? "Worn under your name, for the party and the Hall to see."
                 : tab == Cosmetics.Kind.Regalia ? "Earned, not bought: finish a full descent as a class to unlock its regalia."
+                : tab == Cosmetics.Kind.Trinket ? "A keepsake worn at the belt, across the back, on the shoulder or at the chest."
                 : tab == Cosmetics.Kind.Pet ? "A companion at your heel: fetches gold and embers, finds hidden plates, and each kind has a trick of its own." : "Motes that drift up around you.";
-            GUI.Label(new Rect(panel.x + 12, panel.y + 108, pw - 24, 20), UiSkin.Fit(blurb, UiSkin.Small, pw - 24), UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, align: TextAnchor.MiddleCenter));
+            GUI.Label(new Rect(panel.x + 12, top, pw - 24, 20), UiSkin.Fit(blurb, UiSkin.Small, pw - 24), UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, align: TextAnchor.MiddleCenter));
             int ownedN = 0;
             for (int i = 1; i < items.Length; i++) if (Cosmetics.Owns(tab, i)) ownedN++;
-            GUI.Label(new Rect(panel.x + 16, panel.y + 130, 200, 20), "Owned " + ownedN + " of " + (items.Length - 1), UiSkin.Derive(UiSkin.Small, UiSkin.Gold, fontSize: 12));
+            GUI.Label(new Rect(panel.x + 16, top + 22, 200, 20), "Owned " + ownedN + " of " + (items.Length - 1), UiSkin.Derive(UiSkin.Small, UiSkin.Gold, fontSize: 12));
             string[] filters = { "Show: all", "Show: owned", "Show: can buy" };
-            if (GUI.Button(new Rect(panel.xMax - 146, panel.y + 128, 130, 22), filters[filter], UiSkin.Derive(UiSkin.Button, UiSkin.Button.normal.textColor, fontSize: 12))) { filter = (filter + 1) % 3; scroll = Vector2.zero; }
+            if (GUI.Button(new Rect(panel.xMax - 146, top + 20, 130, 22), filters[filter], UiSkin.Derive(UiSkin.Button, UiSkin.Button.normal.textColor, fontSize: 12))) { filter = (filter + 1) % 3; scroll = Vector2.zero; }
 
             var shown = new System.Collections.Generic.List<int>();
             for (int i = 0; i < items.Length; i++)
@@ -306,7 +315,7 @@ namespace Deepbound.UI
                 if (filter == 2 && (own || !Cosmetics.Unlocked(tab, i) || Cosmetics.Renown < items[i].Cost)) continue;
                 shown.Add(i);
             }
-            var view = new Rect(panel.x + 16, panel.y + 156, pw - 32, ph - 198);
+            var view = new Rect(panel.x + 16, top + 48, pw - 32, panel.yMax - top - 90);
             var content = new Rect(0, 0, view.width - 20, Mathf.Max(1, shown.Count) * rowH);
             int hovered = -1;
             scroll = GUI.BeginScrollView(view, scroll, content);
@@ -355,6 +364,8 @@ namespace Deepbound.UI
                         UiSkin.Rect(new Rect(row.x + 27, row.y + 24, 3, 6), item.Cloak);
                     }
                 }
+                else if (tab == Cosmetics.Kind.Trinket)
+                    DrawTrinketIcon(new Rect(row.x + 8, row.y + 6, 38, 28), item, i);
                 else if (tab == Cosmetics.Kind.Title)
                 {
                     UiSkin.Rect(new Rect(row.x + 8, row.y + 6, 38, 28), new Color(0.03f, 0.03f, 0.04f));
@@ -370,7 +381,7 @@ namespace Deepbound.UI
 
                 GUI.Label(new Rect(row.x + 58, row.y + 4, 260, 22), item.Name, UiSkin.Derive(UiSkin.Body, UiSkin.Body.normal.textColor, fontStyle: FontStyle.Bold));
                 bool owns = Cosmetics.Owns(tab, i), unlocked = Cosmetics.Unlocked(tab, i);
-                string sub = i == 0 ? (tab == Cosmetics.Kind.Cloak ? "Each class's own colours" : tab == Cosmetics.Kind.Heraldry ? "Your party colour" : tab == Cosmetics.Kind.Pattern ? "No pattern" : tab == Cosmetics.Kind.Pet ? "No companion" : "Nothing about you") : owns ? (Cosmetics.AllFree ? "Free" : "Owned")
+                string sub = i == 0 ? (tab == Cosmetics.Kind.Cloak ? "Each class's own colours" : tab == Cosmetics.Kind.Heraldry ? "Your party colour" : tab == Cosmetics.Kind.Pattern ? "No pattern" : tab == Cosmetics.Kind.Pet ? "No companion" : tab == Cosmetics.Kind.Trinket ? "No trinket" : "Nothing about you") : owns ? (Cosmetics.AllFree ? "Free" : "Owned")
                     : !unlocked ? (tab == Cosmetics.Kind.Regalia ? "Finish a full descent as a " + Classes.ClassDefinition.For(item.ForClass ?? Classes.ClassId.Knight).Name + " to unlock" : "Fell " + BossName(item.NeedsBoss) + " to unlock") : tab == Cosmetics.Kind.Regalia ? "Unlocked"  : item.Cost + " Renown";
                 if (tab == Cosmetics.Kind.Pet && i > 0) sub = Player.PetPerks.Short((Player.PetCompanion.Kind)i) + "   ·   " + sub;
                 GUI.Label(new Rect(row.x + 58, row.y + 22, row.width - 58 - 124, 18), sub, UiSkin.Derive(UiSkin.Small, !unlocked ? new Color(0.7f, 0.45f, 0.4f) : UiSkin.Small.normal.textColor));
@@ -464,17 +475,44 @@ namespace Deepbound.UI
             }
         }
 
+        private static void DrawTrinketIcon(Rect r, Cosmetics.Item item, int i)
+        {
+            UiSkin.Rect(r, new Color(0.03f, 0.03f, 0.04f));
+            if (i == 0) return;
+            var c = item.Cloak; c.a = 1f;
+            var k = item.Trim; k.a = 1f;
+            float cx = r.center.x, cy = r.center.y;
+            switch (TrinketArt.SlotOf(i))
+            {
+                case TrinketArt.Slot.Belt:
+                    UiSkin.Rect(new Rect(r.x + 3, r.y + 5, r.width - 6, 3), new Color(0.3f, 0.2f, 0.13f));
+                    UiSkin.Rect(new Rect(cx - 1, r.y + 8, 2, 5), k);
+                    UiSkin.Rect(new Rect(cx - 7, r.y + 13, 14, 12), c);
+                    UiSkin.Rect(new Rect(cx - 4, r.y + 16, 8, 5), k);
+                    break;
+                case TrinketArt.Slot.Back:
+                    UiSkin.Rect(new Rect(cx - 1.5f, r.y + 2, 3, r.height - 4), new Color(0.35f, 0.25f, 0.17f));
+                    UiSkin.Rect(new Rect(cx + 1.5f, r.y + 4, 13, 11), c);
+                    UiSkin.Rect(new Rect(cx + 1.5f, r.y + 4, 13, 2), k);
+                    UiSkin.Rect(new Rect(cx - 4, r.y + 1, 8, 3), k);
+                    break;
+                case TrinketArt.Slot.Shoulder:
+                    UiSkin.Rect(new Rect(cx - 12, cy - 2, 24, 7), c);
+                    UiSkin.Rect(new Rect(cx - 9, cy - 7, 18, 5), c);
+                    for (int m = 0; m < 4; m++) UiSkin.Rect(new Rect(cx - 10 + m * 6, cy + 5, 3, 5), k);
+                    break;
+                default:
+                    for (int m = 0; m < 5; m++) UiSkin.Rect(new Rect(cx - 14 + m * 6, r.y + 3 + (2 - Mathf.Abs(m - 2)) * 2, 3, 3), new Color(0.3f, 0.2f, 0.13f));
+                    UiSkin.Rect(new Rect(cx - 6, cy - 1, 12, 12), c);
+                    UiSkin.Rect(new Rect(cx - 3, cy + 2, 6, 6), k);
+                    break;
+            }
+        }
+
         private void Wear(Cosmetics.Kind kind, int i)
         {
             if (!Cosmetics.Wear(kind, i)) return;
-            if (kind == Cosmetics.Kind.Aura) player.Aura.Value = (byte)i;
-            else if (kind == Cosmetics.Kind.Heraldry) player.Heraldry.Value = (byte)i;
-            else if (kind == Cosmetics.Kind.Pattern) player.Pattern.Value = (byte)i;
-            else if (kind == Cosmetics.Kind.WeaponGlow) player.WeaponGlowCos.Value = (byte)i;
-            else if (kind == Cosmetics.Kind.Title) player.TitleCos.Value = (byte)i;
-            else if (kind == Cosmetics.Kind.Pet) player.PetKind.Value = (byte)i;
-            else if (kind == Cosmetics.Kind.Regalia) player.RegaliaCos.Value = (byte)i;
-            else player.CloakDye.Value = (byte)i;
+            player.CosmeticSlot(kind).Value = (byte)i;
             Sfx.Play(Sound.Purchase, player.transform.position + Vector3.up, 0.6f, 1.2f);
             Say("Now wearing " + Cosmetics.Of(kind)[i].Name);
         }

@@ -7,13 +7,17 @@ using UnityEngine;
 
 namespace Deepbound.Player
 {
-    public class PetCompanion : MonoBehaviour
+    public partial class PetCompanion : MonoBehaviour
     {
         public const float FetchRadius = 8f, FetchDelay = 0.9f, WarnRadius = 4.5f;
 
         public static float FetchRadiusOf(NetworkPlayer owner) => Legacy.Has(owner, Boon.KeenCompanion) ? Legacy.KeenFetchRadius : FetchRadius;
 
-        public enum Kind { None, Raven, Rat, BoneHound, Kitten, Wisp, Bat, Toad, CandleImp, Moth, Salamander, MimicPup }
+        public enum Kind
+        {
+            None, Raven, Rat, BoneHound, Kitten, Wisp, Bat, Toad, CandleImp, Moth, Salamander, MimicPup,
+            GargoyleWhelp, Homunculus, SkullCrab, VoidJelly,
+        }
 
         private NetworkPlayer owner;
         private Transform body, head, tail;
@@ -32,9 +36,11 @@ namespace Deepbound.Player
         public const float Size = 1.35f;
         private readonly HashSet<SpikeTrap> warned = new HashSet<SpikeTrap>();
 
-        private bool Flies => kind == Kind.Raven || kind == Kind.Wisp || kind == Kind.Bat || kind == Kind.Moth;
+        private bool Flies => Flaps || kind == Kind.Wisp || kind == Kind.VoidJelly;
 
-        private bool Flaps => kind == Kind.Raven || kind == Kind.Bat || kind == Kind.Moth;
+        private bool Flaps => kind == Kind.Raven || kind == Kind.Bat || kind == Kind.Moth || kind == Kind.GargoyleWhelp;
+
+        private bool Crawls => kind == Kind.SkullCrab;
 
         public enum Trick { None, Fetch, Chase, Spin, Come }
         public const float SleepAfter = 7f, FetchReach = 6f, ChaseSeconds = 3.5f, SpinSeconds = 1.2f;
@@ -80,22 +86,7 @@ namespace Deepbound.Player
             body = root;
             pos = owner.transform.position - owner.transform.forward * 1.4f;
             root.position = pos;
-            switch (k)
-            {
-                case Kind.Raven: BuildRaven(root); break;
-                case Kind.Rat: BuildRat(root); break;
-                case Kind.BoneHound: BuildHound(root); break;
-                case Kind.Kitten: BuildKitten(root); break;
-                case Kind.Wisp: BuildWisp(root); break;
-                case Kind.Bat: BuildBat(root); break;
-                case Kind.Toad: BuildToad(root); break;
-                case Kind.CandleImp: BuildImp(root); break;
-                case Kind.Moth: BuildMoth(root); break;
-                case Kind.Salamander: BuildSalamander(root); break;
-                case Kind.MimicPup: BuildMimicPup(root); break;
-            }
-
-            root.localScale = Vector3.one * Size;
+            Assemble(root, k);
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             if (owner.IsOwner && k != Kind.Wisp)
             {
@@ -109,6 +100,36 @@ namespace Deepbound.Player
                 glow.shadows = LightShadows.None;
             }
             perch = null;
+        }
+
+        private void Assemble(Transform root, Kind k)
+        {
+            switch (k)
+            {
+                case Kind.Raven: BuildRaven(root); break;
+                case Kind.Rat: BuildRat(root); break;
+                case Kind.BoneHound: BuildHound(root); break;
+                case Kind.Kitten: BuildKitten(root); break;
+                case Kind.Wisp: BuildWisp(root); break;
+                case Kind.Bat: BuildBat(root); break;
+                case Kind.Toad: BuildToad(root); break;
+                case Kind.CandleImp: BuildImp(root); break;
+                case Kind.Moth: BuildMoth(root); break;
+                case Kind.Salamander: BuildSalamander(root); break;
+                case Kind.MimicPup: BuildMimicPup(root); break;
+                default: BuildBreed(root, k); break;
+            }
+            root.localScale = Vector3.one * Size;
+        }
+
+        public static Transform Model(Kind k)
+        {
+            var maker = new GameObject("PetModel").AddComponent<PetCompanion>();
+            maker.kind = k;
+            var root = new GameObject("Pet_" + k).transform;
+            maker.Assemble(root, k);
+            Destroy(maker.gameObject);
+            return root;
         }
 
         private static void Tint(GameObject go, Color c) => ArtLibrary.Tint(go.GetComponent<Renderer>(), c);
@@ -547,11 +568,26 @@ namespace Deepbound.Player
                 if (head != null) head.localScale = Vector3.one * (1f + Mathf.Sin(t * 4f) * 0.08f);
                 return;
             }
+            if (kind == Kind.VoidJelly)
+            {
+                float pulse = Mathf.Sin(t * 2.6f);
+                if (head != null) head.localScale = new Vector3(1f + pulse * 0.08f, 1f - pulse * 0.1f, 1f + pulse * 0.08f);
+                for (int i = 0; i < legs.Count; i++) legs[i].localRotation = Quaternion.Euler(Mathf.Sin(t * 1.9f + i * 1.1f) * 14f - speed * 6f, 0f, Mathf.Cos(t * 1.6f + i) * 10f);
+                return;
+            }
+            if (Crawls)
+            {
+                float stride = speed > 0.1f && !Sleeping ? Mathf.Clamp(speed * 10f, 0f, 30f) : 0f;
+                for (int i = 0; i < legs.Count; i++) legs[i].localRotation = Quaternion.Euler(0f, Mathf.Sin(gait * 1.6f + (i % 2 == 0 ? 0f : Mathf.PI) + (i / 2) * 0.7f) * stride, 0f);
+                if (head != null) head.localRotation = Quaternion.Euler(Sleeping ? 15f : 0f, speed < 0.1f ? Mathf.Sin(t * 0.9f) * 15f : 0f, 0f);
+                return;
+            }
             if (Flaps)
             {
                 if (Sleeping) { for (int i = 0; i < legs.Count; i++) legs[i].localRotation = Quaternion.Euler(0f, 0f, (i == 0 ? 1f : -1f) * -8f); if (head != null) head.localRotation = Quaternion.Euler(35f, 150f, 0f); return; }
                 bool flying = speed > 1.2f || pos.y > owner.transform.position.y + 0.5f;
-                float flap = flying ? Mathf.Sin(t * (kind == Kind.Moth ? 30f : kind == Kind.Bat ? 26f : 22f)) * (kind == Kind.Moth ? 40f : 55f) : 0f;
+                float rate = kind switch { Kind.Moth => 30f, Kind.Bat => 26f, Kind.GargoyleWhelp => 17f, _ => 22f };
+                float flap = flying ? Mathf.Sin(t * rate) * (kind == Kind.Moth ? 40f : 55f) : 0f;
                 for (int i = 0; i < legs.Count; i++) legs[i].localRotation = Quaternion.Euler(0f, 0f, (i == 0 ? 1f : -1f) * (flying ? flap : -8f));
                 if (head != null) head.localRotation = Quaternion.Euler(Mathf.Sin(t * 3.1f) * 10f, Mathf.Sin(t * 1.3f) * 35f, 0f);
                 return;
@@ -610,10 +646,9 @@ namespace Deepbound.Player
         private Sound CallSound => kind switch
         {
             Kind.Raven => Sound.Caw,
-            Kind.Rat => Sound.Squeak,
+            Kind.Rat or Kind.Bat => Sound.Squeak,
             Kind.Kitten => Sound.Meow,
-            Kind.BoneHound => Sound.Growl,
-            Kind.Bat => Sound.Squeak,
+            Kind.BoneHound or Kind.GargoyleWhelp => Sound.Growl,
             _ => Sound.Graze,
         };
     }

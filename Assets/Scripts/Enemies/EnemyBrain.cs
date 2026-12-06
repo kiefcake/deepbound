@@ -348,6 +348,8 @@ namespace Deepbound.Enemies
                         if (r.sharedMaterial != null && !r.sharedMaterial.name.Contains("Glow")) ArtLibrary.Tint(r, new Color(0.3f, 0.2f, 0.17f));
                     Rig.GlowColor = new Color(1f, 0.45f, 0.12f);
                 }
+                else if (!IsBoss && World.DungeonDirector.Layout != null && !World.DungeonDirector.InLobby)
+                    ActGarb.Dress(Rig, visualKind, World.DungeonDirector.Act(World.DungeonDirector.Layout.Depth), CharacterArt.SkeletonVariant);
             }
 
             MeshKit.MergeRig(Rig);

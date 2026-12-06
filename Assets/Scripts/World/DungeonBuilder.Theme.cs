@@ -10,11 +10,23 @@ namespace Deepbound.World
         private static void ThemeDressing(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng, int count)
         {
             int depth = DepthOf(theme);
+            int kit = SetPieceKit(theme), used = 0;
             for (int i = 0; i < count; i++)
             {
-                if (!ThemeWallSpot(room, rng, 0.9f, out var at, out var inward)) continue;
+                bool setPiece = rng.NextDouble() < SetPieceChance;
+                if (!ThemeWallSpot(room, rng, 0.9f, out var at, out var inward, setPiece ? SetPieceMargin : 0f)) continue;
                 var face = Quaternion.LookRotation(inward);
                 ThemeSpots.Add((at, inward));
+                if (setPiece)
+                {
+                    int pick = UnusedSetPiece(used, rng.Next(SetPiecesPerKit));
+                    if (pick >= 0)
+                    {
+                        used |= 1 << pick;
+                        SetPiece(kit, pick, b, lights, at, face, room.Height, rng);
+                        continue;
+                    }
+                }
                 if (theme.Hell)
                 {
                     if (rng.NextDouble() < 0.5) SkullShelf(b, at, face, rng); else BoneHeap(b, at, rng);
@@ -39,7 +51,17 @@ namespace Deepbound.World
             return 0;
         }
 
-        private static bool ThemeWallSpot(DungeonLayout.Room room, System.Random rng, float inset, out Vector3 at, out Vector3 inward)
+        private static int UnusedSetPiece(int used, int start)
+        {
+            for (int k = 0; k < SetPiecesPerKit; k++)
+            {
+                int pick = (start + k) % SetPiecesPerKit;
+                if ((used & (1 << pick)) == 0) return pick;
+            }
+            return -1;
+        }
+
+        private static bool ThemeWallSpot(DungeonLayout.Room room, System.Random rng, float inset, out Vector3 at, out Vector3 inward, float margin = 0f)
         {
             for (int tries = 0; tries < 10; tries++)
             {
@@ -49,13 +71,13 @@ namespace Deepbound.World
                 float half = (side == 0 || side == 2 ? room.Size.y : room.Size.x) / 2f;
                 float len = side == 0 || side == 2 ? room.Size.x : room.Size.y;
                 float t = (float)(rng.NextDouble() - 0.5) * (len - 4f);
-                if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth / 2f + 1.6f) continue;
+                if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth / 2f + 1.6f + margin) continue;
                 var tangent = new Vector3(-outward.z, 0f, outward.x);
                 var spot = room.Center + outward * (half - inset) + tangent * t;
 
                 bool byHole = false;
                 foreach (var hole in room.Holes)
-                    if (Vector3.Distance(room.HoleFace(hole), spot) < WallHole.Width / 2f + 2.4f) byHole = true;
+                    if (Vector3.Distance(room.HoleFace(hole), spot) < WallHole.Width / 2f + 2.4f + margin) byHole = true;
                 if (byHole) continue;
                 at = spot;
                 inward = -outward;

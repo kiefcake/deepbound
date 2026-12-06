@@ -30,7 +30,19 @@ namespace Deepbound.Player
             PetCompanion.Kind.Moth => "Locates chests and ignores mimics",
             PetCompanion.Kind.Salamander => "Scorches enemies that hit you",
             PetCompanion.Kind.MimicPup => "Chests may yield an extra potion",
+            PetCompanion.Kind.VoidJelly => "Removes poison every 10 s",
+            PetCompanion.Kind.SkullCrab => "Chests may yield an extra potion",
+            PetCompanion.Kind.GargoyleWhelp => "Bites enemies attacking you",
+            PetCompanion.Kind.Homunculus => "Lights hearths; provides light",
             _ => "",
+        };
+
+        public static PetCompanion.Kind Family(PetCompanion.Kind k) => k switch
+        {
+            PetCompanion.Kind.VoidJelly => PetCompanion.Kind.Toad,
+            PetCompanion.Kind.SkullCrab => PetCompanion.Kind.MimicPup,
+            PetCompanion.Kind.Homunculus => PetCompanion.Kind.CandleImp,
+            _ => k,
         };
 
         private NetworkPlayer np;
@@ -42,7 +54,9 @@ namespace Deepbound.Player
         private readonly HashSet<EnemyBrain> called = new HashSet<EnemyBrain>();
         private PetCompanion.Kind lastKind = (PetCompanion.Kind)255;
 
-        private PetCompanion.Kind Kind => np != null ? (PetCompanion.Kind)np.PetKind.Value : PetCompanion.Kind.None;
+        private static PetCompanion.Kind FamilyOf(NetworkPlayer player) => Family((PetCompanion.Kind)player.PetKind.Value);
+
+        private PetCompanion.Kind Kind => np != null ? FamilyOf(np) : PetCompanion.Kind.None;
         private static bool InDungeon => !DungeonDirector.InLobby && DungeonDirector.Layout != null;
 
         public void Init(NetworkPlayer owner)
@@ -72,7 +86,7 @@ namespace Deepbound.Player
             foreach (var p in PlayerLife.All)
             {
                 if (p == null || p.Downed.Value || !p.TryGetComponent<NetworkPlayer>(out var who)) continue;
-                if ((PetCompanion.Kind)who.PetKind.Value != PetCompanion.Kind.MimicPup || Vector3.Distance(p.transform.position, at) > 12f) continue;
+                if (FamilyOf(who) != PetCompanion.Kind.MimicPup || Vector3.Distance(p.transform.position, at) > 12f) continue;
                 if (Random.value >= (ForceChance ? 1f : MimicPupChance)) continue;
                 var spot = p.transform.position + p.transform.forward * 0.8f;
                 dd.ServerDropLoot(spot, LootKind.PotionHP, 1);
@@ -156,7 +170,7 @@ namespace Deepbound.Player
             foreach (var p in PlayerLife.All)
             {
                 if (p == null || p.Downed.Value || !p.TryGetComponent<NetworkPlayer>(out var who)) continue;
-                if ((PetCompanion.Kind)who.PetKind.Value != PetCompanion.Kind.Rat || Vector3.Distance(p.transform.position, roomAt) > 40f) continue;
+                if (FamilyOf(who) != PetCompanion.Kind.Rat || Vector3.Distance(p.transform.position, roomAt) > 40f) continue;
                 int tier = Mathf.RoundToInt(DungeonDirector.Tier(DungeonDirector.Layout != null ? DungeonDirector.Layout.Depth : 0));
                 var spot = p.transform.position - p.transform.forward * 0.8f;
                 dd.ServerDropLoot(spot, LootKind.Gold, Mathf.RoundToInt(RatCoins + 2f * tier));

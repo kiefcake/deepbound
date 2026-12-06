@@ -8,6 +8,8 @@ The user wants autonomous progress: make the call, record it, keep going. They p
 
 **Also read `docs/CAMP_AUDIT.md` (open camp items) and the CURRENT section of `docs/BOT_FINDINGS.md` (regenerate with `python tools/bot_digest.py` after any bot run) and act on them.** **Start every session by reading `docs/AGENT_PROMPT.md`** (the standing prompt: the loop, hard rules, backlog) and follow it.
 
+**Hand-off**: when `SESSION_HANDOFF.md` exists beside this file, read it before anything else.
+
 **Production rules** live in `docs/PRODUCTION.md` (readability, teach-by-play tips, feedback, counterplay, accessibility options, performance budget, test-before-ship). New features follow them: a telegraph or tag for every threat, a `UI/Tips` entry for every new mechanic, a smoke check, lights under the level root (`Art/LightBudget`). Use `Art.ViewCamera.Current`, never `Camera.main` (the player camera is not tagged MainCamera).
 
 ## Where the rest lives
@@ -24,6 +26,7 @@ Feature notes live in `docs/systems/`, one file per area, dated and in the order
 | items, relics, gear, runes, economy, difficulty, omens, cosmetics, deeds | `docs/systems/progression-and-balance.md` |
 | VFX, downloaded models, the retro look, audio, HUD, menus, options | `docs/systems/art-audio-ui.md` |
 | networking, Steam, tests, autoplay bots, galleries and shots, performance, builds | `docs/systems/netcode-and-tools.md` |
+| set pieces, wall pieces, pets, trinkets, enemy act garb, the `-galpart o` gallery, feat unlocks | `docs/systems/models.md` |
 
 Tests: `python tools/run_tests.py --build <dir>` replaces the manual smoke recipe below; add each new check's name to its `REQUIRED` list. Compile without Unity: `python tools/compile_check.py`.
 

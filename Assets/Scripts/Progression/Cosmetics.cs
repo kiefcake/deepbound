@@ -6,7 +6,7 @@ namespace Deepbound.Progression
 {
     public static class Cosmetics
     {
-        public enum Kind { Cloak, Aura, Heraldry, Pattern, WeaponGlow, Title, Pet, Regalia }
+        public enum Kind { Cloak, Aura, Heraldry, Pattern, WeaponGlow, Title, Pet, Regalia, Trinket }
 
         public struct Item
         {
@@ -170,6 +170,10 @@ namespace Deepbound.Progression
             new Item { Name = "Mourning Moth", Cloak = new Color(0.85f, 0.8f, 0.65f), Cost = 140, NeedsBoss = -1 },
             new Item { Name = "Ember Salamander", Cloak = new Color(0.95f, 0.45f, 0.15f), Cost = 170, NeedsBoss = 2 },
             new Item { Name = "Mimic Pup", Cloak = new Color(0.55f, 0.35f, 0.18f), Cost = 200, NeedsBoss = -1 },
+            new Item { Name = "Gargoyle Whelp", Cloak = new Color(0.5f, 0.49f, 0.47f), Cost = 200, NeedsBoss = 2 },
+            new Item { Name = "Jarred Homunculus", Cloak = new Color(1f, 0.68f, 0.32f), Cost = 180, NeedsBoss = 1 },
+            new Item { Name = "Skull Crab", Cloak = new Color(0.72f, 0.26f, 0.14f), Cost = 140, NeedsBoss = 1 },
+            new Item { Name = "Void Jelly", Cloak = new Color(0.55f, 0.32f, 1f), Cost = 240, NeedsBoss = 3 },
         };
 
         public static readonly Item[] Regalia =
@@ -191,13 +195,52 @@ namespace Deepbound.Progression
             new Item { Name = "Bone Censer", Cloak = new Color(0.86f, 0.82f, 0.72f), Trim = new Color(0.75f, 0.4f, 1f), NeedsBoss = -1, ForClass = ClassId.PlagueDoctor },
         };
 
+        public static readonly Item[] Trinkets =
+        {
+            new Item { Name = "No Trinket", NeedsBoss = -1 },
+            new Item { Name = "Reliquary Vial", Cloak = new Color(1f, 0.82f, 0.45f), Trim = new Color(0.88f, 0.84f, 0.72f), Cost = 90, NeedsBoss = -1 },
+            new Item { Name = "Skull Lantern", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(1f, 0.62f, 0.25f), Cost = 120, NeedsBoss = 0 },
+            new Item { Name = "Gambler's Bones", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(0.88f, 0.84f, 0.72f), Cost = 60, NeedsBoss = -1 },
+            new Item { Name = "Brass Hourglass", Cloak = new Color(0.62f, 0.44f, 0.24f), Trim = new Color(0.86f, 0.7f, 0.4f), Cost = 110, NeedsBoss = 1 },
+            new Item { Name = "Grave Bell", Cloak = new Color(0.62f, 0.44f, 0.24f), Trim = new Color(0.42f, 0.3f, 0.2f), Cost = 80, NeedsBoss = -1 },
+            new Item { Name = "Gaoler's Keys", Cloak = new Color(0.32f, 0.31f, 0.33f), Trim = new Color(0.62f, 0.44f, 0.24f), Cost = 70, NeedsBoss = -1 },
+            new Item { Name = "Chained Ledger", Cloak = new Color(0.36f, 0.04f, 0.05f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 100, NeedsBoss = 0 },
+            new Item { Name = "Pilgrim's Scallop", Cloak = new Color(0.94f, 0.86f, 0.72f), Trim = new Color(0.55f, 0.1f, 0.08f), Cost = 50, NeedsBoss = -1 },
+            new Item { Name = "Straw Poppet", Cloak = new Color(0.82f, 0.7f, 0.42f), Trim = new Color(0.77f, 0.08f, 0.1f), Cost = 70, NeedsBoss = -1 },
+            new Item { Name = "Vial Bandolier", Cloak = new Color(0.2f, 0.13f, 0.09f), Trim = new Color(0.4f, 1f, 0.35f), Cost = 130, NeedsBoss = 1 },
+            new Item { Name = "Rosary of Teeth", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.2f, 0.13f, 0.09f), Cost = 90, NeedsBoss = 0 },
+            new Item { Name = "Fat Purse", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 150, NeedsBoss = 2 },
+            new Item { Name = "Order Pennon", Cloak = new Color(0.55f, 0.06f, 0.07f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 160, NeedsBoss = 1 },
+            new Item { Name = "Lantern Pole", Cloak = new Color(0.24f, 0.17f, 0.12f), Trim = new Color(1f, 0.62f, 0.25f), Cost = 180, NeedsBoss = 2 },
+            new Item { Name = "Bone Totem", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.4f, 0.34f, 0.26f), Cost = 140, NeedsBoss = 0 },
+            new Item { Name = "Scroll Case", Cloak = new Color(0.5f, 0.34f, 0.2f), Trim = new Color(1f, 0.82f, 0.45f), Cost = 100, NeedsBoss = -1 },
+            new Item { Name = "Gravedigger's Spade", Cloak = new Color(0.45f, 0.36f, 0.28f), Trim = new Color(0.42f, 0.3f, 0.2f), Cost = 90, NeedsBoss = -1 },
+            new Item { Name = "Shrine Bell", Cloak = new Color(0.62f, 0.44f, 0.24f), Trim = new Color(0.55f, 0.06f, 0.07f), Cost = 170, NeedsBoss = 3 },
+            new Item { Name = "Ossuary Epaulette", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.2f, 0.13f, 0.09f), Cost = 150, NeedsBoss = 0 },
+            new Item { Name = "Shoulder Shrine", Cloak = new Color(0.42f, 0.3f, 0.2f), Trim = new Color(1f, 0.62f, 0.25f), Cost = 190, NeedsBoss = 3 },
+            new Item { Name = "Raven Charm", Cloak = new Color(0.07f, 0.07f, 0.1f), Trim = new Color(0.88f, 0.84f, 0.72f), Cost = 80, NeedsBoss = -1 },
+            new Item { Name = "Abyssal Eye", Cloak = new Color(0.12f, 0.08f, 0.16f), Trim = new Color(0.62f, 0.35f, 1f), Cost = 240, NeedsBoss = 3 },
+            new Item { Name = "Sunburst Medallion", Cloak = new Color(1f, 0.82f, 0.45f), Trim = new Color(1f, 0.92f, 0.7f), Cost = 200, NeedsBoss = 2 },
+            new Item { Name = "Fang Necklace", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.55f, 0.06f, 0.07f), Cost = 70, NeedsBoss = -1 },
+        };
+
         public static Item? RegaliaFor(ClassId cls, int i) => i > 0 && i < Regalia.Length && Regalia[i].ForClass == cls ? Regalia[i] : (Item?)null;
 
         public static Color? WeaponGlowColor(int i) => i > 0 && i < WeaponGlows.Length ? WeaponGlows[i].Cloak : (Color?)null;
         public static string TitleOf(int i) => i > 0 && i < Titles.Length ? Titles[i].Name : null;
 
-        public static Item[] Of(Kind kind) => kind == Kind.Aura ? Auras : kind == Kind.Heraldry ? Heraldries : kind == Kind.Pattern ? Patterns
-            : kind == Kind.WeaponGlow ? WeaponGlows : kind == Kind.Title ? Titles : kind == Kind.Pet ? Pets : kind == Kind.Regalia ? Regalia : Dyes;
+        public static Item[] Of(Kind kind) => kind switch
+        {
+            Kind.Aura => Auras,
+            Kind.Heraldry => Heraldries,
+            Kind.Pattern => Patterns,
+            Kind.WeaponGlow => WeaponGlows,
+            Kind.Title => Titles,
+            Kind.Pet => Pets,
+            Kind.Regalia => Regalia,
+            Kind.Trinket => Trinkets,
+            _ => Dyes,
+        };
 
         public static Item? PatternOf(int i) => i > 0 && i < Patterns.Length ? Patterns[i] : (Item?)null;
 
@@ -205,10 +248,31 @@ namespace Deepbound.Progression
 
         private const string KeyRenown = "db.renown", KeyBosses = "db.bosses", KeyLastRun = "db.lastRun", KeyRuns = "db.runs";
 
-        private static string KeyOwned(Kind k) => k == Kind.Aura ? "db.auras" : k == Kind.Heraldry ? "db.heraldries" : k == Kind.Pattern ? "db.patterns"
-            : k == Kind.WeaponGlow ? "db.glows" : k == Kind.Title ? "db.titles" : k == Kind.Pet ? "db.pets" : k == Kind.Regalia ? "db.regalia" : "db.dyes";
-        private static string KeyWorn(Kind k) => k == Kind.Aura ? "db.aura" : k == Kind.Heraldry ? "db.heraldry" : k == Kind.Pattern ? "db.pattern"
-            : k == Kind.WeaponGlow ? "db.glow" : k == Kind.Title ? "db.title" : k == Kind.Pet ? "db.pet" : k == Kind.Regalia ? "db.regaliaWorn" : "db.cloak";
+        private static string KeyOwned(Kind k) => k switch
+        {
+            Kind.Aura => "db.auras",
+            Kind.Heraldry => "db.heraldries",
+            Kind.Pattern => "db.patterns",
+            Kind.WeaponGlow => "db.glows",
+            Kind.Title => "db.titles",
+            Kind.Pet => "db.pets",
+            Kind.Regalia => "db.regalia",
+            Kind.Trinket => "db.trinkets",
+            _ => "db.dyes",
+        };
+
+        private static string KeyWorn(Kind k) => k switch
+        {
+            Kind.Aura => "db.aura",
+            Kind.Heraldry => "db.heraldry",
+            Kind.Pattern => "db.pattern",
+            Kind.WeaponGlow => "db.glow",
+            Kind.Title => "db.title",
+            Kind.Pet => "db.pet",
+            Kind.Regalia => "db.regaliaWorn",
+            Kind.Trinket => "db.trinket",
+            _ => "db.cloak",
+        };
 
         public static bool TestMode;
 
