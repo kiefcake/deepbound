@@ -12,7 +12,7 @@ runs that end in a satisfying summary and send you back to camp wanting one more
 ## Every increment, in order
 1. **Pick** the most valuable next thing: the user's latest request first; otherwise the top of the
    backlog below. Keep it small enough to finish properly in one go.
-2. **Read before writing**: the code you will touch, `CLAUDE.md`, and `docs/PRODUCTION.md`.
+2. **Read before writing**: the code you will touch, `CLAUDE.md`, the matching area file in `docs/systems/`, and `docs/PRODUCTION.md`.
 3. **Build it to the production rules**: every threat telegraphed or tagged; every new mechanic gets
    a Guide line (a `UI/Tips` entry only if it is a control, a status done to you, or a rule that kills without a tell -
    the user, 2026-11-14: "way too many tips, some things should be left to the player to figure out"); SHOW, DON'T TELL (the user, 2026-11-14: "clerics 'blessed' buff being a text box instead of an aura around the user"): every buff, debuff and state is worn on the body or the world (aura, ring, motes, light, posture) and seen by allies, not spelled out in floating words or crosshair text; a word only for what cannot be seen (an invisible save, a number, a name); every action has feedback; every punishment has counterplay;
@@ -20,7 +20,7 @@ runs that end in a satisfying summary and send you back to camp wanting one more
 4. **Prove it**: a smoke-test check for the new behaviour; build (to `Builds/DeepboundNext` if the
    game is running — never kill it); smoke test with zero FAIL; screenshots (only when the game is
    closed) and actually look at them; fix what looks wrong.
-5. **Record it**: update `CLAUDE.md` (one dense line per system), commit with the attribution line.
+5. **Record it**: add one dense entry per system to the end of its `docs/systems/` area file (`CLAUDE.md` holds only rules, commands and the index), commit with the attribution line.
 6. **Report briefly** when the user is waiting, then continue to the next increment.
 
 ## Hard rules
