@@ -64,6 +64,7 @@ namespace Deepbound.Player
         public string ResourceName => "Fervor";
 
         public string ResourceHint => Fervor.Value < 1f ? "Builds from dealing and taking damage" : "+" + Mathf.RoundToInt(Fervor.Value / 5f) + "% damage  ·  Spent by Penitent Leap";
+        public bool ResourceHintTeaches => Fervor.Value < 1f;
         public Color ResourceColor => new Color(0.9f, 0.2f, 0.15f);
         public float Resource => Fervor.Value;
         public float ResourceMax => FervorMax;

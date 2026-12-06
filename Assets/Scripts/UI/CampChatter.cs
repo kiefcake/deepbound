@@ -281,6 +281,49 @@ namespace Deepbound.UI
             return found != except;
         }
 
+        private static readonly (FolkId who, Cosmetics.Kind kind, string item, string line)[] WornNotices =
+        {
+            (FolkId.Silas, Cosmetics.Kind.Trinket, "Gambler's Bones", "Those bones on your belt came off the reels. The house wants them back. I am, in a sense, the house."),
+            (FolkId.Silas, Cosmetics.Kind.Trinket, "Fat Purse", "A Bone Hoarder's purse. Still heavy? No? Then it is only a purse, and I have plenty."),
+            (FolkId.Hobb, Cosmetics.Kind.Trinket, "Bone Totem", "Warden bone on a cord. Good dense stuff. I'd have made you a hilt of it."),
+            (FolkId.Hobb, Cosmetics.Kind.Pet, "Gargoyle Whelp", "That little stone thing keeps eyeing my anvil. Tell it the anvil bites back."),
+            (FolkId.Aldric, Cosmetics.Kind.Trinket, "Grave Bell", "You turned the Tallyman with holy water. My holy water. A thank-offering would not go amiss."),
+            (FolkId.Aldric, Cosmetics.Kind.Trinket, "Shoulder Shrine", "You fed one of the old blood altars, child. Wear that shrine where I cannot see it."),
+            (FolkId.Aldric, Cosmetics.Kind.Trinket, "Sunburst Medallion", "The Cardinal's sun, on a delver's chest. I will pray it means what I hope it means."),
+            (FolkId.Vey, Cosmetics.Kind.Trinket, "Abyssal Eye", "Darling, that eye is looking at my silk. Turn it round. No, the other way."),
+            (FolkId.Vey, Cosmetics.Kind.Trinket, "Reliquary Vial", "A reliquary vial, worn as jewellery. Bold. I approve of the gold, not the bones in it."),
+            (FolkId.Corwin, Cosmetics.Kind.Trinket, "Chained Ledger", "You outran the Tallyman and kept his ledger? Burn it. Please. Not in my carriage."),
+            (FolkId.Corwin, Cosmetics.Kind.Trinket, "Pilgrim's Scallop", "A pilgrim's shell. You took the Daily road. Same shaft, different dead."),
+            (FolkId.Bones, Cosmetics.Kind.Trinket, "Gambler's Bones", "*The dealer looks at the dice at your belt, then at its own fingers, and counts them twice.*"),
+            (FolkId.Brann, Cosmetics.Kind.Trinket, "Order Pennon", "You swore an oath on the plates and kept it. That pennon's earned. Stand straighter under it."),
+            (FolkId.Brann, Cosmetics.Kind.Pet, "Mimic Pup", "Is that a chest? With teeth? Keep it out of the armoury, recruit."),
+            (FolkId.Ysolde, Cosmetics.Kind.Trinket, "Abyssal Eye", "The stones go quiet when that eye is near. They remember where it came from."),
+            (FolkId.Marta, Cosmetics.Kind.Pet, "Castle Kitten", "You brought the cat a cousin! It's not getting into my cellar either."),
+            (FolkId.Marta, Cosmetics.Kind.Pet, "Mimic Pup", "If that thing eats a mug, love, it's on your tab."),
+        };
+
+        public static int WornNoticesUnmatched()
+        {
+            int bad = 0;
+            foreach (var (_, kind, item, _) in WornNotices)
+                if (System.Array.FindIndex(Cosmetics.Of(kind), it => it.Name == item && it.NeedsFeat.HasValue) < 0) bad++;
+            return bad;
+        }
+
+        private static string WornNotice(FolkId who)
+        {
+            var local = NetworkPlayer.Local;
+            if (local == null || instance == null || !instance.speakers.TryGetValue(who, out var s)) return null;
+            foreach (var (folk, kind, item, line) in WornNotices)
+            {
+                if (folk != who || s.Said.Contains(line)) continue;
+                var table = Cosmetics.Of(kind);
+                int worn = local.CosmeticSlot(kind).Value;
+                if (worn > 0 && worn < table.Length && table[worn].Name == item) return line;
+            }
+            return null;
+        }
+
         private static string Greeting(FolkId who, NetworkPlayer me)
         {
             var prog = me.GetComponent<PlayerProgress>();
@@ -491,7 +534,7 @@ namespace Deepbound.UI
 
         private void Add(FolkId who, string name, Vector3 head, string[] idle, Func<string> news)
         {
-            speakers[who] = new Speaker { Who = who, Name = name, Head = head, Idle = idle, News = news, NextAt = Time.time + Random.Range(0.5f, 3f), IdleIndex = Random.Range(0, idle.Length) };
+            speakers[who] = new Speaker { Who = who, Name = name, Head = head, Idle = idle, News = () => WornNotice(who) ?? news?.Invoke(), NextAt = Time.time + Random.Range(0.5f, 3f), IdleIndex = Random.Range(0, idle.Length) };
         }
 
         private void Update()

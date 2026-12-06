@@ -1299,36 +1299,47 @@ namespace Deepbound.UI
             if (toSlab.magnitude > 2.6f || Vector3.Dot(player.transform.forward, toSlab.normalized) < 0.55f) return;
             var lines = Records.Lines;
             int deedRows = (Deeds.Listed.Length + 1) / 2;
+            int secrets = Feats.Earned, secretRows = (secrets + 1) / 2;
             var fallen = Records.Fallen;
-            float pw = 460f, ph = 46f + lines.Length * 22f + 34f + deedRows * 19f + (fallen.Length > 0 ? 30f + fallen.Length * 18f : 0f);
+            float pw = 460f, ph = 46f + lines.Length * 22f + 34f + deedRows * 19f + 30f + secretRows * 19f + (fallen.Length > 0 ? 30f + fallen.Length * 18f : 0f);
             var r = new Rect(w / 2f - pw / 2f, 96f, pw, ph);
             UiSkin.Panel(r, 0.94f);
             GUI.Label(new Rect(r.x, r.y + 8, pw, 24), "THE HALL OF RECORDS", UiSkin.Derive(center, Gold, fontStyle: FontStyle.Bold));
-            var st = new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, fontSize = 14, normal = { textColor = new Color(0.92f, 0.88f, 0.8f) } };
+            var ink = new Color(0.92f, 0.88f, 0.8f);
             for (int i = 0; i < lines.Length; i++)
             {
                 var parts = lines[i].Split(new[] { "  " }, System.StringSplitOptions.RemoveEmptyEntries);
-                GUI.Label(new Rect(r.x + 26, r.y + 38 + i * 22, pw - 52, 20), parts[0].Trim(), st);
-                GUI.Label(new Rect(r.x + 26, r.y + 38 + i * 22, pw - 52, 20), parts.Length > 1 ? parts[parts.Length - 1].Trim() : "", UiSkin.Derive(st, Gold, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleRight));
+                var row = new Rect(r.x + 26, r.y + 38 + i * 22, pw - 52, 20);
+                GUI.Label(row, parts[0].Trim(), UiSkin.Derive(small, ink, fontSize: 14, align: TextAnchor.MiddleLeft));
+                GUI.Label(row, parts.Length > 1 ? parts[parts.Length - 1].Trim() : "", UiSkin.Derive(small, Gold, fontSize: 14, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleRight));
             }
 
-            float dy = r.y + 40 + lines.Length * 22f;
-            GUI.Label(new Rect(r.x + 26, dy, pw - 52, 20), "DEEDS   " + Deeds.ListedDone + " / " + Deeds.Listed.Length, UiSkin.Derive(st, Gold, fontStyle: FontStyle.Bold));
-            var ds = new GUIStyle(st) { fontSize = 12 };
+            float dy = r.y + 40 + lines.Length * 22f, col = (pw - 52) / 2f;
+            GUI.Label(new Rect(r.x + 26, dy, pw - 52, 20), "DEEDS   " + Deeds.ListedDone + " / " + Deeds.Listed.Length, UiSkin.Derive(small, Gold, fontSize: 14, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleLeft));
             for (int i = 0; i < Deeds.Listed.Length; i++)
             {
                 var (deed, name) = Deeds.Listed[i];
                 bool done = Deeds.Has(deed);
-                float cx = r.x + 26 + (i % 2) * ((pw - 52) / 2f), cy = dy + 24 + (i / 2) * 19f;
-                GUI.Label(new Rect(cx, cy, (pw - 52) / 2f, 18), (done ? "+  " : "-  ") + name, UiSkin.Derive(ds, done ? new Color(0.95f, 0.85f, 0.5f) : new Color(0.66f, 0.62f, 0.57f)));
+                GUI.Label(new Rect(r.x + 26 + (i % 2) * col, dy + 24 + (i / 2) * 19f, col, 18), (done ? "+  " : "-  ") + name,
+                    UiSkin.Derive(small, done ? new Color(0.95f, 0.85f, 0.5f) : new Color(0.66f, 0.62f, 0.57f), fontSize: 12, align: TextAnchor.MiddleLeft));
+            }
+
+            float sy = dy + 30 + deedRows * 19f;
+            GUI.Label(new Rect(r.x + 26, sy, pw - 52, 20), "SECRETS FOUND   " + secrets + " / " + Feats.Count, UiSkin.Derive(small, new Color(0.7f, 0.8f, 0.95f), fontSize: 14, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleLeft));
+            for (int i = 0, k = 0; i < Feats.Count; i++)
+            {
+                var f = (Feats.Feat)i;
+                if (!Feats.Has(f)) continue;
+                GUI.Label(new Rect(r.x + 26 + (k % 2) * col, sy + 24 + (k / 2) * 19f, col, 18), "+  " + Feats.Describe(f), UiSkin.Derive(small, new Color(0.8f, 0.87f, 0.97f), fontSize: 12, align: TextAnchor.MiddleLeft));
+                k++;
             }
 
             if (fallen.Length > 0)
             {
-                float fy = dy + 30 + deedRows * 19f;
-                GUI.Label(new Rect(r.x + 26, fy, pw - 52, 20), "THE FALLEN", UiSkin.Derive(st, new Color(0.85f, 0.55f, 0.5f), fontStyle: FontStyle.Bold));
-                var fs = new GUIStyle(ds) { fontStyle = FontStyle.Italic, clipping = TextClipping.Clip, normal = { textColor = new Color(0.8f, 0.75f, 0.7f) } };
-                for (int i = 0; i < fallen.Length; i++) GUI.Label(new Rect(r.x + 26, fy + 22 + i * 18f, pw - 52, 18), fallen[i], fs);
+                float fy = sy + 30 + secretRows * 19f;
+                GUI.Label(new Rect(r.x + 26, fy, pw - 52, 20), "THE FALLEN", UiSkin.Derive(small, new Color(0.85f, 0.55f, 0.5f), fontSize: 14, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleLeft));
+                for (int i = 0; i < fallen.Length; i++)
+                    GUI.Label(new Rect(r.x + 26, fy + 22 + i * 18f, pw - 52, 18), fallen[i], UiSkin.Derive(small, new Color(0.8f, 0.75f, 0.7f), fontSize: 12, fontStyle: FontStyle.Italic, align: TextAnchor.MiddleLeft));
             }
         }
 
@@ -1679,8 +1690,10 @@ namespace Deepbound.UI
             }
         }
 
+        private const float RangedReach = 6f;
         private float rangeCheckAt;
         private bool outOfRange;
+        private int lastPromptFrame = -10;
 
         private void DrawOutOfRange(Vector2 c)
         {
@@ -1696,7 +1709,7 @@ namespace Deepbound.UI
                     if (h != null && h.Team == Team.Enemies && h.IsAlive && hit.distance > reach + 0.6f) outOfRange = true;
                 }
             }
-            if (!outOfRange || BossIntroShowing) return;
+            if (!outOfRange || BossIntroShowing || player.ActiveKit.AttackRange < RangedReach || Time.frameCount - lastPromptFrame <= 2) return;
             GUI.Label(new Rect(c.x - 100f, c.y + 24f, 200f, 18f), "OUT OF RANGE  (" + player.ActiveKit.AttackRange.ToString(player.ActiveKit.AttackRange < 10f ? "F1" : "F0") + " m)",
                 UiSkin.Derive(small, new Color(1f, 0.55f, 0.4f, 0.9f), fontStyle: FontStyle.Bold, align: TextAnchor.UpperCenter));
         }
@@ -1852,7 +1865,7 @@ namespace Deepbound.UI
             Bar(x, y + 32, bw, 12, kit.ResourceMax > 0f ? kit.Resource / kit.ResourceMax : 0f, kit.ResourceColor);
             GUI.Label(new Rect(x + 6, y + 29, bw - 12, 16), kit.ResourceName.ToUpperInvariant() + "  " + Mathf.FloorToInt(kit.Resource) + " / " + Mathf.RoundToInt(kit.ResourceMax),
                 UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.85f), 10, FontStyle.Bold, TextAnchor.MiddleRight));
-            string resHint = kit.ResourceHint;
+            string resHint = kit.ResourceHintTeaches && Deeds.BossesFelled > 0 ? null : kit.ResourceHint;
             if (!string.IsNullOrEmpty(resHint))
             {
                 var hintSt = UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.8f), 10, FontStyle.Normal, TextAnchor.MiddleLeft);
@@ -2532,6 +2545,7 @@ namespace Deepbound.UI
         private void PromptLine(float w, float h, string text, float dy = 40f)
         {
             if (string.IsNullOrEmpty(text)) return;
+            lastPromptFrame = Time.frameCount;
             string key = null, body = text;
             if (text.StartsWith("F   ")) { key = "F"; body = text.Substring(4); }
             else if (text.StartsWith("Hold F ")) { key = "F"; body = "Hold: " + text.Substring(7); }

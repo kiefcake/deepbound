@@ -64,6 +64,7 @@ namespace Deepbound.World
                 used |= 1 << pick;
                 WallPieceSpots.Add((probe, -outward));
                 WallPiece(kit, pick, b, lights, at, Quaternion.LookRotation(-outward), room.Height, rng);
+                Inscribe(kit, pick, at, -outward, rng);
                 want--;
             }
         }

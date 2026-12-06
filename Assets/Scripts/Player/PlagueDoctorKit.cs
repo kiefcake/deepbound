@@ -217,6 +217,7 @@ namespace Deepbound.Player
         private void HarvestRpc(float amount) => Reagents = Mathf.Min(ReagentMax, Reagents + amount);
 
         public string ResourceHint => Reagents >= VialCost ? "Vials apply Blight  ·  Blighted kills and Expunge restore reagents" : "Depleted: vials will not Blight";
+        public bool ResourceHintTeaches => Reagents >= VialCost;
 
         public void ServerVial(Vector3 origin, Vector3 direction, bool dilute = false)
         {

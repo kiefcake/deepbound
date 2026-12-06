@@ -18,6 +18,7 @@ namespace Deepbound.Player
         public const float BehindRefund = 3f, WindedSlow = 1.8f;
         private bool winded;
         public string ResourceHint => winded ? "Winded: attack from behind" : LocalBehind ? "Behind target: stabs are free" : "Frontal stabs cost Energy";
+        public bool ResourceHintTeaches => !winded && !LocalBehind;
         public const float FanCooldown = 1.8f, FanEnergy = 30f, FanDamage = 15f, FanSpeed = 30f, FanRange = 14f, FanGravity = 6f;
         public float AttackRange => StabRange * (progress != null ? progress.ReachMultiplier : 1f);
         private float RangeMul => progress != null ? progress.RangeMultiplier : 1f;

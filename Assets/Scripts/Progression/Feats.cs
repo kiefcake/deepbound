@@ -27,7 +27,29 @@ namespace Deepbound.Progression
             }
         }
 
+        public static readonly int Count = System.Enum.GetValues(typeof(Feat)).Length;
+
         public static bool Has(Feat f) => (Bits & (1 << (int)f)) != 0;
+
+        public static int Earned { get { int n = 0; for (int i = 0; i < Count; i++) if (Has((Feat)i)) n++; return n; } }
+
+        public static string Describe(Feat f) => f switch
+        {
+            Feat.ReliquaryDelivered => "Carried the Reliquary home",
+            Feat.Jackpot => "Spun the Jackpot",
+            Feat.HolyRepel => "Drove off the Tallyman with Holy Water",
+            Feat.OutranTallyman => "Outran the Tallyman",
+            Feat.DailyFloor => "Finished a Daily Descent floor",
+            Feat.KeptOath => "Kept an oath on the plates",
+            Feat.WardenFelled => "Felled a Warden",
+            Feat.HoarderSlain => "Caught a Bone Hoarder",
+            Feat.ChaliceFilled => "Filled a blood altar's chalice",
+            Feat.ReachedAbyss => "Reached the Abyss",
+            Feat.CardinalFelled => "Felled the Pale Cardinal",
+            Feat.PettedCat => "Petted the cat below",
+            Feat.MimicSlain => "Slew a mimic",
+            _ => "Shattered a gargoyle still in stone",
+        };
 
         public static void ResetTest() => testBits = 0;
 

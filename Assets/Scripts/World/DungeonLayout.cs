@@ -1035,7 +1035,7 @@ namespace Deepbound.World
 
         public const float DoorClear = 4.5f;
 
-        public static bool NearDoor(Room room, Vector3 p)
+        public static bool NearDoor(Room room, Vector3 p, float clear = DoorClear)
         {
             for (int side = 0; side < 4; side++)
             {
@@ -1043,7 +1043,7 @@ namespace Deepbound.World
                 var d = Dir[side];
                 float half = (d.x != 0 ? room.Size.x : room.Size.y) / 2f;
                 var door = room.Center + new Vector3(d.x, 0f, d.y) * half;
-                if (new Vector2(p.x - door.x, p.z - door.z).magnitude < DoorClear) return true;
+                if (new Vector2(p.x - door.x, p.z - door.z).magnitude < clear) return true;
             }
             return false;
         }

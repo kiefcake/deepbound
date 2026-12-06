@@ -27,6 +27,7 @@ namespace Deepbound.Player
         void FillAbilities(List<AbilityView> into);
 
         string ResourceHint => "";
+        bool ResourceHintTeaches => false;
 
         float Charge => 0f;
 

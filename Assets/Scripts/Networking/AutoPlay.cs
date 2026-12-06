@@ -36,7 +36,9 @@ namespace Deepbound.Networking
 
         private readonly Dictionary<string, float> takenBy = new Dictionary<string, float>();
         private float taken, dealt;
-        private int downs, kills, shotNo, saves, savesFloor;
+        private int downs, kills, shotNo, saves, savesFloor, rubbleBroken;
+        private float nextRubbleScan;
+        private const float RubbleReach = 3.5f;
         private float bossHpMark = -1f, bossHpAt, nextBlock;
 
         private ulong bossHpOf = ulong.MaxValue;
@@ -1796,7 +1798,56 @@ namespace Deepbound.Networking
             var near = Physics.OverlapSphere(me.transform.position + Vector3.up, 2.2f, ~0, QueryTriggerInteraction.Ignore)
                 .Where(c => c.transform.root != me.transform.root).Select(c => c.name + (c.GetComponentInParent<NetworkObject>() is NetworkObject no ? "<" + no.name + ">" : "")).Distinct().Take(6);
             var obstacles = FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None).Where(o => o.enabled && Vector3.Distance(o.transform.position, me.transform.position) < 6f).Select(o => o.name + (o.carving ? "(carves)" : ""));
-            return st + "; near: " + string.Join(", ", near) + "; obstacles: " + string.Join(", ", obstacles);
+            return st + "; near: " + string.Join(", ", near) + "; obstacles: " + string.Join(", ", obstacles) + (path.status == NavMeshPathStatus.PathPartial ? "; blockers within 40 m: " + BlockersNear(me.transform.position, 40f) + "; cut doors: " + CutDoors() : "");
+        }
+
+        private string CutDoors()
+        {
+            var layout = DungeonDirector.Layout;
+            if (layout == null || !NavMesh.SamplePosition(me.transform.position, out var from, 2f, NavMesh.AllAreas)) return "unknown";
+            var path = new NavMeshPath();
+            var reach = new Dictionary<int, bool>();
+            bool Reaches(DungeonLayout.Room room)
+            {
+                if (reach.TryGetValue(room.Id, out var known)) return known;
+                bool ok = false;
+                foreach (var off in new[] { Vector2.zero, new Vector2(0.3f, 0.3f), new Vector2(-0.3f, -0.3f) })
+                {
+                    var probe = room.Center + new Vector3(off.x * room.Size.x, 0f, off.y * room.Size.y);
+                    if (NavMesh.SamplePosition(probe, out var hit, 2f, NavMesh.AllAreas) && NavMesh.CalculatePath(from.position, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) { ok = true; break; }
+                }
+                reach[room.Id] = ok;
+                return ok;
+            }
+            var cuts = new List<string>();
+            foreach (var link in layout.Links)
+            {
+                var a = layout.Rooms.FirstOrDefault(r => r.Id == link.A);
+                var b = layout.Rooms.FirstOrDefault(r => r.Id == link.B);
+                if (a == null || b == null || Reaches(a) == Reaches(b)) continue;
+                var (inside, outside) = Reaches(a) ? (a, b) : (b, a);
+                Vector3 end = from.position;
+                if (NavMesh.SamplePosition(outside.Center, out var oh, 3f, NavMesh.AllAreas) && NavMesh.CalculatePath(from.position, oh.position, NavMesh.AllAreas, path) && path.corners.Length > 0) end = path.corners[path.corners.Length - 1];
+                var near = Physics.OverlapSphere(end + Vector3.up, 2.5f, ~0, QueryTriggerInteraction.Ignore).Select(c => c.name + (c.GetComponentInParent<NetworkObject>() is NetworkObject no ? "<" + no.name + ">" : "")).Distinct().Take(6);
+                cuts.Add(inside.Kind + "/" + inside.Feature + " " + inside.Id + " -> " + outside.Kind + "/" + outside.Feature + " " + outside.Id + " (way ends " + Fmt(end) + " near " + string.Join(", ", near) + ")");
+            }
+            return cuts.Count == 0 ? "none" : string.Join(" | ", cuts.Take(3));
+        }
+
+        private static string BlockersNear(Vector3 at, float range)
+        {
+            var found = new List<(float, string)>();
+            foreach (var pc in FindObjectsByType<Portcullis>(FindObjectsSortMode.None))
+                if (pc != null && pc.Closed.Value) found.Add((Vector3.Distance(pc.transform.position, at), "shut " + pc.name + " at " + Fmt(pc.transform.position)));
+            foreach (var heap in FindObjectsByType<World.Breakable>(FindObjectsSortMode.None))
+                if (heap != null && heap.IsSpawned && (heap.IsRubble || heap.Type.Value == World.Breakable.Kind.Masonry) && heap.Health != null && heap.Health.IsAlive)
+                    found.Add((Vector3.Distance(heap.transform.position, at), heap.Type.Value + " at " + Fmt(heap.transform.position)));
+            foreach (var cw in FindObjectsByType<CrackedWall>(FindObjectsSortMode.None))
+                if (cw != null && cw.IsSpawned) found.Add((Vector3.Distance(cw.transform.position, at), (cw.Breach.Value ? "breach wall" : "cracked wall") + " at " + Fmt(cw.transform.position)));
+            foreach (var ob in FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None))
+                if (ob != null && ob.enabled && ob.carving) found.Add((Vector3.Distance(ob.transform.position, at), "carving " + ob.name + " at " + Fmt(ob.transform.position)));
+            var list = found.Where(f => f.Item1 < range).OrderBy(f => f.Item1).Take(8).Select(f => f.Item2 + " (" + f.Item1.ToString("F0") + " m)");
+            return list.Any() ? string.Join(", ", list) : "none";
         }
 
         private readonly List<(string, Vector3)> undercroftShots = new List<(string, Vector3)>();
@@ -1825,6 +1876,12 @@ namespace Deepbound.Networking
             var path = new NavMeshPath();
             if (!NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path) || path.corners.Length < 2 || path.status != NavMeshPathStatus.PathComplete)
             {
+                var heap = path.status == NavMeshPathStatus.PathPartial && path.corners.Length > 0 ? RubbleNear(path.corners[path.corners.Length - 1]) : null;
+                if (heap != null)
+                {
+                    yield return BreakRubble(heap);
+                    yield break;
+                }
                 var ahead = Flat(to) - Flat(me.transform.position);
                 if (ahead.sqrMagnitude > 0.01f && NavMesh.SamplePosition(me.transform.position + ahead.normalized * 1.3f, out var a2, 0.9f, NavMesh.AllAreas)
                     && NavMesh.CalculatePath(a2.position, b.position, NavMesh.AllAreas, path) && path.corners.Length >= 2) { }
@@ -1856,6 +1913,44 @@ namespace Deepbound.Networking
             }
 
             if (!stepped) yield return null;
+        }
+
+        private World.Breakable RubbleNear(Vector3 pathEnd)
+        {
+            if (Time.time < nextRubbleScan) return null;
+            nextRubbleScan = Time.time + 1f;
+            World.Breakable best = null;
+            float bestD = RubbleReach;
+            foreach (var heap in FindObjectsByType<World.Breakable>(FindObjectsSortMode.None))
+            {
+                if (heap == null || !heap.IsSpawned || !heap.IsRubble || heap.Health == null || !heap.Health.IsAlive) continue;
+                float d = Vector3.Distance(Flat(heap.transform.position), Flat(pathEnd));
+                if (d < bestD) { bestD = d; best = heap; }
+            }
+            return best;
+        }
+
+        private IEnumerator BreakRubble(World.Breakable heap)
+        {
+            L("breaking rubble at " + Fmt(heap.transform.position));
+            float until = Time.time + 20f;
+            while (heap != null && heap.IsSpawned && heap.Health != null && heap.Health.IsAlive && Time.time < until && !life.Downed.Value)
+            {
+                if (ThreatNear(3.6f)) { yield return Attack(0.3f); continue; }
+                var reach = heap.transform.position;
+                if (Vector3.Distance(Flat(me.transform.position), Flat(reach)) > 2.6f && NavMesh.SamplePosition(me.transform.position, out var from, 0.9f, NavMesh.AllAreas))
+                {
+                    var toward = Flat(reach) - Flat(from.position);
+                    if (NavMesh.SamplePosition(from.position + toward.normalized * Mathf.Min(0.6f, toward.magnitude - 2f), out var step, 0.9f, NavMesh.AllAreas))
+                        motor.Teleport(step.position + Vector3.up * 0.05f, Quaternion.LookRotation(toward));
+                }
+                Face(heap.transform.position + Vector3.up * 1.1f);
+                yield return Attack(0.35f);
+                lastDealtAt = Time.time;
+            }
+            if (heap == null || !heap.IsSpawned || heap.Health == null || !heap.Health.IsAlive) { rubbleBroken++; L("rubble cleared"); }
+            else Problem("could not break the rubble at " + Fmt(heap.transform.position));
+            yield return new WaitForSeconds(0.6f);
         }
 
         private IEnumerator WalkTo(Vector3 to, float stopAt)

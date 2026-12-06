@@ -207,6 +207,7 @@ namespace Deepbound.Player
                 gameObject.AddComponent<GameHud>().Init(this);
                 gameObject.AddComponent<CharacterSelect>().Init(this);
                 gameObject.AddComponent<Minimap>().Init(this);
+                gameObject.AddComponent<InscriptionReader>();
                 gameObject.AddComponent<RunSummary>();
                 gameObject.AddComponent<Wardrobe>().Init(this);
                 gameObject.AddComponent<AmbientMotes>();

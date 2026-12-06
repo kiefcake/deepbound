@@ -113,7 +113,7 @@ namespace Deepbound.World
         }
 
         private ulong lastHitBy = ulong.MaxValue;
-        public const float PillarHealth = 90f, PillarLength = 5.2f, PillarWidth = 1.7f, PillarWarn = 0.6f;
+        public const float PillarHealth = 90f, PillarLength = 5.2f, PillarWidth = 1.7f, PillarWarn = 0.6f, DoorMouth = 3f;
 
         private Vector3 AwayFromHitter()
         {
@@ -124,6 +124,32 @@ namespace Deepbound.World
             if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
             return dir.normalized;
         }
+
+        private Vector3 ClearFall(Vector3 want)
+        {
+            var layout = DungeonDirector.Layout;
+            var at = transform.position;
+            var room = layout?.Rooms.Find(r => r.Contains(at));
+            if (room == null) return want;
+            var best = want;
+            int fewest = int.MaxValue;
+            for (int k = 0; k < 12; k++)
+            {
+                float turn = (k + 1) / 2 * 30f * (k % 2 == 0 ? 1f : -1f);
+                var dir = Quaternion.Euler(0f, turn, 0f) * want;
+                int blocked = 0;
+                for (float t = 0.6f; t <= PillarLength; t += 0.6f)
+                {
+                    var p = at + dir * t;
+                    if (!room.Contains(p, -0.6f) || DungeonLayout.NearDoor(room, p, DoorMouth)) blocked++;
+                }
+                if (blocked == 0) return dir;
+                if (blocked < fewest) { fewest = blocked; best = dir; }
+            }
+            return best;
+        }
+
+        public Vector3 DebugClearFall(Vector3 want) => ClearFall(want);
 
         private void ServerBreak()
         {
@@ -162,7 +188,7 @@ namespace Deepbound.World
             }
             if (Type.Value == Kind.CrackedPillar)
             {
-                var dir = AwayFromHitter();
+                var dir = ClearFall(AwayFromHitter());
                 PillarWarnRpc(dir);
                 StartCoroutine(PillarCrash(dir));
                 return;

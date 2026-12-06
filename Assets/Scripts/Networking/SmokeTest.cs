@@ -1053,6 +1053,33 @@ namespace Deepbound.Networking
                     Feats.ResetTest();
                 }
 
+                {
+                    int inscribed = 0, unworded = 0;
+                    for (int kit = 0; kit < DungeonBuilder.WallPieceNames.Length; kit++)
+                        for (int i = 0; i < DungeonBuilder.WallPiecesPerKit; i++)
+                        {
+                            var texts = DungeonBuilder.InscriptionsFor(kit, i);
+                            if (texts == null) continue;
+                            inscribed++;
+                            unworded += texts.Count(x => string.IsNullOrWhiteSpace(x) || x.IndexOf('\n') <= 0);
+                        }
+                    var kept = DungeonBuilder.Inscriptions.ToArray();
+                    int onWalls = kept.Count(k => DungeonBuilder.WallPieceSpots.Any(w => Vector2.Distance(new Vector2(w.at.x, w.at.z), new Vector2(k.at.x, k.at.z)) < 1.2f));
+                    DungeonBuilder.Inscriptions.Clear();
+                    var stone = new Vector3(900f, 1.5f, 900f);
+                    DungeonBuilder.Inscriptions.Add((stone, Vector3.back, "PROBE\nline"));
+                    var eye = stone + new Vector3(0f, 0.1f, -1.8f);
+                    bool facing = DungeonBuilder.InscriptionSeen(eye, Vector3.forward) == "PROBE\nline";
+                    bool fromBehind = DungeonBuilder.InscriptionSeen(stone + new Vector3(0f, 0.1f, 1.8f), Vector3.back) == null;
+                    bool far = DungeonBuilder.InscriptionSeen(stone + new Vector3(0f, 0.1f, -5f), Vector3.forward) == null;
+                    bool away = DungeonBuilder.InscriptionSeen(eye, Vector3.right) == null;
+                    DungeonBuilder.Inscriptions.Clear();
+                    DungeonBuilder.Inscriptions.AddRange(kept);
+                    int unmatched = UI.CampChatter.WornNoticesUnmatched();
+                    Log("inscriptions", inscribed + " inscribed pieces, unworded " + unworded + ", on this floor " + kept.Length + " (on a wall " + onWalls + "), read facing " + facing + ", hidden behind " + fromBehind + " far " + far + " looking away " + away + ", folk notices naming no feat item " + unmatched,
+                        inscribed == 5 && unworded == 0 && onWalls == kept.Length && facing && fromBehind && far && away && unmatched == 0);
+                }
+
                 var fm = local.GetComponent<FirstPersonMotor>();
 
                 var behind = PlayerLife.All.FirstOrDefault(pl => pl != null && pl.gameObject != local.gameObject);
@@ -5385,16 +5412,34 @@ namespace Deepbound.Networking
 
                     var pillarAt = Spot(0f, 14f);
                     var pillar = dc.ServerDebugBreakable(Breakable.Kind.CrackedPillar, pillarAt);
-                    var fallDir = pillarAt - origin; fallDir.y = 0f; fallDir.Normalize();
+                    var away = pillarAt - local.transform.position; away.y = 0f;
+                    var fallDir = pillar.DebugClearFall(away.normalized);
                     var crushed = Dummy(pillarAt + fallDir * 2.6f);
                     yield return new WaitForSeconds(0.2f);
                     float cp0 = crushed != null ? crushed.GetComponent<Health>().Current.Value : 0f;
                     pillar.Health.ServerDamage(1e4f, origin + Vector3.up, local.NetworkObjectId);
                     yield return new WaitForSeconds(Breakable.PillarWarn + 0.4f);
                     bool pillarHit = crushed != null && crushed.GetComponent<Health>().Current.Value < cp0 - 100f;
-                    ix.Append(", pillar crushed " + pillarHit);
+                    ix.Append(", pillar crushed " + pillarHit + " (fall turned " + Vector3.Angle(away, fallDir).ToString("F0") + " deg from the hitter)");
                     ixOk &= pillarHit;
                     if (crushed != null) made.Add(crushed);
+
+                    var doorRoom = DungeonDirector.Layout.Rooms.FirstOrDefault(r => r.Doors.Any(d => d) && r.Size.x >= 14f && r.Size.y >= 14f && !r.Under);
+                    if (doorRoom != null)
+                    {
+                        int side = System.Array.IndexOf(doorRoom.Doors, true);
+                        var d = DungeonLayout.Dir[side];
+                        var outward = new Vector3(d.x, 0f, d.y);
+                        var doorAt = doorRoom.Center + outward * ((d.x != 0 ? doorRoom.Size.x : doorRoom.Size.y) / 2f);
+                        var byDoor = dc.ServerDebugBreakable(Breakable.Kind.CrackedPillar, doorAt - outward * 3.5f);
+                        yield return null;
+                        var spare = byDoor.DebugClearFall(outward);
+                        int across = 0;
+                        for (float t = 0.6f; t <= Breakable.PillarLength; t += 0.6f) if (DungeonLayout.NearDoor(doorRoom, byDoor.transform.position + spare * t, Breakable.DoorMouth)) across++;
+                        byDoor.NetworkObject.Despawn();
+                        ix.Append(", pillar by a door falls clear " + (across == 0) + " (turned " + Vector3.Angle(outward, spare).ToString("F0") + " deg)");
+                        ixOk &= across == 0;
+                    }
 
                     var under = Dummy(Spot(0f, -14f));
                     yield return new WaitForSeconds(0.2f);
@@ -8050,8 +8095,10 @@ namespace Deepbound.Networking
 
             var hallFrom = Lobby.RecordsSpot + Lobby.BountyFacing * 2.2f + Vector3.up * 0.1f;
             lobbyMotor.Teleport(hallFrom, Quaternion.LookRotation(Lobby.RecordsSpot + Vector3.up * 0.6f - hallFrom));
+            if (Deeds.TestMode) foreach (var f in new[] { Feats.Feat.Jackpot, Feats.Feat.PettedCat, Feats.Feat.KeptOath }) Feats.Earn(f);
             yield return new WaitForSeconds(0.5f);
             yield return Shot(dir, "1c_hall_of_records");
+            if (Deeds.TestMode) Feats.ResetTest();
 
             var anvilObj = FindObjectsByType<Anvil>(FindObjectsSortMode.None).FirstOrDefault();
             if (anvilObj != null)
@@ -9927,6 +9974,18 @@ namespace Deepbound.Networking
                     yield return new WaitForSeconds(0.7f);
                     yield return Shot(dir, a + "wall_" + wallShots);
                     wallShots++;
+                }
+                if (DungeonBuilder.Inscriptions.Count > 0)
+                {
+                    var (iat, iin, _) = DungeonBuilder.Inscriptions[0];
+                    var from = iat + iin.normalized * 1.7f;
+                    motor.Teleport(Art.Vfx.Floor(from + Vector3.up * 1.5f) + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(iat - from)));
+                    key.transform.position = from + Vector3.up * 2.2f;
+                    motor.SetPitch(0f);
+                    UI.GameHud.PhotoMode = false;
+                    yield return new WaitForSeconds(1.4f);
+                    yield return Shot(dir, a + "inscription");
+                    UI.GameHud.PhotoMode = true;
                 }
                 motor.SetPitch(0f);
 

@@ -34,6 +34,7 @@ namespace Deepbound.Player
         private bool deadeyeWasReady;
         public bool DeadeyeReady => Focus >= FocusMax - 0.5f;
         public string ResourceHint => DeadeyeReady ? "Deadeye ready: release a full draw" : "Builds from landed arrows  ·  Full: Deadeye";
+        public bool ResourceHintTeaches => !DeadeyeReady;
 
         [Rpc(SendTo.Owner)]
         private void FocusGainRpc(float amount) { Focus = Mathf.Min(FocusMax, Focus + amount); lastFocusGain = Time.time; }
