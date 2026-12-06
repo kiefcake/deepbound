@@ -37,8 +37,9 @@ namespace Deepbound.Networking
         private readonly Dictionary<string, float> takenBy = new Dictionary<string, float>();
         private float taken, dealt;
         private int downs, kills, shotNo, saves, savesFloor, rubbleBroken;
+        private bool breakingRubble;
         private float nextRubbleScan;
-        private const float RubbleReach = 3.5f;
+        private const float RubbleReach = 3.5f, RubbleSearch = 120f;
         private float bossHpMark = -1f, bossHpAt, nextBlock;
 
         private ulong bossHpOf = ulong.MaxValue;
@@ -295,7 +296,7 @@ namespace Deepbound.Networking
                                 var from = new Vector3(room.Center.x, 0.1f, room.Low.yMin - 1.6f);
                                 um.Teleport(from, Quaternion.LookRotation(room.Center - from));
                                 um.SetPitch(25f);
-                                undercroftShots.Add(("nav_undercroft_" + room.Id + "_" + layout.Seed, from));
+                                undercroftShots.Add(("nav_undercroft_" + room.Id + "_" + layout.Seed, from, room.Center));
                             }
                         }
                         if (room.Feature == RoomFeature.Undercroft) spots.Add(("pit floor", new Vector3(room.Low.center.x + room.Low.width * 0.25f, -DungeonLayout.UndercroftDepth + 0.3f, room.Low.yMin + 1.5f)));
@@ -306,7 +307,136 @@ namespace Deepbound.Networking
                             lost.Add(what + " in " + room.Feature + " room " + room.Id + " (" + (onMesh ? path.status.ToString() : "no navmesh at " + Fmt(at)) + ")");
                         }
                     }
-                    foreach (var (nm, _) in undercroftShots) { yield return new WaitForSeconds(0.8f); yield return Shot(nm); }
+                    foreach (var pit in layout.Rooms)
+                    {
+                        if (pit.Feature != RoomFeature.Descent || !NavMesh.SamplePosition(start, out var sp0, 4f, NavMesh.AllAreas)) continue;
+                        var tiers = new List<string>();
+                        for (int i = 0; i < pit.Tiers.Count; i++)
+                        {
+                            var (tr, ty) = pit.Tiers[i];
+                            var at = new Vector3(tr.xMin + 0.8f, ty + 0.2f, tr.center.y);
+                            bool on = NavMesh.SamplePosition(at, out var th2, 0.8f, NavMesh.AllAreas) && Mathf.Abs(th2.position.y - at.y) < 0.6f;
+                            bool ok = on && NavMesh.CalculatePath(sp0.position, th2.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                            tiers.Add(i + "@" + ty.ToString("F1") + (on ? ok ? " ok" : " cut" : " none"));
+                        }
+                        var flights = new List<string>();
+                        foreach (var f in pit.Flights)
+                        {
+                            var mid = (f.low + f.high) / 2f + Vector3.up * 0.2f;
+                            bool on = NavMesh.SamplePosition(mid, out var fh, 0.8f, NavMesh.AllAreas) && Mathf.Abs(fh.position.y - mid.y) < 0.8f;
+                            bool ok = on && NavMesh.CalculatePath(sp0.position, fh.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                            flights.Add(Fmt(f.low) + "/" + f.low.y.ToString("F1") + "->" + f.high.y.ToString("F1") + (on ? ok ? " ok" : " cut" : " none"));
+                        }
+                        var walk = new System.Text.StringBuilder();
+                        if (pit.Flights.Count > 0)
+                        {
+                            var (fl, fh, _) = pit.Flights[pit.Flights.Count - 1];
+                            var down = (fl - fh).normalized;
+                            float run = Vector3.Distance(fl, fh);
+                            for (float k = 0f; k <= run + 4f; k += 0.5f)
+                            {
+                                var at = k <= run ? fh + down * k + Vector3.up * 0.2f : fl + new Vector3(down.x, 0f, down.z).normalized * (k - run) + Vector3.up * 0.2f;
+                                bool on = NavMesh.SamplePosition(at, out var wh, 0.6f, NavMesh.AllAreas) && Mathf.Abs(wh.position.y - at.y) < 0.5f;
+                                bool ok = on && NavMesh.CalculatePath(sp0.position, wh.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                                walk.Append(!on ? '.' : ok ? '#' : 'o');
+                                if (Mathf.Abs(k - run) < 0.25f) walk.Append('|');
+                            }
+                            walk.Append(" near the foot: " + string.Join(", ", Physics.OverlapSphere(fl + Vector3.up * 0.8f, 0.9f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(6)));
+                        }
+                        L("   descent " + pit.Id + " at " + Fmt(pit.Center) + ": tiers " + string.Join(", ", tiers) + " | flights " + string.Join(", ", flights) + " | last flight down to the floor beyond (| = foot): " + walk);
+                        if (pit.Tiers.Count > 0)
+                        {
+                            var (gb, gy) = pit.Tiers[pit.Tiers.Count - 1];
+                            var (gl, _, _) = pit.Flights.Count > 0 ? pit.Flights[pit.Flights.Count - 1] : (Vector3.zero, Vector3.zero, 0f);
+                            var grid = new System.Text.StringBuilder();
+                            for (float gz = gb.yMax - 0.5f; gz > gb.yMin; gz -= 1f)
+                            {
+                                grid.Append(" /");
+                                for (float gx = gb.xMin + 0.5f; gx < gb.xMax; gx += 1f)
+                                {
+                                    var at = new Vector3(gx, gy + 0.2f, gz);
+                                    if (Mathf.Abs(gx - gl.x) < 0.5f && Mathf.Abs(gz - gl.z) < 0.5f) { grid.Append('F'); continue; }
+                                    bool on = NavMesh.SamplePosition(at, out var qh, 0.45f, NavMesh.AllAreas) && Mathf.Abs(qh.position.y - at.y) < 0.4f;
+                                    bool ok = on && NavMesh.CalculatePath(sp0.position, qh.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                                    grid.Append(!on ? (Physics.CheckSphere(at + Vector3.up * 0.5f, 0.3f, ~0, QueryTriggerInteraction.Ignore) ? 'X' : '.') : ok ? '#' : 'o');
+                                }
+                            }
+                            L("   descent " + pit.Id + " bottom " + gb + " at " + gy.ToString("F1") + " north row first (# reached, o cut, X solid, F foot):" + grid);
+                            var mid = new Vector3(gb.center.x, gy + 0.2f, gb.center.y);
+                            bool midOk = NavMesh.SamplePosition(mid, out var mh, 0.8f, NavMesh.AllAreas) && NavMesh.CalculatePath(sp0.position, mh.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                            if (!midOk && pit.Flights.Count > 0)
+                            {
+                                var foot = pit.Flights[pit.Flights.Count - 1].low;
+                                if (NavMesh.SamplePosition(foot + Vector3.up * 0.2f, out var fh2, 0.8f, NavMesh.AllAreas))
+                                {
+                                    var edges = new List<string>();
+                                    foreach (var aim in new[] { mid, new Vector3(foot.x, gy, gb.yMin + 1f), new Vector3(gb.xMax - 1f, gy, foot.z - 2.5f), new Vector3(gb.center.x, gy, gb.yMin + 1f) })
+                                    {
+                                        if (!NavMesh.Raycast(fh2.position, aim, out var eh, NavMesh.AllAreas)) { edges.Add("to " + Fmt(aim) + " clear"); continue; }
+                                        edges.Add("to " + Fmt(aim) + " edge at " + eh.position.ToString("F2") + " near " + string.Join(", ", Physics.OverlapSphere(eh.position + Vector3.up * 0.4f, 0.5f, ~0, QueryTriggerInteraction.Ignore).Select(c => c.name + "@" + c.bounds.center.ToString("F1") + " size " + c.bounds.size.ToString("F1")).Distinct().Take(4)));
+                                    }
+                                    L("   descent " + pit.Id + " from the foot " + fh2.position.ToString("F2") + ": " + string.Join(" | ", edges));
+                                }
+                                L("   descent " + pit.Id + " last flight " + pit.Flights[pit.Flights.Count - 1].low.ToString("F2") + " -> " + pit.Flights[pit.Flights.Count - 1].high.ToString("F2"));
+                                if (!Application.isBatchMode)
+                                {
+                                    undercroftShots.Add(("nav_descent_mid_" + pit.Id + "_" + layout.Seed, new Vector3(mid.x, gy + 0.1f, mid.z), foot));
+                                    undercroftShots.Add(("nav_descent_foot_" + pit.Id + "_" + layout.Seed, foot + Vector3.up * 0.1f, mid));
+                                }
+                            }
+                        }
+                    }
+                    foreach (var annex in layout.Rooms)
+                    {
+                        if (annex.AnnexHost == null || !NavMesh.SamplePosition(start, out var sx, 4f, NavMesh.AllAreas)) continue;
+                        var host = annex.AnnexHost;
+                        int door = System.Array.IndexOf(annex.Doors, true), side = (door + 2) % 4;
+                        var dv = DungeonLayout.Dir[side];
+                        var outward = new Vector3(dv.x, 0f, dv.y);
+                        var across = dv.x == 0 ? Vector3.right : Vector3.forward;
+                        float half = dv.x != 0 ? host.Size.x / 2f : host.Size.y / 2f;
+                        string Reach(Vector3 at)
+                        {
+                            bool on = NavMesh.SamplePosition(at, out var ah, 1.2f, NavMesh.AllAreas) && Mathf.Abs(ah.position.y - at.y) < 0.9f;
+                            if (!on) return "no mesh";
+                            bool ok = NavMesh.CalculatePath(sx.position, ah.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                            return "mesh y " + ah.position.y.ToString("F1") + (ok ? " reached" : " " + path.status + " (ends " + Fmt(path.corners.Length > 0 ? path.corners[path.corners.Length - 1] : sx.position) + ")");
+                        }
+                        if (host.Feature == RoomFeature.Descent && host.Tiers.Count > 0)
+                        {
+                            var (bt, by) = host.Tiers[host.Tiers.Count - 1];
+                            var from = new Vector3(bt.center.x, by + 0.2f, bt.center.y);
+                            var to = new Vector3(annex.Center.x, by + 0.2f, annex.Center.z);
+                            var strip = new System.Text.StringBuilder();
+                            for (float k = 0f; k <= Vector3.Distance(from, to); k += 1f)
+                            {
+                                var at = Vector3.MoveTowards(from, to, k);
+                                bool on = NavMesh.SamplePosition(at, out var kh, 0.7f, NavMesh.AllAreas) && Mathf.Abs(kh.position.y - at.y) < 0.6f;
+                                bool ok = on && NavMesh.CalculatePath(sx.position, kh.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                                strip.Append(!on ? '.' : ok ? '#' : 'o');
+                            }
+                            L("   pit annex " + annex.Id + " off descent " + host.Id + " bottom " + bt + " at " + by.ToString("F1") + ", centre to annex (# reached, o cut, . no mesh): " + strip + " | near the bottom centre: " + string.Join(", ", Physics.OverlapSphere(from + Vector3.up * 0.6f, 1.2f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(6)));
+                            continue;
+                        }
+                        foreach (var o in host.Openings)
+                        {
+                            if (o.Side != side) continue;
+                            var mouth = host.Center + outward * (half - 1.2f) + across * o.Along + Vector3.up * (o.Y + 0.3f);
+                            var deep = host.Center + outward * (half - 3f) + across * o.Along + Vector3.up * (o.Y + 0.3f);
+                            var tunnel = new Vector3(annex.Passage.center.x, annex.Center.y + 0.3f, annex.Passage.center.y);
+                            string verdict = Reach(annex.Center + Vector3.up * 0.3f);
+                            if (verdict.EndsWith("reached")) continue;
+                            L("   annex " + annex.Id + " off " + host.Feature + " room " + host.Id + " side " + side + " level " + o.Y.ToString("F1") + " (decks " + host.Decks.Count + ", raised " + host.Raised.Count + ", balconies " + host.Balconies.Count + "): host level 3 m in " + Reach(deep)
+                                + " | mouth " + Reach(mouth) + " | passage " + Reach(tunnel) + " | annex " + verdict + " | near the mouth: " + string.Join(", ", Physics.OverlapSphere(mouth + Vector3.up * 0.7f, 1f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(6)));
+                        }
+                    }
+                    foreach (var (nm, at, look) in undercroftShots)
+                    {
+                        var face = new Vector3(look.x - at.x, 0f, look.z - at.z);
+                        NetworkPlayer.Local.GetComponent<FirstPersonMotor>().Teleport(at, face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity);
+                        yield return new WaitForSeconds(0.8f);
+                        yield return Shot(nm);
+                    }
                     undercroftShots.Clear();
 
                     foreach (var (what, at) in new[] { ("boss spot", layout.BossSpawn), ("lift spot", layout.LiftSpot) })
@@ -1796,7 +1926,7 @@ namespace Deepbound.Networking
             string st = !fromOk ? "I am off the navmesh" : !toOk ? "goal off the navmesh" :
                 NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path) ? path.status + " (ends " + Fmt(path.corners.Length > 0 ? path.corners[path.corners.Length - 1] : (Vector3?)null) + ")" : "no path";
             var near = Physics.OverlapSphere(me.transform.position + Vector3.up, 2.2f, ~0, QueryTriggerInteraction.Ignore)
-                .Where(c => c.transform.root != me.transform.root).Select(c => c.name + (c.GetComponentInParent<NetworkObject>() is NetworkObject no ? "<" + no.name + ">" : "")).Distinct().Take(6);
+                .Where(c => c.transform.root != me.transform.root).Select(c => c.name + (c.GetComponentInParent<World.Breakable>() is World.Breakable br ? "<" + br.Type.Value + ">" : c.GetComponentInParent<NetworkObject>() is NetworkObject no ? "<" + no.name + ">" : "")).Distinct().Take(6);
             var obstacles = FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None).Where(o => o.enabled && Vector3.Distance(o.transform.position, me.transform.position) < 6f).Select(o => o.name + (o.carving ? "(carves)" : ""));
             return st + "; near: " + string.Join(", ", near) + "; obstacles: " + string.Join(", ", obstacles) + (path.status == NavMeshPathStatus.PathPartial ? "; blockers within 40 m: " + BlockersNear(me.transform.position, 40f) + "; cut doors: " + CutDoors() : "");
         }
@@ -1828,7 +1958,7 @@ namespace Deepbound.Networking
                 var (inside, outside) = Reaches(a) ? (a, b) : (b, a);
                 Vector3 end = from.position;
                 if (NavMesh.SamplePosition(outside.Center, out var oh, 3f, NavMesh.AllAreas) && NavMesh.CalculatePath(from.position, oh.position, NavMesh.AllAreas, path) && path.corners.Length > 0) end = path.corners[path.corners.Length - 1];
-                var near = Physics.OverlapSphere(end + Vector3.up, 2.5f, ~0, QueryTriggerInteraction.Ignore).Select(c => c.name + (c.GetComponentInParent<NetworkObject>() is NetworkObject no ? "<" + no.name + ">" : "")).Distinct().Take(6);
+                var near = Physics.OverlapSphere(end + Vector3.up, 2.5f, ~0, QueryTriggerInteraction.Ignore).Select(c => c.name + (c.GetComponentInParent<World.Breakable>() is World.Breakable br ? "<" + br.Type.Value + ">" : c.GetComponentInParent<NetworkObject>() is NetworkObject no ? "<" + no.name + ">" : "")).Distinct().Take(6);
                 cuts.Add(inside.Kind + "/" + inside.Feature + " " + inside.Id + " -> " + outside.Kind + "/" + outside.Feature + " " + outside.Id + " (way ends " + Fmt(end) + " near " + string.Join(", ", near) + ")");
             }
             return cuts.Count == 0 ? "none" : string.Join(" | ", cuts.Take(3));
@@ -1850,7 +1980,7 @@ namespace Deepbound.Networking
             return list.Any() ? string.Join(", ", list) : "none";
         }
 
-        private readonly List<(string, Vector3)> undercroftShots = new List<(string, Vector3)>();
+        private readonly List<(string name, Vector3 at, Vector3 look)> undercroftShots = new List<(string, Vector3, Vector3)>();
 
         private bool Reachable(Vector3 to, NavMeshPath path)
         {
@@ -1876,7 +2006,7 @@ namespace Deepbound.Networking
             var path = new NavMeshPath();
             if (!NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path) || path.corners.Length < 2 || path.status != NavMeshPathStatus.PathComplete)
             {
-                var heap = path.status == NavMeshPathStatus.PathPartial && path.corners.Length > 0 ? RubbleNear(path.corners[path.corners.Length - 1]) : null;
+                var heap = !breakingRubble && path.status == NavMeshPathStatus.PathPartial && path.corners.Length > 0 ? RubbleNear(path.corners[path.corners.Length - 1]) : null;
                 if (heap != null)
                 {
                     yield return BreakRubble(heap);
@@ -1919,15 +2049,23 @@ namespace Deepbound.Networking
         {
             if (Time.time < nextRubbleScan) return null;
             nextRubbleScan = Time.time + 1f;
-            World.Breakable best = null;
-            float bestD = RubbleReach;
+            World.Breakable atEnd = null, reachable = null;
+            float endD = RubbleReach, reachD = RubbleSearch;
+            var path = new NavMeshPath();
+            bool from = NavMesh.SamplePosition(me.transform.position, out var here, 2f, NavMesh.AllAreas);
             foreach (var heap in FindObjectsByType<World.Breakable>(FindObjectsSortMode.None))
             {
                 if (heap == null || !heap.IsSpawned || !heap.IsRubble || heap.Health == null || !heap.Health.IsAlive) continue;
                 float d = Vector3.Distance(Flat(heap.transform.position), Flat(pathEnd));
-                if (d < bestD) { bestD = d; best = heap; }
+                if (d < endD) { endD = d; atEnd = heap; }
+                float mine = Vector3.Distance(Flat(heap.transform.position), Flat(me.transform.position));
+                if (!from || mine >= reachD || !NavMesh.SamplePosition(heap.transform.position, out var at, 3f, NavMesh.AllAreas)) continue;
+                if (!NavMesh.CalculatePath(here.position, at.position, NavMesh.AllAreas, path) || path.corners.Length == 0) continue;
+                if (Vector3.Distance(Flat(path.corners[path.corners.Length - 1]), Flat(heap.transform.position)) > RubbleReach) continue;
+                reachD = mine;
+                reachable = heap;
             }
-            return best;
+            return atEnd ?? reachable;
         }
 
         private IEnumerator BreakRubble(World.Breakable heap)
@@ -1938,11 +2076,12 @@ namespace Deepbound.Networking
             {
                 if (ThreatNear(3.6f)) { yield return Attack(0.3f); continue; }
                 var reach = heap.transform.position;
-                if (Vector3.Distance(Flat(me.transform.position), Flat(reach)) > 2.6f && NavMesh.SamplePosition(me.transform.position, out var from, 0.9f, NavMesh.AllAreas))
+                if (Vector3.Distance(Flat(me.transform.position), Flat(reach)) > 2.6f)
                 {
-                    var toward = Flat(reach) - Flat(from.position);
-                    if (NavMesh.SamplePosition(from.position + toward.normalized * Mathf.Min(0.6f, toward.magnitude - 2f), out var step, 0.9f, NavMesh.AllAreas))
-                        motor.Teleport(step.position + Vector3.up * 0.05f, Quaternion.LookRotation(toward));
+                    breakingRubble = true;
+                    yield return StepToward(reach, 2.4f);
+                    breakingRubble = false;
+                    if (Vector3.Distance(Flat(me.transform.position), Flat(reach)) > 3.2f) continue;
                 }
                 Face(heap.transform.position + Vector3.up * 1.1f);
                 yield return Attack(0.35f);

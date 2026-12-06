@@ -56,6 +56,25 @@ namespace Deepbound.World
             }) },
         };
 
+        private static List<string> inscriptionOrder;
+
+        private static List<string> InscriptionOrder
+        {
+            get
+            {
+                if (inscriptionOrder != null) return inscriptionOrder;
+                var keys = new List<int>(InscriptionTable.Keys);
+                keys.Sort();
+                inscriptionOrder = new List<string>();
+                foreach (int k in keys) inscriptionOrder.AddRange(InscriptionTable[k].texts);
+                return inscriptionOrder;
+            }
+        }
+
+        public static int InscriptionTotal => InscriptionOrder.Count;
+
+        public static int InscriptionId(string text) => InscriptionOrder.IndexOf(text);
+
         public static string[] InscriptionsFor(int kit, int index) => InscriptionTable.TryGetValue(kit * WallPiecesPerKit + index, out var entry) ? entry.texts : null;
 
         private static void Inscribe(int kit, int index, Vector3 at, Vector3 inward, System.Random rng)

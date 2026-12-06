@@ -1075,9 +1075,16 @@ namespace Deepbound.Networking
                     bool away = DungeonBuilder.InscriptionSeen(eye, Vector3.right) == null;
                     DungeonBuilder.Inscriptions.Clear();
                     DungeonBuilder.Inscriptions.AddRange(kept);
-                    int unmatched = UI.CampChatter.WornNoticesUnmatched();
-                    Log("inscriptions", inscribed + " inscribed pieces, unworded " + unworded + ", on this floor " + kept.Length + " (on a wall " + onWalls + "), read facing " + facing + ", hidden behind " + fromBehind + " far " + far + " looking away " + away + ", folk notices naming no feat item " + unmatched,
-                        inscribed == 5 && unworded == 0 && onWalls == kept.Length && facing && fromBehind && far && away && unmatched == 0);
+                    int unmatched = UI.CampChatter.WornNoticesUnmatched() + UI.CampChatter.ReadNoticesUnmatched();
+                    UI.InscriptionReader.ResetTest();
+                    var firstText = DungeonBuilder.InscriptionsFor(0, 3)[0];
+                    bool firstNew = UI.InscriptionReader.Remember(firstText);
+                    bool againNew = UI.InscriptionReader.Remember(firstText);
+                    UI.InscriptionReader.Remember("PROBE\nline");
+                    bool counted = UI.InscriptionReader.ReadCount == 1 && DungeonBuilder.InscriptionTotal == 30;
+                    UI.InscriptionReader.ResetTest();
+                    Log("inscriptions", inscribed + " inscribed pieces, unworded " + unworded + ", on this floor " + kept.Length + " (on a wall " + onWalls + "), read facing " + facing + ", hidden behind " + fromBehind + " far " + far + " looking away " + away + ", folk notices naming no feat item " + unmatched + ", read once counted " + (firstNew && !againNew && counted),
+                        inscribed == 5 && unworded == 0 && onWalls == kept.Length && facing && fromBehind && far && away && unmatched == 0 && firstNew && !againNew && counted);
                 }
 
                 var fm = local.GetComponent<FirstPersonMotor>();
@@ -2490,16 +2497,19 @@ namespace Deepbound.Networking
                             var jar = dd.ServerDebugBreakable(Breakable.Kind.OilJar, local.transform.position + local.transform.forward * 1.2f);
                             yield return new WaitForSeconds(0.3f);
                             bool spilled = false;
+                            string jarState = jar == null ? "no jar" : "";
                             if (jar != null)
                             {
                                 var jh = jar.GetComponent<ThrowHandle>();
                                 jh.ServerDebugCarry(lprog2);
                                 yield return new WaitForSeconds(0.2f);
+                                jarState = $"carried {jh.Carried}";
                                 jh.ServerThrow(local.transform.forward + Vector3.up * 0.1f);
                                 yield return new WaitForSeconds(1.5f);
                                 spilled = OilSlick.All.Count > slicks;
+                                jarState += $" landed {jh.LastLanding}, broke {jar == null || !jar.IsSpawned}, slicks {slicks} -> {OilSlick.All.Count}";
                             }
-                            Log("throwables", $"{urnState}, urn broke {urnBroke}, hit for {urnHurt:F0}, stunned {urnStun}, oil jar spilled {spilled}", urnBroke && urnHurt > 0f && urnStun && spilled);
+                            Log("throwables", $"{urnState}, urn broke {urnBroke}, hit for {urnHurt:F0}, stunned {urnStun}, oil jar spilled {spilled} ({jarState})", urnBroke && urnHurt > 0f && urnStun && spilled);
                             foreach (var slick in OilSlick.All.ToArray()) if (slick != null && slick.IsSpawned) slick.NetworkObject.Despawn();
                         }
                         else Log("throwables", "spawn failed", false);
@@ -5592,7 +5602,8 @@ namespace Deepbound.Networking
                     float peak = 0f;
                     if (wl.Vents.Count > 0)
                     {
-                        var v0 = wl.Vents[0];
+                        int ventPick = wl.Vents.FindIndex(v => v.At.y > -1f);
+                        var v0 = wl.Vents[Mathf.Max(0, ventPick)];
                         foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (!(e is BossBrain) && Vector3.Distance(e.transform.position, v0.At) < 14f) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
                         var toss = dc.ServerDebugSpawn("skeleton", v0.At + Vector3.right * 0.8f, false, true);
                         if (toss != null)
@@ -5664,6 +5675,20 @@ namespace Deepbound.Networking
                     Log("door spawns clear", spawnPoints + " spawn points, " + atDoors + " within " + DungeonLayout.DoorClear + " m of a doorway" + (doorSpots.Count > 0 ? ": " + string.Join(", ", doorSpots) : ""), spawnPoints > 0 && atDoors == 0);
                 }
                 {
+                    {
+                        var here = local.transform.position;
+                        var clear = here;
+                        for (int k = 0; k < 24; k++)
+                        {
+                            var probe = new Vector3(here.x, 0.1f, here.z) + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * (4f + 2f * (k / 8));
+                            if (!UnityEngine.AI.NavMesh.SamplePosition(probe, out var dry, 1f, UnityEngine.AI.NavMesh.AllAreas) || Mathf.Abs(dry.position.y) > 0.4f) continue;
+                            if (DungeonDirector.Layout.Vents.Exists(v => Vector3.Distance(Flat3(v.At), Flat3(dry.position)) < DungeonDirector.VentRadius + 2.5f)) continue;
+                            clear = dry.position;
+                            break;
+                        }
+                        local.GetComponent<FirstPersonMotor>().Teleport(clear + Vector3.up * 0.1f, local.transform.rotation);
+                        yield return new WaitForSeconds(0.3f);
+                    }
                     var fallLife = local.GetComponent<PlayerLife>();
                     var fallHp = fallLife.Health;
                     var along = local.transform.forward;
@@ -9192,6 +9217,21 @@ namespace Deepbound.Networking
             UI.PauseMenu.DebugShowGuide(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>(), 2);
             yield return null;
             yield return Shot(dir, "9a_guide_journal");
+            {
+                var drawn = new System.Collections.Generic.HashSet<string>();
+                foreach (var e in EnemyBrain.All)
+                {
+                    if (e == null || e.IsDead || drawn.Count >= 8) continue;
+                    string kind = e.GetType().Name;
+                    if (UI.Bestiary.IndexOf(kind) < 0 || !drawn.Add(kind)) continue;
+                    UI.Bestiary.See(kind);
+                    UI.BestiarySketch.Capture(e, kind);
+                }
+                Debug.Log("[Smoke] bestiary sketches drawn: " + string.Join(", ", drawn));
+                UI.PauseMenu.DebugShowGuide(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>(), 3);
+                yield return null;
+                yield return Shot(dir, "9a_guide_bestiary");
+            }
             UI.PauseMenu.SetOpen(false);
 
             shotsImmortal = false;
@@ -9975,6 +10015,13 @@ namespace Deepbound.Networking
                     yield return Shot(dir, a + "wall_" + wallShots);
                     wallShots++;
                 }
+                bool staged = DungeonBuilder.Inscriptions.Count == 0 && DungeonBuilder.WallPieceSpots.Count > 0;
+                if (staged)
+                {
+                    var (wat0, win0) = DungeonBuilder.WallPieceSpots[0];
+                    var texts = DungeonBuilder.InscriptionsFor(0, 3);
+                    DungeonBuilder.Inscriptions.Add((wat0 - win0.normalized * 0.65f + Vector3.up * 1.5f, win0.normalized, texts[depth % texts.Length]));
+                }
                 if (DungeonBuilder.Inscriptions.Count > 0)
                 {
                     var (iat, iin, _) = DungeonBuilder.Inscriptions[0];
@@ -9987,6 +10034,7 @@ namespace Deepbound.Networking
                     yield return Shot(dir, a + "inscription");
                     UI.GameHud.PhotoMode = true;
                 }
+                if (staged) DungeonBuilder.Inscriptions.Clear();
                 motor.SetPitch(0f);
 
                 var seenKinds = new System.Collections.Generic.HashSet<int>();

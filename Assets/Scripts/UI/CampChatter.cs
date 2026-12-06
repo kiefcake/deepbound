@@ -302,6 +302,45 @@ namespace Deepbound.UI
             (FolkId.Marta, Cosmetics.Kind.Pet, "Mimic Pup", "If that thing eats a mug, love, it's on your tab."),
         };
 
+        private static readonly (FolkId who, string carved, string line)[] ReadNotices =
+        {
+            (FolkId.Hobb, "ODRIC IRONSIDE", "You found Grandad's stone? \"He held it.\" Aye, he did. Forty years to carve that much praise out of anyone."),
+            (FolkId.Aldric, "BROTHER ALDRIC, NOVICE", "Whatever you read on that tablet, child, the plate was a loan. A long loan. We need not speak of it."),
+            (FolkId.Brann, "WILLEM ASH", "Willem. Guard too low, always. I told him a hundred times. They carved it on his stone? Good. Somebody listened."),
+            (FolkId.Corwin, "TELL CORWIN NOT TO WAIT", "Somebody down there scratched my name? ...I'll wait anyway. That's the job."),
+            (FolkId.Bones, "JORY SAW THE KING", "*The dealer turns up the Jack of Spades, taps it twice, and slides it to you face up.*"),
+            (FolkId.Ysolde, "Hobb's anvil", "The anvil's rune, cut into the deep stone? Then the anvil came up from below. Don't tell Hobb. He'll be unbearable."),
+            (FolkId.Silas, "WOULD NOT TITHE", "Buried for not tithing, and the priest still sends the bill? I went into the wrong trade."),
+            (FolkId.Marta, "MAUD WAS RIGHT", "Old Maud drank at that table. A fire with no wood is no fire, she'd say. Then she went down anyway."),
+            (FolkId.Vey, "HER MAJESTY", "A queen with her face painted over? Somebody hated the gown, darling. Some days I understand them."),
+        };
+
+        private static string ReadNotice(FolkId who)
+        {
+            if (instance == null || InscriptionReader.Read.Count == 0 || !instance.speakers.TryGetValue(who, out var s)) return null;
+            foreach (var (folk, carved, line) in ReadNotices)
+            {
+                if (folk != who || s.Said.Contains(line)) continue;
+                foreach (var text in InscriptionReader.Read)
+                    if (text.Contains(carved)) return line;
+            }
+            return null;
+        }
+
+        public static int ReadNoticesUnmatched()
+        {
+            int bad = 0;
+            foreach (var (_, carved, _) in ReadNotices)
+            {
+                bool found = false;
+                for (int kit = 0; kit < DungeonBuilder.WallPieceNames.Length && !found; kit++)
+                    for (int i = 0; i < DungeonBuilder.WallPiecesPerKit && !found; i++)
+                        if (DungeonBuilder.InscriptionsFor(kit, i) is string[] texts) found = System.Array.Exists(texts, t => t.Contains(carved));
+                if (!found) bad++;
+            }
+            return bad;
+        }
+
         public static int WornNoticesUnmatched()
         {
             int bad = 0;
@@ -534,7 +573,7 @@ namespace Deepbound.UI
 
         private void Add(FolkId who, string name, Vector3 head, string[] idle, Func<string> news)
         {
-            speakers[who] = new Speaker { Who = who, Name = name, Head = head, Idle = idle, News = () => WornNotice(who) ?? news?.Invoke(), NextAt = Time.time + Random.Range(0.5f, 3f), IdleIndex = Random.Range(0, idle.Length) };
+            speakers[who] = new Speaker { Who = who, Name = name, Head = head, Idle = idle, News = () => WornNotice(who) ?? ReadNotice(who) ?? news?.Invoke(), NextAt = Time.time + Random.Range(0.5f, 3f), IdleIndex = Random.Range(0, idle.Length) };
         }
 
         private void Update()

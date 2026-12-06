@@ -73,7 +73,7 @@ namespace Deepbound.UI
             if (t > 1.8f || BossIntroShowing) return;
             float a = Mathf.Clamp01(t * 6f) * Mathf.Clamp01((1.8f - t) / 0.5f);
             float s = 1f + Mathf.Max(0f, 0.25f - t) * 1.2f;
-            var st = new GUIStyle(center) { fontSize = Mathf.RoundToInt(22 * s), fontStyle = FontStyle.Bold, normal = { textColor = new Color(Gold.r, Gold.g, Gold.b, a) } };
+            var st = UiSkin.Derive(center, new Color(Gold.r, Gold.g, Gold.b, a), fontSize: Mathf.RoundToInt(22 * s), fontStyle: FontStyle.Bold, slot: 100);
             float y = h * 0.3f;
             Rect(w / 2f - 110, y - 2, 220, 1, new Color(Gold.r, Gold.g, Gold.b, a * 0.6f));
             GUI.Label(new Rect(0, y, w, 30), "ROOM CLEARED", st);
@@ -161,7 +161,7 @@ namespace Deepbound.UI
             if (tauntLine == null || t > 5f) return;
             float a = Mathf.Clamp01(Mathf.Min(t / 0.25f, (5f - t) / 0.6f));
             int shown = Mathf.Clamp(Mathf.RoundToInt(t * 45f), 0, tauntLine.Length);
-            var style = new GUIStyle(center) { fontSize = 18, fontStyle = FontStyle.Italic, wordWrap = true, normal = { textColor = new Color(1f, 0.85f, 0.7f, a) } };
+            var style = UiSkin.Derive(center, new Color(1f, 0.85f, 0.7f, a), fontSize: 18, fontStyle: FontStyle.Italic, wrap: true, slot: 101);
 
             float y = h - 196f;
             Rect(w * 0.18f, y - 18, w * 0.64f, 54, new Color(0f, 0f, 0f, 0.5f * a));
@@ -202,12 +202,10 @@ namespace Deepbound.UI
 
             float spread = Mathf.Lerp(1.12f, 1f, Mathf.Clamp01((t - 0.35f) / 1.2f));
             int nameSize = Mathf.RoundToInt(Mathf.Clamp(w / 22f, 34f, 60f));
-            {
-                var probe = new GUIStyle(big) { fontSize = nameSize, clipping = TextClipping.Overflow, wordWrap = false };
-                while (nameSize > 26 && probe.CalcSize(new GUIContent(introName)).x * spread + 12f > w * 0.6f) { nameSize -= 2; probe.fontSize = nameSize; }
-            }
+            var introRed = new Color(0.92f, 0.32f, 0.22f);
+            while (nameSize > 26 && Measure(UiSkin.Derive(big, introRed, fontSize: nameSize, wrap: false, slot: 140), introName).x * spread + 12f > w * 0.6f) nameSize -= 2;
             UiSkin.Shadowed(new Rect(-w * (spread - 1f) / 2f, y, w * spread, nameSize + 12), introName,
-                new GUIStyle(big) { fontSize = nameSize, clipping = TextClipping.Overflow, wordWrap = false, normal = { textColor = new Color(0.92f, 0.32f, 0.22f) } }, text);
+                UiSkin.Derive(big, introRed, fontSize: nameSize, wrap: false, slot: 140), text);
             float line = Mathf.Min(w * 0.36f, 460f) * Mathf.Clamp01((t - 0.5f) / 0.6f);
             Rect(w / 2f - line / 2f, y + nameSize + 16, line, 2, new Color(Gold.r, Gold.g, Gold.b, 0.8f * text));
             GUI.Label(new Rect(0, y + nameSize + 22, w, 28), introEpithet.ToUpperInvariant(),
@@ -230,8 +228,8 @@ namespace Deepbound.UI
             float cy = Time.time < bannerUntil && bannerTitle != null ? h * 0.42f : h * 0.3f;
 
             int size = 44;
-            var st = new GUIStyle(big) { fontSize = size, normal = { textColor = cardColor } };
-            while (size > 24 && st.CalcSize(new GUIContent(cardTitle)).x > w * 0.62f) { size -= 2; st.fontSize = size; }
+            while (size > 24 && Measure(UiSkin.Derive(big, cardColor, fontSize: size, slot: 141), cardTitle).x > w * 0.62f) size -= 2;
+            var st = UiSkin.Derive(big, cardColor, fontSize: size, slot: 141);
             Rect(0, cy - 12, w, 96, new Color(0f, 0f, 0f, 0.55f * a));
             Rect(w * 0.3f, cy - 12, w * 0.4f, 1, new Color(Gold.r, Gold.g, Gold.b, 0.6f * a));
             Rect(w * 0.3f, cy + 83, w * 0.4f, 1, new Color(Gold.r, Gold.g, Gold.b, 0.6f * a));
@@ -272,7 +270,20 @@ namespace Deepbound.UI
         }
 
         private static Texture2D white;
-        private GUIStyle label, big, small, center;
+        private GUIStyle label, big, small, center, richSmall;
+        private readonly GUIContent measure = new GUIContent();
+
+        private Vector2 Measure(GUIStyle style, string text)
+        {
+            measure.text = text;
+            return style.CalcSize(measure);
+        }
+
+        private float MeasureHeight(GUIStyle style, string text, float width)
+        {
+            measure.text = text;
+            return style.CalcHeight(measure, width);
+        }
         private float hurtFlash;
         private float spawnTime;
         private static float bannerUntil;
@@ -366,6 +377,7 @@ namespace Deepbound.UI
         private void OnArenaBuilt(int _)
         {
             fade = 1f;
+            fadeOutStart = -1f;
             if (arrivingFromBeam && !DungeonDirector.InLobby)
             {
                 arrivingFromBeam = false;
@@ -532,11 +544,12 @@ namespace Deepbound.UI
                 if (screen.z <= 0f || screen.z > 26f) continue;
                 float a = Mathf.Clamp01(1.3f - age) * Mathf.Clamp01(age * 8f) * Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(14f, 26f, screen.z));
                 float scale = 1f + Mathf.Max(0f, 0.15f - age) * 3f;
-                var style = new GUIStyle(big) { fontSize = Mathf.RoundToInt(20 * scale), fontStyle = FontStyle.Bold, normal = { textColor = new Color(c.Color.r, c.Color.g, c.Color.b, a) } };
-                var shadow = new GUIStyle(style) { normal = { textColor = new Color(0f, 0f, 0f, a * 0.85f) } };
+                var style = UiSkin.Derive(big, new Color(c.Color.r, c.Color.g, c.Color.b, a), fontSize: Mathf.RoundToInt(20 * scale), fontStyle: FontStyle.Bold, slot: 102);
                 var rect = new Rect(screen.x - 120, UiScale.H - screen.y - 16, 240, 32);
-                GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), c.Text, shadow);
-                GUI.Label(rect, c.Text, style);
+                float mid = UiScale.H / 2f;
+                if (Mathf.Abs(rect.center.x - UiScale.W / 2f) < 110f && rect.yMax > mid - CrosshairClear && rect.y < mid + CrosshairClear)
+                    rect.y = mid - CrosshairClear - rect.height;
+                UiSkin.ShadowLabel(rect, c.Text, style, new Color(0f, 0f, 0f, a * 0.85f), 2f);
             }
 
             DrawPouchFull();
@@ -559,12 +572,10 @@ namespace Deepbound.UI
                 float a = 1f - age * age;
                 float pop = age < 0.12f ? Mathf.Lerp(1.6f, 1f, age / 0.12f) : 1f;
                 var color = n.Heal ? new Color(0.45f, 1f, 0.5f, a) : n.Player ? new Color(1f, 0.35f, 0.3f, a) : heavy ? new Color(1f, 0.82f, 0.35f, a) : new Color(1f, 1f, 1f, a);
-                var style = new GUIStyle(big) { fontSize = Mathf.RoundToInt((heavy ? 24 : 16) * pop), normal = { textColor = color } };
-                var shadow = new GUIStyle(style) { normal = { textColor = new Color(0f, 0f, 0f, a * 0.8f) } };
+                var style = UiSkin.Derive(big, color, fontSize: Mathf.RoundToInt((heavy ? 24 : 16) * pop), slot: 103);
                 var rect = new Rect(screen.x - 60, UiScale.H - screen.y - 20, 120, 40);
                 string text = (n.Heal ? "+" : "") + Mathf.RoundToInt(n.Amount);
-                GUI.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, shadow);
-                GUI.Label(rect, text, style);
+                UiSkin.ShadowLabel(rect, text, style, new Color(0f, 0f, 0f, a * 0.8f), 1.5f);
             }
         }
 
@@ -645,7 +656,7 @@ namespace Deepbound.UI
             float px = w / 2f - pw / 2f, py = h / 2f - ph / 2f;
             UiSkin.Panel(new Rect(px - 12, py - 12, pw + 24, ph + 24), 0.96f);
 
-            var tabSt = new GUIStyle(UiSkin.Heading) { alignment = TextAnchor.MiddleLeft, fontSize = 24 };
+            var tabSt = UiSkin.Derive(UiSkin.Heading, UiSkin.Heading.normal.textColor, align: TextAnchor.MiddleLeft, fontSize: 24, slot: 104);
             foreach (var (tab, title, tx) in new[] { (0, "BAG", px), (1, "CRAFT", px + 90f) })
             {
                 var tr = new Rect(tx, py, 84, 30);
@@ -660,8 +671,8 @@ namespace Deepbound.UI
                 float hx = px + pw;
                 void Purse(MapIcons.Id icon, int n, Color c)
                 {
-                    var st = new GUIStyle(label) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold, normal = { textColor = c } };
-                    float tw = st.CalcSize(new GUIContent(n.ToString())).x;
+                    var st = UiSkin.Derive(label, c, align: TextAnchor.MiddleRight, fontStyle: FontStyle.Bold, slot: 105);
+                    float tw = Measure(st, n.ToString()).x;
                     hx -= tw;
                     GUI.Label(new Rect(hx, py + 4, tw, 24), n.ToString(), st);
                     hx -= 20;
@@ -682,7 +693,7 @@ namespace Deepbound.UI
             int button = ev.button;
             string hoverText = null, hintLine = null;
             bool party = PlayerLife.All.Count > 1;
-            var head = new GUIStyle(small) { fontStyle = FontStyle.Bold, normal = { textColor = Gold } };
+            var head = UiSkin.Derive(small, Gold, fontStyle: FontStyle.Bold, slot: 106);
 
             const float LW = 320f;
             float cx = px, cy = py + 44;
@@ -693,7 +704,7 @@ namespace Deepbound.UI
                 ItemFrame(r, new Color(0.85f, 0.78f, 0.6f), r.Contains(mouse), false);
                 MapIcons.Draw(MapIcons.Id.Sword, new Vector2(r.x + 28, r.y + 28), new Color(0.9f, 0.88f, 0.8f), 4f);
                 string weapon = ClassDefinition.WeaponName(progress.ClassId.Value) + " +" + progress.WeaponLevel.Value;
-                var nameSt = new GUIStyle(label) { fontStyle = FontStyle.Bold, wordWrap = false };
+                var nameSt = UiSkin.Derive(label, label.normal.textColor, fontStyle: FontStyle.Bold, wrap: false, slot: 107);
                 GUI.Label(new Rect(r.x + 58, r.y + 7, LW - 66, 22), UiSkin.Fit(weapon, nameSt, LW - 66), nameSt);
 
                 int sockets = Runes.SocketsAt(progress.WeaponLevel.Value);
@@ -718,7 +729,7 @@ namespace Deepbound.UI
                 var qc = item.IsEmpty ? new Color(0.4f, 0.4f, 0.4f) : Gear.QualityColor(item.Quality);
                 ItemFrame(r, qc, over, item.IsEmpty);
                 MapIcons.Draw(slot == GearSlot.Armor ? MapIcons.Id.Armor : MapIcons.Id.Charm, new Vector2(r.x + 28, r.y + 28), item.IsEmpty ? new Color(0.35f, 0.33f, 0.3f) : qc, 4f);
-                var nameSt = new GUIStyle(label) { wordWrap = false, normal = { textColor = item.IsEmpty ? new Color(0.45f, 0.43f, 0.4f) : qc } };
+                var nameSt = UiSkin.Derive(label, item.IsEmpty ? new Color(0.45f, 0.43f, 0.4f) : qc, wrap: false, slot: 108);
                 GUI.Label(new Rect(r.x + 58, r.y + 17, LW - 66, 22), item.IsEmpty ? "-" : UiSkin.Fit(Gear.Name(item), nameSt, LW - 66), nameSt);
                 if (over && !item.IsEmpty) { hovered = item; hoveredWorn = true; }
                 if (over && click && !item.IsEmpty && button == 1) { progress.UnequipRpc((byte)slot); ev.Use(); }
@@ -762,7 +773,7 @@ namespace Deepbound.UI
                     bool over = r.Contains(mouse);
                     ItemFrame(r, gem, over, false);
                     MapIcons.Draw(MapIcons.Id.Gem, new Vector2(r.x + 16, r.y + th / 2f), gem, 3f);
-                    var nm = new GUIStyle(small) { fontSize = 11, wordWrap = true, alignment = TextAnchor.MiddleLeft, normal = { textColor = over ? Color.white : new Color(0.88f, 0.85f, 0.78f) } };
+                    var nm = UiSkin.Derive(small, over ? Color.white : new Color(0.88f, 0.85f, 0.78f), fontSize: 11, wrap: true, align: TextAnchor.MiddleLeft, slot: 109);
                     GUI.Label(new Rect(r.x + 30, r.y + 2, tw - 32, th - 4), Relics.Name(rel), nm);
                     int tier = progress.RelicTierAt(i);
                     for (int p = 0; p < tier; p++) Rect(r.xMax - 8 - p * 7, r.y + 5, 4, 4, Gold);
@@ -811,7 +822,7 @@ namespace Deepbound.UI
                 if (item.IsEmpty) continue;
                 bool armor = Gear.SlotOf(item.Kind) == GearSlot.Armor;
                 MapIcons.Draw(armor ? MapIcons.Id.Armor : MapIcons.Id.Charm, new Vector2(r.center.x, r.y + 32), qc, 4f);
-                var nm = new GUIStyle(small) { fontSize = 12, wordWrap = true, alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold, normal = { textColor = qc } };
+                var nm = UiSkin.Derive(small, qc, fontSize: 12, wrap: true, align: TextAnchor.UpperCenter, fontStyle: FontStyle.Bold, slot: 110);
                 GUI.Label(new Rect(r.x + 4, r.y + 60, r.width - 8, r.height - 62), Gear.Name(item), nm);
                 if (over)
                 {
@@ -843,7 +854,7 @@ namespace Deepbound.UI
                     var rc = Runes.Color(rune);
                     ItemFrame(rr, rc, over, false);
                     MapIcons.Draw(MapIcons.Id.Rune, new Vector2(rr.x + 14, rr.y + 13), rc, 2f);
-                    var rs = new GUIStyle(small) { wordWrap = false, normal = { textColor = rc } };
+                    var rs = UiSkin.Derive(small, rc, wrap: false, slot: 111);
                     GUI.Label(new Rect(rr.x + 28, rr.y + 4, rw - 30, 18), UiSkin.Fit(Runes.Name(rune), rs, rw - 30), rs);
                     if (over) hoverText = Runes.Name(rune) + ": " + Runes.Describe(rune);
                 }
@@ -867,7 +878,7 @@ namespace Deepbound.UI
         private void DrawWorkbench(float x, float y, float w, float h)
         {
             var mouse = Event.current.mousePosition;
-            var head = new GUIStyle(small) { fontStyle = FontStyle.Bold, normal = { textColor = Gold } };
+            var head = UiSkin.Derive(small, Gold, fontStyle: FontStyle.Bold, slot: 112);
 
             float hx = x;
             foreach (Part part in System.Enum.GetValues(typeof(Part)))
@@ -901,7 +912,7 @@ namespace Deepbound.UI
                 ItemFrame(tile, can ? col : new Color(0.35f, 0.33f, 0.3f), over, !can);
                 MapIcons.Draw(icon, new Vector2(tile.x + 30, tile.y + 34), can ? col : new Color(col.r * 0.45f, col.g * 0.45f, col.b * 0.45f), 4f);
                 string name = r.Kind == CraftKind.Potion && r.Arg == 1 ? Flasks.FullName(Flasks.Kind.Mana) : r.Name;
-                var nm = new GUIStyle(small) { fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = can ? new Color(0.95f, 0.92f, 0.85f) : new Color(0.6f, 0.57f, 0.52f) } };
+                var nm = UiSkin.Derive(small, can ? new Color(0.95f, 0.92f, 0.85f) : new Color(0.6f, 0.57f, 0.52f), fontStyle: FontStyle.Bold, wrap: true, slot: 113);
                 GUI.Label(new Rect(tile.x + 60, tile.y + 10, tw - 70, 40), name, nm);
 
                 float cxp = tile.x + 60;
@@ -1037,12 +1048,8 @@ namespace Deepbound.UI
                 float pulse = far ? 0.8f : 0.8f + 0.2f * Mathf.Sin(Time.time * 18f);
                 int size = Mathf.RoundToInt((atMe ? 34 : far ? 17 : 24) * pulse);
                 var c = atMe ? new Color(1f, 0.25f, 0.15f) : new Color(1f, 0.6f, 0.2f);
-                var style = new GUIStyle(big) { fontSize = size, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = c } };
-                var shadow = new GUIStyle(style) { normal = { textColor = new Color(0f, 0f, 0f, 0.8f) } };
-                var r = new Rect(screen.x - 30, h - screen.y - 26, 60, 40);
-                r = new Rect(screen.x - 50, h - screen.y - 26, 100, 40);
-                GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), glyph, shadow);
-                GUI.Label(r, glyph, style);
+                var style = UiSkin.Derive(big, c, fontSize: size, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 114);
+                UiSkin.ShadowLabel(new Rect(screen.x - 50, h - screen.y - 26, 100, 40), glyph, style, new Color(0f, 0f, 0f, 0.8f), 2f);
             }
         }
 
@@ -1065,7 +1072,7 @@ namespace Deepbound.UI
                 var slot = np != null ? np.SlotColor : Color.white;
                 float a = Mathf.Lerp(1f, 0.55f, Mathf.InverseLerp(10f, 60f, dist));
                 string label = (np != null ? np.NameWithTitle : p.name) + (dist > 12f ? "  " + Mathf.RoundToInt(dist) + "m" : "");
-                var style = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = new Color(slot.r * 0.5f + 0.5f, slot.g * 0.5f + 0.5f, slot.b * 0.5f + 0.5f, a) } };
+                var style = UiSkin.Derive(small, new Color(slot.r * 0.5f + 0.5f, slot.g * 0.5f + 0.5f, slot.b * 0.5f + 0.5f, a), align: TextAnchor.MiddleCenter, fontStyle: FontStyle.Bold, slot: 115);
                 GUI.Label(new Rect(screen.x - 110, y - 18, 220, 16), label, style);
                 var voice = p.GetComponent<PlayerVoice>();
                 if (voice != null && voice.Speaking)
@@ -1173,7 +1180,7 @@ namespace Deepbound.UI
             bool midRun = director.RunInProgress;
             float pw = Mathf.Min(680f, w - 360f), x = w / 2f - pw / 2f, y = 10;
             Rect(x, y, pw, counting ? 84 : 62, Panel);
-            var bannerLine = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            var bannerLine = UiSkin.Derive(small, small.normal.textColor, align: TextAnchor.MiddleCenter, wrap: false, slot: 116);
 
             string title = midRun ? "CASTLE RAVENHOLD   ·   FLOOR " + director.NextDepth.Value + " CLEARED" : "CASTLE RAVENHOLD";
             GUI.Label(new Rect(x, y + 4, pw, 22), title, UiSkin.Derive(center, Gold));
@@ -1188,7 +1195,7 @@ namespace Deepbound.UI
             if (Unity.Netcode.NetworkManager.Singleton.ConnectedClientsIds.Count > 1 || PlayerLife.All.Count > 1)
                 line2 += "   ·   Loot: " + (director.FindersKeepers.Value ? "finders keepers" : "shared") + (host ? " (set it with Corwin)" : "");
             GUI.Label(new Rect(x + 10, y + 24, pw - 20, 18), UiSkin.Fit(line2, bannerLine, pw - 20), bannerLine);
-            var seatLine = new GUIStyle(bannerLine) { normal = { textColor = aboard > 0 ? Gold : new Color(0.85f, 0.82f, 0.78f) } };
+            var seatLine = UiSkin.Derive(bannerLine, aboard > 0 ? Gold : new Color(0.85f, 0.82f, 0.78f), slot: 117);
             GUI.Label(new Rect(x + 10, y + 41, pw - 20, 18), UiSkin.Fit(Binds.Rekey("Sit on Corwin's carriage (F) to set off   ·   F on Corwin: difficulty and supplies   ·   " + aboard + " / " + total + " seated"), seatLine, pw - 20), seatLine);
             if (counting)
             {
@@ -1326,6 +1333,7 @@ namespace Deepbound.UI
 
             float sy = dy + 30 + deedRows * 19f;
             GUI.Label(new Rect(r.x + 26, sy, pw - 52, 20), "SECRETS FOUND   " + secrets + " / " + Feats.Count, UiSkin.Derive(small, new Color(0.7f, 0.8f, 0.95f), fontSize: 14, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleLeft));
+            GUI.Label(new Rect(r.x + 26, sy, pw - 52, 20), "INSCRIPTIONS READ   " + InscriptionReader.ReadCount + " / " + World.DungeonBuilder.InscriptionTotal, UiSkin.Derive(small, new Color(0.82f, 0.76f, 0.62f), fontSize: 12, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleRight));
             for (int i = 0, k = 0; i < Feats.Count; i++)
             {
                 var f = (Feats.Feat)i;
@@ -1396,6 +1404,7 @@ namespace Deepbound.UI
             Heartbeat();
             StateGrade();
             Tips.Check(player);
+            BestiarySketch.Tick();
 
             var keyboard = Keyboard.current;
             var stall = StallHere();
@@ -1487,6 +1496,7 @@ namespace Deepbound.UI
             small = new GUIStyle(label) { fontSize = 13, fontStyle = FontStyle.Normal };
             big = new GUIStyle(label) { fontSize = 36, alignment = TextAnchor.MiddleCenter, font = UiSkin.TitleFont, fontStyle = FontStyle.Normal };
             center = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
+            richSmall = new GUIStyle(small) { richText = true };
         }
 
         private void OnGUI()
@@ -2144,17 +2154,17 @@ namespace Deepbound.UI
                 double left = dd.FloorBegan.Value + dd.TallyArriveSeconds - Unity.Netcode.NetworkManager.Singleton.ServerTime.Time;
                 if (left <= 0) return;
                 int sec = Mathf.CeilToInt((float)left);
-                var st = new GUIStyle(center) { fontSize = 15, fontStyle = FontStyle.Bold, normal = { textColor = new Color(green.r, green.g, green.b, 0.6f + 0.3f * Mathf.Sin(Time.time * 2f)) } };
+                var st = UiSkin.Derive(center, new Color(green.r, green.g, green.b, 0.6f + 0.3f * Mathf.Sin(Time.time * 2f)), fontSize: 15, fontStyle: FontStyle.Bold, slot: 118);
                 GUI.Label(new Rect(0, 8, w, 22), "THE COUNT   " + sec / 60 + ":" + (sec % 60).ToString("00"), st);
                 return;
             }
             if (tm == null || tm.Leaving.Value) return;
             float d = Vector3.Distance(player.transform.position, tm.transform.position);
             bool close = d < 12f;
-            if (d < 20f) Bestiary.See("Tallyman");
+            if (d < 20f) { Bestiary.See("Tallyman"); BestiarySketch.Want(tm, "Tallyman"); }
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (close ? 9f : 3f));
             var col = close ? Color.Lerp(new Color(1f, 0.3f, 0.25f), Color.white, pulse * 0.3f) : green;
-            var big = new GUIStyle(center) { fontSize = 17, fontStyle = FontStyle.Bold, normal = { textColor = col } };
+            var big = UiSkin.Derive(center, col, fontSize: 17, fontStyle: FontStyle.Bold, slot: 119);
             Rect(w / 2f - 130, 6, 260, 26, new Color(0f, 0f, 0f, 0.55f));
             GUI.Label(new Rect(0, 8, w, 22), "THE TALLYMAN   " + Mathf.RoundToInt(d) + " m", big);
             if (close) Rect(0, 0, w, h, new Color(0.1f, 0.4f, 0.2f, 0.06f + 0.06f * pulse));
@@ -2226,7 +2236,7 @@ namespace Deepbound.UI
             if (hint.Length > 0 && (boss.Immune || stance == BossBrain.Stance.Armored || Time.time - tauntAt < 12f))
                 GUI.Label(new Rect(x - 60, y + 58, bw + 120, 20), hint, UiSkin.Derive(small, new Color(0.8f, 0.85f, 1f), align: TextAnchor.MiddleCenter));
             if (tags.Length > 0)
-                GUI.Label(new Rect(x, y + 40, bw, 20), tags, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, richText = true, fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(x, y + 40, bw, 20), tags, UiSkin.Derive(richSmall, richSmall.normal.textColor, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 142));
         }
 
         private void DrawGearCard(GearItem item, float x, float y, bool compare)
@@ -2433,7 +2443,7 @@ namespace Deepbound.UI
             float age = Time.time - spawnTime;
             if (age > 25f || Minimap.LargeOpen) return;
             float a = Mathf.Clamp01((25f - age) / 3f);
-            var style = new GUIStyle(small) { alignment = TextAnchor.UpperRight, normal = { textColor = new Color(1f, 1f, 1f, a * 0.9f) } };
+            var style = UiSkin.Derive(small, new Color(1f, 1f, 1f, a * 0.9f), align: TextAnchor.UpperRight, slot: 120);
             UiSkin.Rect(new Rect(w - 380, Minimap.SmallBottom, 370, 206), new Color(0f, 0f, 0f, 0.5f * a));
             UiSkin.Rect(new Rect(w - 12, Minimap.SmallBottom, 2, 206), new Color(Gold.r, Gold.g, Gold.b, 0.6f * a));
             GUI.Label(new Rect(w - 370, Minimap.SmallBottom + 8f, 350, 190), Binds.Rekey(
@@ -2499,14 +2509,14 @@ namespace Deepbound.UI
                 float a = Mathf.Clamp01((t.Life - age) / 0.5f);
                 float pop = 1f + 0.25f * Mathf.Clamp01(1f - age / 0.15f);
                 string text = (t.Amount > 1 || t.Key == "gold" || t.Key == "embers" ? "+" + t.Amount : "+") + t.Suffix;
-                var st = new GUIStyle(center) { fontSize = Mathf.RoundToInt(16 * pop), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, normal = { textColor = new Color(t.Color.r, t.Color.g, t.Color.b, a) } };
+                var st = UiSkin.Derive(center, new Color(t.Color.r, t.Color.g, t.Color.b, a), fontSize: Mathf.RoundToInt(16 * pop), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleLeft, slot: 121);
                 float rise = Mathf.Min(age, 1.8f) * 12f;
                 UiSkin.Shadowed(new Rect(x, y - rise, w / 2f - 90f, 26), text, st, a);
                 y += 24f;
                 if (t.Detail != null)
                 {
-                    var dst = new GUIStyle(small) { wordWrap = true, alignment = TextAnchor.UpperLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.9f * a) } };
-                    float dh = dst.CalcHeight(new GUIContent(t.Detail), Mathf.Min(420f, w / 2f - 90f));
+                    var dst = UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.9f * a), wrap: true, align: TextAnchor.UpperLeft, slot: 122);
+                    float dh = MeasureHeight(dst, t.Detail, Mathf.Min(420f, w / 2f - 90f));
                     UiSkin.Shadowed(new Rect(x + 4f, y - rise, Mathf.Min(420f, w / 2f - 90f), dh), t.Detail, dst, a);
                     y += dh + 4f;
                 }
@@ -2528,16 +2538,14 @@ namespace Deepbound.UI
                 float a = Mathf.Clamp01((6f - age) / 1f);
                 float slide = 1f - Mathf.Pow(1f - Mathf.Clamp01(age / 0.22f), 3f);
                 string shownText = line.Count > 1 ? line.Text + "  x" + line.Count : line.Text;
-                var content = new GUIContent(shownText);
-                float tw = Mathf.Min(maxW, feedStyle.CalcSize(content).x + 22f);
-                float lh = Mathf.Max(22f, feedStyle.CalcHeight(content, tw - 12f) + 4f);
+                float tw = Mathf.Min(maxW, Measure(feedStyle, shownText).x + 22f);
+                float lh = Mathf.Max(22f, MeasureHeight(feedStyle, shownText, tw - 12f) + 4f);
                 float x = 18f - (1f - slide) * 60f, y = bottom - lh;
 
                 if (Tips.BottomEdge > 0f && y < Tips.BottomEdge + 6f && x + tw > UiScale.W / 2f - 320f) break;
                 Rect(x, y, tw, lh, new Color(0.03f, 0.025f, 0.02f, 0.62f * a));
                 Rect(x, y, 3, lh, new Color(line.Color.r, line.Color.g, line.Color.b, 0.9f * a));
-                var st = new GUIStyle(feedStyle) { normal = { textColor = new Color(line.Color.r, line.Color.g, line.Color.b, a) } };
-                GUI.Label(new Rect(x + 10, y, tw - 12, lh), shownText, st);
+                GUI.Label(new Rect(x + 10, y, tw - 12, lh), shownText, UiSkin.Derive(feedStyle, new Color(line.Color.r, line.Color.g, line.Color.b, a), slot: 143));
                 bottom = y - 3f;
             }
         }
@@ -2557,14 +2565,14 @@ namespace Deepbound.UI
                 if (body.Length > 0) body = char.ToUpperInvariant(body[0]) + body.Substring(1);
             }
             if (key != null) key = Binds.Show(key);
-            var st = new GUIStyle(center) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft };
-            float tw = Mathf.Min(w * 0.7f, st.CalcSize(new GUIContent(body)).x + 16f);
-
+            var st = UiSkin.Derive(center, center.normal.textColor, fontSize: 15, align: TextAnchor.MiddleLeft, wrap: false, slot: 144);
+            float wide = Measure(st, body).x + 16f;
+            float tw = Mathf.Min(w * 0.7f, wide);
             float th = 24f;
-            if (st.CalcSize(new GUIContent(body)).x + 16f > w * 0.7f)
+            if (wide > w * 0.7f)
             {
-                st.wordWrap = true;
-                th = Mathf.Max(24f, st.CalcHeight(new GUIContent(body), tw));
+                st = UiSkin.Derive(center, center.normal.textColor, fontSize: 15, align: TextAnchor.MiddleLeft, wrap: true, slot: 144);
+                th = Mathf.Max(24f, MeasureHeight(st, body, tw));
             }
             float badge = key != null ? 30f : 0f;
             float total = tw + badge + 12f;
@@ -2704,15 +2712,16 @@ namespace Deepbound.UI
                     Rect(cx, cy, cw, chh, new Color(0.08f, 0.06f, 0.05f, 0.95f));
                     float alpha = locked ? 0.4f : 1f;
                     GUI.Label(new Rect(cx + 10, cy + 8, cw - 20, 22), WeaponPaths.Name(id, p).ToUpperInvariant(), UiSkin.Derive(label, new Color(ember.r, ember.g, ember.b, alpha)));
-                    var wrap = new GUIStyle(small) { wordWrap = true, fontSize = Mathf.Max(10, small.fontSize - 1), normal = { textColor = new Color(0.9f, 0.88f, 0.85f, alpha) } };
+                    var pathText = new Color(0.9f, 0.88f, 0.85f, alpha);
+                    GUIStyle wrap = null;
 
                     string describe = WeaponPaths.Describe(id, p), mastery = WeaponPaths.Mastery(id, p);
                     float room = chh - 32 - 36 - 15, describeH = 0f, masteryH = 0f;
-                    for (int fs = wrap.fontSize; fs >= 9; fs--)
+                    for (int fs = Mathf.Max(10, small.fontSize - 1); fs >= 9; fs--)
                     {
-                        wrap.fontSize = fs;
-                        describeH = wrap.CalcHeight(new GUIContent(describe), cw - 20);
-                        masteryH = wrap.CalcHeight(new GUIContent(mastery), cw - 20);
+                        wrap = UiSkin.Derive(small, pathText, fontSize: fs, wrap: true, slot: 145);
+                        describeH = MeasureHeight(wrap, describe, cw - 20);
+                        masteryH = MeasureHeight(wrap, mastery, cw - 20);
                         if (describeH + masteryH <= room) break;
                     }
                     GUI.Label(new Rect(cx + 10, cy + 30, cw - 20, describeH), describe, wrap);
@@ -2777,7 +2786,7 @@ namespace Deepbound.UI
 
         private void DrawGrindTab(float x, float top, float pw, string weapon)
         {
-            var bold = new GUIStyle(small) { fontStyle = FontStyle.Bold, normal = { textColor = Gold } };
+            var bold = UiSkin.Derive(small, Gold, fontStyle: FontStyle.Bold, slot: 123);
             int level = progress.WeaponLevel.Value, hones = progress.Hones.Value;
             float cy = top;
             GUI.Label(new Rect(x + 16, cy, pw - 32, 20), "HONE  -  a +" + Anvil.MaxLevel + " blade takes " + Anvil.MaxHones + " hones, +" + Mathf.RoundToInt(Anvil.HoneDamage * 100f) + "% damage each", bold);
@@ -2862,9 +2871,9 @@ namespace Deepbound.UI
             var blue = new Color(0.45f, 0.85f, 1f);
             UiSkin.Panel(new Rect(x - 4, y - 4, pw + 8, ph + 8), 0.97f);
             Rect(x, y, pw, 3, new Color(blue.r, blue.g, blue.b, 0.8f));
-            var head = new GUIStyle(label) { fontSize = 20, fontStyle = FontStyle.Bold, normal = { textColor = blue } };
-            var section = new GUIStyle(small) { fontSize = 13, fontStyle = FontStyle.Bold, wordWrap = false };
-            var body = new GUIStyle(small) { fontSize = 13, wordWrap = true };
+            var head = UiSkin.Derive(label, blue, fontSize: 20, fontStyle: FontStyle.Bold, slot: 124);
+            var section = UiSkin.Derive(small, small.normal.textColor, fontSize: 13, fontStyle: FontStyle.Bold, wrap: false, slot: 125);
+            var body = UiSkin.Derive(small, small.normal.textColor, fontSize: 13, wrap: true, slot: 126);
             GUI.Label(new Rect(x + 20, y + 14, 300, 28), "YSOLDE'S STONES", head);
             GUI.Label(new Rect(x + pw - 340, y + 16, 320, 24), progress.Sigils.Value + (progress.Sigils.Value == 1 ? " sigil      " : " sigils      ") + progress.Embers.Value + " embers",
                 UiSkin.Derive(label, blue, fontSize: 16, align: TextAnchor.MiddleRight));
@@ -2900,12 +2909,12 @@ namespace Deepbound.UI
             {
                 var slot = ysTab == 0 ? AbilitySlot.Q : AbilitySlot.E;
                 int rank = progress.Rank(slot);
-                var intro = new GUIStyle(body) { fontSize = 13, normal = { textColor = new Color(0.78f, 0.76f, 0.72f) } };
+                var intro = UiSkin.Derive(body, new Color(0.78f, 0.76f, 0.72f), fontSize: 13, slot: 127);
                 GUI.Label(new Rect(x + 20, top, pw - 40, 20), "Each rank from 2 to 5 offers a choice of two upgrades, locked for the run. Every rank also grants +15% potency and 6% cooldown reduction.", intro);
                 top += 28f;
                 float labelW = 120f, gap = 10f, cardW = (pw - 40f - labelW - gap * 2f) / 2f;
-                var nameSt = new GUIStyle(label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = false };
-                var textSt = new GUIStyle(body) { fontSize = 13, wordWrap = true };
+                var nameSt = UiSkin.Derive(label, label.normal.textColor, fontSize: 15, fontStyle: FontStyle.Bold, wrap: false, slot: 128);
+                var textSt = UiSkin.Derive(body, body.normal.textColor, fontSize: 13, wrap: true, slot: 129);
 
                 var rowH = new float[AbilityRanks.Tiers + 1];
                 float total = 0f;
@@ -2913,7 +2922,7 @@ namespace Deepbound.UI
                 {
                     float hMax = 0f;
                     for (int k = 0; k < 2; k++)
-                        hMax = Mathf.Max(hMax, textSt.CalcHeight(new GUIContent(AbilityRanks.Get(id, slot, tier, k == 1).Text), cardW - 24f));
+                        hMax = Mathf.Max(hMax, MeasureHeight(textSt, AbilityRanks.Get(id, slot, tier, k == 1).Text, cardW - 24f));
                     rowH[tier] = Mathf.Max(70f, 32f + hMax + (tier == rank ? 38f : 12f));
                     total += rowH[tier] + 8f;
                 }
@@ -2996,7 +3005,7 @@ namespace Deepbound.UI
                 GUI.Label(new Rect(row.x + 32, row.y + 4, lw - 44, 20), (sIdx == Runes.MajorSocket ? "MAJOR  " : "") + (open ? (r == Rune.None ? "Empty socket" : Runes.Name(r)) : "Locked  (weapon +" + Runes.SocketLevels[sIdx] + ")"),
                     UiSkin.Derive(label, open && r != Rune.None ? Runes.Color(r) : new Color(1f, 1f, 1f, 0.55f), fontSize: 14, fontStyle: FontStyle.Bold));
                 string under = !open ? "" : r != Rune.None ? (sIdx == Runes.MajorSocket ? "x2: " : "") + Runes.Describe(r) : picked ? "The next rune you set goes here." : sIdx == Runes.MajorSocket ? "The MAJOR socket: a rune here works twice as hard." : "Click to choose this socket.";
-                var underSt = new GUIStyle(body) { wordWrap = false };
+                var underSt = UiSkin.Derive(body, body.normal.textColor, wrap: false, slot: 130);
                 GUI.Label(new Rect(row.x + 32, row.y + 23, lw - 44, 20), UiSkin.Fit(under, underSt, lw - 44), underSt);
                 if (open && GUI.Button(row, GUIContent.none, GUIStyle.none)) runeSocketPick = picked ? -1 : sIdx;
                 ly += 50;
@@ -3026,9 +3035,9 @@ namespace Deepbound.UI
                     Rect(row.x, row.y, 3, row.height, Runes.Color(r));
                     float bw = 150f, textW = row.width - bw - 28;
                     GUI.Label(new Rect(row.x + 14, row.y + 6, textW, 22), Runes.Name(r) + "   x" + have, UiSkin.Derive(label, Runes.Color(r), fontSize: 15, fontStyle: FontStyle.Bold));
-                    var rdSt = new GUIStyle(body) { wordWrap = false };
+                    var rdSt = UiSkin.Derive(body, body.normal.textColor, wrap: false, slot: 131);
                     GUI.Label(new Rect(row.x + 14, row.y + 28, textW, 20), UiSkin.Fit(Runes.Describe(r), rdSt, textW), rdSt);
-                    var nextSt = new GUIStyle(body) { wordWrap = false, normal = { textColor = new Color(0.62f, 0.68f, 0.75f) } };
+                    var nextSt = UiSkin.Derive(body, new Color(0.62f, 0.68f, 0.75f), wrap: false, slot: 132);
                     GUI.Label(new Rect(row.x + 14, row.y + 47, textW, 20), UiSkin.Fit(tier >= Runes.MaxTier ? "As strong as runes get." : "Tier " + (tier == 0 ? "II" : "III") + ": " + Runes.Describe(Runes.Make(r, tier + 1)), nextSt, textW), nextSt);
                     float bx = row.xMax - bw - 8;
                     GUI.enabled = sockets > 0;
@@ -3049,8 +3058,8 @@ namespace Deepbound.UI
             if (runeHover != null)
             {
                 var mp = Event.current.mousePosition;
-                var tipSt = new GUIStyle(small) { fontSize = 13, wordWrap = true };
-                float th = tipSt.CalcHeight(new GUIContent(runeHover), 320f) + 12;
+                var tipSt = UiSkin.Derive(small, small.normal.textColor, fontSize: 13, wrap: true, slot: 133);
+                float th = MeasureHeight(tipSt, runeHover, 320f) + 12;
                 float tx0 = Mathf.Min(mp.x + 14, w - 340), ty0 = Mathf.Min(mp.y + 10, h - th - 6);
                 UiSkin.Panel(new Rect(tx0, ty0, 334, th), 0.98f);
                 GUI.Label(new Rect(tx0 + 7, ty0 + 6, 320, th - 12), runeHover, tipSt);
@@ -3094,7 +3103,7 @@ namespace Deepbound.UI
             float rowsH = 0f;
             for (int i = 0; i < stock.Length; i++)
             {
-                float dh = small.CalcHeight(new GUIContent(stock[i].Description), pw - 200);
+                float dh = MeasureHeight(small, stock[i].Description, pw - 200);
                 shopRowH[i] = Mathf.Max(rowH, 20f + dh + 2f);
                 rowsH += shopRowH[i];
             }
@@ -3229,10 +3238,10 @@ namespace Deepbound.UI
             }
             if (hover < 0) return;
             var hr = progress.RelicAt(hover);
-            var body = new GUIStyle(small) { wordWrap = true, fontSize = 13 };
+            var body = UiSkin.Derive(small, small.normal.textColor, wrap: true, fontSize: 13, slot: 134);
             const float tw = 300f;
             string hrText = Relics.Describe(hr) + (progress.RelicTierAt(hover) > 0 ? "  Empowered: +" + Relics.TierPercent(progress.RelicTierAt(hover)) + "% to its numbers." : "");
-            float th = 34f + body.CalcHeight(new GUIContent(hrText), tw - 20f);
+            float th = 34f + MeasureHeight(body, hrText, tw - 20f);
             float tx = x + hover * 30, ty = y - th - 8f;
             Rect(tx - 1, ty - 1, tw + 2, th + 2, new Color(Relics.GemColor(hr).r, Relics.GemColor(hr).g, Relics.GemColor(hr).b, 0.9f));
             Rect(tx, ty, tw, th, new Color(0.04f, 0.035f, 0.03f, 0.96f));
@@ -3488,7 +3497,7 @@ namespace Deepbound.UI
                 Rect(pos.x - 9, pos.y - 9, 18, 18, new Color(0f, 0f, 0f, 0.7f * fade));
                 Rect(pos.x - 7, pos.y - 7, 14, 14, col);
                 GUI.matrix = old;
-                var style = new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 1f, 1f, fade) } };
+                var style = UiSkin.Derive(small, new Color(1f, 1f, 1f, fade), align: TextAnchor.UpperCenter, fontStyle: FontStyle.Bold, slot: 135);
                 GUI.Label(new Rect(pos.x - 80, pos.y + 12, 160, 18), p.Label + "  " + Mathf.RoundToInt(dist) + "m", style);
             }
         }
@@ -3509,7 +3518,7 @@ namespace Deepbound.UI
                 float x = sp.x, y = UiScale.H - sp.y;
                 int left = Mathf.Max(0, Mathf.CeilToInt((float)(p.EndsAt.Value - Unity.Netcode.NetworkManager.Singleton.ServerTime.Time)));
                 string owner = Health.NameOf(p.Summoner.Value);
-                var st = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 11, normal = { textColor = fire } };
+                var st = UiSkin.Derive(small, fire, align: TextAnchor.MiddleCenter, fontStyle: FontStyle.Bold, fontSize: 11, slot: 136);
                 UiSkin.Shadowed(new Rect(x - 80, y - 22, 160, 16), (p.Egg.Value ? "EGG - REBORN SOON" : "PHOENIX") + "  " + left + "s" + (p.Summoner.Value != player.NetworkObjectId ? "  (" + owner + ")" : ""), st);
                 var hp = p.GetComponent<Health>();
                 if (hp != null && !p.Egg.Value)
@@ -3534,7 +3543,7 @@ namespace Deepbound.UI
                 var sp = UiScale.World(cam, p.transform.position + Vector3.up * 3.4f);
                 if (sp.z <= 0f || sp.z > 45f) continue;
                 float x = sp.x, y = UiScale.H - sp.y;
-                var st = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = p.Feeding.Value ? green : new Color(0.7f, 0.8f, 0.7f) } };
+                var st = UiSkin.Derive(small, p.Feeding.Value ? green : new Color(0.7f, 0.8f, 0.7f), align: TextAnchor.MiddleCenter, fontStyle: FontStyle.Bold, slot: 137);
                 UiSkin.Shadowed(new Rect(x - 60, y - 22, 120, 18), p.Feeding.Value ? "PYLON - HEALING" : "PYLON", st);
                 Rect(x - 31, y - 3, 62, 7, new Color(0f, 0f, 0f, 0.75f));
                 Rect(x - 30, y - 2, 60 * p.Health.Fraction, 5, green);
@@ -3555,7 +3564,10 @@ namespace Deepbound.UI
                 {
                     if (e == null || e.IsDead) continue;
                     var sp = cam.WorldToViewportPoint(e.transform.position + Vector3.up);
-                    if (sp.z > 0f && sp.z < 16f && sp.x > 0.1f && sp.x < 0.9f && sp.y > 0.05f && sp.y < 0.95f) Bestiary.See(e);
+                    if (sp.z <= 0f || sp.z >= 16f || sp.x <= 0.1f || sp.x >= 0.9f || sp.y <= 0.05f || sp.y >= 0.95f) continue;
+                    Bestiary.See(e);
+                    string kind = e.GetType().Name;
+                    if (Bestiary.IndexOf(kind) >= 0) BestiarySketch.Want(e, kind);
                 }
             }
 
@@ -3593,8 +3605,8 @@ namespace Deepbound.UI
                 float score = px + screen.z * 6f;
                 if (score < bestScore) { bestScore = score; focus = hp; }
             }
-            var tagStyle = new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold, richText = true, fontSize = 13 };
-            var shadowStyle = new GUIStyle(tagStyle);
+            var tagStyle = UiSkin.Derive(richSmall, richSmall.normal.textColor, fontSize: 13, fontStyle: FontStyle.Bold, align: TextAnchor.UpperCenter, slot: 146);
+            var shadowStyle = UiSkin.Derive(richSmall, richSmall.normal.textColor, fontSize: 13, fontStyle: FontStyle.Bold, align: TextAnchor.UpperCenter, slot: 147);
             foreach (var (screen, tags, hp, hurt) in barQueue)
             {
                 float bw = 60f, x = screen.x - bw / 2f, y = UiScale.H - screen.y;
@@ -3613,7 +3625,7 @@ namespace Deepbound.UI
                 string coloured = Words(tags);
                 if (sizeWord != null) coloured = "<color=#D9C7A3>" + sizeWord + "</color>" + (coloured.Length > 0 ? " " + coloured : "");
                 string plain = StripColors(coloured);
-                float tw = tagStyle.CalcSize(new GUIContent(plain)).x + 6f;
+                float tw = Measure(tagStyle, plain).x + 6f;
                 var r = new Rect(screen.x - tw / 2f, y - 17, tw, 15);
                 for (int step = 0; step < 4 && placedTags.Exists(o => o.Overlaps(r)); step++) r.y -= 15f;
                 if (placedTags.Exists(o => o.Overlaps(r))) continue;
@@ -3625,12 +3637,13 @@ namespace Deepbound.UI
                 shadowStyle.contentOffset = new Vector2(-1, 1); GUI.Label(lr, outline, shadowStyle);
                 shadowStyle.contentOffset = new Vector2(1, -1); GUI.Label(lr, outline, shadowStyle);
                 shadowStyle.contentOffset = new Vector2(-1, -1); GUI.Label(lr, outline, shadowStyle);
+                shadowStyle.contentOffset = Vector2.zero;
                 GUI.Label(lr, coloured, tagStyle);
             }
             barQueue.Clear();
         }
 
-        private const float FocusPixels = 170f;
+        private const float FocusPixels = 170f, CrosshairClear = 24f;
 
         private void DrawPips(float cx, float barY, List<(string text, string hex)> tags)
         {

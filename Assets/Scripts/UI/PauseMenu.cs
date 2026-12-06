@@ -520,7 +520,7 @@ namespace Deepbound.UI
         private void DrawBestiary(Rect panel, float colW, GUIStyle titleStyle, GUIStyle bodyStyle)
         {
             var view = new Rect(panel.x + 20, panel.y + 58, panel.width - 40, panel.height - 124);
-            float rowH = 70f;
+            float rowH = 76f;
             int rows = (Bestiary.Entries.Length + 1) / 2;
             var content = new Rect(0, 0, view.width - 20, rows * rowH);
             bestiaryScroll = GUI.BeginScrollView(view, bestiaryScroll, content);
@@ -532,8 +532,17 @@ namespace Deepbound.UI
                 var r = new Rect((i % 2) * (cw + 20f), (i / 2) * rowH, cw, rowH - 6);
                 UiSkin.Rect(r, new Color(1f, 1f, 1f, seen ? 0.05f : 0.02f));
                 if (seen) UiSkin.Rect(new Rect(r.x, r.y, 3, r.height), e.Boss ? new Color(0.9f, 0.3f, 0.22f) : UiSkin.Gold);
-                GUI.Label(new Rect(r.x + 10, r.y + 3, r.width - 14, 20), seen ? e.Name.ToUpperInvariant() : "???", UiSkin.Derive(titleStyle, seen ? (e.Boss ? new Color(0.95f, 0.45f, 0.35f) : UiSkin.Gold) : new Color(0.5f, 0.48f, 0.45f)));
-                GUI.Label(new Rect(r.x + 10, r.y + 22, r.width - 14, r.height - 24), Bestiary.TextFor(i), UiSkin.Derive(bodyStyle, seen ? bodyStyle.normal.textColor : new Color(0.5f, 0.48f, 0.45f), fontSize: 12));
+                var sketch = seen ? BestiarySketch.For(e.Type) : null;
+                float tx = r.x + 10f;
+                if (sketch != null)
+                {
+                    var frame = new Rect(r.x + 7, r.y + 3, r.height - 6, r.height - 6);
+                    UiSkin.Rect(frame, new Color(0.86f, 0.78f, 0.6f, 0.12f));
+                    GUI.DrawTexture(frame, sketch, ScaleMode.ScaleToFit);
+                    tx = frame.xMax + 8f;
+                }
+                GUI.Label(new Rect(tx, r.y + 3, r.xMax - tx - 4, 20), seen ? e.Name.ToUpperInvariant() : "???", UiSkin.Derive(titleStyle, seen ? (e.Boss ? new Color(0.95f, 0.45f, 0.35f) : UiSkin.Gold) : new Color(0.5f, 0.48f, 0.45f)));
+                GUI.Label(new Rect(tx, r.y + 22, r.xMax - tx - 4, r.height - 24), Bestiary.TextFor(i), UiSkin.Derive(bodyStyle, seen ? bodyStyle.normal.textColor : new Color(0.5f, 0.48f, 0.45f), fontSize: 12));
             }
             GUI.EndScrollView();
         }

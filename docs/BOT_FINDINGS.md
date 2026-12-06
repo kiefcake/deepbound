@@ -6,58 +6,73 @@ guardian minutes, kills, damage taken, near-downs (blows that would have downed 
 
 ## CURRENT problems (runs in the last 7 days)
 
-- 14x: stuck for 12 s going for the guardian's arena at 0,368 from 1,367 / PathComplete (ends 0,368); near: PaleCardinal(Clone)<PaleCardinal(Clone)>, Structure (Flagstone); obstacles:  (`run_2026-11-13_knight`)
-- 12x: bot loop ran 400 steps without a frame (Floor > StepToward); waiting a frame  (`run_2026-11-13`, `run_2026-11-13_knight`)
-- 10x: floor not finished in 11 min (33 enemies left, boss The Tide Lich 100%): forcing it  (`run_2026-11-13_knight`)
-- 8x: floor not finished in 11 min (8 enemies left, boss Sir Aldous Vane 80%): forcing it  (`run_2026-11-13_knight`)
-- 6x: floor not finished in 11 min (6 enemies left, boss The Pale Cardinal 33%): forcing it  (`run_2026-11-13`, `run_2026-11-13_knight`)
-- 5x: stuck for 12 s going for the guardian's arena at 92,0 from 62,-30 / PathPartial (ends 62,-30); near: Structure (Flagstone), Structure (StoneWall); obstacles:  (`run_2026-11-13_knight`)
-- 5x: stuck for 12 s going for the guardian's arena at 0,368 from 1,366 / PathComplete (ends 0,368); near: Structure (Flagstone); obstacles:  (`run_2026-11-13_knight`)
-- 2x: guardian at 100% has not lost health in 30 s of attacking: in swing arc False, flat dist 2.3 (body r 0.9), vertical 0.0 (centre h 1.7), clear line True (Dressing (StoneWall)/False), dormant False, imm  (`run_2026-11-13_knight2`)
-- 1x: bot loop ran 400 steps without a frame (Floor); waiting a frame  (`run_2026-11-13`)
-- 1x: stuck for 12 s going for the guardian's arena at 0,368 from 2,367 / line to target blocked by Dressing (StoneWall) (Dungeon (seed 759055230, depth 7)) at 8.4 m, PathComplete (ends 0,368); near: PaleCa  (`run_2026-11-13_knight`)
-- 1x: guardian at 99% has not lost health in 30 s of attacking: in swing arc True, flat dist 1.3 (body r 0.9), vertical 0.0 (centre h 1.7), clear line True (SkeletonKing(Clone)/True), dormant False, immune   (`run_2026-11-13_knight2`)
-- 1x: guardian asleep for 91 s with 2 enemies left, me at 37,95, goal Elite Wraith, outside the arena: client 0 at 37,95  (`run_2026-11-14_mage`)
+- 643x: stuck for 12 s going for Marrowgut, the Bone Colossus at -80,-34 from -11,-40 / line to target blocked by Structure (StoneWall) (Dungeon (seed 2097670140, depth 0)) at 0.7 m, PathPartial (ends -11,-34  (`repro_1392498687`, `run_2026-12-06_knight`, `run_2026-12-06_knight2`, `run_2026-12-06_knight3`)
+- 32x: stuck for 12 s going for Breakable at 0,29 from -2,5 / line to target blocked by Cloth (Hang) at 0.5 m, PathPartial (ends -2,5); near: Dressing (Cloth), Dressing (StoneWall), Dressing (Charnel), Cloth  (`run_2026-12-06_knight4`)
+- 22x: stuck for 12 s going for the guardian's arena at 0,40 from -3,5 / line to target blocked by Structure (StoneWall) (Dungeon (seed 1563910973, depth 1)) at 0.7 m, PathPartial (ends -3,5); near: Dressing  (`run_2026-12-06_knight4`)
+- 19x: no damage on The Twice-Crowned in 20 s at 236,49 from 233,47 (3.0 m, line clear) / PathComplete (ends 236,49); near: TwiceCrowned(Clone)<TwiceCrowned(Clone)>, Structure (Flagstone); obstacles:  (`run_2026-12-06_knight4`)
+- 18x: floor not finished in 11 min (8 enemies left, boss Sir Aldous Vane 97%): forcing it  (`run_2026-12-06_knight4`)
+- 18x: played a whole floor without using one ability  (`run_2026-12-06_knight4`)
+- 11x: floor not finished in 11 min (15 enemies left, boss The Tide Lich 17%): forcing it  (`run_2026-12-06_knight4`)
+- 9x: stuck for 12 s going for Gorr, the Rot Below at 0,126 from -30,-30 / line to target blocked by Structure (StoneWall) (Dungeon (seed 346586858, depth 8)) at 0.5 m, PathPartial (ends -30,-30); near: Str  (`run_2026-12-06_knight4`)
+- 8x: could not break the rubble at 0,184  (`run_2026-12-06_knight4`)
+- 6x: floor not finished in 11 min (22 enemies left, boss The Gravewarden 100%): forcing it  (`run_2026-12-06_knight4`)
+- 3x: stuck for 12 s going for The Choirmaster at 0,286 from -7,121 / line to target blocked by Structure (StoneWall) (Dungeon (seed 2004971689, depth 6)) at 0.7 m, PathPartial (ends -7,121); near: Structur  (`run_2026-12-06_knight4`)
+- 2x: stranded on a navmesh island at -25,-38 (standing on Structure (Flagstone)): moved to -25,-38  (`run_2026-12-06_knight4`)
+- 1x: bot routine threw (NullReferenceException: Object reference not set to an instance of an object.) at UnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) [0x00018] in <9eb5  (`repro_2097670140`)
+- 1x: no damage on Mother Marrow in 20 s at 0,49 from 17,42 (18.2 m, line clear) / PathComplete (ends 0,49); near: Structure (Charnel), Dressing (Charnel), Structure (Flagstone), Structure (StoneWall); obst  (`run_2026-12-06_knight4`)
+- 1x: could not walk to the lift from -3,5 (35 m): PathPartial (ends -3,5); near: Dressing (Cloth), Dressing (StoneWall), Dressing (Charnel), Cloth, TrimSide, Dressing (@wine_barrel_01); obstacles: ; blocke  (`run_2026-12-06_knight4`)
+- 1x: no damage on The Twice-Crowned in 20 s at 240,49 from 207,42 (34.2 m, line blocked) / line to target blocked by Structure (StoneWall) (Dungeon (seed 1600849448, depth 4)) at 9.6 m, PathComplete (ends   (`run_2026-12-06_knight4`)
+- 1x: no damage on Ghoul in 20 s at -1,143 from -7,126 (28.0 m, line blocked) / line to target blocked by Structure (Flagstone) (Dungeon (seed 2004971689, depth 6)) at 2.2 m, PathComplete (ends -1,143); nea  (`run_2026-12-06_knight4`)
+- 1x: no damage on Elite Bone Brute in 20 s at -27,119 from -2,117 (25.2 m, line blocked) / line to target blocked by Structure (StoneWall) (Dungeon (seed 2004971689, depth 6)) at 2.3 m, PathComplete (ends   (`run_2026-12-06_knight4`)
+- 1x: no damage on Wraith in 20 s at -22,197 from -10,202 (12.5 m, line clear) / PathComplete (ends -22,197); near: Structure (Wood), Structure (Flagstone), Structure (StoneWall); obstacles:  (`run_2026-12-06_knight4`)
 
 ## History (older problems, probably fixed; top 15 by count)
 
-- 908x: could not walk to -1,23 (stopped at 21,-7): stepping there
+- 1013x: could not walk to -10,-8 (stopped at 1,-1): stepping there
+- 278x: no damage on guardian Marrowgut, the Bone Colossus in 20 s: flat 140.5 body 1.4 reach 34.0 angle 2 in arc False, line hits Structure (StoneW
+- 148x: stuck for 12 s going for Mother Marrow at 58,-139 from 61,-138 / PathComplete (ends 58,-139); near: Structure (Flagstone), MotherMarrow(Clon
+- 144x: the carriage never left (seat 3)
+- 138x: stuck for 12 s going for Mother Marrow at -46,79 from -46,75 / PathComplete (ends -46,79); near: Structure (Flagstone), Portcullis(Clone)<Po
+- 104x: stuck for 12 s going for Mother Marrow at 15,108 from 17,108 / PathComplete (ends 15,108); near: Structure (StoneWall), Structure (Flagstone
 - 100x: stuck for 12 s going for loot at 82,-1 from 82,-1
+- 98x: stuck for 12 s going for Mother Marrow at 61,62 from 63,63 / PathComplete (ends 61,62); near: Structure (Flagstone), Structure (StoneWall), 
+- 94x: stuck for 12 s going for Mother Marrow at -106,-61 from -109,-63 / PathComplete (ends -106,-61); near: Breakable(Clone)<Breakable(Clone)>, S
+- 82x: stuck for 12 s going for Mother Marrow at -92,34 from -92,29 / PathComplete (ends -92,34); near: Portcullis(Clone)<Portcullis(Clone)>, Struc
+- 74x: stuck for 12 s going for Mother Marrow at -61,93 from -63,92 / PathComplete (ends -61,93); near: MotherMarrow(Clone)<MotherMarrow(Clone)>, P
+- 63x: no damage on guardian Ossric, the Hollow King in 20 s: flat 52.1 body 0.9 reach 27.0 angle 2 in arc False, line hits Structure (StoneWall), 
 - 56x: stuck for 12 s going for The Tide Lich at 182,5 from 184,-1 / PathComplete (ends 182,5); near: Structure (Flagstone); obstacles:
-- 46x: stuck for 12 s going for loot at -50,81 from -50,76 / PathComplete (ends -50,81); near: CrackedWall(Clone)<CrackedWall(Clone)>, Chest(Clone)
-- 31x: stuck for 12 s going for The Pale Cardinal at -138,-40 from -138,-12 / PathPartial (ends -138,-12); near: Structure (Wood), Structure (Flags
-- 29x: stuck for 12 s going for The Gravewarden at -46,-224 from -46,-205 / PathComplete (ends -46,-224); near: Structure (StoneWall), Structure (F
-- 29x: stuck for 12 s going for The Choirmaster at -138,-40 from -138,-14 / PathComplete (ends -138,-40); near: Structure (Flagstone), Dressing (Wo
-- 27x: stuck for 12 s going for Ossric, the Hollow King at -46,-224 from -99,-168 / PathPartial (ends -99,-168); near: Structure (Rubble), Structur
-- 24x: Gilded (Rogue) dealt no damage this floor
-- 15x: stuck for 12 s going for Ossric, the Hollow King at -46,52 from 31,127 / PathPartial (ends 32,128); near: BoneBrute(Clone)<BoneBrute(Clone)>
-- 12x: guardian at 99% has not lost health in 30 s of attacking: in swing arc True, flat dist 1.7 (body r 1.3), vertical 0.1 (centre h 1.8), clear 
-- 10x: guardian asleep for 381 s with 2 enemies left, me at 92,-80, goal The Unsung, outside the arena: client 2 at 92,-73
-- 9x: stuck for 12 s going for The Gravewarden at -46,-224 from -46,-205 / PathComplete (ends -46,-224); near: Dressing (Steel), Structure (StoneW
-- 8x: the lift never took me up (0 at the exit)
-- 8x: never got back to camp
+- 56x: stuck for 12 s going for Mother Marrow at -62,31 from -63,29 / PathComplete (ends -62,31); near: MotherMarrow(Clone)<MotherMarrow(Clone)>, S
+- 54x: no carriage at camp
 
 ## Recent runs
 
-**`Builds/AutoRun/run_2026-11-13/autoplay.txt`** (2026-11-13, Flagellant): F1 3.4m g0.9 k36 t1307 nd0 / F2 4.5m g1.8 k34 t3118 nd0 / F3 4.1m g1.3 k34 t1567 nd0 / F4 7.7m g2.6 k54 t2511 nd0 / F5 6.4m g1.2 k52 t3439 nd0 / F6 5.9m g2.4 k66 t5105 nd0 / F7 5.0m g1.2 k87 t2923 nd3 / F9 4.7m g0.9 k106 t4157 nd0 / F10 5.9m g2.3 k96 t9368 nd5
-  - kit: Flagellant / weapon +10 hones 2 path Fanatic (+16 tiers), edges Opportunist/Momentum/Desperation / sockets [Ember Rune II/Keen Rune II/Frost Rune II] / armour Legendary Warden's Bulwark d9 (43.5) / charm Masterwork Ember Locket d9 (21.8) / Q5 E5 / drills 16 / 
-**`Builds/AutoRun/run_2026-11-13_knight/autoplay.txt`** (2026-11-13, Knight): F1 3.6m g1.4 k16 t1180 nd3 / F2 5.7m g2.5 k38 t3514 nd11 / F3 6.2m g2.0 k45 t3429 nd9 / F5 11.0m g0.4 k41 t7768 nd43 / F6 5.9m g3.3 k45 t4347 nd15 / F7 5.7m g1.7 k99 t4520 nd3 / F8 11.0m g5.9 k141 t16009 nd53 / F9 5.1m g1.0 k145 t3859 nd8 / F10 7.1m g2.0 k128 t6552 nd11
-  - kit: Knight / weapon +10 hones 0 path Riposte (+13 tiers), edges Opportunist/Desperation/Lone Wolf / sockets [Ember Rune II/Frost Rune II/Storm Rune II] / armour Legendary Mail of the Drowned Knight d9 (36.7) / charm Legendary Crown of the Hollow King d9 (34.6) / Q
-**`Builds/AutoRun/run_2026-11-13_knight2/autoplay.txt`** (2026-11-13, Knight): F3 8.3m g2.7 k56 t5688 nd28 / F4 10.3m g6.0 k64 t4811 nd19 / F5 8.4m g1.9 k72 t3293 nd3 / F6 9.2m g5.5 k97 t2940 nd4
-  - kit: Knight / weapon +7 hones 0 path Bulwark, edges Opportunist/Momentum / sockets [Storm Rune/Keen Rune/empty] / armour Masterwork Ossuary Plate d5 (20.2) / charm Masterwork Lucky Knucklebone d5 (9.6) / Q4 E4 / drills 5 / relics 7 [Echo Stone, Wraith Chain, Ghost 
-**`Builds/AutoRun/run_2026-11-13_rogue/autoplay.txt`** (2026-11-14, Rogue): F1 2.9m g0.9 k13 t1496 nd9 / F2 4.4m g2.2 k27 t2887 nd8 / F3 5.1m g1.2 k49 t2847 nd2 / F4 8.8m g3.9 k81 t4022 nd0 / F5 6.3m g1.5 k75 t2666 nd0 / F6 4.7m g1.5 k52 t4178 nd0 / F7 3.7m g0.8 k67 t1981 nd0 / F8 5.3m g1.1 k73 t3615 nd0 / F9 3.2m g0.5 k42 t3681 nd1 / F10 4.3m g1.5 k73 t6201 nd4
-  - kit: Rogue / weapon +10 hones 2 path Shadowskin (+14 tiers), edges Cleaver/Momentum/Opportunist / sockets [Keen Rune II/Hunter's Rune/Ember Rune] / armour Legendary Warden's Bulwark d9 (43.5) / charm Legendary Lich's Phylactery d9 (25.7) / Q5 E5 / drills 14 / relic
-**`Builds/AutoRun/run_2026-11-14_mage/autoplay.txt`** (2026-11-14, Mage): F1 3.6m g1.0 k17 t1412 nd9 / F2 7.0m g2.2 k55 t1108 nd1 / F3 5.6m g1.6 k58 t347 nd0 / F4 5.8m g1.7 k66 t1230 nd0 / F5 5.3m g1.4 k75 t469 nd0 / F6 5.6m g1.5 k91 t748 nd0 / F7 5.2m g0.9 k81 t1399 nd1 / F8 5.2m g0.9 k97 t958 nd0 / F9 3.8m g0.6 k75 t709 nd0 / F10 7.1m g1.3 k187 t2261 nd2
-  - kit: Mage / weapon +10 hones 3 path Wardweaver (+14 tiers), edges Quickening/Opportunist/Lone Wolf / sockets [Hunter's Rune II/Frost Rune II/Keen Rune] / armour Masterwork Ossuary Plate d9 (30.2) / charm Legendary Crown of the Hollow King d9 (34.6) / Q5 E5 / drills
-**`Builds/AutoRun/run_2026-11-14_ranger/autoplay.txt`** (2026-11-14, Ranger): F1 3.1m g1.3 k21 t1112 nd5 / F2 4.6m g1.7 k34 t2574 nd0 / F3 4.7m g1.1 k44 t1471 nd0 / F4 7.6m g1.5 k85 t3016 nd8 / F5 5.5m g0.8 k96 t4230 nd10 / F6 4.9m g1.5 k74 t3254 nd0 / F7 5.1m g1.1 k70 t4002 nd12 / F8 5.3m g1.1 k69 t2974 nd6 / F9 6.4m g0.6 k122 t5547 nd24 / F10 5.1m g1.6 k86 t7302 nd28
-  - kit: Ranger / weapon +10 hones 1 path Sharpshooter (+11 tiers), edges Cleaver/Desperation/Momentum / sockets [Storm Rune/Ember Rune/Frost Rune] / armour Masterwork Kingsguard Hauberk d9 (37.8) / charm Legendary Choirmaster's Baton d9 (21.5) / Q5 E5 / drills 19 / re
+**`Builds/navcheck_shift/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/AutoRun/run_2026-12-06_knight/autoplay.txt`** (2026-12-06, Knight): no finished floors
+  - kit: Knight / weapon +0 hones 0 path none / sockets [] / armour Nothing d0 (0.0) / charm Nothing d0 (0.0) / Q1 E1 / drills 0 / relics 0 [] / stats HP 240 ATT 20 DEF 6 DEX 45 / held: gold 0, embers 0, sigils 0, spare runes [], pack 0, pouch H2 M0 F1 W1 rare empty
+**`Builds/AutoRun/run_2026-12-06_knight2/autoplay.txt`** (2026-12-06, Knight): no finished floors
+  - kit: Knight / weapon +0 hones 0 path none / sockets [] / armour Nothing d0 (0.0) / charm Nothing d0 (0.0) / Q1 E1 / drills 0 / relics 0 [] / stats HP 240 ATT 20 DEF 6 DEX 45 / held: gold 0, embers 0, sigils 0, spare runes [], pack 0, pouch H2 M0 F1 W1 rare empty
+**`Builds/AutoRun/nav_231126713/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/AutoRun/nav_1392498687/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/AutoRun/repro_1392498687/autoplay.txt`** (2026-12-06, Knight): no finished floors
+  - kit: Knight / weapon +0 hones 0 path none / sockets [] / armour Nothing d0 (0.0) / charm Nothing d0 (0.0) / Q1 E1 / drills 0 / relics 0 [] / stats HP 240 ATT 20 DEF 6 DEX 45 / held: gold 0, embers 0, sigils 0, spare runes [], pack 0, pouch H2 M0 F1 W1 rare empty
+**`Builds/AutoRun/run_2026-12-06_knight3/autoplay.txt`** (2026-12-06, Knight): no finished floors
+  - kit: Knight / weapon +0 hones 0 path none / sockets [] / armour Nothing d0 (0.0) / charm Nothing d0 (0.0) / Q1 E1 / drills 0 / relics 0 [] / stats HP 240 ATT 20 DEF 6 DEX 45 / held: gold 0, embers 0, sigils 0, spare runes [], pack 0, pouch H2 M0 F1 W1 rare empty
+**`Builds/AutoRun/repro_2097670140/autoplay.txt`** (2026-12-06, Knight): F1 2.2m g1.6 k9 t1492 nd9
+  - kit: Knight / weapon +0 hones 0 path none / sockets [] / armour Nothing d0 (0.0) / charm Worn Lantern of the Lost d0 (1.5) / Q1 E1 / drills 0 / relics 1 [Blood Pact] / stats HP 240 ATT 20 DEF 6 DEX 45 / held: gold 108, embers 64, sigils 1, spare runes [], pack 1, p
+**`Builds/DeepboundNext5/navcheck_1563910973/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/DeepboundNext6/navcheck_a/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/DeepboundNext7/navcheck_b/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/DeepboundNext8/navcheck_c/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/DeepboundNext9/navcheck_d/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/DeepboundNext10/navcheck_e/autoplay.txt`** (2026-12-06, ?): no finished floors
+**`Builds/AutoRun/run_2026-12-06_knight4/autoplay.txt`** (2026-12-06, Knight): F1 4.2m g0.9 k26 t1916 nd7 / F3 6.5m g1.9 k59 t6495 nd34 / F4 11.0m g4.1 k91 t4258 nd4 / F5 11.0m g0.2 k103 t10991 nd25 / F6 5.3m g1.8 k64 t4221 nd0 / F7 10.2m g1.2 k157 t8607 nd6 / F8 6.5m g1.2 k111 t4364 nd0 / F9 3.9m g0.9 k76 t4098 nd0 / F10 8.2m g1.7 k244 t7727 nd1
+  - kit: Knight / weapon +10 hones 4 path Greatblade (+16 tiers), edges Momentum/Cleaver/Opportunist / sockets [Ember Rune/Hunter's Rune/Frost Rune] / armour Legendary Oath of Sir Aldous d9 (39.7) / charm Legendary Crown of the Hollow King d9 (34.6) / Q5 E5 / drills 6 
 
 ## Older runs
 
-- `Builds/Deepbound/autoplay/autoplay.txt` 2026-10-22 ?: 1 floors, 29 near-downs, 17 problems
+- `Builds/DeepboundBot/autoplay/autoplay.txt` 2026-10-22 ?: 1 floors, 29 near-downs, 17 problems
+- `Builds/DeepboundBot2/autoplay/autoplay.txt` 2026-10-22 ?: 1 floors, 29 near-downs, 17 problems
 - `Builds/DeepboundNext/autoplay/autoplay.txt` 2026-10-22 ?: 1 floors, 29 near-downs, 17 problems
-- `Builds/Deepbound/nav/autoplay.txt` 2026-10-22 ?: 0 floors, 0 near-downs, 0 problems
-- `Builds/DeepboundNext/nav/autoplay.txt` 2026-10-22 ?: 0 floors, 0 near-downs, 0 problems
 - `Builds/AutoRun/autoplay_run4.txt` 2026-10-24 ?: 3 floors, 52 near-downs, 24 problems
 - `Builds/AutoRun/autoplay_run5.txt` 2026-10-24 ?: 3 floors, 36 near-downs, 130 problems
 - `Builds/AutoRun/autoplay_run13_ranger.txt` 2026-10-24 ranger: 6 floors, 290 near-downs, 187 problems
@@ -111,19 +126,26 @@ guardian minutes, kills, damage taken, near-downs (blows that would have downed 
 - `Builds/balance-logs/run_e/1_Knight/autoplay.txt` 2026-11-05 Knight: 0 floors, 0 near-downs, 0 problems
 - `Builds/balance-logs/run_e/2_Cleric/autoplay.txt` 2026-11-05 Cleric: 0 floors, 0 near-downs, 1 problems
 - `Builds/balance-logs/run_e/3_Rogue/autoplay.txt` 2026-11-05 Rogue: 0 floors, 0 near-downs, 3 problems
-- `Builds/Deepbound/partycheck/0_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 1 near-downs, 0 problems
+- `Builds/DeepboundBot/partycheck/0_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 1 near-downs, 0 problems
+- `Builds/DeepboundBot2/partycheck/0_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 1 near-downs, 0 problems
 - `Builds/DeepboundNext/partycheck/0_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 1 near-downs, 0 problems
-- `Builds/Deepbound/partycheck/0_Rogue/autoplay.txt` 2026-11-07 Rogue: 10 floors, 134 near-downs, 0 problems
+- `Builds/DeepboundBot/partycheck/0_Rogue/autoplay.txt` 2026-11-07 Rogue: 10 floors, 134 near-downs, 0 problems
+- `Builds/DeepboundBot2/partycheck/0_Rogue/autoplay.txt` 2026-11-07 Rogue: 10 floors, 134 near-downs, 0 problems
 - `Builds/DeepboundNext/partycheck/0_Rogue/autoplay.txt` 2026-11-07 Rogue: 10 floors, 134 near-downs, 0 problems
-- `Builds/Deepbound/partycheck/3_Rogue/autoplay.txt` 2026-11-07 Rogue: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBot/partycheck/3_Rogue/autoplay.txt` 2026-11-07 Rogue: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBot2/partycheck/3_Rogue/autoplay.txt` 2026-11-07 Rogue: 0 floors, 0 near-downs, 0 problems
 - `Builds/DeepboundNext/partycheck/3_Rogue/autoplay.txt` 2026-11-07 Rogue: 0 floors, 0 near-downs, 0 problems
-- `Builds/Deepbound/partycheck/0_Mage/autoplay.txt` 2026-11-07 Mage: 10 floors, 39 near-downs, 10 problems
-- `Builds/Deepbound/partycheck/1_Knight/autoplay.txt` 2026-11-07 Knight: 10 floors, 0 near-downs, 1 problems
-- `Builds/Deepbound/partycheck/2_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 0 near-downs, 1 problems
+- `Builds/DeepboundBot/partycheck/0_Mage/autoplay.txt` 2026-11-07 Mage: 10 floors, 39 near-downs, 10 problems
+- `Builds/DeepboundBot/partycheck/1_Knight/autoplay.txt` 2026-11-07 Knight: 10 floors, 0 near-downs, 1 problems
+- `Builds/DeepboundBot/partycheck/2_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 0 near-downs, 1 problems
+- `Builds/DeepboundBot2/partycheck/0_Mage/autoplay.txt` 2026-11-07 Mage: 10 floors, 39 near-downs, 10 problems
+- `Builds/DeepboundBot2/partycheck/1_Knight/autoplay.txt` 2026-11-07 Knight: 10 floors, 0 near-downs, 1 problems
+- `Builds/DeepboundBot2/partycheck/2_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 0 near-downs, 1 problems
 - `Builds/DeepboundNext/partycheck/0_Mage/autoplay.txt` 2026-11-07 Mage: 10 floors, 39 near-downs, 10 problems
 - `Builds/DeepboundNext/partycheck/1_Knight/autoplay.txt` 2026-11-07 Knight: 10 floors, 0 near-downs, 1 problems
 - `Builds/DeepboundNext/partycheck/2_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 0 near-downs, 1 problems
-- `Builds/Deepbound/partycheck/0_Ranger/autoplay.txt` 2026-11-07 Ranger: 10 floors, 21 near-downs, 0 problems
+- `Builds/DeepboundBot/partycheck/0_Ranger/autoplay.txt` 2026-11-07 Ranger: 10 floors, 21 near-downs, 0 problems
+- `Builds/DeepboundBot2/partycheck/0_Ranger/autoplay.txt` 2026-11-07 Ranger: 10 floors, 21 near-downs, 0 problems
 - `Builds/DeepboundNext/partycheck/0_Ranger/autoplay.txt` 2026-11-07 Ranger: 10 floors, 21 near-downs, 0 problems
 - `Builds/balance-logs/2026-11-07_econ/0_Ranger/autoplay.txt` 2026-11-07 Ranger: 10 floors, 21 near-downs, 0 problems
 - `Builds/balance-logs/2026-11-07_econ/0_Rogue/autoplay.txt` 2026-11-07 Rogue: 10 floors, 134 near-downs, 0 problems
@@ -132,3 +154,254 @@ guardian minutes, kills, damage taken, near-downs (blows that would have downed 
 - `Builds/balance-logs/2026-11-07_econ/1_Knight/autoplay.txt` 2026-11-07 Knight: 10 floors, 0 near-downs, 1 problems
 - `Builds/balance-logs/2026-11-07_econ/2_Cleric/autoplay.txt` 2026-11-07 Cleric: 10 floors, 0 near-downs, 1 problems
 - `Builds/balance-logs/2026-11-07_econ/0_Mage/autoplay.txt` 2026-11-07 Mage: 10 floors, 39 near-downs, 10 problems
+- `Builds/AutoRun/run_2026-11-13/autoplay.txt` 2026-11-13 Flagellant: 9 floors, 8 near-downs, 6 problems
+- `Builds/AutoRun/run_2026-11-13_knight/autoplay.txt` 2026-11-13 Knight: 9 floors, 156 near-downs, 36 problems
+- `Builds/AutoRun/run_2026-11-13_knight2/autoplay.txt` 2026-11-13 Knight: 4 floors, 54 near-downs, 2 problems
+- `Builds/AutoRun/run_2026-11-13_rogue/autoplay.txt` 2026-11-14 Rogue: 10 floors, 24 near-downs, 0 problems
+- `Builds/AutoRun/run_2026-11-14_mage/autoplay.txt` 2026-11-14 Mage: 10 floors, 13 near-downs, 1 problems
+- `Builds/AutoRun/run_2026-11-14_ranger/autoplay.txt` 2026-11-14 Ranger: 10 floors, 93 near-downs, 0 problems
+- `Builds/AutoRun/run_2026-11-14_cleric/autoplay.txt` 2026-11-14 Cleric: 8 floors, 7 near-downs, 2 problems
+- `Builds/AutoRun/run_2026-11-14_cleric2/autoplay.txt` 2026-11-14 Cleric: 10 floors, 0 near-downs, 9 problems
+- `Builds/DeepboundBot/nav/autoplay.txt` 2026-11-15 ?: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBot2/nav/autoplay.txt` 2026-11-15 ?: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext/nav/autoplay.txt` 2026-11-15 ?: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBot/vbot/autoplay.txt` 2026-11-15 Knight: 1 floors, 12 near-downs, 40 problems
+- `Builds/DeepboundBot2/vbot/autoplay.txt` 2026-11-15 Knight: 1 floors, 12 near-downs, 40 problems
+- `Builds/DeepboundNext/vbot/autoplay.txt` 2026-11-15 Knight: 1 floors, 12 near-downs, 40 problems
+- `Builds/DeepboundNext/bot_hear/autoplay.txt` 2026-11-18 Knight: 1 floors, 8 near-downs, 54 problems
+- `Builds/DeepboundNext/bot_ai/autoplay.txt` 2026-11-18 Knight: 0 floors, 0 near-downs, 50 problems
+- `Builds/DeepboundNext/bot_ai2/autoplay.txt` 2026-11-18 Knight: 0 floors, 0 near-downs, 4 problems
+- `Builds/DeepboundNext/bot_ai3/autoplay.txt` 2026-11-18 Knight: 1 floors, 7 near-downs, 75 problems
+- `Builds/DeepboundNext/bot_lair/autoplay.txt` 2026-11-18 Knight: 1 floors, 3 near-downs, 30 problems
+- `Builds/DeepboundNext/bot_lair2/autoplay.txt` 2026-11-18 Knight: 0 floors, 0 near-downs, 42 problems
+- `Builds/DeepboundNext/bot_lair3/autoplay.txt` 2026-11-18 Knight: 0 floors, 0 near-downs, 48 problems
+- `Builds/DeepboundNext/bot_lair4/autoplay.txt` 2026-11-18 Knight: 0 floors, 0 near-downs, 46 problems
+- `Builds/DeepboundNext/bot_lair5/autoplay.txt` 2026-11-18 Knight: 1 floors, 7 near-downs, 1 problems
+- `Builds/DeepboundBot2/run/autoplay.txt` 2026-11-19 Ranger: 3 floors, 52 near-downs, 9 problems
+- `Builds/DeepboundBot/run/autoplay.txt` 2026-11-19 Knight: 3 floors, 3 near-downs, 30 problems
+- `Builds/Deepbound/bot_ai/autoplay.txt` 2026-11-19 Knight: 0 floors, 0 near-downs, 50 problems
+- `Builds/Deepbound/bot_ai3/autoplay.txt` 2026-11-19 Knight: 1 floors, 7 near-downs, 75 problems
+- `Builds/Deepbound/nav/autoplay.txt` 2026-11-19 ?: 0 floors, 0 near-downs, 0 problems
+- `Builds/Deepbound/bot_lair5/autoplay.txt` 2026-11-19 Knight: 1 floors, 7 near-downs, 1 problems
+- `Builds/Deepbound/bot_ai2/autoplay.txt` 2026-11-19 Knight: 0 floors, 0 near-downs, 4 problems
+- `Builds/Deepbound/vbot/autoplay.txt` 2026-11-19 Knight: 1 floors, 12 near-downs, 40 problems
+- `Builds/Deepbound/bot_lair4/autoplay.txt` 2026-11-19 Knight: 0 floors, 0 near-downs, 46 problems
+- `Builds/Deepbound/autoplay/autoplay.txt` 2026-11-19 ?: 1 floors, 29 near-downs, 17 problems
+- `Builds/Deepbound/bot_hear/autoplay.txt` 2026-11-19 Knight: 1 floors, 8 near-downs, 54 problems
+- `Builds/Deepbound/bot_lair2/autoplay.txt` 2026-11-19 Knight: 0 floors, 0 near-downs, 42 problems
+- `Builds/Deepbound/bot_lair3/autoplay.txt` 2026-11-19 Knight: 0 floors, 0 near-downs, 48 problems
+- `Builds/Deepbound/bot_lair/autoplay.txt` 2026-11-19 Knight: 1 floors, 3 near-downs, 30 problems
+- `Builds/Deepbound/partycheck/0_Ranger/autoplay.txt` 2026-11-19 Ranger: 10 floors, 21 near-downs, 0 problems
+- `Builds/Deepbound/partycheck/0_Rogue/autoplay.txt` 2026-11-19 Rogue: 10 floors, 134 near-downs, 0 problems
+- `Builds/Deepbound/partycheck/0_Cleric/autoplay.txt` 2026-11-19 Cleric: 10 floors, 1 near-downs, 0 problems
+- `Builds/Deepbound/partycheck/3_Rogue/autoplay.txt` 2026-11-19 Rogue: 0 floors, 0 near-downs, 0 problems
+- `Builds/Deepbound/partycheck/1_Knight/autoplay.txt` 2026-11-19 Knight: 10 floors, 0 near-downs, 1 problems
+- `Builds/Deepbound/partycheck/2_Cleric/autoplay.txt` 2026-11-19 Cleric: 10 floors, 0 near-downs, 1 problems
+- `Builds/Deepbound/partycheck/0_Mage/autoplay.txt` 2026-11-19 Mage: 10 floors, 39 near-downs, 10 problems
+- `Builds/DeepboundNext/bot_fisher/autoplay.txt` 2026-11-19 Knight: 1 floors, 8 near-downs, 1 problems
+- `Builds/DeepboundBot3/autoplay/autoplay.txt` 2026-11-20 Knight: 4 floors, 39 near-downs, 3 problems
+- `Builds/DeepboundBot3/autoplay_mage/autoplay.txt` 2026-11-20 Mage: 2 floors, 142 near-downs, 3 problems
+- `Builds/DeepboundBatch/autoplay_gp1/autoplay.txt` 2026-11-22 PlagueDoctor: 3 floors, 28 near-downs, 2 problems
+- `Builds/DeepboundNext2/autoplay_gp1/autoplay.txt` 2026-11-22 PlagueDoctor: 3 floors, 28 near-downs, 2 problems
+- `Builds/DeepboundNext3/autoplay_gp1/autoplay.txt` 2026-11-22 PlagueDoctor: 3 floors, 28 near-downs, 2 problems
+- `Builds/DeepboundBatch/autoplay_gp2/autoplay.txt` 2026-11-22 Knight: 3 floors, 16 near-downs, 3 problems
+- `Builds/DeepboundNext2/autoplay_gp2/autoplay.txt` 2026-11-22 Knight: 3 floors, 16 near-downs, 3 problems
+- `Builds/DeepboundNext3/autoplay_gp2/autoplay.txt` 2026-11-22 Knight: 3 floors, 16 near-downs, 3 problems
+- `Builds/DeepboundBatch/autoplay_gp3/autoplay.txt` 2026-11-23 PlagueDoctor: 3 floors, 6 near-downs, 3 problems
+- `Builds/DeepboundNext2/autoplay_gp3/autoplay.txt` 2026-11-23 PlagueDoctor: 3 floors, 6 near-downs, 3 problems
+- `Builds/DeepboundNext3/autoplay_gp3/autoplay.txt` 2026-11-23 PlagueDoctor: 3 floors, 6 near-downs, 3 problems
+- `Builds/DeepboundBatch/autoplay_gp4/autoplay.txt` 2026-11-23 Cleric: 3 floors, 13 near-downs, 1 problems
+- `Builds/DeepboundNext2/autoplay_gp4/autoplay.txt` 2026-11-23 Cleric: 3 floors, 13 near-downs, 1 problems
+- `Builds/DeepboundNext3/autoplay_gp4/autoplay.txt` 2026-11-23 Cleric: 3 floors, 13 near-downs, 1 problems
+- `Builds/DeepboundBatch/autoplay_gp5/autoplay.txt` 2026-11-23 Ranger: 3 floors, 11 near-downs, 2 problems
+- `Builds/DeepboundNext2/autoplay_gp5/autoplay.txt` 2026-11-23 Ranger: 3 floors, 11 near-downs, 2 problems
+- `Builds/DeepboundNext3/autoplay_gp5/autoplay.txt` 2026-11-23 Ranger: 3 floors, 11 near-downs, 2 problems
+- `Builds/DeepboundBatch/autoplay_gp6/autoplay.txt` 2026-11-23 Flagellant: 3 floors, 10 near-downs, 3 problems
+- `Builds/DeepboundNext2/autoplay_gp6/autoplay.txt` 2026-11-23 Flagellant: 3 floors, 10 near-downs, 3 problems
+- `Builds/DeepboundNext3/autoplay_gp6/autoplay.txt` 2026-11-23 Flagellant: 3 floors, 10 near-downs, 3 problems
+- `Builds/DeepboundBatch/autoplay_gp8/autoplay.txt` 2026-11-23 Rogue: 3 floors, 47 near-downs, 1 problems
+- `Builds/DeepboundNext2/autoplay_gp8/autoplay.txt` 2026-11-23 Rogue: 3 floors, 47 near-downs, 1 problems
+- `Builds/DeepboundNext3/autoplay_gp8/autoplay.txt` 2026-11-23 Rogue: 3 floors, 47 near-downs, 1 problems
+- `Builds/DeepboundBatch/autoplay_gp7/autoplay.txt` 2026-11-23 Mage: 3 floors, 16 near-downs, 5 problems
+- `Builds/DeepboundNext2/autoplay_gp7/autoplay.txt` 2026-11-23 Mage: 3 floors, 16 near-downs, 5 problems
+- `Builds/DeepboundNext3/autoplay_gp7/autoplay.txt` 2026-11-23 Mage: 3 floors, 16 near-downs, 5 problems
+- `Builds/DeepboundBatch/autoplay_gp9/autoplay.txt` 2026-11-23 Knight: 2 floors, 54 near-downs, 1 problems
+- `Builds/DeepboundNext2/autoplay_gp9/autoplay.txt` 2026-11-23 Knight: 2 floors, 54 near-downs, 1 problems
+- `Builds/DeepboundNext3/autoplay_gp9/autoplay.txt` 2026-11-23 Knight: 2 floors, 54 near-downs, 1 problems
+- `Builds/DeepboundBatch/autoplay_gp10/autoplay.txt` 2026-11-23 Mage: 2 floors, 86 near-downs, 2 problems
+- `Builds/DeepboundNext2/autoplay_gp10/autoplay.txt` 2026-11-23 Mage: 2 floors, 86 near-downs, 2 problems
+- `Builds/DeepboundNext3/autoplay_gp10/autoplay.txt` 2026-11-23 Mage: 2 floors, 86 near-downs, 2 problems
+- `Builds/DeepboundBatch/autoplay_gp11/autoplay.txt` 2026-11-23 Mage: 6 floors, 75 near-downs, 30 problems
+- `Builds/DeepboundNext2/autoplay_gp11/autoplay.txt` 2026-11-23 Mage: 6 floors, 75 near-downs, 30 problems
+- `Builds/DeepboundNext3/autoplay_gp11/autoplay.txt` 2026-11-23 Mage: 6 floors, 75 near-downs, 30 problems
+- `Builds/DeepboundBatch/partycheck_A/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_A/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBatch/partycheck_A/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 1 problems
+- `Builds/DeepboundBatch/partycheck_A/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 2 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_A/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 1 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_A/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_A/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_A/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 1 problems
+- `Builds/DeepboundNext3/partycheck_A/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 1 problems
+- `Builds/DeepboundNext2/partycheck_A/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 2 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_A/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 2 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_A/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 1 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext3/partycheck_A/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 1 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_A/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext3/partycheck_A/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 0 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBatch/partycheck_B/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 1 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundBatch/partycheck_B/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBatch/partycheck_B/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBatch/partycheck_B/3_Knight/autoplay.txt` 2026-11-25 Knight: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext2/partycheck_B/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 1 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundNext3/partycheck_B/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 1 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundNext2/partycheck_B/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext3/partycheck_B/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext2/partycheck_B/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext3/partycheck_B/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext2/partycheck_B/3_Knight/autoplay.txt` 2026-11-25 Knight: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext3/partycheck_B/3_Knight/autoplay.txt` 2026-11-25 Knight: 1 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBatch/partycheck_A2/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 6 near-downs, 12 problems
+- `Builds/DeepboundBatch/partycheck_A2/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 8 problems
+- `Builds/DeepboundBatch/partycheck_A2/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 12 problems
+- `Builds/DeepboundNext2/partycheck_A2/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 6 near-downs, 12 problems
+- `Builds/DeepboundNext3/partycheck_A2/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 6 near-downs, 12 problems
+- `Builds/DeepboundNext2/partycheck_A2/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 12 problems
+- `Builds/DeepboundNext3/partycheck_A2/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 12 problems
+- `Builds/DeepboundNext2/partycheck_A2/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 8 problems
+- `Builds/DeepboundNext3/partycheck_A2/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 8 problems
+- `Builds/DeepboundBatch/partycheck_A2/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 10 problems
+- `Builds/DeepboundNext2/partycheck_A2/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 10 problems
+- `Builds/DeepboundNext3/partycheck_A2/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 10 problems
+- `Builds/DeepboundBatch/partycheck_A3/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 6 near-downs, 1 problems
+- `Builds/DeepboundNext2/partycheck_A3/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 6 near-downs, 1 problems
+- `Builds/DeepboundNext3/partycheck_A3/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 6 near-downs, 1 problems
+- `Builds/DeepboundBatch/partycheck_A3/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_A3/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_A3/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext2/partycheck_A3/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundNext3/partycheck_A3/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundNext2/partycheck_A3/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext3/partycheck_A3/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext2/partycheck_A3/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundNext3/partycheck_A3/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_B2/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 24 near-downs, 2 problems
+- `Builds/DeepboundNext2/partycheck_B2/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 24 near-downs, 2 problems
+- `Builds/DeepboundNext3/partycheck_B2/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 24 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_B2/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundBatch/partycheck_B2/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_B2/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_B2/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_B2/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_B2/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext3/partycheck_B2/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 0 problems
+- `Builds/DeepboundNext2/partycheck_B2/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundNext3/partycheck_B2/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_B3/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 1 floors, 0 near-downs, 88 problems
+- `Builds/DeepboundBatch/partycheck_B3/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 1 floors, 0 near-downs, 88 problems
+- `Builds/DeepboundBatch/partycheck_B3/3_Knight/autoplay.txt` 2026-11-25 Knight: 1 floors, 0 near-downs, 89 problems
+- `Builds/DeepboundNext2/partycheck_B3/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 1 floors, 0 near-downs, 88 problems
+- `Builds/DeepboundNext3/partycheck_B3/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 1 floors, 0 near-downs, 88 problems
+- `Builds/DeepboundNext2/partycheck_B3/3_Knight/autoplay.txt` 2026-11-25 Knight: 1 floors, 0 near-downs, 89 problems
+- `Builds/DeepboundNext3/partycheck_B3/3_Knight/autoplay.txt` 2026-11-25 Knight: 1 floors, 0 near-downs, 89 problems
+- `Builds/DeepboundNext2/partycheck_B3/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 1 floors, 0 near-downs, 88 problems
+- `Builds/DeepboundNext3/partycheck_B3/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 1 floors, 0 near-downs, 88 problems
+- `Builds/DeepboundBatch/partycheck_B3/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 2 floors, 25 near-downs, 67 problems
+- `Builds/DeepboundNext2/partycheck_B3/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 2 floors, 25 near-downs, 67 problems
+- `Builds/DeepboundNext3/partycheck_B3/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 2 floors, 25 near-downs, 67 problems
+- `Builds/DeepboundBatch/partycheck_B4/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 24 near-downs, 11 problems
+- `Builds/DeepboundBatch/partycheck_B4/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_B4/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_B4/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 24 near-downs, 11 problems
+- `Builds/DeepboundNext3/partycheck_B4/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 24 near-downs, 11 problems
+- `Builds/DeepboundNext2/partycheck_B4/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundNext3/partycheck_B4/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 2 problems
+- `Builds/DeepboundNext2/partycheck_B4/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_B4/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_B4/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_B4/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_B4/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_A4/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_A4/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext2/partycheck_A4/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext3/partycheck_A4/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext2/partycheck_A4/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_A4/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_A4/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_A4/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_A4/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_A4/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 37 near-downs, 1 problems
+- `Builds/DeepboundNext2/partycheck_A4/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 37 near-downs, 1 problems
+- `Builds/DeepboundNext3/partycheck_A4/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 37 near-downs, 1 problems
+- `Builds/DeepboundBatch/partycheck_B5/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 14 near-downs, 1 problems
+- `Builds/DeepboundBatch/partycheck_B5/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext2/partycheck_B5/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext3/partycheck_B5/3_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext2/partycheck_B5/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 14 near-downs, 1 problems
+- `Builds/DeepboundNext3/partycheck_B5/0_Rogue/autoplay.txt` 2026-11-25 Rogue: 3 floors, 14 near-downs, 1 problems
+- `Builds/DeepboundBatch/partycheck_B5/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext2/partycheck_B5/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundNext3/partycheck_B5/2_Flagellant/autoplay.txt` 2026-11-25 Flagellant: 3 floors, 0 near-downs, 3 problems
+- `Builds/DeepboundBatch/partycheck_B5/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 4 problems
+- `Builds/DeepboundNext2/partycheck_B5/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 4 problems
+- `Builds/DeepboundNext3/partycheck_B5/1_Ranger/autoplay.txt` 2026-11-25 Ranger: 3 floors, 0 near-downs, 4 problems
+- `Builds/DeepboundBatch/partycheck_D5/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_D5/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext3/partycheck_D5/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundBatch/partycheck_D5/0_Knight/autoplay.txt` 2026-11-25 Knight: 2 floors, 24 near-downs, 2 problems
+- `Builds/DeepboundBatch/partycheck_D5/1_Mage/autoplay.txt` 2026-11-25 Mage: 2 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundBatch/partycheck_D5/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_D5/0_Knight/autoplay.txt` 2026-11-25 Knight: 2 floors, 24 near-downs, 2 problems
+- `Builds/DeepboundNext3/partycheck_D5/0_Knight/autoplay.txt` 2026-11-25 Knight: 2 floors, 24 near-downs, 2 problems
+- `Builds/DeepboundNext2/partycheck_D5/1_Mage/autoplay.txt` 2026-11-25 Mage: 2 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundNext2/partycheck_D5/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext3/partycheck_D5/1_Mage/autoplay.txt` 2026-11-25 Mage: 2 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundNext3/partycheck_D5/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundBatch/partycheck_D6/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 79 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_D6/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 79 near-downs, 7 problems
+- `Builds/DeepboundNext3/partycheck_D6/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 79 near-downs, 7 problems
+- `Builds/DeepboundBatch/partycheck_D6/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_D6/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext3/partycheck_D6/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 3 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundBatch/partycheck_D6/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext2/partycheck_D6/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext3/partycheck_D6/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundBatch/partycheck_D6/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_D6/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext3/partycheck_D6/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundBatch/partycheck_D7/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 2 floors, 0 near-downs, 16 problems
+- `Builds/DeepboundNext2/partycheck_D7/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 2 floors, 0 near-downs, 16 problems
+- `Builds/DeepboundNext3/partycheck_D7/3_PlagueDoctor/autoplay.txt` 2026-11-25 PlagueDoctor: 2 floors, 0 near-downs, 16 problems
+- `Builds/DeepboundBatch/partycheck_D7/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 24 near-downs, 12 problems
+- `Builds/DeepboundNext2/partycheck_D7/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 24 near-downs, 12 problems
+- `Builds/DeepboundNext3/partycheck_D7/0_Knight/autoplay.txt` 2026-11-25 Knight: 3 floors, 24 near-downs, 12 problems
+- `Builds/DeepboundBatch/partycheck_D7/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 12 problems
+- `Builds/DeepboundBatch/partycheck_D7/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 17 problems
+- `Builds/DeepboundNext2/partycheck_D7/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 17 problems
+- `Builds/DeepboundNext3/partycheck_D7/2_Cleric/autoplay.txt` 2026-11-25 Cleric: 3 floors, 0 near-downs, 17 problems
+- `Builds/DeepboundNext2/partycheck_D7/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 12 problems
+- `Builds/DeepboundNext3/partycheck_D7/1_Mage/autoplay.txt` 2026-11-25 Mage: 3 floors, 0 near-downs, 12 problems
+- `Builds/DeepboundBatch/partycheck_D8/3_PlagueDoctor/autoplay.txt` 2026-11-26 PlagueDoctor: 2 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext2/partycheck_D8/3_PlagueDoctor/autoplay.txt` 2026-11-26 PlagueDoctor: 2 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext3/partycheck_D8/3_PlagueDoctor/autoplay.txt` 2026-11-26 PlagueDoctor: 2 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundBatch/partycheck_D8/0_Knight/autoplay.txt` 2026-11-26 Knight: 3 floors, 33 near-downs, 5 problems
+- `Builds/DeepboundNext2/partycheck_D8/0_Knight/autoplay.txt` 2026-11-26 Knight: 3 floors, 33 near-downs, 5 problems
+- `Builds/DeepboundNext3/partycheck_D8/0_Knight/autoplay.txt` 2026-11-26 Knight: 3 floors, 33 near-downs, 5 problems
+- `Builds/DeepboundBatch/partycheck_D8/1_Mage/autoplay.txt` 2026-11-26 Mage: 3 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundBatch/partycheck_D8/2_Cleric/autoplay.txt` 2026-11-26 Cleric: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext2/partycheck_D8/2_Cleric/autoplay.txt` 2026-11-26 Cleric: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext3/partycheck_D8/2_Cleric/autoplay.txt` 2026-11-26 Cleric: 3 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext2/partycheck_D8/1_Mage/autoplay.txt` 2026-11-26 Mage: 3 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundNext3/partycheck_D8/1_Mage/autoplay.txt` 2026-11-26 Mage: 3 floors, 0 near-downs, 5 problems
+- `Builds/DeepboundBatch/partycheck_D9/0_Knight/autoplay.txt` 2026-11-26 Knight: 2 floors, 44 near-downs, 1 problems
+- `Builds/DeepboundBatch/partycheck_D9/1_Mage/autoplay.txt` 2026-11-26 Mage: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundBatch/partycheck_D9/2_Cleric/autoplay.txt` 2026-11-26 Cleric: 2 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundBatch/partycheck_D9/3_PlagueDoctor/autoplay.txt` 2026-11-26 PlagueDoctor: 2 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext2/partycheck_D9/0_Knight/autoplay.txt` 2026-11-26 Knight: 2 floors, 44 near-downs, 1 problems
+- `Builds/DeepboundNext3/partycheck_D9/0_Knight/autoplay.txt` 2026-11-26 Knight: 2 floors, 44 near-downs, 1 problems
+- `Builds/DeepboundNext2/partycheck_D9/1_Mage/autoplay.txt` 2026-11-26 Mage: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext3/partycheck_D9/1_Mage/autoplay.txt` 2026-11-26 Mage: 2 floors, 0 near-downs, 7 problems
+- `Builds/DeepboundNext2/partycheck_D9/2_Cleric/autoplay.txt` 2026-11-26 Cleric: 2 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext3/partycheck_D9/2_Cleric/autoplay.txt` 2026-11-26 Cleric: 2 floors, 0 near-downs, 6 problems
+- `Builds/DeepboundNext2/partycheck_D9/3_PlagueDoctor/autoplay.txt` 2026-11-26 PlagueDoctor: 2 floors, 0 near-downs, 13 problems
+- `Builds/DeepboundNext3/partycheck_D9/3_PlagueDoctor/autoplay.txt` 2026-11-26 PlagueDoctor: 2 floors, 0 near-downs, 13 problems

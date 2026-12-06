@@ -155,9 +155,9 @@ namespace Deepbound.UI
                 Rect(new Rect(r.x + r.width * i / notches, r.y, 1f, r.height), new Color(0f, 0f, 0f, 0.35f));
         }
 
-        public static GUIStyle Derive(GUIStyle from, Color color, int fontSize = 0, FontStyle? fontStyle = null, TextAnchor? align = null, bool? wrap = null, Font font = null)
+        public static GUIStyle Derive(GUIStyle from, Color color, int fontSize = 0, FontStyle? fontStyle = null, TextAnchor? align = null, bool? wrap = null, Font font = null, int slot = 0)
         {
-            var key = (from, fontSize, fontStyle.HasValue ? (int)fontStyle.Value : -1, align.HasValue ? (int)align.Value : -1, wrap.HasValue ? (wrap.Value ? 1 : 0) : -1, font);
+            var key = (from, fontSize, fontStyle.HasValue ? (int)fontStyle.Value : -1, align.HasValue ? (int)align.Value : -1, wrap.HasValue ? (wrap.Value ? 1 : 0) : -1, font, slot);
             if (!derived.TryGetValue(key, out var s))
             {
                 if (derived.Count > 400) derived.Clear();
@@ -172,7 +172,7 @@ namespace Deepbound.UI
             s.normal.textColor = color;
             return s;
         }
-        private static readonly Dictionary<(GUIStyle, int, int, int, int, Font), GUIStyle> derived = new Dictionary<(GUIStyle, int, int, int, int, Font), GUIStyle>();
+        private static readonly Dictionary<(GUIStyle, int, int, int, int, Font, int), GUIStyle> derived = new Dictionary<(GUIStyle, int, int, int, int, Font, int), GUIStyle>();
 
         public static string FitCached(ref string lastText, ref string lastFit, string text, GUIStyle style, float width)
         {
@@ -207,6 +207,15 @@ namespace Deepbound.UI
             var c = style.normal.textColor;
             GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), text, Derive(style, new Color(0f, 0f, 0f, 0.85f * alpha)));
             GUI.Label(r, text, Derive(style, new Color(c.r, c.g, c.b, alpha)));
+        }
+
+        public static void ShadowLabel(Rect r, string text, GUIStyle style, Color shade, float offset)
+        {
+            var keep = style.normal.textColor;
+            style.normal.textColor = shade;
+            GUI.Label(new Rect(r.x + offset, r.y + offset, r.width, r.height), text, style);
+            style.normal.textColor = keep;
+            GUI.Label(r, text, style);
         }
 
         private static GUIStyle MakeButton(int size)

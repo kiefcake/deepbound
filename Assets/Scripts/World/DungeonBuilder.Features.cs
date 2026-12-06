@@ -215,7 +215,7 @@ namespace Deepbound.World
         {
             var c = room.Center;
             float h = DungeonLayout.BalconyHeight, deep = DungeonLayout.BalconyDepth;
-            const float rampLen = 6.5f, rampW = 2.2f, landing = 2.2f;
+            const float maxRamp = 6.5f, minRamp = 4.6f, rampW = 2.2f, landing = 2.2f;
             foreach (int side in room.Balconies)
             {
                 var d = DungeonLayout.Dir[side];
@@ -257,7 +257,8 @@ namespace Deepbound.World
                         b.AddBox(p + Vector3.up * (h - 0.3f) / 2f, new Vector3(0.4f, h - 0.3f, 0.4f), Mat.Wood);
                     }
 
-                    bool stairsAtEnd = len >= rampLen + landing + 2f;
+                    float rampLen = Mathf.Min(maxRamp, len - landing - 1.5f);
+                    bool stairsAtEnd = rampLen >= minRamp;
                     float stairTop = s1 - landing;
                     if (stairsAtEnd)
                     {
