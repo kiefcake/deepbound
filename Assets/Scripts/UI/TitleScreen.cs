@@ -49,8 +49,8 @@ namespace Deepbound.UI
             if (page == Page.Credits) { DrawCredits(w, h); return; }
             float fade = Mathf.Clamp01((Time.time - shownAt) / 1.2f);
 
-            UiSkin.Rect(new Rect(0, 0, w * 0.42f, h), new Color(0f, 0f, 0f, 0.55f * fade));
-            UiSkin.Rect(new Rect(0, 0, w, h * 0.12f), new Color(0f, 0f, 0f, 0.35f * fade));
+            UiSkin.Shade(new Rect(0, 0, w * 0.5f, h), new Color(0f, 0f, 0f, 0.6f * fade), featherRight: w * 0.16f);
+            UiSkin.Shade(new Rect(0, 0, w, h * 0.16f), new Color(0f, 0f, 0f, 0.3f * fade), featherBottom: h * 0.08f);
 
             float left = Mathf.Max(40f, w * 0.06f);
             UiSkin.Shadowed(new Rect(left - 20, h * 0.12f, 560, 90), "DEEPBOUND", UiSkin.Derive(UiSkin.Title, UiSkin.Title.normal.textColor, align: TextAnchor.MiddleLeft), fade);
@@ -96,27 +96,37 @@ namespace Deepbound.UI
 
         private static readonly string[] WhatsNew =
         {
-            "Convergence: two ultimates cast together unleash a stunning burst",
-            "Pets: every companion now has its own perk",
-            "Ranger Focus builds to a Deadeye shot; frontal Rogue stabs cost Energy",
-            "Plague Doctor vials cost reagents; Blighted kills and Expunge restore them",
-            "Class draughts removed: the pouch holds Health, Frost Flask and Holy Water",
-            "Ysolde's stones: one tab per ability, with the full upgrade path",
-            "Relic Crucible rooms; new relic Cinder Crown and two new synergies",
-            "Emberbound elites and the Ember March floor event; a report after each guardian",
-            "Gold and ember drops increased by 15%",
+            "A grand stair leads down to an optional undervault with four warded rooms",
+            "Lava floors with devils; flooded halls; rubble walls to break through",
+            "Sundered and Confused debuffs, and new foes that inflict them",
+            "Brutes hurl powder kegs; urns, jars, crates and casks can be thrown",
+            "Enemy outlines, red attack wind-ups and pit stairs with fall damage",
+            "Wall inscriptions to collect, and feats that unlock rewards at camp",
+            "The bestiary sketches every foe you meet",
+            "Relic tags are easier to read; cleaner stair halls and wall niches",
         };
+
+        private const float WhatsNewWidth = 500f, WhatsNewLine = 13f;
 
         private static void DrawWhatsNew(float w, float h, float fade)
         {
-            float cw = 500f, ch = 44f + WhatsNew.Length * 22f;
-            var r = new Rect(w - cw - 40f, h - ch - 70f, cw, ch);
+            var title = UiSkin.Derive(UiSkin.Small, new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, fade), fontSize: 14, fontStyle: FontStyle.Bold, slot: 1);
+            var line = UiSkin.Derive(UiSkin.Small, new Color(0.9f, 0.86f, 0.78f, fade), fontSize: (int)WhatsNewLine, wrap: true, slot: 1);
+            float textW = WhatsNewWidth - 32f, body = 0f;
+            for (int i = 0; i < WhatsNew.Length; i++) body += line.CalcHeight(new GUIContent("-  " + WhatsNew[i]), textW) + 4f;
+            float ch = 44f + body;
+            var r = new Rect(w - WhatsNewWidth - 40f, h - ch - 70f, WhatsNewWidth, ch);
             UiSkin.Rect(r, new Color(0f, 0f, 0f, 0.55f * fade));
             UiSkin.Rect(new Rect(r.x, r.y, 3, r.height), new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, fade));
-            GUI.Label(new Rect(r.x + 16, r.y + 10, cw - 24, 22), "NEW IN THIS BUILD", UiSkin.Derive(UiSkin.Small, new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, fade), fontSize: 14, fontStyle: FontStyle.Bold));
-            var st = new GUIStyle(UiSkin.Small) { fontSize = 13, wordWrap = false, normal = { textColor = new Color(0.9f, 0.86f, 0.78f, fade) } };
+            GUI.Label(new Rect(r.x + 16, r.y + 10, textW, 22), "NEW IN THIS BUILD", title);
+            float y = r.y + 36f;
             for (int i = 0; i < WhatsNew.Length; i++)
-                GUI.Label(new Rect(r.x + 16, r.y + 36 + i * 22, cw - 24, 22), UiSkin.Fit("-  " + WhatsNew[i], st, cw - 28), st);
+            {
+                var content = new GUIContent("-  " + WhatsNew[i]);
+                float lh = line.CalcHeight(content, textW);
+                GUI.Label(new Rect(r.x + 16, y, textW, lh), content, line);
+                y += lh + 4f;
+            }
         }
 
         private void DrawSplash(float w, float h)

@@ -1581,9 +1581,10 @@ namespace Deepbound.UI
             UiTimer.Mark("DrawRevive");
             DrawPhase(w, h);
             UiTimer.Mark("DrawPhase");
-            DrawBanner(w, h);
+            bool wheelOpen = Player.PlayerPings.WheelOpenLocal || Player.Emotes.WheelOpenLocal;
+            if (!wheelOpen) DrawBanner(w, h);
             UiTimer.Mark("DrawBanner");
-            if (!statsHeld) DrawTitleCard(w, h);
+            if (!statsHeld && !wheelOpen) DrawTitleCard(w, h);
             UiTimer.Mark("DrawTitleCard");
             DrawBossIntro(w, h);
             UiTimer.Mark("DrawBossIntro");
@@ -2248,15 +2249,35 @@ namespace Deepbound.UI
                 GUI.Label(new Rect(x, y + 40, bw, 20), tags, UiSkin.Derive(richSmall, richSmall.normal.textColor, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 142));
         }
 
+        private const float GearCardWidth = 360f, GearStatRow = 18f;
+        private readonly List<StatType> cardStats = new List<StatType>();
+
+        private void GatherCardStats(GearItem item, bool compare)
+        {
+            cardStats.Clear();
+            cardStats.AddRange(Gear.StatsOf(item));
+            if (compare) foreach (var s in Gear.StatsOf(progress.Equipped(Gear.SlotOf(item.Kind)))) if (!cardStats.Contains(s)) cardStats.Add(s);
+        }
+
+        private float GearCardHeight(GearItem item, bool compare, out float effectH, out float setH)
+        {
+            GatherCardStats(item, compare);
+            var wrapStyle = UiSkin.Derive(small, Gold, wrap: true);
+            effectH = MeasureHeight(wrapStyle, Gear.Effect(item.Kind), GearCardWidth - 20f) + 4f;
+            string setLine = Progression.PlayerProgress.SetLine(item.Kind);
+            setH = setLine != null ? MeasureHeight(wrapStyle, setLine, GearCardWidth - 20f) + 4f : 0f;
+            return 36f + cardStats.Count * GearStatRow + effectH + setH + (compare ? 40f : 0f);
+        }
+
+        private float GearCardHeight(GearItem item, bool compare) => GearCardHeight(item, compare, out _, out _);
+
         private void DrawGearCard(GearItem item, float x, float y, bool compare)
         {
-            const float cw = 360;
+            const float cw = GearCardWidth;
             var slot = Gear.SlotOf(item.Kind);
             var current = progress.Equipped(slot);
-            var stats = new List<StatType>(Gear.StatsOf(item));
-            if (compare) foreach (var s in Gear.StatsOf(current)) if (!stats.Contains(s)) stats.Add(s);
+            float ch = GearCardHeight(item, compare, out float effectH, out float setH);
             string setLine = Progression.PlayerProgress.SetLine(item.Kind);
-            float ch = 66 + stats.Count * 18 + (compare ? 40 : 0) + (setLine != null ? 34 : 0);
             var qc = Gear.QualityColor(item.Quality);
             Rect(x - 2, y - 2, cw + 4, ch + 4, new Color(qc.r, qc.g, qc.b, 0.55f));
             Rect(x, y, cw, ch, new Color(0.04f, 0.035f, 0.03f, 0.93f));
@@ -2264,24 +2285,25 @@ namespace Deepbound.UI
             GUI.Label(new Rect(x + 10, y + 6, cw - 20, 22), slot.ToString().ToUpperInvariant(), UiSkin.Derive(small, small.normal.textColor, align: TextAnchor.UpperRight));
 
             float ry = y + 30;
-            foreach (var s in stats)
+            foreach (var s in cardStats)
             {
                 float v = Gear.StatValue(item, s), diff = v - Gear.StatValue(current, s);
-                GUI.Label(new Rect(x + 10, ry, 120, 18), (v >= 0 ? "+" : "") + v + " " + Stats.ShortName(s), small);
+                GUI.Label(new Rect(x + 10, ry, 120, GearStatRow), (v >= 0 ? "+" : "") + v + " " + Stats.ShortName(s), small);
                 if (compare && !current.IsEmpty && Mathf.Abs(diff) > 0.01f)
-                    GUI.Label(new Rect(x + 130, ry, 80, 18), (diff > 0 ? "(+" : "(-") + Mathf.Abs(diff) + ")", UiSkin.Derive(small, diff > 0 ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.45f, 0.4f)));
-                ry += 18;
+                    GUI.Label(new Rect(x + 130, ry, 80, GearStatRow), (diff > 0 ? "(+" : "(-") + Mathf.Abs(diff) + ")", UiSkin.Derive(small, diff > 0 ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.45f, 0.4f)));
+                ry += GearStatRow;
             }
-            GUI.Label(new Rect(x + 10, ry + 2, cw - 20, 34), Gear.Effect(item.Kind), UiSkin.Derive(small, Gold, wrap: true));
+            GUI.Label(new Rect(x + 10, ry + 2, cw - 20, effectH), Gear.Effect(item.Kind), UiSkin.Derive(small, Gold, wrap: true));
+            ry += effectH;
             if (setLine != null)
             {
-                ry += 34;
-                GUI.Label(new Rect(x + 10, ry + 2, cw - 20, 34), setLine, UiSkin.Derive(small, new Color(0.6f, 0.85f, 1f), wrap: true));
+                GUI.Label(new Rect(x + 10, ry + 2, cw - 20, setH), setLine, UiSkin.Derive(small, new Color(0.6f, 0.85f, 1f), wrap: true, slot: 1));
+                ry += setH;
             }
             if (compare)
             {
-                GUI.Label(new Rect(x + 10, ry + 34, cw - 20, 18), "Wearing: " + (current.IsEmpty ? "nothing" : Gear.Name(current)), small);
-                GUI.Label(new Rect(x + 10, ry + 52, cw - 20, 18), "X   scrap for " + Gear.ScrapValue(item) + " embers" + (progress.BagFull ? "" : "Shift+F   stow in pack"), UiSkin.Derive(small, LootInfo.EmberColor));
+                GUI.Label(new Rect(x + 10, ry + 2, cw - 20, 18), "Wearing: " + (current.IsEmpty ? "nothing" : Gear.Name(current)), small);
+                GUI.Label(new Rect(x + 10, ry + 20, cw - 20, 18), "X  scrap for " + Gear.ScrapValue(item) + " embers" + (progress.BagFull ? "" : "   ·   Shift+F  stow in pack"), UiSkin.Derive(small, LootInfo.EmberColor));
             }
         }
 
@@ -2447,49 +2469,65 @@ namespace Deepbound.UI
             }
         }
 
+        private static readonly (string keys, string action)[] CommonControls =
+        {
+            ("WASD", "Move"), ("Shift", "Sprint"), ("Space", "Jump; into a ledge to climb"),
+            ("F", "Use or trade; hold to revive, tap to drag"), ("Ctrl", "Dodge; slide while sprinting"), ("V", "Kick"),
+            ("R", "Ultimate, once charged"), ("1 / 2", "Drink Health / Mana"), ("3 / 4", "Throw Frost / Holy Water"),
+            ("Tab / I", "Stats / inventory"), ("G", "Give to the ally you face"), ("Z", "Throw tool"),
+            ("H", "Wave; hold for emotes"), ("M", "Map"), ("Esc", "Free the mouse"),
+        };
+
+        private static (string keys, string action)[] ClassControls(ClassId id) => id switch
+        {
+            ClassId.Flagellant => new[] { ("LMB", "Flail; every third swing crashes"), ("RMB", "Scourge yourself for Zeal"), ("Q / E", "Chains / Penitent Leap") },
+            ClassId.PlagueDoctor => new[] { ("LMB", "Lob a vial of blight"), ("RMB", "Expunge: drain blight to heal"), ("Q / E", "Miasma / Plague Mask") },
+            ClassId.Ranger => new[] { ("LMB", "Hold to draw, release to shoot"), ("RMB", "Leap back"), ("Q / E", "Snare Shot / Volley") },
+            ClassId.Rogue => new[] { ("LMB", "Twin Daggers; +50% from behind"), ("RMB", "Fan of Knives"), ("Q / E", "Shadowstep / Smoke Bomb") },
+            ClassId.Cleric => new[] { ("LMB", "Smite"), ("RMB", "Hold Mending Beam on an ally"), ("Q / E", "Consecrate / Divine Aegis") },
+            ClassId.Mage => new[] { ("LMB", "Firebolt; shatters chilled foes"), ("RMB", "Frostbolt (chills)"), ("Q / E", "Tidal Wave / Meteor") },
+            _ => new[] { ("LMB", "Swing"), ("RMB", "Block from the front"), ("Q / E", "Shield Bash / War Cry") },
+        };
+
+        private const float ControlsRow = 15f, ControlsKeyWidth = 78f, ControlsWidth = 330f;
+        private readonly List<(string keys, string action)> controlRows = new List<(string keys, string action)>();
+        private ClassId controlRowsFor = (ClassId)byte.MaxValue;
+        private bool controlRowsPad;
+
+        private void BuildControlRows(ClassId id)
+        {
+            controlRows.Clear();
+            foreach (var (keys, action) in ClassControls(id)) controlRows.Add((ShowKeys(keys), action));
+            foreach (var (keys, action) in CommonControls) controlRows.Add((ShowKeys(keys), action));
+            controlRowsFor = id;
+            controlRowsPad = Binds.PadActive;
+        }
+
+        private static string ShowKeys(string keys)
+        {
+            if (keys == "WASD") return Binds.Rekey(keys);
+            var parts = keys.Split(new[] { " / " }, System.StringSplitOptions.None);
+            for (int i = 0; i < parts.Length; i++) parts[i] = Binds.Show(parts[i]);
+            return string.Join(" / ", parts);
+        }
+
         private void DrawControlsHint(float w, float h)
         {
             float age = Time.time - spawnTime;
             if (age > 25f || Minimap.LargeOpen) return;
+            if (controlRowsFor != progress.ClassId.Value || controlRowsPad != Binds.PadActive) BuildControlRows(progress.ClassId.Value);
             float a = Mathf.Clamp01((25f - age) / 3f);
-            var style = UiSkin.Derive(small, new Color(1f, 1f, 1f, a * 0.9f), align: TextAnchor.UpperRight, slot: 120);
-            UiSkin.Rect(new Rect(w - 380, Minimap.SmallBottom, 370, 206), new Color(0f, 0f, 0f, 0.5f * a));
-            UiSkin.Rect(new Rect(w - 12, Minimap.SmallBottom, 2, 206), new Color(Gold.r, Gold.g, Gold.b, 0.6f * a));
-            GUI.Label(new Rect(w - 370, Minimap.SmallBottom + 8f, 350, 190), Binds.Rekey(
-                "WASD move  ·  Shift sprint  ·  Space jump (into a ledge: climb)\n" +
-                (progress.ClassId.Value == ClassId.Flagellant
-                    ? "LMB Flail (every third swing CRASHES)  ·  RMB Scourge yourself for Zeal\n" +
-                      "Lower health = harder hits; every hit heals you\n" +
-                      "Q  Chains (drag them in)  ·  E  Penitent Leap\n"
-                    : progress.ClassId.Value == ClassId.PlagueDoctor
-                    ? "LMB lob Vials (blight)  ·  RMB Expunge (drain blight to heal)\n" +
-                      "Blighted dead take +10% from all, and spread it\n" +
-                      "Q  Miasma cloud  ·  E  Plague Mask (cleanse the party)\n"
-                    : progress.ClassId.Value == ClassId.Ranger
-                    ? "LMB hold to draw, release to shoot\n" +
-                      "3 hits mark a target (+25% for all)  ·  RMB leap back\n" +
-                      "Q  Snare Shot  ·  E  Volley at the crosshair\n"
-                    : progress.ClassId.Value == ClassId.Rogue
-                    ? "LMB Twin Daggers  ·  RMB Fan of Knives\n" +
-                      "Hit from BEHIND: +50% more (Ambush)\n" +
-                      "Q  Shadowstep  ·  E  Smoke Bomb (vanish)\n"
-                    : progress.ClassId.Value == ClassId.Cleric
-                    ? "LMB Smite  ·  RMB hold Mending Beam on an ally\n" +
-                      "Q  Consecrate (heal allies, burn foes)\n" +
-                      "E  Divine Aegis shields everyone nearby\n"
-                    : progress.ClassId.Value == ClassId.Mage
-                    ? "LMB Firebolt  ·  RMB Frostbolt (chills)\n" +
-                      "Fire on a chilled enemy SHATTERS (+75%)\n" +
-                      "Q  Tidal Wave (stuns)  ·  E  Meteor at the crosshair\n"
-                    : "LMB swing  ·  RMB block (front)\n" +
-                      "Q  Shield Bash — stuns, cancels wind-ups\n" +
-                      "E  War Cry — taunt + half damage\n") +
-                "F  use, trade, revive (hold), drag (tap)  ·  Tab  stats  ·  I  inventory\n" +
-                "CTRL dodge (slide if sprinting)  ·  V kick\n" +
-                "R ultimate (when charged)\n" +
-                "1 / 2  drink Health / Mana   3 / 4  throw Frost / Holy\n" +
-                "M map  ·  G give (at an ally)  ·  Z throw tool  ·  H wave (hold: emotes)  ·  Esc free mouse\n" +
-                "Hit enemies from behind for +35%"), style);
+            float height = controlRows.Count * ControlsRow + 16f, x = w - ControlsWidth - 10f, y = Minimap.SmallBottom;
+            UiSkin.Rect(new Rect(x, y, ControlsWidth, height), new Color(0f, 0f, 0f, 0.5f * a));
+            UiSkin.Rect(new Rect(w - 12, y, 2, height), new Color(Gold.r, Gold.g, Gold.b, 0.6f * a));
+            var keyStyle = UiSkin.Derive(small, new Color(Gold.r, Gold.g, Gold.b, a), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleRight, wrap: false, slot: 120);
+            var actionStyle = UiSkin.Derive(small, new Color(1f, 1f, 1f, a * 0.9f), align: TextAnchor.MiddleLeft, wrap: false, slot: 121);
+            for (int i = 0; i < controlRows.Count; i++)
+            {
+                float ry = y + 8f + i * ControlsRow;
+                GUI.Label(new Rect(x + 6f, ry, ControlsKeyWidth, ControlsRow), controlRows[i].keys, keyStyle);
+                GUI.Label(new Rect(x + ControlsKeyWidth + 16f, ry, ControlsWidth - ControlsKeyWidth - 30f, ControlsRow), controlRows[i].action, actionStyle);
+            }
         }
 
         private GUIStyle feedStyle;
@@ -3324,6 +3362,13 @@ namespace Deepbound.UI
             if (runFor > 0f) GUI.Label(new Rect(x + 12, ry + 4, w - 24, 20), "Run time " + Mathf.FloorToInt(runFor / 60f) + ":" + Mathf.FloorToInt(runFor % 60f).ToString("00"), UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.5f), wrap: false));
         }
 
+        private string RelicSheetLine(int i)
+        {
+            int tier = progress.RelicTierAt(i);
+            string about = Relics.Describe(progress.RelicAt(i));
+            return tier > 0 ? "x" + Relics.Power(tier).ToString("0.#") + ": " + about : about;
+        }
+
         private void DrawStatSheet(float w, float h)
         {
             float cardY = h - 150;
@@ -3331,7 +3376,7 @@ namespace Deepbound.UI
             {
                 var g = progress.Equipped(slot);
                 if (g.IsEmpty) continue;
-                cardY -= 66 + new List<StatType>(Gear.StatsOf(g)).Count * 18 + 12 + (Progression.PlayerProgress.SetLine(g.Kind) != null ? 34 : 0);
+                cardY -= GearCardHeight(g, false) + 12f;
                 DrawGearCard(g, w - 300 - 24 - 360 - 12, cardY, false);
             }
 
@@ -3339,20 +3384,53 @@ namespace Deepbound.UI
             {
                 float room = cardY - 12f - 20f;
                 int count = progress.RelicCount;
-                int cols = count > 9 || 40f + count * 38f > room ? 2 : 1, perCol = (count + cols - 1) / cols;
-                float colW = 380, rw = colW * cols, relRowH = Mathf.Clamp((room - 40f) / Mathf.Max(1, perCol), 20f, 38f);
-                float rh = 40 + perCol * relRowH;
+                var desc = UiSkin.Derive(small, small.normal.textColor, wrap: true, slot: 2);
+                const float colW = 380f, nameH = 18f, descW = colW - 24f, gapH = 6f;
+                int cols = 0, perCol = count;
+                float rh = 0f;
+                for (int tryCols = 1; tryCols <= 2 && cols == 0; tryCols++)
+                {
+                    int per = (count + tryCols - 1) / tryCols;
+                    float tallest = 0f;
+                    for (int c = 0; c < tryCols; c++)
+                    {
+                        float colH = 0f;
+                        for (int i = c * per; i < Mathf.Min(count, (c + 1) * per); i++) colH += nameH + MeasureHeight(desc, RelicSheetLine(i), descW) + gapH;
+                        tallest = Mathf.Max(tallest, colH);
+                    }
+                    if (40f + tallest <= room) { cols = tryCols; perCol = per; rh = 40f + tallest; }
+                }
+                bool wrapped = cols > 0;
+                if (!wrapped)
+                {
+                    cols = count > 9 || 40f + count * 38f > room ? 2 : 1;
+                    perCol = (count + cols - 1) / cols;
+                }
+                float rw = colW * cols, relRowH = wrapped ? 0f : Mathf.Clamp((room - 40f) / Mathf.Max(1, perCol), 20f, 38f);
+                if (!wrapped) rh = 40 + perCol * relRowH;
                 float rx = w - 300 - 24 - rw - 12, ry = Mathf.Max(20f, Mathf.Min(h / 2f - rh / 2f, cardY - 12f - rh));
                 Rect(rx, ry, rw, rh, Panel);
                 GUI.Label(new Rect(rx + 12, ry + 10, rw, 22), "RELICS  (" + count + " / " + Relics.MaxCarried + ")", UiSkin.Derive(label, Gold));
-                var desc = UiSkin.Derive(small, small.normal.textColor, wrap: false);
+                var fitDesc = UiSkin.Derive(small, small.normal.textColor, wrap: false, slot: 3);
+                float cy = ry + 36;
                 for (int i = 0; i < count; i++)
                 {
                     var r = progress.RelicAt(i);
-                    float cx = rx + 12 + (i / perCol) * colW, cy = ry + 36 + (i % perCol) * relRowH;
-                    GUI.Label(new Rect(cx, cy - 2, colW - 20, 22), progress.RelicLabel(i), UiSkin.Derive(label, UiSkin.Readable(Relics.GemColor(r)), fontSize: 14, fontStyle: FontStyle.Bold));
-                    string rd = (progress.RelicTierAt(i) > 0 ? "x" + Relics.Power(progress.RelicTierAt(i)).ToString("0.#") + ": " : "") + Relics.Describe(r);
-                    if (relRowH >= 30f) GUI.Label(new Rect(cx, cy + 17, colW - 24, 20), UiSkin.Fit(rd, desc, colW - 24), desc);
+                    var nameStyle = UiSkin.Derive(label, UiSkin.Readable(Relics.GemColor(r)), fontSize: 14, fontStyle: FontStyle.Bold);
+                    string rd = RelicSheetLine(i);
+                    float cx = rx + 12 + (i / perCol) * colW;
+                    if (wrapped)
+                    {
+                        if (i % perCol == 0) cy = ry + 36;
+                        GUI.Label(new Rect(cx, cy - 2, colW - 20, 22), progress.RelicLabel(i), nameStyle);
+                        float dh = MeasureHeight(desc, rd, descW);
+                        GUI.Label(new Rect(cx, cy + nameH, descW, dh), rd, desc);
+                        cy += nameH + dh + gapH;
+                        continue;
+                    }
+                    float rowY = ry + 36 + (i % perCol) * relRowH;
+                    GUI.Label(new Rect(cx, rowY - 2, colW - 20, 22), progress.RelicLabel(i), nameStyle);
+                    if (relRowH >= 30f) GUI.Label(new Rect(cx, rowY + 17, descW, 20), UiSkin.Fit(rd, fitDesc, descW), fitDesc);
                 }
             }
 

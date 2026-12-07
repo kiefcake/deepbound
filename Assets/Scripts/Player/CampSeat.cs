@@ -69,11 +69,11 @@ namespace Deepbound.Player
                 return;
             }
             Prompt = null;
-            if (!camp || motor.Pinned || UI.GameHud.MenuOpen) return;
+            if (!camp || motor.Pinned || UI.GameHud.MenuOpen || Emotes.WheelOpenLocal || PlayerPings.WheelOpenLocal) return;
             int free = NearestFree(transform.position);
-            if (free < 0) return;
+            if (free < 0 || life.UseHasWorldTarget()) return;
             Prompt = "F  Sit on the log by the fire";
-            if (!UI.Binds.Down(UI.Bind.Use) || life.UseHasWorldTarget()) return;
+            if (!UI.Binds.Down(UI.Bind.Use)) return;
             seat = free;
             satAt = Time.time;
             SeatedLocal = true;

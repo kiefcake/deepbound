@@ -8,6 +8,7 @@ namespace Deepbound.UI
     public static class FloorReport
     {
         public const float ShowSeconds = 14f;
+        private const float TopShare = 0.55f, BottomClear = 96f;
         private struct Snap { public int Kills, Damage, Combos, Taken, Downs; }
         public struct Row { public string Name; public string Class; public Color Color; public int Kills, Damage, Combos, Taken, Downs; public bool You; }
 
@@ -20,6 +21,7 @@ namespace Deepbound.UI
 
         public static void Begin()
         {
+            shownAt = -99f;
             start.Clear();
             foreach (var l in PlayerLife.All)
                 if (l != null && l.TryGetComponent<PlayerProgress>(out var p)) start[p.NetworkObjectId] = Read(p);
@@ -40,6 +42,9 @@ namespace Deepbound.UI
                     Kills = now.Kills - was.Kills, Damage = now.Damage - was.Damage, Combos = now.Combos - was.Combos, Taken = now.Taken - was.Taken, Downs = now.Downs - was.Downs,
                 });
             }
+            bool idle = true;
+            foreach (var row in Rows) if (row.Damage > 0 || row.Kills > 0 || row.Taken > 0) { idle = false; break; }
+            if (idle) { Rows.Clear(); return; }
             Rows.Sort((a, b) => b.Damage.CompareTo(a.Damage));
             floorNumber = floor;
             shownAt = Time.time;
@@ -64,7 +69,7 @@ namespace Deepbound.UI
             float k = Time.time - shownAt;
             float a = Mathf.Clamp01(k * 3f) * Mathf.Clamp01((ShowSeconds - k) * 1.5f);
             float pw = 480f, rowH = 26f, ph = 64f + Rows.Count * rowH;
-            var r = new Rect(w - pw - 24f + (1f - Mathf.Clamp01(k * 4f)) * 40f, h * 0.3f, pw, ph);
+            var r = new Rect(w - pw - 24f + (1f - Mathf.Clamp01(k * 4f)) * 40f, Mathf.Min(h * TopShare, h - ph - BottomClear), pw, ph);
             var old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, a);
             UiSkin.Panel(r, 0.9f);

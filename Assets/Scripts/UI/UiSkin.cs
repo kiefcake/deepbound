@@ -126,8 +126,24 @@ namespace Deepbound.UI
             Rect(new Rect(r.x, r.y, r.width, Mathf.Min(18f, r.height * 0.3f)), new Color(0.35f, 0.22f, 0.1f, 0.12f * a));
             if (r.width > 40 && r.height > 24)
             {
-                foreach (var c in new[] { new Vector2(r.x - 2, r.y - 2), new Vector2(r.xMax + 2, r.y - 2), new Vector2(r.x - 2, r.yMax + 2), new Vector2(r.xMax + 2, r.yMax + 2) })
-                    Stud(c, 5f, a);
+                Stud(new Vector2(r.x - 2, r.y - 2), 5f, a);
+                Stud(new Vector2(r.xMax + 2, r.y - 2), 5f, a);
+                Stud(new Vector2(r.x - 2, r.yMax + 2), 5f, a);
+                Stud(new Vector2(r.xMax + 2, r.yMax + 2), 5f, a);
+            }
+        }
+
+        private const int FeatherSteps = 16;
+
+        public static void Shade(Rect r, Color c, float featherRight = 0f, float featherBottom = 0f)
+        {
+            Rect(new Rect(r.x, r.y, r.width - featherRight, r.height - featherBottom), c);
+            for (int i = 0; i < FeatherSteps; i++)
+            {
+                float k = 1f - (i + 0.5f) / FeatherSteps;
+                var tint = new Color(c.r, c.g, c.b, c.a * k * k);
+                if (featherRight > 0f) Rect(new Rect(r.xMax - featherRight + featherRight * i / FeatherSteps, r.y, featherRight / FeatherSteps + 0.5f, r.height - featherBottom), tint);
+                if (featherBottom > 0f) Rect(new Rect(r.x, r.yMax - featherBottom + featherBottom * i / FeatherSteps, r.width - featherRight, featherBottom / FeatherSteps + 0.5f), tint);
             }
         }
 

@@ -497,7 +497,7 @@ namespace Deepbound.UI
             {
                 float mid = dy + step / 2f;
                 float half = Mathf.Sqrt(Mathf.Max(0f, rp * rp - mid * mid));
-                UiSkin.Rect(new Rect(oc.x - half, oc.y + dy, half * 2f, step + 0.5f), Grass);
+                UiSkin.Rect(new Rect(Mathf.Floor(oc.x - half), Mathf.Floor(oc.y + dy), Mathf.Ceil(half * 2f) + 1f, Mathf.Ceil(step) + 1f), Grass);
             }
 
             UiSkin.Rect(WorldRect(o + new Vector3(0f, 0f, R * 0.35f), 6f, R * 1.3f), Cobble * 0.9f);
@@ -542,16 +542,26 @@ namespace Deepbound.UI
             GUI.color = old;
 
             var labelStyle = UiSkin.Derive(UiSkin.Small, new Color(1f, 0.9f, 0.65f, 0.95f), large ? 12 : 9, FontStyle.Bold, TextAnchor.MiddleCenter, false);
-            foreach (var pl in CampPlaces)
+            labelOrder.Clear();
+            for (int i = 0; i < CampPlaces.Length; i++)
             {
+                var pl = CampPlaces[i];
                 var at = ToMap(pl.At);
                 if (at.x < -40f || at.y < -20f || at.x > size + 40f || at.y > size + 20f) continue;
                 if (pl.HasIcon) MapIcons.Draw(pl.Icon, at, pl.Col, px);
                 else UiSkin.Rect(new Rect(at.x - 3f, at.y - 3f, 6f, 6f), pl.Col);
-                bool near = (pl.At - player.transform.position).sqrMagnitude < 18f * 18f;
-                if (!large && !near) continue;
-                float lw = labelStyle.CalcSize(new GUIContent(pl.Name)).x + 6f;
-                var lr = new Rect(at.x - lw / 2f, at.y + (large ? 9f : 7f), lw, large ? 16f : 13f);
+                float d = (pl.At - player.transform.position).sqrMagnitude;
+                if (large || d < LabelReach * LabelReach) labelOrder.Add((d, i));
+            }
+            labelOrder.Sort((x, y) => x.dist.CompareTo(y.dist));
+            takenLabels.Clear();
+            foreach (var (_, i) in labelOrder)
+            {
+                var pl = CampPlaces[i];
+                var at = ToMap(pl.At);
+                float lw = labelStyle.CalcSize(new GUIContent(pl.Name)).x + 6f, lh = large ? 16f : 13f, gap = large ? 9f : 7f;
+                if (!PlaceLabel(new Rect(at.x - lw / 2f, at.y + gap, lw, lh), out var lr) && !PlaceLabel(new Rect(at.x - lw / 2f, at.y - gap - lh, lw, lh), out lr)
+                    && !(large && (PlaceLabel(new Rect(at.x + gap, at.y - lh / 2f, lw, lh), out lr) || PlaceLabel(new Rect(at.x - gap - lw, at.y - lh / 2f, lw, lh), out lr)))) continue;
                 UiSkin.Rect(lr, new Color(0f, 0f, 0f, 0.45f));
                 GUI.Label(lr, pl.Name, labelStyle);
             }
@@ -596,10 +606,23 @@ namespace Deepbound.UI
                 float hintW = hintStyle.CalcSize(new GUIContent(hint)).x;
                 placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
                 var placeStyle = placeSt;
-                GUI.Label(new Rect(frame.x + 6f, frame.yMax + 5f, frame.width - 20f - hintW, 18), UiSkin.Fit("CASTLE RAVENHOLD  ·  CAMP", placeStyle, frame.width - 20f - hintW), placeStyle);
+                GUI.Label(new Rect(frame.x + 6f, frame.yMax + 5f, frame.width - 20f - hintW, 18), UiSkin.FitCached(ref placeText, ref placeFit, "RAVENHOLD", placeStyle, frame.width - 20f - hintW), placeStyle);
                 GUI.Label(new Rect(frame.x, frame.yMax + 5f, frame.width - 6f, 18), hint, hintStyle);
             }
             else DrawCampLegend(frame);
+        }
+
+        private const float LabelReach = 18f;
+        private readonly List<(float dist, int index)> labelOrder = new List<(float dist, int index)>();
+        private readonly List<Rect> takenLabels = new List<Rect>();
+
+        private bool PlaceLabel(Rect want, out Rect placed)
+        {
+            placed = want;
+            var padded = new Rect(want.x - 1f, want.y - 1f, want.width + 2f, want.height + 2f);
+            foreach (var t in takenLabels) if (t.Overlaps(padded)) return false;
+            takenLabels.Add(want);
+            return true;
         }
 
         private void DrawCampLegend(Rect frame)

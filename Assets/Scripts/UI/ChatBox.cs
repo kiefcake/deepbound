@@ -17,6 +17,8 @@ namespace Deepbound.UI
         private float reopenAfter, enableKeysAt = -1f;
         private const float ShowSeconds = 12f;
         private const int Visible = 7;
+        private const float FeedFloor = 0.64f;
+        private static readonly GUIContent measure = new GUIContent();
 
         public static void Add(string who, Color color, string text)
         {
@@ -89,20 +91,24 @@ namespace Deepbound.UI
 
             int shown = 0;
             float now = Time.time;
-            var body = new GUIStyle(UiSkin.Small) { wordWrap = true, fontSize = 14 };
-            for (int i = lines.Count - 1; i >= 0 && shown < Visible && (Typing || !EventLog.Showing); i--)
+            bool hidden = !Typing && (EventLog.Showing || GameHud.PanelShowing || GameHud.MenuOpen || PauseMenu.Open);
+            float top = Typing ? 0f : h * FeedFloor;
+            var body = UiSkin.Derive(UiSkin.Small, new Color(0.93f, 0.9f, 0.84f), fontSize: 14, wrap: true, slot: 310);
+            for (int i = lines.Count - 1; i >= 0 && shown < Visible && !hidden; i--)
             {
                 var l = lines[i];
                 float age = now - l.At;
                 if (!Typing && age > ShowSeconds) break;
                 float alpha = Typing ? 1f : Mathf.Clamp01((ShowSeconds - age) / 2f);
-                string text = l.Who + ":  " + l.Text;
-                float lh = body.CalcHeight(new GUIContent(text), width - 12f);
+                measure.text = l.Who + ":  " + l.Text;
+                float lh = body.CalcHeight(measure, width - 12f);
+                if (bottom - lh - 2f < top) break;
                 bottom -= lh + 2f;
                 UiSkin.Rect(new Rect(x - 4, bottom - 1, width + 8, lh + 2), new Color(0f, 0f, 0f, (Typing ? 0.55f : 0.35f) * alpha));
-                var nameStyle = new GUIStyle(body) { fontStyle = FontStyle.Bold, normal = { textColor = new Color(l.Color.r, l.Color.g, l.Color.b, alpha) } };
+                var nameStyle = UiSkin.Derive(body, new Color(l.Color.r, l.Color.g, l.Color.b, alpha), fontStyle: FontStyle.Bold, slot: 311);
                 GUI.Label(new Rect(x, bottom, width - 12f, lh), l.Who + ":", nameStyle);
-                GUI.Label(new Rect(x, bottom, width - 12f, lh), PadFor(l.Who, nameStyle, body) + l.Text, UiSkin.Derive(body, new Color(0.93f, 0.9f, 0.84f, alpha)));
+                var textStyle = UiSkin.Derive(body, new Color(0.93f, 0.9f, 0.84f, alpha), slot: 312);
+                GUI.Label(new Rect(x, bottom, width - 12f, lh), PadFor(l.Who, nameStyle, textStyle) + l.Text, textStyle);
                 shown++;
             }
 

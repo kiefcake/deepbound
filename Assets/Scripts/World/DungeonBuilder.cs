@@ -378,6 +378,44 @@ namespace Deepbound.World
             Props.Crate(d, c + new Vector3(-w / 2f + 0.9f, 0f, w / 2f - 1.9f), 0.7f, -20f);
             Props.Crate(d, c + new Vector3(w / 2f - 0.8f, 0f, 0.6f), 0.8f, 33f);
             d.AddBox(c + new Vector3(w / 2f - 1.2f, 0.06f, w / 2f - 1.2f), new Vector3(1.4f, 0.12f, 0.9f), Mat.Bone, Quaternion.Euler(0f, 25f, 0f));
+            DressCellar(c, w, h, d, lights);
+        }
+
+        private const float CellarPier = 0.6f, CellarPlinth = 0.3f, CellarBeam = 0.3f, CellarBeamOffset = 2.2f, CellarShelfHeight = 1.5f;
+
+        private static void DressCellar(Vector3 c, float w, float h, MeshKit.Batcher d, Transform lights)
+        {
+            float edge = w / 2f;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    var corner = c + new Vector3(sx * (edge - CellarPier / 2f), 0f, sz * (edge - CellarPier / 2f));
+                    d.AddBox(corner + Vector3.up * h / 2f, new Vector3(CellarPier, h, CellarPier), Mat.StoneWall);
+                    d.AddBox(corner + Vector3.up * (CellarPlinth / 2f - 0.05f), new Vector3(CellarPier + 0.16f, CellarPlinth + 0.1f, CellarPier + 0.16f), Mat.Marble);
+                }
+            for (int k = 0; k < 4; k++)
+            {
+                var dir = DungeonLayout.Dir[k];
+                var o = new Vector3(dir.x, 0f, dir.y);
+                var size = dir.y != 0 ? new Vector3(w - CellarPier * 2f, CellarPlinth + 0.05f, 0.16f) : new Vector3(0.16f, CellarPlinth + 0.05f, w - CellarPier * 2f);
+                d.AddBox(c + o * (edge - 0.08f) + Vector3.up * (CellarPlinth / 2f - 0.05f), size, Mat.Marble);
+            }
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                float x = sx * CellarBeamOffset;
+                d.AddBox(c + new Vector3(x, h - CellarBeam / 2f, 0f), new Vector3(CellarBeam, CellarBeam, w), Mat.Wood);
+                for (int sz = -1; sz <= 1; sz += 2)
+                    d.AddBox(c + new Vector3(x, h - CellarBeam - 0.25f, sz * (edge - 0.2f)), new Vector3(CellarBeam * 0.8f, 0.5f, 0.4f), Mat.Wood);
+            }
+            Props.Barrel(d, c + new Vector3(-edge + 0.55f, 0f, -0.4f));
+            Props.Barrel(d, c + new Vector3(-edge + 0.55f, 0f, 0.4f));
+            Props.Barrel(d, c + new Vector3(edge - 0.55f, 0f, -0.6f));
+            var shelf = c + new Vector3(-edge + 0.2f, CellarShelfHeight, -1.8f);
+            d.AddBox(shelf, new Vector3(0.4f, 0.06f, 1.6f), Mat.Wood);
+            for (int i = 0; i < 2; i++) d.AddBox(shelf + new Vector3(-0.05f, -0.18f, -0.6f + i * 1.2f), new Vector3(0.3f, 0.3f, 0.06f), Mat.Wood);
+            for (int i = 0; i < 3; i++) d.AddBox(shelf + new Vector3(0f, 0.15f, -0.55f + i * 0.5f), new Vector3(0.2f, 0.24f + (i & 1) * 0.08f, 0.2f), Mat.Bone, Quaternion.Euler(0f, i * 31f, 0f));
+            Props.Cobweb(lights, c + new Vector3(-edge + 0.05f, h - 0.1f, edge - 0.05f), Vector3.right, Vector3.back, 1.1f);
+            Props.Cobweb(lights, c + new Vector3(edge - 0.05f, h - 0.1f, -edge + 0.05f), Vector3.left, Vector3.forward, 0.9f);
         }
 
         private static void BuildNiche(Vector3 wallMid, Vector3 outward, bool alongX, bool breach, MeshKit.Batcher b)

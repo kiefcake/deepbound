@@ -23,16 +23,15 @@ namespace Deepbound.UI
             public readonly HashSet<string> Said = new HashSet<string>();
         }
 
-        private const float TalkRange = 9f, ReadRange = 16f, NameRange = 11f, BubbleWidth = 280f;
+        private const float TalkRange = 9f, ReadRange = 16f, NameRange = 11f;
 
         private readonly Dictionary<FolkId, Speaker> speakers = new Dictionary<FolkId, Speaker>();
         private readonly List<(float at, FolkId who, string text)> pending = new List<(float, FolkId, string)>();
         private readonly HashSet<FolkId> greeted = new HashSet<FolkId>();
-        private readonly GUIContent measure = new GUIContent();
         private bool wasInCamp;
         private static CampChatter instance;
 
-        private static GUIStyle bubbleStyle, bubbleNameStyle, nameStyle, tradeStyle;
+        private static GUIStyle nameStyle, tradeStyle;
 
         private static readonly string[][] Struck =
         {
@@ -633,9 +632,7 @@ namespace Deepbound.UI
 
         private static void EnsureStyles()
         {
-            if (bubbleStyle != null) return;
-            bubbleStyle = new GUIStyle(UiSkin.Small) { fontSize = 13, wordWrap = true, alignment = TextAnchor.UpperCenter };
-            bubbleNameStyle = new GUIStyle(UiSkin.Small) { fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
+            if (nameStyle != null) return;
             nameStyle = new GUIStyle(UiSkin.Small) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
             tradeStyle = new GUIStyle(UiSkin.Small) { fontSize = 11, alignment = TextAnchor.MiddleCenter, wordWrap = false };
         }
@@ -645,7 +642,7 @@ namespace Deepbound.UI
             useGUILayout = false;
             var me = NetworkPlayer.Local;
             var cam = Art.ViewCamera.Current;
-            if (me == null || cam == null || PauseMenu.Open || GameHud.MenuOpen || GameHud.PanelShowing || Minimap.LargeOpen) return;
+            if (me == null || cam == null || PauseMenu.Open || GameHud.MenuOpen || GameHud.PanelShowing || Minimap.LargeOpen || Emotes.WheelOpenLocal || PlayerPings.WheelOpenLocal) return;
             UiSkin.Apply();
             EnsureStyles();
             float h = UiScale.H;
@@ -659,15 +656,7 @@ namespace Deepbound.UI
                 float dist = Vector3.Distance(camPos, s.Head);
                 if (screen.z <= 0f || dist > ReadRange) continue;
                 float a = Mathf.Clamp01((s.Until - now) / 0.6f) * Mathf.Clamp01((ReadRange - dist) / 3f);
-                bubbleStyle.fontStyle = s.Current.StartsWith("*") ? FontStyle.Italic : FontStyle.Normal;
-                bubbleStyle.normal.textColor = new Color(0.95f, 0.92f, 0.85f, a);
-                bubbleNameStyle.normal.textColor = new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, a);
-                measure.text = s.Current;
-                float bh = bubbleStyle.CalcHeight(measure, BubbleWidth - 16f) + 26f;
-                var r = new Rect(screen.x - BubbleWidth / 2f, h - screen.y - bh, BubbleWidth, bh);
-                UiSkin.Rect(r, new Color(0.04f, 0.035f, 0.03f, 0.78f * a));
-                GUI.Label(new Rect(r.x + 8, r.y + 4, BubbleWidth - 16, 18), s.Name.ToUpperInvariant(), bubbleNameStyle);
-                GUI.Label(new Rect(r.x + 8, r.y + 22, BubbleWidth - 16, bh - 24), s.Current, bubbleStyle);
+                SpeechBubble.Draw(screen.x, h - screen.y, s.Name, s.Current, a);
             }
         }
 

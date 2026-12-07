@@ -32,7 +32,6 @@ namespace Deepbound.World
         private int idleIndex;
         private bool wasInCamp;
         private FolkIdle idle;
-        private static GUIStyle nameStyle, bodyStyle;
 
         public static void DebugSay(string text) { foreach (var r in FindObjectsByType<TavernRegular>(FindObjectsSortMode.None)) r.Say(text, 8f); }
 
@@ -95,17 +94,7 @@ namespace Deepbound.World
             if (screen.z <= 0f) return;
             float a = Mathf.Clamp01((until - Time.time) / 0.6f) * Mathf.Clamp01((12f - dist) / 3f);
 
-            bodyStyle ??= new GUIStyle(UiSkin.Small) { fontSize = 13, wordWrap = true, alignment = TextAnchor.UpperCenter };
-            nameStyle ??= new GUIStyle(UiSkin.Small) { fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
-            bodyStyle.fontStyle = current.StartsWith("*") ? FontStyle.Italic : FontStyle.Normal;
-            bodyStyle.normal.textColor = new Color(0.95f, 0.92f, 0.85f, a);
-            nameStyle.normal.textColor = new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, a);
-            const float bw = 280f;
-            float bh = bodyStyle.CalcHeight(new GUIContent(current), bw - 16f) + 26f;
-            var r = new Rect(screen.x - bw / 2f, UiScale.H - screen.y - bh, bw, bh);
-            UiSkin.Rect(r, new Color(0.04f, 0.035f, 0.03f, 0.78f * a));
-            GUI.Label(new Rect(r.x + 8, r.y + 4, bw - 16, 18), Name.ToUpperInvariant(), nameStyle);
-            GUI.Label(new Rect(r.x + 8, r.y + 22, bw - 16, bh - 24), current, bodyStyle);
+            SpeechBubble.Draw(screen.x, UiScale.H - screen.y, Name, current, a);
         }
     }
 }

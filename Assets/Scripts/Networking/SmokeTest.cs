@@ -5650,6 +5650,14 @@ namespace Deepbound.Networking
                     float back = DungeonDirector.WaterSurface(spot) ?? -10f;
 
                     var iceAt = spot + local.transform.forward * 4f;
+                    var flat = local.transform.forward; flat.y = 0f; flat = flat.sqrMagnitude > 0.01f ? flat.normalized : Vector3.forward;
+                    for (int turn = 0; turn < 8; turn++)
+                    {
+                        var probe = spot + Quaternion.Euler(0f, turn * 45f, 0f) * flat * 4f;
+                        if (DungeonDirector.WaterSurface(probe) == null) continue;
+                        iceAt = probe;
+                        break;
+                    }
                     iceAt.y = 0.2f;
                     int floes0 = DungeonDirector.Floes.Count;
                     dc.ServerDebugFreeze(iceAt, DungeonDirector.FlaskIceRadius);

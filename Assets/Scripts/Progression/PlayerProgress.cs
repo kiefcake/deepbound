@@ -1313,7 +1313,7 @@ namespace Deepbound.Progression
             Art.Sfx.Play(Art.Sound.Relic, transform.position + Vector3.up, 0.9f);
             string line = name + " found " + Relics.Name(relic) + ": " + Relics.Describe(relic);
             UI.GameHud.Feed(line, Relics.GemColor(relic));
-            UI.ChatBox.Add("Relic", Relics.GemColor(relic), line);
+            UI.EventLog.Note(line, Relics.GemColor(relic));
         }
 
         [Rpc(SendTo.ClientsAndHost)]
