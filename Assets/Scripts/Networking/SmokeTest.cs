@@ -2505,7 +2505,7 @@ namespace Deepbound.Networking
                                 var jh = jar.GetComponent<ThrowHandle>();
                                 jh.ServerDebugCarry(lprog2);
                                 yield return new WaitForSeconds(0.2f);
-                                jarState = $"carried {jh.Carried}";
+                                jarState = $"carried {jh.Carried}{(jh.Carried ? "" : " (" + jh.DropWhy + ", kind " + jar.Type.Value + ")")}";
                                 jh.ServerThrow(local.transform.forward + Vector3.up * 0.1f);
                                 yield return new WaitForSeconds(1.5f);
                                 spilled = OilSlick.All.Count > slicks;
@@ -5649,16 +5649,26 @@ namespace Deepbound.Networking
                     yield return new WaitForSeconds(0.3f);
                     float back = DungeonDirector.WaterSurface(spot) ?? -10f;
 
-                    var iceAt = spot + local.transform.forward * 4f;
                     var flat = local.transform.forward; flat.y = 0f; flat = flat.sqrMagnitude > 0.01f ? flat.normalized : Vector3.forward;
-                    for (int turn = 0; turn < 8; turn++)
-                    {
-                        var probe = spot + Quaternion.Euler(0f, turn * 45f, 0f) * flat * 4f;
-                        if (DungeonDirector.WaterSurface(probe) == null) continue;
-                        iceAt = probe;
-                        break;
-                    }
-                    iceAt.y = 0.2f;
+                    var iceAt = new Vector3(spot.x, 0.2f, spot.z) + flat * 4f;
+                    bool iceFound = false;
+                    for (int ring = 1; ring <= 4 && !iceFound; ring++)
+                        for (int turn = 0; turn < 8 && !iceFound; turn++)
+                        {
+                            var probe = new Vector3(spot.x, 0.2f, spot.z) + Quaternion.Euler(0f, turn * 45f, 0f) * flat * (ring * 2f);
+                            if (!DungeonDirector.Freezable(probe, out _)) continue;
+                            iceAt = probe;
+                            iceFound = true;
+                        }
+                    if (!iceFound)
+                        foreach (var room in wl.Rooms)
+                        {
+                            var probe = new Vector3(room.Center.x, 0.2f, room.Center.z);
+                            if (!DungeonDirector.Freezable(probe, out _)) continue;
+                            iceAt = probe;
+                            iceFound = true;
+                            break;
+                        }
                     int floes0 = DungeonDirector.Floes.Count;
                     dc.ServerDebugFreeze(iceAt, DungeonDirector.FlaskIceRadius);
                     yield return new WaitForSeconds(0.3f);
@@ -5667,7 +5677,7 @@ namespace Deepbound.Networking
                     dc.ServerDebugSluiceAt(-1000.0);
                     Log("water ways", "currents " + wl.Currents.Count + " drift " + drifts + ", vents " + wl.Vents.Count + " launched " + launched + " (" + peak.ToString("F1") + " m) tossed " + tossed
                         + ", sluices " + sluices + " opened " + opened + " water " + level0.ToString("F2") + " -> " + drained.ToString("F2") + " -> " + back.ToString("F2") + ", current while drained " + stillCurrent + ", reopen refused " + !reopen
-                        + ", ice floes " + floes0 + " -> " + DungeonDirector.Floes.Count + " solid " + iceSolid + " on ice " + onIce,
+                        + ", ice floes " + floes0 + " -> " + DungeonDirector.Floes.Count + " solid " + iceSolid + " on ice " + onIce + (iceFound ? "" : " (no freezable water found)"),
                         (wl.Currents.Count == 0 || drifts) && wl.Vents.Count > 0 && launched && tossed && sluices > 0 && opened && drained < -4f && Mathf.Abs(back - level0) < 0.05f && !stillCurrent && !reopen
                         && DungeonDirector.Floes.Count > floes0 && iceSolid && onIce);
                 }

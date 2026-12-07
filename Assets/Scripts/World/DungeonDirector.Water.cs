@@ -200,16 +200,22 @@ namespace Deepbound.World
             }
         }
 
+        public static bool Freezable(Vector3 at, out float level)
+        {
+            level = 0f;
+            if (Layout == null || InLobby || Drained) return false;
+            var surface = WaterSurface(at);
+            if (!surface.HasValue) return false;
+            level = surface.Value;
+            if (at.y > level + IceReach || at.y < level - 6f) return false;
+            var room = Layout.RoomAt(at, 0f);
+            return room == null || DungeonLayout.FloorY(room, at) <= level - 0.05f;
+        }
+
         public void ServerFreezeWater(Vector3 at, float radius)
         {
             if (ServerCrustLava(at, radius)) return;
-            if (!FloodedNow && (Layout == null || InLobby)) return;
-            var surface = WaterSurface(at);
-            if (!surface.HasValue || Drained) return;
-            float level = surface.Value;
-            if (at.y > level + IceReach || at.y < level - 6f) return;
-            var room = Layout.RoomAt(at, 0f);
-            if (room != null && DungeonLayout.FloorY(room, at) > level - 0.05f) return;
+            if (!Freezable(at, out float level)) return;
             var centre = new Vector3(at.x, level, at.z);
             double until = NetworkManager.ServerTime.Time + IceSeconds;
             foreach (var e in EnemyBrain.All)

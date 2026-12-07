@@ -88,6 +88,7 @@ namespace Deepbound.World
             var carrier = CarrierObject();
             if (!IsServer || carrier == null || !Usable) return;
             forward = forward.normalized;
+            DropWhy = "thrown";
             Carrier.Value = ulong.MaxValue;
             Launch(carrier.transform.position + Vector3.up * 1.4f + forward * 0.6f, forward * ThrowSpeed + Vector3.up * ThrowLift, Team.Enemies, carrier.NetworkObjectId);
         }

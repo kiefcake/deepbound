@@ -66,7 +66,7 @@ namespace Deepbound.Progression
                 if (camp ? it.Seller == vendor : vendor == Vendor.Merchant && it.Kind == ItemKind.Potion) list.Add(it);
             }
             if (camp && vendor == Vendor.Shrine)
-                list.Add(new Item { Name = "Brother Aldric's Prayer", Description = "Loudly. The first blow that would down you leaves you at 1 health instead (once)",
+                list.Add(new Item { Name = "Brother Aldric's Prayer", Description = "The first blow that would down you leaves you at 1 health instead. Works once.",
                     Price = 45 + 15 * depth, Kind = ItemKind.Prayer, Seller = Vendor.Shrine });
             float tier = World.DungeonDirector.Tier(depth);
             if (camp && vendor == Vendor.Smith)

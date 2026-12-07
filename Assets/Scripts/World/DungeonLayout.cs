@@ -444,6 +444,25 @@ namespace Deepbound.World
             }
         }
 
+        private const int HoleAttempts = 6;
+        private const float HoleApproach = 3.2f, HoleApproachStep = 0.7f, HoleStepLimit = 0.3f;
+
+        private static bool ApproachClear(Room room, WallHole hole)
+        {
+            var face = room.HoleFace(hole);
+            var d = Dir[hole.Side];
+            var inward = -new Vector3(d.x, 0f, d.y);
+            var across = new Vector3(Mathf.Abs(d.y), 0f, Mathf.Abs(d.x));
+            float ground = FloorY(room, face + inward * 0.2f);
+            for (float t = 0.4f; t <= HoleApproach; t += HoleApproachStep)
+                for (int o = -1; o <= 1; o++)
+                {
+                    var p = face + inward * t + across * (o * WallHole.Width / 2f);
+                    if (Mathf.Abs(FloorY(room, p) - ground) > HoleStepLimit) return false;
+                }
+            return true;
+        }
+
         private static void AssignHoles(DungeonLayout layout, System.Random rng)
         {
             bool Eligible(Room r, bool breach) =>
@@ -477,10 +496,17 @@ namespace Deepbound.World
                     float wallLen = (side == 0 || side == 2) ? room.Size.x : room.Size.y;
 
                     float cornerKeep = room.Balconies.Count > 0 ? Mathf.Min(wallLen / 2f - 0.5f, BalconyDepth + 2.2f + 1.2f + WallHole.Width / 2f) : 3f;
-                    float along = room.Doors[side]
-                        ? (rng.Next(2) == 0 ? -1f : 1f) * Mathf.Lerp(doorClear, Mathf.Max(doorClear, wallLen / 2f - Mathf.Max(2.5f, cornerKeep)), (float)rng.NextDouble())
-                        : ((float)rng.NextDouble() * 2f - 1f) * Mathf.Max(0f, wallLen / 2f - cornerKeep);
-                    room.Holes.Add(new WallHole { Side = side, Along = along, Breach = breach, Lever = lever });
+                    WallHole placed = null;
+                    for (int attempt = 0; attempt < HoleAttempts && placed == null; attempt++)
+                    {
+                        float along = room.Doors[side]
+                            ? (rng.Next(2) == 0 ? -1f : 1f) * Mathf.Lerp(doorClear, Mathf.Max(doorClear, wallLen / 2f - Mathf.Max(2.5f, cornerKeep)), (float)rng.NextDouble())
+                            : ((float)rng.NextDouble() * 2f - 1f) * Mathf.Max(0f, wallLen / 2f - cornerKeep);
+                        var hole = new WallHole { Side = side, Along = along, Breach = breach, Lever = lever };
+                        if (ApproachClear(room, hole)) placed = hole;
+                    }
+                    if (placed == null) continue;
+                    room.Holes.Add(placed);
                     n++;
                 }
             }

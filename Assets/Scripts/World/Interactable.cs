@@ -34,6 +34,8 @@ namespace Deepbound.World
             ServerUse(who);
         }
 
+        private const float AimCone = 62f, AngleWeight = 0.06f;
+
         public static Interactable Nearest(Vector3 eye, Vector3 forward, PlayerProgress who)
         {
             Interactable best = null;
@@ -46,8 +48,8 @@ namespace Deepbound.World
                 if (d > i.Range + 0.8f) continue;
 
                 float angle = Vector3.Angle(forward, to);
-                if (angle > 70f) continue;
-                float score = d + angle * 0.03f;
+                if (angle > AimCone) continue;
+                float score = d + angle * AngleWeight;
                 if (score < bestScore) { bestScore = score; best = i; }
             }
             return best;

@@ -20,6 +20,7 @@ namespace Deepbound.World
         private float carrierHealthLast;
 
         public bool Carried => Carrier.Value != ulong.MaxValue;
+        public string DropWhy { get; protected set; } = "";
 
         public virtual float CarrySpeed => 0.72f;
         protected virtual float DropFraction => 0.15f;
@@ -76,8 +77,8 @@ namespace Deepbound.World
 
         protected override void ServerUse(PlayerProgress who)
         {
-            if (Carrier.Value == who.NetworkObjectId) { if (CanSetDown) ServerDrop(who.transform.position); return; }
-            if (Carried) return;
+            if (Carrier.Value == who.NetworkObjectId) { if (CanSetDown) { DropWhy = "set down"; ServerDrop(who.transform.position); } return; }
+            if (Carried) { DropWhy = "held by " + Carrier.Value; return; }
             Carrier.Value = who.NetworkObjectId;
             carrierHealthLast = who.GetComponent<Combat.Health>().Current.Value;
             Ritual.Value = 0f;
@@ -142,6 +143,7 @@ namespace Deepbound.World
             var life = carrier != null ? carrier.GetComponent<PlayerLife>() : null;
             if (life == null || life.Downed.Value)
             {
+                DropWhy = life == null ? "carrier gone" : "carrier downed";
                 ServerDrop(carrier != null ? carrier.transform.position : Rest.Value);
                 return;
             }
@@ -155,6 +157,7 @@ namespace Deepbound.World
                 ServerCarrierHurt(lost, loose);
                 if (loose)
                 {
+                    DropWhy = "knocked loose by " + lost.ToString("F0") + " of " + life.Health.Max.Value.ToString("F0");
                     ServerDrop(carrier.transform.position + carrier.transform.forward * 0.8f);
                     KnockedLooseRpc(ItemName);
                     return;

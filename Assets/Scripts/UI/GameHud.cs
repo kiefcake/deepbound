@@ -213,9 +213,10 @@ namespace Deepbound.UI
             float hintA = Mathf.Clamp01(Mathf.Min((t - 1.2f) / 0.6f, (IntroLength - t) / 0.8f));
             if (hintA > 0f)
             {
-                Rect(w * 0.18f, y + nameSize + 52, w * 0.64f, 48, new Color(0f, 0f, 0f, 0.5f * hintA));
-                GUI.Label(new Rect(w * 0.22f, y + nameSize + 54, w * 0.56f, 44), introHint,
-                    UiSkin.Derive(center, new Color(0.85f, 0.82f, 0.75f, hintA), fontSize: 15, fontStyle: FontStyle.Italic, wrap: true));
+                var hintStyle = UiSkin.Derive(center, new Color(0.92f, 0.89f, 0.82f, hintA), fontSize: 15, wrap: true, slot: 148);
+                float hintW = w * 0.56f, hintH = MeasureHeight(hintStyle, introHint, hintW), hintY = y + nameSize + 52;
+                UiSkin.Shade(new Rect(w * 0.16f, hintY, w * 0.68f, hintH + IntroHintPad * 2f), new Color(0f, 0f, 0f, IntroHintShade * hintA), featherBottom: IntroHintPad);
+                GUI.Label(new Rect(w * 0.22f, hintY + IntroHintPad, hintW, hintH), introHint, hintStyle);
             }
         }
 
@@ -772,9 +773,9 @@ namespace Deepbound.UI
                     var gem = UiSkin.Readable(Relics.GemColor(rel));
                     bool over = r.Contains(mouse);
                     ItemFrame(r, gem, over, false);
-                    MapIcons.Draw(MapIcons.Id.Gem, new Vector2(r.x + 16, r.y + th / 2f), gem, 3f);
-                    var nm = UiSkin.Derive(small, over ? Color.white : new Color(0.88f, 0.85f, 0.78f), fontSize: 11, wrap: true, align: TextAnchor.MiddleLeft, slot: 109);
-                    GUI.Label(new Rect(r.x + 30, r.y + 2, tw - 32, th - 4), Relics.Name(rel), nm);
+                    MapIcons.Draw(MapIcons.Id.Gem, new Vector2(r.x + 10, r.y + 10), gem, 2f);
+                    var nm = UiSkin.Derive(small, over ? Color.white : new Color(0.88f, 0.85f, 0.78f), fontSize: 11, wrap: true, align: TextAnchor.MiddleCenter, slot: 109);
+                    GUI.Label(new Rect(r.x + 3, r.y + 14, tw - 6, th - 16), Relics.Name(rel), nm);
                     int tier = progress.RelicTierAt(i);
                     for (int p = 0; p < tier; p++) Rect(r.xMax - 8 - p * 7, r.y + 5, 4, 4, Gold);
                     if (over)
@@ -821,9 +822,12 @@ namespace Deepbound.UI
                 ItemFrame(r, qc, over, item.IsEmpty);
                 if (item.IsEmpty) continue;
                 bool armor = Gear.SlotOf(item.Kind) == GearSlot.Armor;
-                MapIcons.Draw(armor ? MapIcons.Id.Armor : MapIcons.Id.Charm, new Vector2(r.center.x, r.y + 32), qc, 4f);
+                MapIcons.Draw(armor ? MapIcons.Id.Armor : MapIcons.Id.Charm, new Vector2(r.center.x, r.y + 28), qc, 4f);
+                string gearName = Gear.Name(item);
+                var nameRect = new Rect(r.x + 4, r.y + 52, r.width - 8, r.height - 54);
                 var nm = UiSkin.Derive(small, qc, fontSize: 12, wrap: true, align: TextAnchor.UpperCenter, fontStyle: FontStyle.Bold, slot: 110);
-                GUI.Label(new Rect(r.x + 4, r.y + 60, r.width - 8, r.height - 62), Gear.Name(item), nm);
+                if (MeasureHeight(nm, gearName, nameRect.width) > nameRect.height) nm = UiSkin.Derive(small, qc, fontSize: 11, wrap: true, align: TextAnchor.UpperCenter, fontStyle: FontStyle.Bold, slot: 149);
+                GUI.Label(nameRect, gearName, nm);
                 if (over)
                 {
                     hovered = item;
@@ -1467,11 +1471,6 @@ namespace Deepbound.UI
             statsHeld = DebugShowStats || (keyboard != null && Binds.Held(Bind.Stats) && !Wardrobe.Open);
             PanelShowing = MenuOpen || statsHeld || pageShown >= 0;
 
-            var dir = DungeonDirector.Instance;
-            if (keyboard != null && dir != null && DungeonDirector.InLobby && Unity.Netcode.NetworkManager.Singleton.IsHost)
-            {
-            }
-
             if (keyboard != null && PlayerProgress.ClassChangeAllowed && !MenuOpen)
             {
                 for (int i = 0; i < ClassDefinition.ById.Length && i < 9; i++)
@@ -1603,9 +1602,9 @@ namespace Deepbound.UI
                 UiTimer.Mark("Tips.Draw");
                 DrawContract();
                 UiTimer.Mark("DrawContract");
-                DrawLobby(w, h);
+                if (!MenuOpen) DrawLobby(w, h);
                 UiTimer.Mark("DrawLobby");
-                DrawFeed(h);
+                if (!PauseMenu.Open) DrawFeed(h);
                 UiTimer.Mark("DrawFeed");
             }
             DrawForge(w, h);
@@ -2394,32 +2393,25 @@ namespace Deepbound.UI
             if (cardTitle != null && Time.time < cardUntil) return;
 
             int seconds = Mathf.Max(0, Mathf.CeilToInt((float)(director.PhaseEndsAt.Value - Unity.Netcode.NetworkManager.Singleton.ServerTime.Time)));
-            string title, sub;
-            switch (director.Phase.Value)
-            {
-                case RunPhase.FloorCleared:
-                    title = director.ExitFinal.Value ? "THE DEPTHS ARE CLEARED" : "THE FLOOR IS CLEARED";
-                    int at = DungeonDirector.PlayersAtExit(), all = PlayerLife.All.Count;
-                    sub = director.PhaseEndsAt.Value > 0 ? (director.ExitFinal.Value ? "Ending the run in " : "The lift rises in ") + seconds + "..."
-                        : "Explore and loot at your leisure. The GRAVE LIFT waits where the guardian stood: everyone into the cage to ride up  (" + at + " / " + all + ")";
-                    break;
-                case RunPhase.Wiped: title = "YOUR PARTY HAS FALLEN"; sub = "The run is over. Returning to camp in " + seconds + "..."; break;
-                default: title = "THE DEPTHS ARE CLEARED"; sub = "Run complete! Returning to camp in " + seconds + "..."; break;
-            }
+            string title = director.ExitFinal.Value ? "THE DEPTHS ARE CLEARED" : "THE FLOOR IS CLEARED";
+            string sub = director.PhaseEndsAt.Value > 0 ? (director.ExitFinal.Value ? "Ending the run in " : "The lift rises in ") + seconds + "..."
+                : "The GRAVE LIFT waits where the guardian stood. Everyone into the cage to ride up  (" + DungeonDirector.PlayersAtExit() + " / " + PlayerLife.All.Count + ")";
 
             bool fresh = director.PhaseEndsAt.Value > 0 || Time.time - clearedSeenAt < 6f;
             if (clearedSeenAt < 0f) clearedSeenAt = Time.time;
             if (fresh)
             {
                 phaseBigAt = Time.time;
-                Rect(0, h * 0.28f - 10, w, 90, new Color(0f, 0f, 0f, 0.55f));
+                UiSkin.Shade(new Rect(0, h * 0.28f - 10, w, 96), new Color(0f, 0f, 0f, 0.55f), featherBottom: 14f);
                 GUI.Label(new Rect(0, h * 0.28f, w, 44), title, UiSkin.Derive(big, Gold));
                 GUI.Label(new Rect(0, h * 0.28f + 46, w, 24), sub, center);
             }
             else
             {
-                Rect(w * 0.25f, 88, w * 0.5f, 24, new Color(0f, 0f, 0f, 0.5f));
-                GUI.Label(new Rect(w * 0.25f, 88, w * 0.5f, 24), sub, UiSkin.Derive(small, Gold, align: TextAnchor.MiddleCenter));
+                var subStyle = UiSkin.Derive(small, Gold, align: TextAnchor.MiddleCenter, wrap: false, slot: 150);
+                float sw = Mathf.Min(w - 400f, Measure(subStyle, sub).x + 32f);
+                Rect(w / 2f - sw / 2f, 88, sw, 24, new Color(0f, 0f, 0f, 0.5f));
+                GUI.Label(new Rect(w / 2f - sw / 2f, 88, sw, 24), UiSkin.Fit(sub, subStyle, sw - 12f), subStyle);
             }
 
             if (director.Phase.Value == RunPhase.FloorCleared && director.PhaseEndsAt.Value <= 0)
@@ -2448,12 +2440,16 @@ namespace Deepbound.UI
                     UiSkin.Derive(small, new Color(0.6f, 0.9f, 1f), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter));
         }
 
+        private const float BannerShade = 0.38f;
+
         private void DrawBanner(float w, float h)
         {
             bannerUp = bannerTitle != null;
             if (Time.time > bannerUntil || bannerTitle == null || BossIntroShowing) return;
             float a = Mathf.Clamp01((bannerUntil - Time.time) / 1.5f) * Mathf.Clamp01(1f - fade * 1.5f);
             var gold = new Color(Gold.r, Gold.g, Gold.b, a);
+            float bandBottom = h * 0.18f + (DungeonDirector.CurrentEvent != FloorEvent.None ? 126f : !string.IsNullOrEmpty(bannerHint) ? 98f : 74f);
+            UiSkin.Shade(new Rect(0, h * 0.18f - 10f, w, bandBottom - h * 0.18f + 22f), new Color(0f, 0f, 0f, BannerShade * a), featherBottom: 14f);
 
             UiSkin.Shadowed(new Rect(0, h * 0.18f, w, 44), bannerTitle, UiSkin.Derive(big, gold), a);
             UiSkin.Shadowed(new Rect(0, h * 0.18f + 44, w, 26), bannerSub, UiSkin.Derive(center, Color.white, fontSize: 18), a);
@@ -2570,6 +2566,8 @@ namespace Deepbound.UI
             }
         }
 
+        private const float FeedSlack = 28f, FeedMinLum = 0.74f, IntroHintPad = 8f, IntroHintShade = 0.62f;
+
         private void DrawFeed(float h)
         {
             feedStyle ??= new GUIStyle(label) { fontSize = 14, alignment = TextAnchor.MiddleLeft, wordWrap = true, clipping = TextClipping.Clip };
@@ -2585,14 +2583,15 @@ namespace Deepbound.UI
                 float a = Mathf.Clamp01((6f - age) / 1f);
                 float slide = 1f - Mathf.Pow(1f - Mathf.Clamp01(age / 0.22f), 3f);
                 string shownText = line.Count > 1 ? line.Text + "  x" + line.Count : line.Text;
-                float tw = Mathf.Min(maxW, Measure(feedStyle, shownText).x + 22f);
+                float tw = Mathf.Min(maxW, Measure(feedStyle, shownText).x + FeedSlack);
                 float lh = Mathf.Max(22f, MeasureHeight(feedStyle, shownText, tw - 12f) + 4f);
                 float x = 18f - (1f - slide) * 60f, y = bottom - lh;
 
                 if (Tips.BottomEdge > 0f && y < Tips.BottomEdge + 6f && x + tw > UiScale.W / 2f - 320f) break;
                 Rect(x, y, tw, lh, new Color(0.03f, 0.025f, 0.02f, 0.62f * a));
                 Rect(x, y, 3, lh, new Color(line.Color.r, line.Color.g, line.Color.b, 0.9f * a));
-                GUI.Label(new Rect(x + 10, y, tw - 12, lh), shownText, UiSkin.Derive(feedStyle, new Color(line.Color.r, line.Color.g, line.Color.b, a), slot: 143));
+                var tone = UiSkin.Readable(line.Color, FeedMinLum);
+                GUI.Label(new Rect(x + 10, y, tw - 12, lh), shownText, UiSkin.Derive(feedStyle, new Color(tone.r, tone.g, tone.b, a), slot: 143));
                 bottom = y - 3f;
             }
         }
@@ -3234,16 +3233,14 @@ namespace Deepbound.UI
                 var item = stock[i];
                 string reason = progress.CannotBuyReason(vendor, i);
 
-                var nameStyle = item.Kind == Shop.ItemKind.Relic ? UiSkin.Derive(label, Relics.GemColor((Relic)(int)item.Amount))
-                    : item.Kind == Shop.ItemKind.Gear ? UiSkin.Derive(label, Gear.QualityColor(item.Gear.Quality))
-                    : item.Kind == Shop.ItemKind.Sigil ? UiSkin.Derive(label, LootInfo.SigilColor)
+                var nameStyle = item.Kind == Shop.ItemKind.Relic ? UiSkin.Derive(label, UiSkin.Readable(Relics.GemColor((Relic)(int)item.Amount)))
+                    : item.Kind == Shop.ItemKind.Gear ? UiSkin.Derive(label, UiSkin.Readable(Gear.QualityColor(item.Gear.Quality)))
+                    : item.Kind == Shop.ItemKind.Sigil ? UiSkin.Derive(label, UiSkin.Readable(LootInfo.SigilColor))
                     : label;
                 string title = item.Kind == Shop.ItemKind.Relic ? "RELIC: " + item.Name : item.Kind == Shop.ItemKind.Gear ? "FOR YOU: " + item.Name : item.Name;
                 GUI.Label(new Rect(x + 14, ry, pw - 200, 20), UiSkin.Fit(title, nameStyle, pw - 200), nameStyle);
                 GUI.Label(new Rect(x + 14, ry + 17, pw - 200, shopRowH[i] - 18), item.Description, small);
 
-                GUI.enabled = reason == null;
-                GUI.enabled = true;
                 if (GUI.Button(new Rect(x + pw - 174, ry + 3, 160, 28), reason ?? (item.Price + " gold"), reason == null ? GUI.skin.button : UiSkin.Derive(GUI.skin.button, new Color(0.6f, 0.55f, 0.5f))))
                 {
                     if (reason == null) progress.BuyRpc(vendor, i);
