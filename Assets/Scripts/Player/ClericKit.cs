@@ -161,7 +161,14 @@ namespace Deepbound.Player
 
             if (!canAct) return;
 
-            if (wantBeam == 0 && UI.Binds.PrimaryHeld && Time.time >= nextSmite && Mana >= SmiteMana)
+            if (censerStrikeAt >= 0f && Time.time >= censerStrikeAt)
+            {
+                censerStrikeAt = -1f;
+                CenserRpc(player.AimForward);
+            }
+
+            if (wantBeam == 0 && progress.HeirloomDrawn && UI.Binds.PrimaryHeld && Time.time >= nextSmite) SwingCenser();
+            else if (wantBeam == 0 && !progress.HeirloomDrawn && UI.Binds.PrimaryHeld && Time.time >= nextSmite && Mana >= SmiteMana)
             {
                 Mana -= SmiteMana;
                 nextSmite = Time.time + SmiteInterval * progress.AttackTimeMultiplier * (progress.OnPath(1) ? HammerInterval : 1f);
@@ -186,6 +193,54 @@ namespace Deepbound.Player
                 player.Gesture(RigAction.Point, 0.5f);
                 AegisRpc();
             }
+        }
+
+        public const float CenserInterval = 0.62f, CenserWindup = 0.14f, CenserReach = 3.4f, CenserArc = 140f, CenserDamage = 28f;
+        public const float CenserScorch = 1.5f, CenserHeal = 5f, CenserHealRadius = 6f;
+
+        private float censerStrikeAt = -1f, censerSide = 1f, lastServerCenser = -10f;
+
+        private void SwingCenser()
+        {
+            nextSmite = Time.time + CenserInterval * progress.AttackTimeMultiplier;
+            censerSide = -censerSide;
+            censerStrikeAt = Time.time + CenserWindup;
+            player.ViewModelSwing(CenserWindup, CenserInterval * 0.7f, censerSide);
+            player.MeleeSwing(CenserWindup, censerSide, 0.6f);
+            Sfx.Play(Sound.Chain, transform.position, 0.45f, 1.25f);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void CenserRpc(Vector3 forward) => ServerCenser(forward);
+
+        public void ServerCenser(Vector3 forward)
+        {
+            if (!life.CanAct || !progress.HeirloomDrawn || Time.time - lastServerCenser < CenserInterval * 0.5f) return;
+            lastServerCenser = Time.time;
+            float att = progress.AttackMultiplier, reach = CenserReach * progress.ReachMultiplier;
+            ulong me = NetworkObjectId;
+            var chest = transform.position + Vector3.up * 1.1f;
+            int struck = 0;
+            foreach (var h in CombatQuery.Arc(chest, forward, reach, CenserArc, Team.Enemies))
+            {
+                h.Tag("Censer").ServerDamage(CenserDamage * att, transform.position, me);
+                if (h.Team == Team.Enemies) h.ServerScorch(CenserScorch, me);
+                struck++;
+            }
+            if (struck > 0)
+                foreach (var ally in CombatQuery.Circle(transform.position, CenserHealRadius, Team.Players))
+                    ally.ServerHeal(CenserHeal);
+            CenserFxRpc(chest, forward, reach, struck > 0);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void CenserFxRpc(Vector3 at, Vector3 forward, float reach, bool landed)
+        {
+            AbilityFx.Cone(at, forward, reach, CenserArc, Art.CharacterArt.CenserSmoke, landed ? 16 : 9);
+            Sfx.Play(Sound.Fire, at, landed ? 0.5f : 0.3f, 1.5f);
+            if (landed) AbilityFx.Burst(transform.position + Vector3.up * 0.2f, CenserHealRadius * 0.5f, new Color(1f, 0.9f, 0.55f), 0.45f);
+            if (IsOwner && landed) player.ConfirmMelee(0.6f);
+            if (!IsOwner) player.Rig?.Play(RigAction.Swing, 0.3f);
         }
 
         private PlayerLife AllyUnderCrosshair()

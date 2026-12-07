@@ -53,6 +53,88 @@ namespace Deepbound.Player
         private float warCryUntil;
         private float lastServerSwing;
 
+        public const float MaulWindup = 0.42f, MaulStrike = 0.12f, MaulRecovery = 0.55f, MaulWeight = 1.8f;
+        public const float MaulDamage = 60f, MaulReach = 2.3f, MaulRadius = 1.8f, MaulStagger = 0.35f;
+        public const float TollDamage = 22f, TollRadius = 1.3f, TollStep = 1.6f, TollGap = 0.13f;
+        public const int TollPulses = 3;
+
+        private float lastServerMaul = -10f;
+
+        private void StartMaul()
+        {
+            swingPending = true;
+            swingStrikeAt = Time.time + MaulWindup;
+            float recovery = MaulRecovery * progress.AttackTimeMultiplier;
+            swingBusyUntil = swingStrikeAt + MaulStrike + recovery;
+            commitUntil = swingStrikeAt + MaulStrike;
+            player.ViewModelSwing(MaulWindup, MaulStrike + recovery, 0f);
+            player.MeleeSwing(MaulWindup, 0f, MaulWeight);
+            Sfx.Play(Sound.Swing, transform.position, 0.8f, 0.55f);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void MaulRpc(Vector3 forward) => ServerMaul(forward);
+
+        public void ServerMaul(Vector3 forward)
+        {
+            if (!life.CanAct || !progress.HeirloomDrawn || Time.time - lastServerMaul < MaulWindup) return;
+            lastServerMaul = Time.time;
+            var flat = new Vector3(forward.x, 0f, forward.z);
+            flat = flat.sqrMagnitude > 0.01f ? flat.normalized : transform.forward;
+            var at = Vfx.Floor(transform.position + flat * MaulReach);
+            float att = progress.AttackMultiplier;
+            ulong me = NetworkObjectId;
+            int struck = 0;
+            foreach (var h in CombatQuery.Circle(at, MaulRadius, Team.Enemies))
+            {
+                h.Tag("Gravebell Maul").ServerDamage(MaulDamage * att, transform.position, me);
+                if (h.TryGetComponent<ICrowdControl>(out var cc)) cc.ServerStun(MaulStagger);
+                struck++;
+            }
+            MaulFxRpc(at, struck > 0);
+            StartCoroutine(ServerToll(at, flat, att, me));
+        }
+
+        private System.Collections.IEnumerator ServerToll(Vector3 from, Vector3 flat, float att, ulong me)
+        {
+            var last = from;
+            for (int i = 1; i <= TollPulses; i++)
+            {
+                yield return new WaitForSeconds(TollGap);
+                var next = Vfx.Floor(from + flat * TollStep * i);
+                if (Mathf.Abs(next.y - last.y) > 1.2f || !ClearOfWorld(last, next)) yield break;
+                AbilityKit.Blast(next, TollRadius, TollDamage * att, me, "Bell toll");
+                TollFxRpc(next, i);
+                last = next;
+            }
+        }
+
+        private static bool ClearOfWorld(Vector3 a, Vector3 b)
+        {
+            foreach (var hit in Physics.RaycastAll(a + Vector3.up * 0.5f, b - a, Vector3.Distance(a, b), ~(1 << 2), QueryTriggerInteraction.Ignore))
+                if (hit.collider.GetComponentInParent<Health>() == null) return false;
+            return true;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void MaulFxRpc(Vector3 at, bool struck)
+        {
+            ClassFx.FlagCrater(at, MaulRadius, struck ? 1.2f : 0.8f);
+            ClassFx.Shock(at, MaulRadius * 1.4f, CharacterArt.GraveToll, 0.3f, 0.45f);
+            Sfx.Play(Sound.Slam, at, 0.9f, 0.8f);
+            Sfx.Play(Sound.Toll, at, 0.7f, 1.1f);
+            if (IsOwner) player.ConfirmMelee(struck ? 1.4f : 0.9f);
+            else player.Rig?.Play(RigAction.Slam, 0.5f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void TollFxRpc(Vector3 at, int pulse)
+        {
+            ClassFx.Shock(at, TollRadius * 1.2f, CharacterArt.GraveToll, 0.45f, 0.5f);
+            ClassFx.Cracks(at, TollRadius, 4, CharacterArt.GraveToll, 2.5f);
+            Sfx.Play(Sound.Toll, at, 0.45f, 1.1f + pulse * 0.12f);
+        }
+
         public readonly NetworkVariable<double> WarCryEnds = new NetworkVariable<double>();
 
         private void Awake()
@@ -173,7 +255,9 @@ namespace Deepbound.Player
             motor.CanSprint = Stamina > 5f && !wantBlock;
             motor.SpeedMultiplier = (wantBlock ? 0.5f : 1f) * (Time.time < commitUntil ? SwingCommit : 1f) * progress.SpeedMultiplier;
 
-            if (canAct && !wantBlock && UI.Binds.PrimaryHeld &&
+            bool maul = progress.HeirloomDrawn;
+            if (maul && canAct && !wantBlock && UI.Binds.PrimaryHeld && Time.time >= swingBusyUntil) StartMaul();
+            else if (!maul && canAct && !wantBlock && UI.Binds.PrimaryHeld &&
                 Time.time >= swingBusyUntil && Stamina >= SwingStamina + (UI.Binds.PrimaryDown ? 0f : HeldSwingReserve))
             {
                 Stamina -= SwingStamina;
@@ -193,7 +277,8 @@ namespace Deepbound.Player
             if (swingPending && Time.time >= swingStrikeAt)
             {
                 swingPending = false;
-                SwingRpc(player.AimOrigin, player.AimForward, side);
+                if (maul) MaulRpc(player.AimForward);
+                else SwingRpc(player.AimOrigin, player.AimForward, side);
             }
 
             if (canAct && UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= BashReadyAt)

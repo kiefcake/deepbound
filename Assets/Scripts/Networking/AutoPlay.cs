@@ -845,7 +845,7 @@ namespace Deepbound.Networking
             {
                 var w = prog.Equipped((GearSlot)sl);
                 int refine = Gear.RefineCost(w), attune = Gear.AttuneCost(w, DungeonDirector.GearDepth);
-                if (refine > 0 && refine <= prog.Embers.Value && refine < best) { best = refine; slot = sl; mode = 0; }
+                if (refine > 0 && refine <= prog.Embers.Value && Gear.RefineIngots(w) <= prog.Ingots.Value && refine < best) { best = refine; slot = sl; mode = 0; }
                 if (attune > 0 && attune <= prog.Embers.Value && attune < best) { best = attune; slot = sl; mode = 1; }
             }
             return best < int.MaxValue;

@@ -139,6 +139,23 @@ namespace Deepbound.Art
             public Renderer Slash;
 
             public Transform TipR, EdgeR, TipL, EdgeL;
+
+            public Renderer[] Charges;
+
+            public Transform Orbit;
+
+            public Transform Pendulum;
+
+            public float ChargeLevel { get; private set; }
+
+            public void ShowCharges(float fraction)
+            {
+                ChargeLevel = Mathf.Clamp01(fraction);
+                if (Charges == null) return;
+                int lit = Mathf.RoundToInt(ChargeLevel * Charges.Length);
+                for (int i = 0; i < Charges.Length; i++)
+                    if (Charges[i] != null) Charges[i].enabled = i < lit;
+            }
         }
 
         public static ViewModel BuildKnightViewModel(Transform camera, Color teamColor)

@@ -172,6 +172,7 @@ namespace Deepbound.Player
             if (IsOwner && Networking.SteamPlatform.Ready) SteamName.Value = SafeName(Networking.SteamPlatform.MyName);
             BuildVisuals();
             progress.ClassId.OnValueChanged += (_, __) => BuildVisuals();
+            progress.HeirloomState.OnValueChanged += (_, __) => BuildVisuals();
             CloakDye.OnValueChanged += (_, __) => BuildVisuals();
             Heraldry.OnValueChanged += (_, __) => BuildVisuals();
             Pattern.OnValueChanged += (_, __) => BuildVisuals();
@@ -249,8 +250,13 @@ namespace Deepbound.Player
 
             if (mage)
             {
-                viewModel = CharacterArt.BuildMageViewModel(playerCamera.transform, DressColor);
+                viewModel = progress.HeirloomDrawn ? CharacterArt.BuildOrreryViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildMageViewModel(playerCamera.transform, DressColor);
                 viewAnim = new MageViewAnimator(viewModel, new Color(1f, 0.5f, 0.15f), new Color(0.45f, 0.8f, 1f));
+            }
+            else if (ranger && progress.HeirloomDrawn)
+            {
+                viewModel = CharacterArt.BuildRepeaterViewModel(playerCamera.transform, DressColor);
+                viewAnim = new RepeaterViewAnimator(viewModel);
             }
             else if (ranger)
             {
@@ -259,28 +265,28 @@ namespace Deepbound.Player
             }
             else if (rogue)
             {
-                viewModel = CharacterArt.BuildRogueViewModel(playerCamera.transform, DressColor);
+                viewModel = progress.HeirloomDrawn ? CharacterArt.BuildFangViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildRogueViewModel(playerCamera.transform, DressColor);
                 viewAnim = new DaggerViewAnimator(viewModel);
             }
             else if (cls == ClassId.Flagellant)
             {
-                viewModel = CharacterArt.BuildFlagellantViewModel(playerCamera.transform, DressColor);
+                viewModel = progress.HeirloomDrawn ? CharacterArt.BuildThornwhipViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildFlagellantViewModel(playerCamera.transform, DressColor);
                 viewAnim = new ViewModelAnimator(viewModel);
             }
             else if (cls == ClassId.PlagueDoctor)
             {
-                viewModel = CharacterArt.BuildPlagueDoctorViewModel(playerCamera.transform, DressColor);
+                viewModel = progress.HeirloomDrawn ? CharacterArt.BuildBellowsViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildPlagueDoctorViewModel(playerCamera.transform, DressColor);
                 viewAnim = new MageViewAnimator(viewModel, new Color(0.55f, 1f, 0.35f), new Color(1f, 0.55f, 0.6f));
             }
             else if (cleric)
             {
-                viewModel = CharacterArt.BuildClericViewModel(playerCamera.transform, DressColor);
+                viewModel = progress.HeirloomDrawn ? CharacterArt.BuildCenserViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildClericViewModel(playerCamera.transform, DressColor);
                 viewAnim = new MageViewAnimator(viewModel, new Color(1f, 0.85f, 0.45f), new Color(1f, 0.95f, 0.75f));
             }
             else
             {
-                viewModel = CharacterArt.BuildKnightViewModel(playerCamera.transform, DressColor);
-                viewAnim = new ViewModelAnimator(viewModel);
+                viewModel = progress.HeirloomDrawn ? CharacterArt.BuildMaulViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildKnightViewModel(playerCamera.transform, DressColor);
+                viewAnim = progress.HeirloomDrawn ? new MaulViewAnimator(viewModel) : new ViewModelAnimator(viewModel);
             }
             gesture = new ViewGesture(viewModel, Ultimates.UltColor(cls));
             RefreshWeaponGlow();
@@ -661,6 +667,7 @@ namespace Deepbound.Player
         public void AddShake(float amount) => shake = Mathf.Min(1f, shake + amount);
         public void ViewModelBlockImpact() { viewAnim?.BlockImpact(); shake = Mathf.Min(1f, shake + 0.3f); }
         public void ViewModelCast(bool frost) => viewAnim?.Cast(frost);
+        public void ViewModelCharges(float fraction) => viewModel?.ShowCharges(fraction);
 
         public void Act(RigAction action, float seconds)
         {
@@ -725,6 +732,134 @@ namespace Deepbound.Player
                 vm.ShieldPivot.localRotation = bowRot;
                 vm.SwordPivot.localPosition = drawRest + run + down + aimLift + new Vector3(0f, 0f, -0.22f * charge + 0.08f * snap);
                 vm.SwordPivot.localRotation = drawRot;
+            }
+        }
+
+        private class MaulViewAnimator : IViewAnim
+        {
+            private readonly CharacterArt.ViewModel vm;
+            private readonly Vector3 mainRest, offRest;
+            private readonly Quaternion mainRot, offRot;
+            private readonly BladeTrail trail;
+            private float swingAt = -10f, windup = 0.4f, rest = 0.6f, bashAt = -10f, impactAt = -10f, block, bob, clock, pauseUntil = -1f;
+
+            public MaulViewAnimator(CharacterArt.ViewModel vm)
+            {
+                this.vm = vm;
+                mainRest = vm.SwordPivot.localPosition;
+                mainRot = vm.SwordPivot.localRotation;
+                offRest = vm.ShieldPivot.localPosition;
+                offRot = vm.ShieldPivot.localRotation;
+                if (vm.TipR != null) trail = new BladeTrail(vm.Root, vm.TipR, vm.EdgeR, CharacterArt.GraveToll);
+            }
+
+            public void HitPause(float seconds) => pauseUntil = Mathf.Max(pauseUntil, clock + seconds);
+
+            public void Swing(float windupSeconds, float restSeconds, float side)
+            {
+                swingAt = clock;
+                windup = windupSeconds;
+                rest = restSeconds;
+                trail?.Arm(windup + 0.16f);
+            }
+
+            public void Bash() => bashAt = clock;
+            public void BlockImpact() => impactAt = clock;
+            public void Cast(bool frost) { }
+            public void SetCharge(float charge) { }
+
+            public void Update(bool blocking, bool downed, bool sprinting)
+            {
+                float dt = Time.deltaTime;
+                if (clock >= pauseUntil) clock += dt;
+                bob += dt * (sprinting ? 9f : 0f);
+                block = Mathf.MoveTowards(block, blocking ? 1f : 0f, dt * 8f);
+
+                float t = clock - swingAt, pitch = 0f;
+                var offset = Vector3.zero;
+                if (t < windup)
+                {
+                    float k = Mathf.SmoothStep(0f, 1f, t / windup);
+                    pitch = -70f * k;
+                    offset = new Vector3(-0.04f, 0.16f, -0.08f) * k;
+                }
+                else if (t < windup + 0.09f)
+                {
+                    float k = (t - windup) / 0.09f;
+                    pitch = Mathf.Lerp(-70f, 48f, k * k);
+                    offset = Vector3.Lerp(new Vector3(-0.04f, 0.16f, -0.08f), new Vector3(-0.08f, -0.12f, 0.14f), k);
+                }
+                else if (t < windup + rest)
+                {
+                    float k = Mathf.SmoothStep(0f, 1f, (t - windup - 0.09f) / Mathf.Max(0.05f, rest - 0.09f));
+                    pitch = Mathf.Lerp(48f, 0f, k);
+                    offset = Vector3.Lerp(new Vector3(-0.08f, -0.12f, 0.14f), Vector3.zero, k);
+                }
+
+                float b = clock - bashAt < 0.3f ? Mathf.Sin((clock - bashAt) / 0.3f * Mathf.PI) : 0f;
+                float hit = clock - impactAt < 0.2f ? 1f - (clock - impactAt) / 0.2f : 0f;
+                var run = sprinting ? new Vector3(Mathf.Sin(bob) * 0.02f, Mathf.Abs(Mathf.Cos(bob)) * 0.025f, 0f) : Vector3.zero;
+                var down = downed ? new Vector3(0f, -0.4f, -0.1f) : Vector3.zero;
+                var guard = new Vector3(-0.14f, 0.12f, 0.02f) * block;
+                var shove = new Vector3(0f, 0f, 0.12f) * b + new Vector3(0f, 0f, -0.05f) * hit;
+                var pose = Quaternion.Euler(pitch, 0f, 62f * block);
+
+                vm.SwordPivot.localPosition = mainRest + offset + run + down + guard + shove;
+                vm.SwordPivot.localRotation = pose * mainRot;
+                vm.ShieldPivot.localPosition = offRest + offset * 0.8f + run + down + guard + shove;
+                vm.ShieldPivot.localRotation = pose * offRot;
+                trail?.Update();
+            }
+        }
+
+        private class RepeaterViewAnimator : IViewAnim
+        {
+            private readonly CharacterArt.ViewModel vm;
+            private readonly Vector3 gripRest, braceRest;
+            private readonly Quaternion gripRot, braceRot, crankRot;
+            private float kickAt = -10f, kickSize, bob, crank, reloadPose, lastLevel = 1f;
+
+            public RepeaterViewAnimator(CharacterArt.ViewModel vm)
+            {
+                this.vm = vm;
+                gripRest = vm.SwordPivot.localPosition;
+                gripRot = vm.SwordPivot.localRotation;
+                braceRest = vm.ShieldPivot.localPosition;
+                braceRot = vm.ShieldPivot.localRotation;
+                crankRot = vm.Orbit != null ? vm.Orbit.localRotation : Quaternion.identity;
+            }
+
+            public void Swing(float windup, float rest, float side) { }
+            public void Bash() { }
+            public void BlockImpact() { }
+            public void SetCharge(float charge) { }
+
+            public void Cast(bool heavy)
+            {
+                kickAt = Time.time;
+                kickSize = heavy ? 1f : 0.45f;
+            }
+
+            public void Update(bool blocking, bool downed, bool sprinting)
+            {
+                float dt = Time.deltaTime;
+                bob += dt * (sprinting ? 11f : 0f);
+                bool reloading = vm.ChargeLevel > lastLevel + 0.0001f;
+                lastLevel = vm.ChargeLevel;
+                if (reloading) crank += dt * 900f;
+                reloadPose = Mathf.MoveTowards(reloadPose, reloading ? 1f : 0f, dt * 6f);
+
+                var run = sprinting ? new Vector3(Mathf.Sin(bob) * 0.02f, Mathf.Abs(Mathf.Cos(bob)) * 0.025f, 0f) : Vector3.zero;
+                var down = downed ? new Vector3(0f, -0.4f, -0.1f) : Vector3.zero;
+                float k = Mathf.Clamp01(1f - (Time.time - kickAt) / 0.12f) * kickSize;
+                var offset = run + down + new Vector3(0f, 0.012f, -0.05f) * k + new Vector3(0.03f, -0.05f, -0.02f) * reloadPose;
+                var tilt = Quaternion.Euler(-6f * k + 10f * reloadPose, 0f, 16f * reloadPose);
+
+                vm.SwordPivot.localPosition = gripRest + offset;
+                vm.SwordPivot.localRotation = tilt * gripRot;
+                vm.ShieldPivot.localPosition = braceRest + offset;
+                vm.ShieldPivot.localRotation = tilt * braceRot;
+                if (vm.Orbit != null) vm.Orbit.localRotation = crankRot * Quaternion.Euler(0f, crank, 0f);
             }
         }
 
@@ -826,9 +961,14 @@ namespace Deepbound.Player
                 staffRot = vm.SwordPivot.localRotation;
                 handRest = vm.ShieldPivot.localPosition;
                 handRot = vm.ShieldPivot.localRotation;
+                if (vm.Pendulum != null) pendulumRest = vm.Pendulum.localRotation;
             }
 
-            public void Swing(float windup, float rest, float side) { }
+            private const float PendulumSpring = 60f, PendulumDamping = 3.5f, PendulumKick = 640f;
+            private Quaternion pendulumRest;
+            private float pendulumAngle, pendulumSpeed;
+
+            public void Swing(float windup, float rest, float side) => pendulumSpeed += side * PendulumKick;
             public void Bash() { }
             public void SetCharge(float charge) { }
             public void BlockImpact() => impactStart = Time.time;
@@ -854,6 +994,14 @@ namespace Deepbound.Player
 
                 vm.SwordPivot.localPosition = staffRest + sway + run + down + new Vector3(0f, 0f, -0.06f) * hit + new Vector3(-0.02f, 0.02f, 0.05f) * thrust;
                 vm.SwordPivot.localRotation = staffRot * Quaternion.Euler(-10f * thrust, 0f, 0f);
+                if (vm.Pendulum != null)
+                {
+                    float dt = Time.deltaTime;
+                    pendulumSpeed += (-PendulumSpring * pendulumAngle - PendulumDamping * pendulumSpeed) * dt;
+                    pendulumAngle += pendulumSpeed * dt;
+                    float drift = Mathf.Sin(idle * 1.7f) * 5f;
+                    vm.Pendulum.localRotation = Quaternion.Euler(Mathf.Abs(pendulumAngle) * 0.25f, 0f, pendulumAngle + drift) * pendulumRest;
+                }
 
                 vm.ShieldPivot.localPosition = handRest + run + down + new Vector3(0.12f, 0.06f, 0.22f) * thrust - sway;
 

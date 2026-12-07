@@ -216,12 +216,15 @@ namespace Deepbound.Player
                 UI.GameHud.ShowCombo(player.AimOrigin + player.AimForward * 2.5f, "WINDED", new Color(0.75f, 0.7f, 0.68f));
             }
             else if (Energy >= EnergyMax / 3f) winded = false;
-            if (UI.Binds.PrimaryHeld && Time.time >= nextStab)
+            bool fang = progress.HeirloomDrawn;
+            if (fang) player.ViewModelCharges(FangHome ? 1f : 0f);
+            if (fang && FangHome && UI.Binds.PrimaryHeld && Time.time >= nextStab && Energy >= FangEnergy) ThrowFang();
+            else if (UI.Binds.PrimaryHeld && Time.time >= nextStab)
             {
                 if (LocalBehind) Energy = Mathf.Min(EnergyMax, Energy + BehindRefund);
                 else Energy = Mathf.Max(0f, Energy - StabEnergy);
-                side = -side;
-                nextStab = Time.time + StabInterval * progress.AttackTimeMultiplier * (winded ? WindedSlow : 1f);
+                side = fang ? -1f : -side;
+                nextStab = Time.time + StabInterval * progress.AttackTimeMultiplier * (winded ? WindedSlow : 1f) * (fang ? FangOneHand : 1f);
                 player.ViewModelSwing(0.04f, StabInterval * 0.8f, side);
                 player.MeleeSwing(0.04f, side, StabWeight);
                 Sfx.Play(Sound.Swing, transform.position, 0.4f, 1.5f);
@@ -332,6 +335,63 @@ namespace Deepbound.Player
                 return toMe.sqrMagnitude > 0.01f && Vector3.Angle(h.transform.forward, toMe) > 115f;
             }
             return false;
+        }
+
+        public const float FangSpeed = 26f, FangReturnSpeed = 30f, FangRange = 11f, FangDamage = 12f, FangEnergy = 6f, FangOneHand = 1.5f;
+
+        private float fangBackAt = -1f, lastServerFang = -10f;
+
+        public bool FangHome => Time.time >= fangBackAt;
+
+        private void ThrowFang()
+        {
+            float range = FangRange * RangeMul;
+            Energy -= FangEnergy;
+            nextStab = Time.time + StabInterval * progress.AttackTimeMultiplier;
+            fangBackAt = Time.time + range / FangSpeed + range / FangReturnSpeed + 0.05f;
+            player.ViewModelCast(false);
+            player.MeleeSwing(0.04f, 1f, StabWeight);
+            Sfx.Play(Sound.Swing, transform.position, 0.55f, 0.85f);
+            FangRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void FangRpc(Vector3 origin, Vector3 direction) => ServerFang(origin, direction);
+
+        public void ServerFang(Vector3 origin, Vector3 direction)
+        {
+            if (!life.CanAct || !progress.HeirloomDrawn || Time.time - lastServerFang < StabInterval * 0.8f) return;
+            lastServerFang = Time.time;
+            if (Vector3.Distance(origin, transform.position + Vector3.up * 1.6f) > 2.5f) origin = transform.position + Vector3.up * 1.6f;
+            float range = FangRange * RangeMul;
+            Arrows.ServerFire(origin, direction, 0f, Team.Enemies, NetworkObjectId, FangSpeed, FangHit, true, range, 0f, end => { if (this != null) ServerFangReturn(end); });
+            if (life.Hidden.Value) EndHidden();
+            FangFxRpc(origin, direction, range, FangSpeed);
+        }
+
+        private void ServerFangReturn(Vector3 from)
+        {
+            var back = transform.position + Vector3.up * 1.3f - from;
+            float distance = back.magnitude;
+            if (distance < 0.6f) return;
+            Arrows.ServerFire(from, back, 0f, Team.Enemies, NetworkObjectId, FangReturnSpeed, FangHit, true, distance, 0f);
+            FangFxRpc(from, back, distance, FangReturnSpeed);
+        }
+
+        private void FangHit(Health h)
+        {
+            if (this == null) return;
+            float m = Multiplier(h, out bool opener);
+            h.Tag("Widow's Fang").ServerDamage(FangDamage * m, transform.position, NetworkObjectId);
+            AfterHit(h, opener);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void FangFxRpc(Vector3 origin, Vector3 direction, float range, float speed)
+        {
+            Arrows.SpawnVisual(origin, direction, ProjectileKind.Fang, speed, range, 0f, speed == FangReturnSpeed);
+            Sfx.Play(Sound.Swing, origin, 0.5f, 0.7f);
+            if (!IsOwner && speed == FangSpeed) player.Rig?.Play(RigAction.Fan, 0.3f);
         }
 
         private float Multiplier(Health target, out bool opener)

@@ -17,6 +17,8 @@ namespace Deepbound.Loot
         Bone = 15,
         Cloth = 16,
         Iron = 17,
+        Heirloom = 18,
+        Ingot = 19,
     }
 
     public static class LootInfo
@@ -53,6 +55,8 @@ namespace Deepbound.Loot
             if (kind == LootKind.Bone) return "bone";
             if (kind == LootKind.Cloth) return "cloth";
             if (kind == LootKind.Iron) return "iron scrap";
+            if (kind == LootKind.Heirloom) return "an heirloom";
+            if (kind == LootKind.Ingot) return "a Warden's Ingot";
             if (kind == LootKind.PotionMP) return "a " + Player.Flasks.FullName(Player.Flasks.Kind.Mana);
             return kind.ToString();
         }

@@ -4343,6 +4343,7 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.2f);
                         float defR = local.GetComponent<Health>().Defense;
                         progress.ServerAddEmbers(Gear.RefineCost(progress.Armor.Value));
+                        progress.ServerAddIngots(Gear.RefineIngots(progress.Armor.Value));
                         progress.ReforgeRpc(0, 0);
                         yield return new WaitForSeconds(0.2f);
                         Log("gear refine", Gear.Name(progress.Armor.Value) + ", DEF " + defR + " -> " + local.GetComponent<Health>().Defense,
@@ -4918,6 +4919,19 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.2f);
                         Log("weapon path", "gated before choosing: " + gated + ", path " + progress.WeaponPath.Value + ", weapon +" + progress.WeaponLevel.Value,
                             gated && progress.WeaponPath.Value == 1 && progress.WeaponLevel.Value == 3);
+
+                        byte heirBefore = progress.HeirloomState.Value;
+                        progress.HeirloomState.Value = PlayerProgress.HeirloomNone;
+                        bool heirExpected = Classes.Heirlooms.Has(progress.ClassId.Value);
+                        bool heirGiven = progress.ServerGiveHeirloom();
+                        progress.HeirloomState.Value = PlayerProgress.HeirloomDrawnState;
+                        bool heirTwice = progress.ServerGiveHeirloom();
+                        bool pathAside = !progress.OnPath(1);
+                        progress.HeirloomState.Value = PlayerProgress.HeirloomStowed;
+                        bool pathBack = progress.OnPath(1);
+                        progress.HeirloomState.Value = heirBefore;
+                        Log("heirloom", progress.ClassId.Value + " given " + heirGiven + " (has one " + heirExpected + "), second refused " + !heirTwice + ", path set aside while drawn " + pathAside + ", back when stowed " + pathBack,
+                            heirGiven == heirExpected && !heirTwice && pathAside && pathBack);
                     }
                     else Log("anvil", "none at camp", false);
 
@@ -9391,6 +9405,57 @@ namespace Deepbound.Networking
                     }
                     motor.SetPitch(0f);
                 }
+                dd.ServerDebugCamp();
+                yield return new WaitForSeconds(4f);
+            }
+
+            if (part.Contains("q"))
+            {
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                var qFoes = FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(f => f != null && f.IsSpawned && !f.IsDead).ToList();
+                foreach (var foe in qFoes) foe.ServerStun(90f);
+                var qp = local.GetComponent<PlayerProgress>();
+                NetworkPlayer.DebugShowHands = true;
+                var start = local.transform.position;
+                var mark = qFoes.Count > 0 ? qFoes.OrderBy(f => Vector3.Distance(f.transform.position, start)).First().transform.position : start + local.transform.forward * 8f;
+                var stand = mark + Flat3(start - mark).normalized * 7f;
+                if (UnityEngine.AI.NavMesh.SamplePosition(stand, out var qh, 3f, UnityEngine.AI.NavMesh.AllAreas)) stand = qh.position;
+                var facing = Flat3(mark - stand).normalized;
+                motor.Teleport(stand + Vector3.up * 0.1f, Quaternion.LookRotation(facing));
+                motor.SetPitch(10f);
+                dd.ServerDropLoot(stand + facing * 2.2f + Vector3.up * 0.5f, LootKind.Heirloom, 1, settle: false);
+                yield return new WaitForSeconds(1.4f);
+                yield return Shot(dir, "q_casket");
+                motor.SetPitch(2f);
+                var qClass = qp.ClassId.Value;
+                foreach (var cls in new[] { Classes.ClassId.Mage, Classes.ClassId.Ranger, Classes.ClassId.Rogue, Classes.ClassId.Knight, Classes.ClassId.Cleric, Classes.ClassId.Flagellant, Classes.ClassId.PlagueDoctor })
+                {
+                    foreach (var foe in qFoes) if (foe != null && foe.IsSpawned) foe.ServerStun(20f);
+                    qp.ClassId.Value = cls;
+                    qp.HeirloomState.Value = PlayerProgress.HeirloomNone;
+                    yield return new WaitForSeconds(0.6f);
+                    qp.ServerGiveHeirloom();
+                    yield return new WaitForSeconds(1.2f);
+                    string qn = "q_" + cls.ToString().ToLowerInvariant();
+                    yield return Shot(dir, qn + "_idle");
+                    UI.Binds.BotSetPrimary(true);
+                    yield return new WaitForSeconds(cls == Classes.ClassId.Mage ? 1.5f : 0.4f);
+                    yield return Shot(dir, qn + "_held");
+                    if (cls == Classes.ClassId.Ranger)
+                    {
+                        yield return new WaitForSeconds(1.2f);
+                        yield return Shot(dir, qn + "_reload");
+                    }
+                    UI.Binds.BotSetPrimary(false);
+                    yield return new WaitForSeconds(0.12f);
+                    yield return Shot(dir, qn + "_loose");
+                    yield return new WaitForSeconds(1.6f);
+                }
+                qp.HeirloomState.Value = PlayerProgress.HeirloomNone;
+                qp.ClassId.Value = qClass;
+                NetworkPlayer.DebugShowHands = false;
+                motor.SetPitch(0f);
                 dd.ServerDebugCamp();
                 yield return new WaitForSeconds(4f);
             }

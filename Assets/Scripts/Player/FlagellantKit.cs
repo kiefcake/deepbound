@@ -117,7 +117,9 @@ namespace Deepbound.Player
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
 
-            if (canAct && UI.Binds.PrimaryHeld && Time.time >= swingBusyUntil)
+            bool whip = progress.HeirloomDrawn;
+            if (canAct && UI.Binds.PrimaryHeld && Time.time >= swingBusyUntil && whip) StartWhip();
+            else if (canAct && UI.Binds.PrimaryHeld && Time.time >= swingBusyUntil)
             {
                 side = -side;
                 swingPending = true;
@@ -134,7 +136,8 @@ namespace Deepbound.Player
             if (swingPending && Time.time >= swingStrikeAt)
             {
                 swingPending = false;
-                SwingRpc(player.AimOrigin, player.AimForward, side);
+                if (whip) WhipRpc(player.AimOrigin, player.AimForward, side);
+                else SwingRpc(player.AimOrigin, player.AimForward, side);
             }
 
             if (canAct && UI.Binds.SecondaryDown && Time.time >= scourgeReadyAt && health.Fraction >= 0.25f)
@@ -224,6 +227,70 @@ namespace Deepbound.Player
 
         [Rpc(SendTo.Server)]
         private void AddFervorRpc(float amount) => Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + Mathf.Clamp(amount, 0f, FervorMax));
+
+        public const float WhipWindup = 0.22f, WhipRecovery = 0.42f, WhipReach = 5.5f, WhipCone = 22f, WhipDamage = 18f;
+        public const float WhipTip = 1.5f, WhipTipShare = 1.8f, WhipBleedDps = 5f, WhipBleedSeconds = 3f;
+
+        private float lastServerWhip = -10f;
+
+        private void StartWhip()
+        {
+            side = -side;
+            swingPending = true;
+            swingStrikeAt = Time.time + WhipWindup;
+            float speed = progress.AttackTimeMultiplier * (Zealous ? ZealAttackTime : 1f);
+            swingBusyUntil = swingStrikeAt + WhipRecovery * speed;
+            player.ViewModelSwing(WhipWindup, WhipRecovery * speed, side);
+            player.MeleeSwing(WhipWindup, side, 0.7f);
+            Sfx.Play(Sound.Swing, transform.position, 0.5f, 1.3f);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void WhipRpc(Vector3 origin, Vector3 forward, float whipSide) => ServerWhip(origin, forward, whipSide);
+
+        public void ServerWhip(Vector3 origin, Vector3 forward, float whipSide)
+        {
+            if (!life.CanAct || !progress.HeirloomDrawn || Time.time - lastServerWhip < (WhipWindup + WhipRecovery * ZealAttackTime) * 0.6f) return;
+            lastServerWhip = Time.time;
+            if (Vector3.Distance(origin, transform.position + Vector3.up * 1.5f) > 2f) origin = transform.position + Vector3.up * 1.5f;
+            float reach = WhipReach * progress.ReachMultiplier;
+            float dmg = WhipDamage * progress.AttackMultiplier * (Zealous ? ZealDamage : 1f);
+            ulong me = NetworkObjectId;
+            var flat = new Vector3(forward.x, 0f, forward.z).normalized;
+            bool tipHit = false;
+            foreach (var h in CombatQuery.Arc(origin, forward, reach, WhipCone, Team.Enemies))
+            {
+                var to = h.Center - origin;
+                bool tip = Vector3.Dot(new Vector3(to.x, 0f, to.z), flat) >= reach - WhipTip;
+                h.Tag(tip ? "Thornwhip tip" : "Thornwhip").ServerDamage(dmg * (tip ? WhipTipShare : 1f), transform.position, me);
+                if (!tip || h.Team != Team.Enemies) continue;
+                tipHit = true;
+                AbilityKit.Bleed(this, h, WhipBleedDps * progress.AttackMultiplier, WhipBleedSeconds, me, "Thorn bleed");
+            }
+            WhipFxRpc(origin, forward, reach, whipSide, tipHit);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void WhipFxRpc(Vector3 origin, Vector3 forward, float reach, float whipSide, bool tipHit)
+        {
+            var start = IsOwner ? player.FxHand : origin + Vector3.down * 0.3f;
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var end = origin + forward * reach;
+            var bow = right * whipSide * reach * 0.18f + Vector3.up * 0.25f;
+            var last = start;
+            const int segments = 7;
+            for (int i = 1; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                var point = Vector3.Lerp(start, end, t) + bow * Mathf.Sin(t * Mathf.PI) * (1f - t * 0.4f);
+                AbilityFx.Streak(last, point, Color.Lerp(new Color(0.45f, 0.14f, 0.1f), Art.CharacterArt.ThornRed, t), 0.6f - 0.35f * t, 0.22f);
+                last = point;
+            }
+            AbilityFx.Burst(end, tipHit ? 0.7f : 0.4f, Art.CharacterArt.ThornRed, tipHit ? 0.8f : 0.4f);
+            Sfx.Play(Sound.Shatter, end, tipHit ? 0.55f : 0.35f, 1.9f);
+            if (IsOwner && tipHit) player.ConfirmMelee(0.7f);
+            if (!IsOwner) player.Rig?.Play(RigAction.Lash, 0.35f);
+        }
 
         [Rpc(SendTo.Server)]
         private void SwingRpc(Vector3 origin, Vector3 forward, float swingSide)

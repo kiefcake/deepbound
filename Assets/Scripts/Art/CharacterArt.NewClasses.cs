@@ -5,7 +5,7 @@ namespace Deepbound.Art
     public static partial class CharacterArt
     {
         private static readonly Color PaleSkin = new Color(0.78f, 0.66f, 0.58f);
-        private static readonly Color PlagueGreen = new Color(0.55f, 1f, 0.35f);
+        public static readonly Color PlagueGreen = new Color(0.55f, 1f, 0.35f);
 
         public static HumanoidRig BuildFlagellant(Transform root, Color teamColor)
         {

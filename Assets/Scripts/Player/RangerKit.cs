@@ -123,7 +123,8 @@ namespace Deepbound.Player
                 return;
             }
 
-            if (UI.Binds.PrimaryDown) drawStart = Time.time;
+            if (progress.HeirloomDrawn) RepeaterTick();
+            else if (UI.Binds.PrimaryDown) drawStart = Time.time;
             if (drawStart >= 0f && !UI.Binds.PrimaryHeld)
             {
                 float held = Time.time - drawStart;
@@ -196,6 +197,85 @@ namespace Deepbound.Player
         }
 
         private float lastDisengageShot = -99f;
+
+        public const float RepeaterInterval = 0.17f, RepeaterDamage = 11f, RepeaterHeavy = 2.6f, RepeaterReload = 1.25f;
+        public const float RepeaterSpeed = 42f, RepeaterRange = 26f, RepeaterGravity = 2.5f, RepeaterSpread = 2.2f, RepeaterFocus = 2.5f;
+
+        private int magazine = Heirlooms.RepeaterMagazine;
+        private float reloadDoneAt = -1f, nextBolt, recoilHeat, lastRepeaterShot = -10f;
+
+        public int Magazine => magazine;
+
+        private void RepeaterTick()
+        {
+            drawStart = -1f;
+            float rate = progress.AttackTimeMultiplier;
+            recoilHeat = Mathf.MoveTowards(recoilHeat, 0f, Time.deltaTime * 1.6f);
+            if (reloadDoneAt >= 0f)
+            {
+                if (Time.time < reloadDoneAt)
+                {
+                    player.ViewModelCharges(1f - (reloadDoneAt - Time.time) / (RepeaterReload * rate));
+                    return;
+                }
+                reloadDoneAt = -1f;
+                magazine = Heirlooms.RepeaterMagazine;
+                Sfx.Play2D(Sound.Chain, 0.45f);
+            }
+            player.ViewModelCharges(magazine / (float)Heirlooms.RepeaterMagazine);
+            if (!UI.Binds.PrimaryHeld || Time.time < nextBolt) return;
+
+            nextBolt = Time.time + RepeaterInterval * rate;
+            var spread = UnityEngine.Random.insideUnitCircle * RepeaterSpread * recoilHeat;
+            var dir = Quaternion.LookRotation(player.AimForward) * Quaternion.Euler(-spread.y, spread.x, 0f) * Vector3.forward;
+            recoilHeat = Mathf.Min(1f, recoilHeat + 0.2f);
+            bool heavy = --magazine <= 0;
+            bool deadeye = heavy && DeadeyeReady;
+            if (deadeye)
+            {
+                Focus = 0f;
+                UI.GameHud.ShowCombo(player.AimOrigin + player.AimForward * 3f, "DEADEYE", new Color(0.6f, 1f, 0.55f));
+            }
+            player.ViewModelCast(heavy);
+            RepeaterRpc(player.AimOrigin + player.AimForward * 0.6f, dir, heavy, deadeye);
+            if (heavy) reloadDoneAt = Time.time + RepeaterReload * rate;
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RepeaterRpc(Vector3 origin, Vector3 direction, bool heavy, bool deadeye) => ServerRepeater(origin, direction, heavy, deadeye);
+
+        public void ServerRepeater(Vector3 origin, Vector3 direction, bool heavy, bool deadeye = false)
+        {
+            if (!life.CanAct || !progress.HeirloomDrawn || Time.time - lastRepeaterShot < RepeaterInterval * 0.5f) return;
+            lastRepeaterShot = Time.time;
+            if (Vector3.Distance(origin, transform.position + Vector3.up * 1.6f) > 2.5f) origin = transform.position + Vector3.up * 1.6f;
+
+            float dmg = RepeaterDamage * progress.AttackMultiplier * (heavy ? RepeaterHeavy : 1f) * (deadeye ? DeadeyeDamage : 1f);
+            ulong me = NetworkObjectId;
+            var from = transform.position;
+            Arrows.ServerFire(origin, direction, 0f, Team.Enemies, me, RepeaterSpeed, h =>
+            {
+                if (this == null) return;
+                h.Tag(heavy ? "Repeater heavy bolt" : "Repeater").ServerDamage(dmg * Snared(h), from, me);
+                if (h.Team != Team.Enemies) return;
+                if (!deadeye) FocusGainRpc(RepeaterFocus);
+                if (!heavy) return;
+                h.ServerMark(MarkSeconds);
+                MarkFxRpc(h.Center);
+            }, heavy, RepeaterRange * RangeMul, RepeaterGravity);
+            RepeaterFxRpc(origin, direction, heavy, deadeye);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void RepeaterFxRpc(Vector3 origin, Vector3 direction, bool heavy, bool deadeye)
+        {
+            float range = RepeaterRange * RangeMul;
+            if (deadeye) ClassFx.Deadeye(origin, direction, Mathf.Min(20f, range));
+            Arrows.SpawnVisual(origin, direction, ProjectileKind.Arrow, RepeaterSpeed, range, RepeaterGravity);
+            Sfx.Play(Sound.Bow, origin, heavy ? 0.8f : 0.4f, heavy ? 0.85f : 1.7f);
+            if (heavy) ClassFx.PiercingShot(origin, direction, Mathf.Min(16f, range));
+            if (!IsOwner) player.Rig?.Play(RigAction.Draw, 0.12f);
+        }
 
         public void ServerShoot(Vector3 origin, Vector3 direction, float charge, bool deadeye = false)
         {

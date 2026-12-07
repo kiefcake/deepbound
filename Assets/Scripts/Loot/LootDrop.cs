@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Deepbound.Art;
+using Deepbound.Classes;
 using Deepbound.Player;
 using Deepbound.Progression;
 using Unity.Netcode;
@@ -313,6 +314,19 @@ namespace Deepbound.Loot
                 progress.ServerAddPart(PartOf(kind), Amount.Value);
                 return true;
             }
+            if (kind == LootKind.Ingot)
+            {
+                if (progress.Ingots.Value >= PlayerProgress.MaxIngots) return false;
+                progress.ServerAddIngots(1);
+                return true;
+            }
+            if (kind == LootKind.Heirloom)
+            {
+                if (!progress.ServerGiveHeirloom()) return false;
+                var cls = progress.ClassId.Value;
+                World.DungeonDirector.Instance?.ServerFeedAll(progress.name + " claims " + Heirlooms.Name(cls), Heirlooms.Glow(cls));
+                return true;
+            }
             if (kind == LootKind.Embers)
             {
                 PlayerProgress.ServerShareEmbers(progress, Mathf.RoundToInt(Amount.Value * (progress.Wears(GearId.LanternOfTheLost) ? 1.4f : 1f) * (progress.Blessed(Blessing.Fortune) ? 1.5f : 1f)));
@@ -332,6 +346,13 @@ namespace Deepbound.Loot
                 else if (k == LootKind.Sigil) UI.GameHud.Pickup("sigil", 1, " Sigil", LootInfo.SigilColor);
                 else if (IsPart(k)) UI.GameHud.Pickup("part" + (int)k, Amount.Value, " " + Crafting.PartName(PartOf(k)), Crafting.PartColor(PartOf(k)));
                 else if (k == LootKind.Rune) UI.GameHud.Pickup("rune" + Amount.Value, 1, " " + Runes.Name((Rune)Amount.Value), Runes.Color((Rune)Amount.Value));
+                else if (k == LootKind.Ingot) UI.GameHud.Pickup("ingot", 1, " Warden's Ingot", PlayerProgress.IngotColor, "Refines Fine gear to Masterwork at the anvil.");
+                else if (k == LootKind.Heirloom && NetworkPlayer.Local.TryGetComponent<PlayerProgress>(out var mine))
+                {
+                    var cls = mine.ClassId.Value;
+                    UI.GameHud.ShowTitleCard("HEIRLOOM", Heirlooms.Name(cls), Heirlooms.Glow(cls));
+                    UI.GameHud.Pickup("heirloom", 1, " " + Heirlooms.Name(cls), Heirlooms.Glow(cls), Heirlooms.Describe(cls) + " " + UI.Binds.Live(UI.Bind.Heirloom) + " draws or stows it.");
+                }
                 else if (k == LootKind.Relic) UI.GameHud.Pickup("relic" + Amount.Value, 1, " " + Relics.Name(RelicId) + (RelicTier > 0 ? " " + (RelicTier == 1 ? "II" : "III") : ""), Relics.GemColor(RelicId), Relics.Describe(RelicId));
             }
 
@@ -339,6 +360,8 @@ namespace Deepbound.Loot
             if (Kind.Value == LootKind.Gold) Sfx.Play(Sound.Coins, at, 0.6f);
             else if (Kind.Value == LootKind.Embers) Sfx.Play(Sound.Fire, at, 0.45f, 1.6f);
             else if (Kind.Value == LootKind.Sigil || Kind.Value == LootKind.Rune) Sfx.Play(Sound.Relic, at, 0.8f, 1.3f);
+            else if (Kind.Value == LootKind.Heirloom) Sfx.Play(Sound.Relic, at, 1f, 0.75f);
+            else if (Kind.Value == LootKind.Ingot) Sfx.Play(Sound.Chain, at, 0.7f, 0.8f);
             else if (Kind.Value == LootKind.PotionHP || Kind.Value == LootKind.PotionMP) Sfx.Play(Sound.Potion, at, 0.7f, 1.1f);
             else if (IsPart(Kind.Value)) Sfx.Play(Kind.Value == LootKind.Bone ? Sound.Rattle : Kind.Value == LootKind.Iron ? Sound.Chain : Sound.Gear, at, 0.45f, 1.3f);
         }
@@ -402,6 +425,32 @@ namespace Deepbound.Loot
                     MeshKit.Part(visual, "Stopper", MeshKit.Cylinder(0.04f, 0.035f, 0.05f, 6), Mat.Gold, new Vector3(0f, 0.16f, 0f));
                 }
                 AddLight(rc, 2.4f);
+                return;
+            }
+
+            if (Kind.Value == LootKind.Ingot)
+            {
+                var bar = MeshKit.Part(visual, "Bar", MeshKit.Lathe("ingotBar", new[] { new Vector2(0.11f, -0.05f), new Vector2(0.09f, 0.04f), new Vector2(0f, 0.04f) }, 4), Mat.Steel, Vector3.zero, new Vector3(0f, 45f, 0f), new Vector3(1.9f, 1f, 0.9f));
+                ArtLibrary.Tint(bar.GetComponent<Renderer>(), new Color(0.42f, 0.45f, 0.52f));
+                var stamp = MeshKit.Part(visual, "Stamp", MeshKit.Cylinder(0.035f, 0.035f, 0.012f, 8), Mat.Glow, new Vector3(0f, 0.045f, 0f));
+                ArtLibrary.SetGlow(stamp.GetComponent<Renderer>(), PlayerProgress.IngotColor * 1.6f);
+                MeshKit.Part(visual, "Rim", Art.CharacterArt.Ring(0.04f, 0.006f), Mat.Gold, new Vector3(0f, 0.048f, 0f));
+                AddLight(PlayerProgress.IngotColor, 1.8f);
+                return;
+            }
+
+            if (Kind.Value == LootKind.Heirloom)
+            {
+                var casket = MeshKit.Part(visual, "Casket", MeshKit.Box(new Vector3(0.92f, 0.15f, 0.26f)), Mat.Wood, Vector3.zero);
+                ArtLibrary.Tint(casket.GetComponent<Renderer>(), new Color(0.3f, 0.2f, 0.16f));
+                var lid = MeshKit.Part(visual, "Lid", MeshKit.Box(new Vector3(0.86f, 0.06f, 0.2f)), Mat.Wood, new Vector3(0f, 0.1f, 0f));
+                ArtLibrary.Tint(lid.GetComponent<Renderer>(), new Color(0.22f, 0.14f, 0.12f));
+                foreach (float x in new[] { -0.34f, 0f, 0.34f })
+                    MeshKit.Part(visual, "Band", MeshKit.Box(new Vector3(0.04f, 0.2f, 0.28f)), Mat.Gold, new Vector3(x, 0.02f, 0f));
+                var seam = MeshKit.Part(visual, "Seam", MeshKit.Box(new Vector3(0.88f, 0.014f, 0.27f)), Mat.Glow, new Vector3(0f, 0.074f, 0f));
+                ArtLibrary.SetGlow(seam.GetComponent<Renderer>(), Heirlooms.CasketColor * 1.7f);
+                MeshKit.Part(visual, "Clasp", MeshKit.Ball(0.035f, 8, 6), Mat.Gold, new Vector3(0f, 0.07f, 0.14f));
+                AddLight(Heirlooms.CasketColor, 2.6f);
                 return;
             }
 

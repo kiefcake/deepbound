@@ -3008,6 +3008,7 @@ namespace Deepbound.UI
             }
             cy += 52;
             GUI.Label(new Rect(x + 16, cy, pw - 32, 20), "REFINE  -  grind the gear you wear up a quality", bold);
+            GUI.Label(new Rect(x + 16, cy, pw - 32, 20), "Warden's Ingots  " + progress.Ingots.Value, UiSkin.Derive(small, PlayerProgress.IngotColor, align: TextAnchor.MiddleRight, slot: 320));
             cy += 26;
             foreach (var gslot in new[] { GearSlot.Armor, GearSlot.Charm })
             {
@@ -3016,9 +3017,10 @@ namespace Deepbound.UI
                     UiSkin.Derive(small, g.IsEmpty ? new Color(1f, 1f, 1f, 0.4f) : Gear.QualityColor(g.Quality)));
                 if (!g.IsEmpty)
                 {
-                    int refine = Gear.RefineCost(g);
-                    GUI.enabled = refine > 0 && progress.Embers.Value >= refine;
-                    if (GUI.Button(new Rect(x + pw - 216, cy, 200, 26), refine > 0 ? "Refine  (" + refine + " embers)" : "Fully refined")) progress.ReforgeRpc((byte)gslot, 0);
+                    int refine = Gear.RefineCost(g), ingots = Gear.RefineIngots(g);
+                    GUI.enabled = refine > 0 && progress.Embers.Value >= refine && progress.Ingots.Value >= ingots;
+                    string refineLabel = refine <= 0 ? "Fully refined" : ingots > 0 ? "Refine  (" + refine + " embers, " + ingots + " ingot)" : "Refine  (" + refine + " embers)";
+                    if (GUI.Button(new Rect(x + pw - 216, cy, 200, 26), refineLabel)) progress.ReforgeRpc((byte)gslot, 0);
                     GUI.enabled = true;
                 }
                 cy += 34;

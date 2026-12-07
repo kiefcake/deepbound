@@ -237,7 +237,7 @@ namespace Deepbound.Progression
 
         public readonly NetworkVariable<byte> WeaponPath = new NetworkVariable<byte>();
 
-        public bool OnPath(int path) => WeaponPath.Value == path;
+        public bool OnPath(int path) => !HeirloomDrawn && WeaponPath.Value == path;
 
         public readonly NetworkVariable<int> EdgeBits = new NetworkVariable<int>();
 
@@ -502,8 +502,10 @@ namespace Deepbound.Progression
             var item = Equipped((GearSlot)slot);
             int depth = World.DungeonDirector.GearDepth;
             int cost = mode == 0 ? Gear.RefineCost(item) : Gear.AttuneCost(item, depth);
-            if (cost <= 0 || Embers.Value < cost) return;
+            int ingots = mode == 0 ? Gear.RefineIngots(item) : 0;
+            if (cost <= 0 || Embers.Value < cost || Ingots.Value < ingots) return;
             Embers.Value -= cost;
+            Ingots.Value -= (byte)ingots;
             var better = mode == 0 ? new GearItem(item.Kind, item.Quality + 1, item.Depth) : new GearItem(item.Kind, item.Quality, depth);
             ServerEquip(better);
 
@@ -540,7 +542,7 @@ namespace Deepbound.Progression
         }
 
         public bool DesperateRegen => Wears(GearId.ThornhideJerkin) && health.Fraction < 0.4f;
-        public bool Mastered(int path) => WeaponPath.Value == path && WeaponLevel.Value >= WeaponPaths.MasteryLevel;
+        public bool Mastered(int path) => !HeirloomDrawn && WeaponPath.Value == path && WeaponLevel.Value >= WeaponPaths.MasteryLevel;
 
         public readonly NetworkVariable<int> Kills = new NetworkVariable<int>();
         public readonly NetworkVariable<int> DamageDealt = new NetworkVariable<int>();
@@ -1734,6 +1736,9 @@ namespace Deepbound.Progression
             Embers.Value = 0;
             WeaponLevel.Value = 0;
             WeaponPath.Value = 0;
+            HeirloomState.Value = HeirloomNone;
+            Ingots.Value = 0;
+            Gear.ResetLegendaryPity(OwnerClientId);
             EdgeBits.Value = 0;
             EdgeRespecced.Value = false;
             Hones.Value = 0;

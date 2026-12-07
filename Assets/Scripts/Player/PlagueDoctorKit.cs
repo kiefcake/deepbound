@@ -158,7 +158,9 @@ namespace Deepbound.Player
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
 
-            if (UI.Binds.PrimaryHeld && Time.time >= nextVial)
+            if (progress.HeirloomDrawn) player.ViewModelCharges(Reagents / ReagentMax);
+            if (progress.HeirloomDrawn && UI.Binds.PrimaryHeld && Time.time >= nextVial) Puff();
+            else if (!progress.HeirloomDrawn && UI.Binds.PrimaryHeld && Time.time >= nextVial)
             {
                 bool dilute = Reagents < VialCost;
                 if (!dilute) Reagents -= VialCost;
@@ -218,6 +220,46 @@ namespace Deepbound.Player
 
         public string ResourceHint => Reagents >= VialCost ? "Vials apply Blight  ·  Blighted kills and Expunge restore reagents" : "Depleted: vials will not Blight";
         public bool ResourceHintTeaches => Reagents >= VialCost;
+
+        public const float PuffInterval = 0.18f, PuffCost = 3f, PuffReach = 5f, PuffArc = 40f, PuffDamage = 5f, PuffDryReach = 0.5f;
+
+        private float lastServerPuff = -10f;
+
+        private void Puff()
+        {
+            bool dry = Reagents < PuffCost;
+            if (!dry) Reagents -= PuffCost;
+            lastThrowAt = Time.time;
+            nextVial = Time.time + PuffInterval * progress.AttackTimeMultiplier;
+            player.ViewModelCast(false);
+            PuffRpc(player.AimOrigin + player.AimForward * 0.5f, player.AimForward, dry);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void PuffRpc(Vector3 origin, Vector3 direction, bool dry) => ServerPuff(origin, direction, dry);
+
+        public void ServerPuff(Vector3 origin, Vector3 direction, bool dry)
+        {
+            if (!life.CanAct || !progress.HeirloomDrawn || Time.time - lastServerPuff < PuffInterval * 0.5f) return;
+            lastServerPuff = Time.time;
+            if (Vector3.Distance(origin, transform.position + Vector3.up * 1.6f) > 2.5f) origin = transform.position + Vector3.up * 1.6f;
+            float reach = PuffReach * RangeMul * (dry ? PuffDryReach : 1f), p = BlightPower;
+            foreach (var h in CombatQuery.Arc(origin, direction, reach, PuffArc, Team.Enemies))
+            {
+                int stacks = h.Blighted.Value ? h.BlightStacks.Value : 0;
+                h.Tag("Miasma").ServerDamage(PuffDamage * p * (dry ? DiluteDamage : 1f + StackBonus * stacks), origin, NetworkObjectId);
+                if (!dry && h.Team == Team.Enemies) h.ServerBlight(BlightSeconds, BlightDps * p, NetworkObjectId);
+            }
+            PuffFxRpc(origin, direction, reach, dry);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PuffFxRpc(Vector3 origin, Vector3 direction, float reach, bool dry)
+        {
+            AbilityFx.Cone(origin, direction, reach, PuffArc, dry ? new Color(0.5f, 0.5f, 0.45f) : Art.CharacterArt.PlagueGreen, dry ? 4 : 10);
+            Sfx.Play(Sound.Whisper, origin, dry ? 0.2f : 0.35f, dry ? 0.7f : 1.3f);
+            if (!IsOwner) player.Rig?.Play(RigAction.Thrust, 0.2f);
+        }
 
         public void ServerVial(Vector3 origin, Vector3 direction, bool dilute = false)
         {

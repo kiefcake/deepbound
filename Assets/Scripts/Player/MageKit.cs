@@ -92,18 +92,20 @@ namespace Deepbound.Player
             motor.CanSprint = true;
 
             bool canAct = life.CanAct && motor.ActionsReady;
+            if (!canAct || !progress.HeirloomDrawn) DouseOrrery();
             if (!canAct) return;
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
             float rate = progress.AttackTimeMultiplier;
 
-            if (UI.Binds.PrimaryHeld && Time.time >= nextCast && Mana >= FireboltMana && progress.OnPath(1))
+            bool orrery = progress.HeirloomDrawn && OrreryTick(rate);
+            if (!orrery && UI.Binds.PrimaryHeld && Time.time >= nextCast && Mana >= FireboltMana && progress.OnPath(1))
             {
                 nextCast = Time.time + FlameInterval * rate;
                 if (Time.time - lastFlameAnim > 0.4f) { player.ViewModelCast(false); lastFlameAnim = Time.time; }
                 FlameRpc(player.AimOrigin + player.AimForward * 0.5f, player.AimForward);
             }
-            else if (UI.Binds.PrimaryHeld && Time.time >= nextCast && Mana >= FireboltMana)
+            else if (!orrery && UI.Binds.PrimaryHeld && Time.time >= nextCast && Mana >= FireboltMana)
             {
                 Mana -= FireboltMana;
                 nextCast = Time.time + FireboltInterval * rate;
@@ -551,6 +553,81 @@ namespace Deepbound.Player
                     if (first != null) Combos.Popup(first, ComboKind.Hallowed, progress);
                 }
             }
+        }
+
+        public const float OrreryKindle = 0.45f, OrreryRecover = 0.28f, OrreryShare = 1.1f, OrreryBurstShare = 0.45f, OrreryBurst = 1.5f;
+        public const float OrreryCone = 34f, OrreryRange = 24f, OrrerySpeed = 24f, OrreryFan = 9f, OrrerySpread = 2.5f;
+
+        private float kindleStart = -1f, lastServerOrrery = -10f;
+
+        public int Kindled => kindleStart < 0f ? 0 : Mathf.Min(Heirlooms.OrreryEmbers, (int)((Time.time - kindleStart) / (OrreryKindle * progress.AttackTimeMultiplier)));
+
+        private void DouseOrrery()
+        {
+            if (kindleStart < 0f) return;
+            kindleStart = -1f;
+            player.ViewModelCharges(0f);
+        }
+
+        private bool OrreryTick(float rate)
+        {
+            if (UI.Binds.PrimaryHeld && (kindleStart >= 0f || Time.time >= nextCast))
+            {
+                if (kindleStart < 0f) kindleStart = Time.time;
+                player.ViewModelCharges(Kindled / (float)Heirlooms.OrreryEmbers);
+                return true;
+            }
+            if (kindleStart < 0f) return false;
+            int embers = Kindled;
+            DouseOrrery();
+            if (embers <= 0) return true;
+            nextCast = Time.time + OrreryRecover * rate;
+            player.ViewModelCast(false);
+            OrreryRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, embers);
+            return true;
+        }
+
+        [Rpc(SendTo.Server)]
+        private void OrreryRpc(Vector3 origin, Vector3 direction, int embers) => ServerOrrery(origin, direction, embers);
+
+        public void ServerOrrery(Vector3 origin, Vector3 direction, int embers)
+        {
+            if (!life.CanAct || !progress.HeirloomDrawn || Time.time - lastServerOrrery < OrreryKindle * 0.5f) return;
+            lastServerOrrery = Time.time;
+            if (Vector3.Distance(origin, transform.position + Vector3.up * 1.6f) > 2.5f) origin = transform.position + Vector3.up * 1.6f;
+            embers = Mathf.Clamp(embers, 1, Heirlooms.OrreryEmbers);
+
+            float att = progress.AttackMultiplier, range = OrreryRange * RangeMul;
+            ulong me = NetworkObjectId;
+            var casterPos = transform.position;
+            var targets = Heirlooms.ConeTargets(origin, direction, range, OrreryCone, embers);
+            var dirs = new Vector3[Heirlooms.OrreryEmbers];
+            for (int i = 0; i < embers; i++)
+            {
+                float side = i - (embers - 1) * 0.5f;
+                var dir = targets.Count > 0
+                    ? Quaternion.AngleAxis(i >= targets.Count ? side * OrrerySpread : 0f, Vector3.up) * (targets[i % targets.Count].Center - origin).normalized
+                    : Quaternion.AngleAxis(side * OrreryFan, Vector3.up) * direction;
+                dirs[i] = dir;
+                Arrows.ServerFire(origin, dir, 0f, Team.Enemies, me, OrrerySpeed,
+                    h => h.Tag("Orrery ember").ServerDamage(FireboltDamage * OrreryShare * att, casterPos, me), false, range, 0f, end =>
+                    {
+                        if (this == null) return;
+                        AbilityKit.Blast(end, OrreryBurst, FireboltDamage * OrreryBurstShare * att, me, "Ember burst");
+                        progress.AbilityBurstRpc(end, OrreryBurst, PlayerProgress.FxKind.Fire);
+                    });
+            }
+            OrreryFxRpc(origin, dirs[0], dirs[1], dirs[2], embers);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void OrreryFxRpc(Vector3 origin, Vector3 first, Vector3 second, Vector3 third, int embers)
+        {
+            float range = OrreryRange * RangeMul;
+            for (int i = 0; i < embers; i++) Arrows.SpawnVisual(origin, i == 0 ? first : i == 1 ? second : third, ProjectileKind.Ember, OrrerySpeed, range);
+            AbilityFx.Muzzle(player.FxHand, first, Heirlooms.Glow(ClassId.Mage), player.FxHandScale + 0.15f * embers);
+            Sfx.Play(Sound.Fire, origin, 0.45f + 0.12f * embers, 1.3f);
+            if (!IsOwner) player.Rig?.Play(RigAction.Thrust, 0.3f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

@@ -10,7 +10,7 @@ namespace Deepbound.UI
         MoveForward, MoveBack, MoveLeft, MoveRight, Jump, Sprint, Dodge, Slide,
         AbilityQ, AbilityE, Ultimate, Kick, Use, Interact, Emote, Inventory, Map, Ping, Scrap, Stats, Class,
         Potion1, Potion2, Potion3, Potion4, PushToTalk, Rare,
-        Tool, History, MapZoom,
+        Tool, History, MapZoom, Heirloom,
     }
 
     public static class Binds
@@ -26,6 +26,7 @@ namespace Deepbound.UI
             (Bind.Potion1, "Health potion", Key.Digit1), (Bind.Potion2, "Frost flask", Key.Digit2), (Bind.Potion3, "Holy water", Key.Digit3), (Bind.Potion4, "Holy water (spare key)", Key.Digit4),
             (Bind.PushToTalk, "Push to talk", Key.T), (Bind.Rare, "Rare draught / tome", Key.Digit5),
             (Bind.Tool, "Throw a crafted tool", Key.Z), (Bind.History, "Recent events and chat", Key.L), (Bind.MapZoom, "Zoom the minimap", Key.N),
+            (Bind.Heirloom, "Draw / stow the heirloom", Key.Y),
         };
 
         private static Key[] current;

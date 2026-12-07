@@ -176,16 +176,34 @@ namespace Deepbound.Loot
 
         public static int RefineCost(GearItem item) => item.IsEmpty || item.Quality >= 2 ? 0 : 30 + 30 * item.Quality;
 
+        public static int RefineIngots(GearItem item) => !item.IsEmpty && item.Quality == 1 ? 1 : 0;
+
         public static int AttuneCost(GearItem item, int depth) => item.IsEmpty || depth <= item.Depth ? 0 : 20 * (depth - item.Depth);
 
         public static int ScrapValue(GearItem item) => item.IsEmpty ? 0 : Enemies.Difficulty.Embers(5 + 4 * item.Quality + 3 * item.Depth);
+
+        public const int MasterworkDepth = 2, LegendaryPityBosses = 4;
+        public const float LegendaryChance = 0.08f, LuckyMasterwork = 0.3f, PlainMasterwork = 0.06f, PlainFine = 0.28f;
+
+        private static readonly Dictionary<ulong, int> dryBosses = new Dictionary<ulong, int>();
 
         public static GearItem Roll(int depth, int luck)
         {
             int id = (int)Rollable[Random.Range(0, Rollable.Length)];
             float r = Random.value;
-            int quality = luck > 0 ? (r < 0.45f ? 2 : 1) : (r < 0.1f ? 2 : r < 0.42f ? 1 : 0);
+            bool deep = depth >= MasterworkDepth;
+            int quality = luck > 0 ? (deep && r < LuckyMasterwork ? 2 : 1) : (deep && r < PlainMasterwork ? 2 : r < PlainFine ? 1 : 0);
             return new GearItem((GearId)id, quality, depth);
         }
+
+        public static bool RollLegendary(ulong client)
+        {
+            dryBosses.TryGetValue(client, out int dry);
+            bool hit = dry + 1 >= LegendaryPityBosses || Random.value < LegendaryChance;
+            dryBosses[client] = hit ? 0 : dry + 1;
+            return hit;
+        }
+
+        public static void ResetLegendaryPity(ulong client) => dryBosses.Remove(client);
     }
 }
