@@ -78,7 +78,11 @@ namespace Deepbound.Enemies
             if (Seen.Value != seen) Seen.Value = seen;
             if (seen)
             {
-                if (agent.enabled && agent.isOnNavMesh) agent.isStopped = true;
+                if (agent.enabled && agent.isOnNavMesh)
+                {
+                    agent.isStopped = true;
+                    agent.velocity = Vector3.zero;
+                }
                 if (WindingUp) CancelWindup();
                 return;
             }

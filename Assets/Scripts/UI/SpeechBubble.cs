@@ -15,6 +15,7 @@ namespace Deepbound.UI
 
         public static void Draw(float x, float bottom, string speaker, string text, float alpha, float width = Width)
         {
+            if (GameHud.CardShowing) return;
             var ev = Event.current.type;
             if (placedFrame != Time.frameCount || placedEvent != ev)
             {

@@ -115,12 +115,14 @@ namespace Deepbound.UI
         private static Status Timed(string glyph, string name, string text, Color color, double left, float total) =>
             new Status { Glyph = glyph, Name = name, Text = text, Color = color, Left = Mathf.Max(0f, (float)left), Total = Mathf.Max(total, (float)left), Lasts = Mathf.CeilToInt(Mathf.Max(0f, (float)left)) + " s left" };
 
-        public static void Draw(NetworkPlayer player, float x, float y, bool cursorFree)
+        private const float IconSize = 30f, IconGap = 7f, TipWidth = 300f;
+        private static readonly Color Socket = new Color(0.05f, 0.04f, 0.035f, 0.94f), TipBody = new Color(0.92f, 0.9f, 0.85f);
+
+        public static void Draw(List<Status> all, float x, float y, bool cursorFree)
         {
-            var all = Gather(player);
             if (all.Count == 0) return;
-            if (glyphFont == null) { try { glyphFont = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Symbol", "Arial Unicode MS", "Arial" }, 18); } catch { } }
-            const float size = 30f, gap = 6f;
+            glyphFont ??= Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Symbol", "Arial Unicode MS", "Arial" }, 18);
+            const float size = IconSize, gap = IconGap;
             int hover = -1;
             var mouse = Event.current.mousePosition;
             for (int i = 0; i < all.Count; i++)
@@ -129,15 +131,14 @@ namespace Deepbound.UI
                 var r = new Rect(x + i * (size + gap), y, size, size);
                 bool over = cursorFree && r.Contains(mouse);
                 if (over) hover = i;
-                UiSkin.Rect(new Rect(r.x - 1.5f, r.y - 1.5f, size + 3f, size + 3f), new Color(s.Color.r, s.Color.g, s.Color.b, over ? 1f : 0.75f));
-                UiSkin.Rect(r, new Color(0.05f, 0.04f, 0.035f, 0.92f));
-                var g = UiSkin.Derive(GUI.skin.label, s.Color, 18, null, TextAnchor.MiddleCenter, null, glyphFont);
+                UiSkin.Disc(new Rect(r.x - 2f, r.y - 2f, size + 4f, size + 4f), new Color(0f, 0f, 0f, 0.55f));
+                UiSkin.Disc(r, Socket);
+                var ring = new Rect(r.x - 1f, r.y - 1f, size + 2f, size + 2f);
+                float left = s.Total > 0f ? Mathf.Clamp01(s.Left / s.Total) : 1f;
+                UiSkin.Sweep(ring, 1f, new Color(s.Color.r * 0.35f, s.Color.g * 0.35f, s.Color.b * 0.35f, 0.9f), UiSkin.SweepShape.Ring);
+                UiSkin.Sweep(ring, left, new Color(s.Color.r, s.Color.g, s.Color.b, over ? 1f : 0.85f), UiSkin.SweepShape.Ring);
+                var g = UiSkin.Derive(GUI.skin.label, s.Color, 16, null, TextAnchor.MiddleCenter, null, glyphFont);
                 GUI.Label(new Rect(r.x, r.y - 1f, size, size), s.Glyph, g);
-                if (s.Total > 0f)
-                {
-                    UiSkin.Rect(new Rect(r.x + 2f, r.yMax - 4f, size - 4f, 2f), new Color(0f, 0f, 0f, 0.7f));
-                    UiSkin.Rect(new Rect(r.x + 2f, r.yMax - 4f, (size - 4f) * Mathf.Clamp01(s.Left / s.Total), 2f), s.Color);
-                }
             }
             if (DebugHover >= 0 && DebugHover < all.Count) hover = DebugHover;
             float rowEnd = x + all.Count * (size + gap);
@@ -146,9 +147,9 @@ namespace Deepbound.UI
             if (hover < 0) return;
 
             var h = all[hover];
-            var body = new GUIStyle(UiSkin.Small) { wordWrap = true, fontSize = 13, normal = { textColor = new Color(0.92f, 0.9f, 0.85f) } };
-            const float tw = 300f;
-            float textH = body.CalcHeight(new GUIContent(h.Text), tw - 20f);
+            var body = UiSkin.Derive(UiSkin.Small, TipBody, 13, wrap: true, slot: 230);
+            const float tw = TipWidth;
+            float textH = UiSkin.TextHeight(body, h.Text, tw - 20f);
             float th = 30f + textH + 22f;
             float tx = Mathf.Min(x + hover * (size + gap), UiScale.W - tw - 8f), ty = y - th - 8f;
             UiSkin.Rect(new Rect(tx - 1.5f, ty - 1.5f, tw + 3f, th + 3f), new Color(h.Color.r, h.Color.g, h.Color.b, 0.9f));

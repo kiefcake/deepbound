@@ -128,7 +128,7 @@ namespace Deepbound.UI
             GUILayout.Space(50);
             GUILayout.BeginVertical(GUILayout.Width(360));
             GUILayout.Label("INTERFACE", UiSkin.Heading);
-            GUILayout.Label("Interface size  (it already follows the resolution; this is on top)", UiSkin.Body);
+            GUILayout.Label("Interface size  (applied on top of resolution scaling)", UiSkin.Body);
             int us = PauseMenu.Choice(Settings.UiScaleIndex, Settings.UiScaleNames);
             if (us != Settings.UiScaleIndex) Settings.UiScaleIndex = us;
             GUILayout.Space(10);

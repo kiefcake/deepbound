@@ -50,6 +50,8 @@ namespace Deepbound.World
             GameHud.Heard?.Invoke("folk", Name + ": " + text);
         }
 
+        public bool Talking => current != null && Time.time < until;
+
         private Vector3 Head => idle != null ? idle.HeadTop : transform.position + Vector3.up * 1.9f;
 
         private void Update()

@@ -9,6 +9,9 @@ namespace Deepbound.UI
     {
         public const float ShowSeconds = 14f;
         private const float TopShare = 0.55f, BottomClear = 96f;
+        private static readonly float[] Columns = { 210f, 270f, 340f, 405f, 462f };
+        private static readonly string[] Heads = { "DAMAGE", "KILLS", "COMBOS", "TAKEN", "DOWNS" };
+        private static readonly int[] values = new int[5];
         private struct Snap { public int Kills, Damage, Combos, Taken, Downs; }
         public struct Row { public string Name; public string Class; public Color Color; public int Kills, Damage, Combos, Taken, Downs; public bool You; }
 
@@ -75,24 +78,21 @@ namespace Deepbound.UI
             UiSkin.Panel(r, 0.9f);
             UiSkin.Rect(new Rect(r.x, r.y, r.width, 3), UiSkin.Gold);
             GUI.Label(new Rect(r.x + 14, r.y + 8, pw - 28, 24), "FLOOR " + floorNumber + " REPORT", UiSkin.Derive(UiSkin.Heading, UiSkin.Heading.normal.textColor, fontSize: 17));
-            var head = new GUIStyle(UiSkin.Small) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
-            float[] cols = { 210f, 270f, 340f, 405f, 462f };
-            string[] heads = { "DAMAGE", "KILLS", "COMBOS", "TAKEN", "DOWNS" };
-            for (int c = 0; c < cols.Length; c++) GUI.Label(new Rect(r.x + cols[c] - 70f, r.y + 34, 70f, 18), heads[c], head);
+            var head = UiSkin.Derive(UiSkin.Small, new Color(1f, 1f, 1f, 0.55f), fontSize: 11, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleRight, slot: 152);
+            for (int c = 0; c < Columns.Length; c++) GUI.Label(new Rect(r.x + Columns[c] - 70f, r.y + 34, 70f, 18), Heads[c], head);
             float y = r.y + 54;
-            var cell = new GUIStyle(UiSkin.Small) { fontSize = 13, alignment = TextAnchor.MiddleRight };
+            var nameSt = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, fontSize: 13, fontStyle: FontStyle.Bold, wrap: false, slot: 153);
             for (int i = 0; i < Rows.Count; i++)
             {
                 var row = Rows[i];
                 UiSkin.Rect(new Rect(r.x + 8, y, pw - 16, rowH - 3), new Color(row.Color.r, row.Color.g, row.Color.b, row.You ? 0.22f : 0.1f));
-                var nameSt = new GUIStyle(UiSkin.Small) { fontSize = 13, fontStyle = FontStyle.Bold, wordWrap = false };
                 string name = (i == 0 && Rows.Count > 1 && row.Damage > 0 ? "★ " : "") + row.Name;
                 GUI.Label(new Rect(r.x + 14, y + 2, 104, 20), UiSkin.Fit(name, nameSt, 104), nameSt);
-                int[] vals = { row.Damage, row.Kills, row.Combos, row.Taken, row.Downs };
-                for (int c = 0; c < cols.Length; c++)
+                values[0] = row.Damage; values[1] = row.Kills; values[2] = row.Combos; values[3] = row.Taken; values[4] = row.Downs;
+                for (int c = 0; c < Columns.Length; c++)
                 {
-                    var st = new GUIStyle(cell) { normal = { textColor = c == 4 && vals[c] > 0 ? new Color(1f, 0.5f, 0.45f) : Color.white } };
-                    GUI.Label(new Rect(r.x + cols[c] - 70f, y + 2, 70f, 20), vals[c].ToString("N0"), st);
+                    var st = UiSkin.Derive(UiSkin.Small, c == 4 && values[c] > 0 ? new Color(1f, 0.5f, 0.45f) : Color.white, fontSize: 13, align: TextAnchor.MiddleRight, slot: 154);
+                    GUI.Label(new Rect(r.x + Columns[c] - 70f, y + 2, 70f, 20), values[c].ToString("N0"), st);
                 }
                 y += rowH;
             }

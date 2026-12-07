@@ -138,7 +138,8 @@ namespace Deepbound.Player
         {
             double warCryLeft = WarCryEnds.Value - NetworkManager.ServerTime.Time;
             into.Add(new AbilityView { Key = "LMB", Name = "Swing", Unaffordable = Stamina < SwingStamina });
-            into.Add(new AbilityView { Key = "RMB", Name = progress != null && progress.OnPath(Classes.PathTriads.Path) ? (progress.ShieldCharge.Value >= 1f ? "Block  CHARGED" : "Block " + Mathf.RoundToInt(progress.ShieldCharge.Value * 100f) + "%") : "Block", Active = Blocking.Value });
+            bool charging = progress != null && progress.OnPath(Classes.PathTriads.Path);
+            into.Add(new AbilityView { Key = "RMB", Name = "Block", Active = Blocking.Value, HasCharge = charging, Charge = charging ? progress.ShieldCharge.Value : 0f });
             into.Add(new AbilityView { Key = "Q", Name = "Bash", Remaining = BashReadyAt - Time.time, Cooldown = BashCooldown * progress.CooldownFor(AbilitySlot.Q) });
             into.Add(new AbilityView { Key = "E", Name = "War Cry", Remaining = WarCryReadyAt - Time.time, Cooldown = WarCryCooldown * progress.CooldownFor(AbilitySlot.E), Active = warCryLeft > 0 });
         }

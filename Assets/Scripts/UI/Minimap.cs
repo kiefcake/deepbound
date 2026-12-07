@@ -416,7 +416,7 @@ namespace Deepbound.UI
 
                 var hintStyle = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, 0, null, TextAnchor.UpperRight, false);
                 string hint = Binds.Live(Bind.Map) + " map  " + Binds.Live(Bind.MapZoom) + " zoom";
-                float hintW = hintStyle.CalcSize(new GUIContent(hint)).x;
+                float hintW = UiSkin.TextWidth(hintStyle, hint);
                 placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
                 var placeStyle = placeSt;
                 GUI.Label(new Rect(frame.x + 6f, frame.yMax + 5f, frame.width - 20f - hintW, 18), UiSkin.FitCached(ref placeText, ref placeFit, place, placeStyle, frame.width - 20f - hintW), placeStyle);
@@ -559,7 +559,7 @@ namespace Deepbound.UI
             {
                 var pl = CampPlaces[i];
                 var at = ToMap(pl.At);
-                float lw = labelStyle.CalcSize(new GUIContent(pl.Name)).x + 6f, lh = large ? 16f : 13f, gap = large ? 9f : 7f;
+                float lw = UiSkin.TextWidth(labelStyle, pl.Name) + 6f, lh = large ? 16f : 13f, gap = large ? 9f : 7f;
                 if (!PlaceLabel(new Rect(at.x - lw / 2f, at.y + gap, lw, lh), out var lr) && !PlaceLabel(new Rect(at.x - lw / 2f, at.y - gap - lh, lw, lh), out lr)
                     && !(large && (PlaceLabel(new Rect(at.x + gap, at.y - lh / 2f, lw, lh), out lr) || PlaceLabel(new Rect(at.x - gap - lw, at.y - lh / 2f, lw, lh), out lr)))) continue;
                 UiSkin.Rect(lr, new Color(0f, 0f, 0f, 0.45f));
@@ -603,7 +603,7 @@ namespace Deepbound.UI
                 UiSkin.Rect(new Rect(frame.x, frame.yMax + 4f, frame.width, 20f), new Color(0f, 0f, 0f, 0.55f));
                 var hintStyle = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, 0, null, TextAnchor.UpperRight, false);
                 string hint = Binds.Live(Bind.Map) + " map  " + Binds.Live(Bind.MapZoom) + " zoom";
-                float hintW = hintStyle.CalcSize(new GUIContent(hint)).x;
+                float hintW = UiSkin.TextWidth(hintStyle, hint);
                 placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
                 var placeStyle = placeSt;
                 GUI.Label(new Rect(frame.x + 6f, frame.yMax + 5f, frame.width - 20f - hintW, 18), UiSkin.FitCached(ref placeText, ref placeFit, "RAVENHOLD", placeStyle, frame.width - 20f - hintW), placeStyle);
@@ -635,7 +635,7 @@ namespace Deepbound.UI
 
             var blurb = new GUIStyle(UiSkin.Body) { fontStyle = FontStyle.Italic, wordWrap = true };
             const string about = "The camp. Board Corwin's carriage at the gate to go down.";
-            float bh = blurb.CalcHeight(new GUIContent(about), panel.width - 28f);
+            float bh = UiSkin.TextHeight(blurb, about, panel.width - 28f);
             GUI.Label(new Rect(panel.x + 14f, y, panel.width - 28f, bh), about, blurb);
             y += bh + 8f;
             var entries = new (bool hasIcon, MapIcons.Id icon, Color col, string text)[]

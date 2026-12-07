@@ -39,6 +39,8 @@ namespace Deepbound.UI
             return tex;
         }
 
+        public static bool Pending => wanted != null;
+
         public static void Want(Component subject, string type)
         {
             if (wanted == null && For(type) == null) { wanted = subject; wantedType = type; }

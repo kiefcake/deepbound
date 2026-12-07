@@ -285,7 +285,7 @@ namespace Deepbound.UI
             string text = Binds.Rekey(current);
             var style = new GUIStyle(UiSkin.Body) { fontSize = 14, wordWrap = true, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.97f, 0.94f, 0.87f, a) } };
             var shadowStyle = new GUIStyle(style) { normal = { textColor = new Color(0f, 0f, 0f, 0.85f * a) } };
-            float ph = style.CalcHeight(new GUIContent(text), pw - 40f) + 28f;
+            float ph = UiSkin.TextHeight(style, text, pw - 40f) + 28f;
 
             var r = new Rect(w / 2f - pw / 2f, 176f, pw, ph);
             BottomEdge = r.yMax;

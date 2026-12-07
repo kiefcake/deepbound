@@ -23,6 +23,15 @@ namespace Deepbound.UI
         private RenderTexture[] previews;
         private Transform[] turntables;
 
+        private const float KitKeyWidth = 62f, KitRowMin = 24f, KitGap = 6f;
+        private const int KitSizeMax = 14, KitSizeMin = 11;
+        private static GUIStyle kitStyle;
+        private static readonly GUIContent measure = new GUIContent();
+        private readonly System.Collections.Generic.List<(string key, string text, float height)> kitRows = new System.Collections.Generic.List<(string, string, float)>();
+        private ClassId kitRowsFor = (ClassId)byte.MaxValue;
+        private float kitRowsWidth = -1f, kitRowsAvail = -1f;
+        private int kitSize = KitSizeMax;
+
         public void Init(NetworkPlayer owner)
         {
             player = owner;
@@ -248,6 +257,32 @@ namespace Deepbound.UI
             Sfx.Play2D(Sound.Unsheathe, 0.7f);
         }
 
+        private void LayoutKit(ClassId id, float width, float avail)
+        {
+            kitRowsFor = id;
+            kitRowsWidth = width + KitKeyWidth;
+            kitRowsAvail = avail;
+            kitRows.Clear();
+            foreach (var (key, name, desc) in ClassDefinition.Kit(id)) kitRows.Add((key, Entry(name, desc), 0f));
+            kitRows.Add(("R", Entry(Ultimates.Name(id), Ultimates.Describe(id)), 0f));
+            kitRows.Add(("WITH", Entry("Plays well with", ClassDefinition.ComboLine(id)), 0f));
+            for (kitSize = KitSizeMax; ; kitSize--)
+            {
+                kitStyle.fontSize = kitSize;
+                float total = 0f;
+                for (int i = 0; i < kitRows.Count; i++)
+                {
+                    measure.text = kitRows[i].text;
+                    float rh = Mathf.Max(KitRowMin, kitStyle.CalcHeight(measure, width));
+                    kitRows[i] = (kitRows[i].key, kitRows[i].text, rh);
+                    total += rh + KitGap;
+                }
+                if (total <= avail || kitSize <= KitSizeMin) break;
+            }
+        }
+
+        private static string Entry(string name, string desc) => (name.Length > 0 ? "<b>" + name + "</b>  " : "") + desc;
+
         private void DrawDetail(Rect r, ClassId id)
         {
             var def = ClassDefinition.For(id);
@@ -268,8 +303,9 @@ namespace Deepbound.UI
             float x = previewRect.xMax + 22, cw = r.xMax - x - 18, y = r.y + 16;
             GUI.Label(new Rect(x, y, cw, 40), def.Name.ToUpperInvariant(), UiSkin.Derive(UiSkin.Heading, Color.Lerp(acc, Color.white, 0.55f), fontSize: 34));
             GUI.Label(new Rect(x, y + 42, cw, 20), ClassDefinition.Difficulty(id), UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, fontSize: 13, fontStyle: FontStyle.Italic));
-            var pitchSt = new GUIStyle(UiSkin.Body) { fontSize = 14, wordWrap = true };
-            float pitchH = pitchSt.CalcHeight(new GUIContent(ClassDefinition.Pitch(id)), cw);
+            var pitchSt = UiSkin.Derive(UiSkin.Body, UiSkin.Body.normal.textColor, fontSize: 14, wrap: true, slot: 155);
+            measure.text = ClassDefinition.Pitch(id);
+            float pitchH = pitchSt.CalcHeight(measure, cw);
             GUI.Label(new Rect(x, y + 66, cw, pitchH), ClassDefinition.Pitch(id), pitchSt);
             y += 66 + pitchH + 12;
 
@@ -288,21 +324,13 @@ namespace Deepbound.UI
             }
             y += 4 * 20 + 12;
 
-            var kit = new System.Collections.Generic.List<(string, string, string)>(ClassDefinition.Kit(id)) { ("R", Ultimates.Name(id), Ultimates.Describe(id)), ("WITH", "Plays well with", ClassDefinition.ComboLine(id)) };
-            float avail = r.yMax - 76 - y, keyW = 62f;
-            int size = 14;
-            var st = new GUIStyle(UiSkin.Body) { fontSize = size, wordWrap = true, richText = true };
-            float Need()
+            float avail = r.yMax - 76 - y, keyW = KitKeyWidth;
+            kitStyle ??= new GUIStyle(UiSkin.Body) { wordWrap = true, richText = true };
+            if (kitRowsFor != id || !Mathf.Approximately(kitRowsWidth, cw) || !Mathf.Approximately(kitRowsAvail, avail)) LayoutKit(id, cw - keyW, avail);
+            kitStyle.fontSize = kitSize;
+            var st = kitStyle;
+            foreach (var (key, text, rh) in kitRows)
             {
-                float t = 0f;
-                foreach (var (_, name, desc) in kit) t += Mathf.Max(24f, st.CalcHeight(new GUIContent((name.Length > 0 ? "<b>" + name + "</b>  " : "") + desc), cw - keyW)) + 6f;
-                return t;
-            }
-            while (size > 11 && Need() > avail) { size--; st.fontSize = size; }
-            foreach (var (key, name, desc) in kit)
-            {
-                string text = (name.Length > 0 ? "<b>" + name + "</b>  " : "") + desc;
-                float rh = Mathf.Max(24f, st.CalcHeight(new GUIContent(text), cw - keyW));
                 bool ult = key == "R", with = key == "WITH";
                 var kc = ult ? acc : with ? new Color(0.6f, 0.8f, 1f) : UiSkin.Gold;
                 var cap = new Rect(x, y + 1, keyW - 10, 20);
@@ -310,7 +338,7 @@ namespace Deepbound.UI
                 UiSkin.Rect(new Rect(cap.x, cap.yMax - 2, cap.width, 2), new Color(kc.r, kc.g, kc.b, 0.8f));
                 GUI.Label(cap, key, UiSkin.Derive(UiSkin.Small, kc, fontSize: key.Length > 3 ? 10 : 12, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter));
                 GUI.Label(new Rect(x + keyW, y, cw - keyW, rh), text, st);
-                y += rh + 6f;
+                y += rh + KitGap;
             }
 
             var button = new Rect(r.x + 14, r.yMax - 60, r.width - 28, 46);

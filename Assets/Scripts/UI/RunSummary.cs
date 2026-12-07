@@ -92,8 +92,8 @@ namespace Deepbound.UI
                 for (int c = 0; c < values.Length; c++)
                     GUI.Label(new Rect(panel.x + pw * cols[c], ty + 4, 160, 24), values[c], UiSkin.Derive(UiSkin.Body, UiSkin.Body.normal.textColor, fontStyle: c == 0 ? FontStyle.Bold : FontStyle.Normal));
                 string title = titles.TryGetValue(prog, out var t) ? t : "";
-                GUI.Label(new Rect(panel.x + pw * cols[0], ty + 28, pw - 48, 20), "<color=#E8BC5C><b>" + title + "</b></color>     " + BuildLine(prog),
-                    new GUIStyle(UiSkin.Small) { fontSize = 12, richText = true });
+                buildLineStyle ??= new GUIStyle(UiSkin.Small) { fontSize = 12, richText = true };
+                GUI.Label(new Rect(panel.x + pw * cols[0], ty + 28, pw - 48, 20), "<color=#E8BC5C><b>" + title + "</b></color>     " + BuildLine(prog), buildLineStyle);
                 ty += 62;
             }
 
@@ -128,6 +128,8 @@ namespace Deepbound.UI
         };
 
         public const float EpilogueSeconds = 14f;
+        private const int DawnStrips = 32;
+        private static GUIStyle buildLineStyle;
 
         public static float DebugEpilogueAt = -1f;
 
@@ -138,14 +140,14 @@ namespace Deepbound.UI
 
             float dawn = Mathf.Clamp01((t - 7f) / 6f);
 
-            const int strips = 24;
             float band = h * 0.45f * dawn;
-            for (int i = 0; i < strips; i++)
+            for (int i = 0; i < DawnStrips; i++)
             {
-                float k = (i + 1f) / strips;
-                UiSkin.Rect(new Rect(0, h - band * k, w, band / strips + 1f), new Color(0.62f, 0.52f, 0.4f, 0.22f * dawn * (1f - k) * (1f - k)));
+                float top = Mathf.Floor(h - band * (i + 1f) / DawnStrips), bottom = Mathf.Floor(h - band * i / DawnStrips);
+                if (bottom <= top) continue;
+                float k = (i + 0.5f) / DawnStrips;
+                UiSkin.Rect(new Rect(0, top, w, bottom - top), new Color(0.62f, 0.52f, 0.4f, 0.22f * dawn * (1f - k) * (1f - k)));
             }
-            var style = new GUIStyle(UiSkin.Body) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = 20, fontStyle = FontStyle.Italic };
             float y = h * 0.28f;
             for (int i = 0; i < EpilogueLines.Length; i++)
             {
@@ -153,7 +155,7 @@ namespace Deepbound.UI
                 if (a <= 0f) break;
                 bool last = i == EpilogueLines.Length - 1;
                 var c = last ? new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, a) : new Color(0.88f, 0.84f, 0.76f, a);
-                GUI.Label(new Rect(w * 0.15f, y + i * 44f, w * 0.7f, 40), EpilogueLines[i], UiSkin.Derive(style, c, fontStyle: last ? FontStyle.BoldAndItalic : FontStyle.Italic));
+                GUI.Label(new Rect(w * 0.15f, y + i * 44f, w * 0.7f, 40), EpilogueLines[i], UiSkin.Derive(UiSkin.Body, c, fontSize: 20, fontStyle: last ? FontStyle.BoldAndItalic : FontStyle.Italic, align: TextAnchor.MiddleCenter, wrap: true, slot: 151));
             }
             float title = Mathf.Clamp01((t - 11f) / 1.5f);
             if (title > 0f)

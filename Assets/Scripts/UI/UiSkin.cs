@@ -171,6 +171,65 @@ namespace Deepbound.UI
                 Rect(new Rect(r.x + r.width * i / notches, r.y, 1f, r.height), new Color(0f, 0f, 0f, 0.35f));
         }
 
+        public enum SweepShape { Ring, Square, SquareWipe, Disc }
+
+        public const float RingInner = 0.84f;
+        private const int SweepSteps = 48, SweepSize = 64;
+        private static readonly Texture2D[][] sweeps = new Texture2D[4][];
+
+        public static void Sweep(Rect r, float k, Color c, SweepShape shape)
+        {
+            int step = Mathf.RoundToInt(Mathf.Clamp01(k) * SweepSteps);
+            if (step == 0) return;
+            var set = sweeps[(int)shape] ??= new Texture2D[SweepSteps + 1];
+            var tex = set[step] ??= MakeSweep(step / (float)SweepSteps, shape);
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, tex);
+            GUI.color = old;
+        }
+
+        public static void Disc(Rect r, Color c) => Sweep(r, 1f, c, SweepShape.Disc);
+
+        public static void Diamond(Vector2 at, float size, Color fill, Color edge)
+        {
+            var m = GUI.matrix;
+            UiScale.Rotate(45f, at);
+            Rect(new Rect(at.x - size / 2f - 1f, at.y - size / 2f - 1f, size + 2f, size + 2f), edge);
+            Rect(new Rect(at.x - size / 2f, at.y - size / 2f, size, size), fill);
+            GUI.matrix = m;
+        }
+
+        private static Texture2D MakeSweep(float k, SweepShape shape)
+        {
+            var tex = new Texture2D(SweepSize, SweepSize, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+            };
+            var px = new Color32[SweepSize * SweepSize];
+            float half = SweepSize / 2f;
+            bool round = shape == SweepShape.Ring || shape == SweepShape.Disc;
+            for (int y = 0; y < SweepSize; y++)
+                for (int x = 0; x < SweepSize; x++)
+                {
+                    float dx = x + 0.5f - half, dy = y + 0.5f - half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy) / half;
+                    float a = 1f;
+                    if (round) a = Mathf.Clamp01((1f - d) * half);
+                    if (shape == SweepShape.Ring) a *= Mathf.Clamp01((d - RingInner) * half);
+                    if (k < 1f)
+                    {
+                        float turn = Mathf.Repeat(Mathf.Atan2(dx, dy) * Mathf.Rad2Deg, 360f) / 360f;
+                        bool inside = shape == SweepShape.SquareWipe ? turn >= 1f - k : turn <= k;
+                        if (!inside) a = 0f;
+                    }
+                    px[y * SweepSize + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            return tex;
+        }
+
         public static GUIStyle Derive(GUIStyle from, Color color, int fontSize = 0, FontStyle? fontStyle = null, TextAnchor? align = null, bool? wrap = null, Font font = null, int slot = 0)
         {
             var key = (from, fontSize, fontStyle.HasValue ? (int)fontStyle.Value : -1, align.HasValue ? (int)align.Value : -1, wrap.HasValue ? (wrap.Value ? 1 : 0) : -1, font, slot);
@@ -197,14 +256,28 @@ namespace Deepbound.UI
             return lastFit;
         }
 
+        private static readonly GUIContent measure = new GUIContent();
+
+        public static float TextWidth(GUIStyle style, string text)
+        {
+            measure.text = text;
+            return style.CalcSize(measure).x;
+        }
+
+        public static float TextHeight(GUIStyle style, string text, float width)
+        {
+            measure.text = text;
+            return style.CalcHeight(measure, width);
+        }
+
         public static string Fit(string text, GUIStyle style, float width)
         {
-            if (string.IsNullOrEmpty(text) || style.CalcSize(new GUIContent(text)).x <= width) return text;
+            if (string.IsNullOrEmpty(text) || TextWidth(style, text) <= width) return text;
             int lo = 0, hi = text.Length;
             while (lo < hi)
             {
                 int mid = (lo + hi + 1) / 2;
-                if (style.CalcSize(new GUIContent(text.Substring(0, mid) + "...")).x <= width) lo = mid; else hi = mid - 1;
+                if (TextWidth(style, text.Substring(0, mid) + "...") <= width) lo = mid; else hi = mid - 1;
             }
             return text.Substring(0, lo).TrimEnd(' ', ',', '.', ':') + "...";
         }

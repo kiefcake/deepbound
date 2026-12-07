@@ -234,8 +234,7 @@ namespace Deepbound.Player
                 UI.UiSkin.Rect(new Rect(pos.x - 80, pos.y - 18, 160, 36), new Color(0f, 0f, 0f, on ? 0.9f : 0.72f));
                 if (on) UI.UiSkin.Rect(new Rect(pos.x - 80, pos.y + 16, 160, 3), gold);
                 var col = !can ? new Color(0.55f, 0.52f, 0.48f, 0.7f) : on ? gold : new Color(0.88f, 0.85f, 0.78f, 0.9f);
-                GUI.Label(new Rect(pos.x - 80, pos.y - 18, 160, 36), Label(g),
-                    new GUIStyle(UI.UiSkin.Body) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip, normal = { textColor = col } });
+                GUI.Label(new Rect(pos.x - 80, pos.y - 18, 160, 36), Label(g), UiSkin.Derive(UI.UiSkin.Body, col, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, wrap: false, slot: 158));
             }
             GUI.Label(new Rect(c.x - 160, c.y - 24, 320, 24), "GIVE TO " + target.name.ToUpperInvariant(), UiSkin.Derive(UI.UiSkin.Small, new Color(1f, 1f, 1f, 0.75f), align: TextAnchor.MiddleCenter));
             GUI.Label(new Rect(c.x - 160, c.y + 2, 320, 22), "hold on gold or embers to keep giving", UiSkin.Derive(UI.UiSkin.Small, new Color(1f, 1f, 1f, 0.45f), fontSize: 12, align: TextAnchor.MiddleCenter));

@@ -609,7 +609,7 @@ namespace Deepbound.UI
                         for (int i = 0; i < sections[c].Length; i++)
                         {
                             guideTexts[c][i] = Binds.Rekey(Codex.BodyOf(sections[c][i]));
-                            guideHeights[c][i] = bodyStyle.CalcHeight(new GUIContent(guideTexts[c][i]), colW);
+                            guideHeights[c][i] = UiSkin.TextHeight(bodyStyle, guideTexts[c][i], colW);
                             y += 20 + guideHeights[c][i] + 14;
                         }
                         guideTallest = Mathf.Max(guideTallest, y);

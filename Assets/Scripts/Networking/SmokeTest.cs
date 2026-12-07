@@ -1725,14 +1725,19 @@ namespace Deepbound.Networking
 
                         yield return new WaitForSeconds(0.3f);
                         var settled = mourner.transform.position;
-                        yield return new WaitForSeconds(1.2f);
+                        int unseenTicks = 0;
+                        for (float mw = 0f; mw < 1.2f; mw += 0.05f)
+                        {
+                            yield return new WaitForSeconds(0.05f);
+                            if (!mourner.Seen.Value) unseenTicks++;
+                        }
                         float watchedMove = Vector3.Distance(mourner.transform.position, settled);
                         bool frozen = mourner.Seen.Value;
                         var lookAway = stand - mAt; lookAway.y = 0f;
                         lfm.Teleport(stand, Quaternion.LookRotation(lookAway));
                         for (int k = 0; k < 30; k++) { local.GetComponent<Health>().ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
                         float unseenMove = Vector3.Distance(mourner.transform.position, mAt);
-                        Log("mourner", "watched: seen " + frozen + ", moved " + watchedMove.ToString("F2") + " m; unwatched moved " + unseenMove.ToString("F1") + " m (seen now " + mourner.Seen.Value +
+                        Log("mourner", "watched: seen " + frozen + " (unseen ticks " + unseenTicks + "), moved " + watchedMove.ToString("F2") + " m; unwatched moved " + unseenMove.ToString("F1") + " m (seen now " + mourner.Seen.Value +
                             ", agent " + (mourner.GetComponent<UnityEngine.AI.NavMeshAgent>().enabled ? "on" : "off") + ", watchers " + string.Join(",", PlayerLife.All.Where(pl => pl != null).Select(pl => pl.name + "@" + Vector3.Distance(pl.transform.position, mourner.transform.position).ToString("F0"))) + ")",
                             frozen && watchedMove < 0.8f && unseenMove > 2f);
                         mourner.GetComponent<Health>().ServerDamage(1e6f, mourner.transform.position);

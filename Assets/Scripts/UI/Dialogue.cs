@@ -236,6 +236,13 @@ namespace Deepbound.UI
         }
 
         private GUIStyle optStyle, nameStyle, bodyStyle, taskStyle;
+        private static readonly GUIContent measure = new GUIContent();
+
+        private static float Height(GUIStyle style, string text, float width)
+        {
+            measure.text = text;
+            return style.CalcHeight(measure, width);
+        }
 
         private void OnGUI()
         {
@@ -266,11 +273,11 @@ namespace Deepbound.UI
             }
 
             float pw = Mathf.Min(580f, W * 0.46f);
-            float textH = bodyStyle.CalcHeight(new GUIContent(say ?? ""), pw - 40f);
-            var taskBold = new GUIStyle(taskStyle) { fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.95f, 0.9f, 0.8f) } };
-            var rewardGold = new GUIStyle(taskStyle) { normal = { textColor = UiSkin.Gold } };
-            float taskH = task != null ? taskBold.CalcHeight(new GUIContent(task), pw - 40f) : 0f;
-            float rewardH = reward != null ? rewardGold.CalcHeight(new GUIContent(reward), pw - 40f) : 0f;
+            float textH = Height(bodyStyle, say ?? "", pw - 40f);
+            var taskBold = UiSkin.Derive(taskStyle, new Color(0.95f, 0.9f, 0.8f), fontStyle: FontStyle.Bold, slot: 156);
+            var rewardGold = UiSkin.Derive(taskStyle, UiSkin.Gold, slot: 157);
+            float taskH = task != null ? Height(taskBold, task, pw - 40f) : 0f;
+            float rewardH = reward != null ? Height(rewardGold, reward, pw - 40f) : 0f;
             float extra = (task != null ? taskH + 6f : 0f) + (reward != null ? rewardH + 4f : 0f);
             float ph = 54f + textH + extra + 14f + options.Count * 34f + 14f;
 

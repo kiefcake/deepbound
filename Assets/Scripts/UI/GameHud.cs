@@ -290,7 +290,9 @@ namespace Deepbound.UI
         private static float bannerUntil;
         private static bool bannerUp;
 
-        public static bool CentreBusy => BossIntroShowing || (cardTitle != null && UnityEngine.Time.time < cardUntil) || cardQueue.Count > 0 || (bannerUp && UnityEngine.Time.time < bannerUntil)
+        public static bool CardShowing => BossIntroShowing || (cardTitle != null && UnityEngine.Time.time < cardUntil);
+
+        public static bool CentreBusy => CardShowing || cardQueue.Count > 0 || (bannerUp && UnityEngine.Time.time < bannerUntil)
             || UnityEngine.Time.time - phaseBigAt < 0.25f || UnityEngine.Time.time - clearedAt < 1.8f;
         private static float phaseBigAt = -10f;
 
@@ -580,12 +582,61 @@ namespace Deepbound.UI
             }
         }
 
+        private const float PartyBarWidth = 160f, PartyRow = 40f, SealGap = 12f, SealRow = 12f;
+        private float questBottom, floorReadout;
+
+        private float RightColumnTop => Minimap.SmallBottom + floorReadout;
+
+        private void DrawParty()
+        {
+            float y = Mathf.Max(questBottom, TopLeftInset) + 16f;
+            var nameSt = UiSkin.Derive(small, Bone, 13, FontStyle.Bold, TextAnchor.MiddleLeft, false, slot: 217);
+            var classSt = UiSkin.Derive(small, new Color(0.66f, 0.61f, 0.55f), 12, FontStyle.Normal, TextAnchor.MiddleLeft, false, slot: 218);
+            var shade = new Color(0f, 0f, 0f, 0.85f);
+            foreach (var p in PlayerLife.All)
+            {
+                if (p == null || p == life || !p.TryGetComponent<NetworkPlayer>(out var np)) continue;
+                Rect(16f, y, 5f, 30f, np.SlotColor);
+                string who = np.NameWithTitle;
+                UiSkin.ShadowLabel(new Rect(28f, y - 2f, 240f, 18f), who, nameSt, shade, 1f);
+                if (p.TryGetComponent<PlayerProgress>(out var pp))
+                    UiSkin.ShadowLabel(new Rect(34f + Measure(nameSt, who).x, y - 2f, 160f, 18f), pp.Class.Name, classSt, shade, 1f);
+                if (p.Downed.Value)
+                {
+                    float pulse = 0.6f + 0.4f * Mathf.Sin(Time.time * 6f);
+                    UiSkin.ShadowLabel(new Rect(28f, y + 14f, 240f, 16f), p.Soul.Value ? "BLED OUT" : "DOWNED  " + Mathf.CeilToInt(p.BleedLeft) + "s",
+                        UiSkin.Derive(small, new Color(1f, 0.3f, 0.25f, pulse), 11, FontStyle.Bold, TextAnchor.MiddleLeft, false, slot: 219), shade, 1f);
+                }
+                else
+                {
+                    Rect(28f, y + 19f, PartyBarWidth, 6f, new Color(0f, 0f, 0f, 0.7f));
+                    Rect(28f, y + 19f, PartyBarWidth * p.Health.Fraction, 6f, new Color(0.3f, 0.85f, 0.35f));
+                }
+                y += PartyRow;
+            }
+        }
+
+        private void DrawSeals(float w)
+        {
+            floorReadout = 0f;
+            var d = DungeonDirector.Instance;
+            if (d == null || d.SealCount <= 0 || DungeonDirector.InLobby || Minimap.LargeOpen) return;
+            float size = Settings.ShowMinimap ? Minimap.SmallSize : 220f;
+            float y = Minimap.SmallBottom + SealGap, step = 16f, x0 = w - size / 2f - 18f - (DungeonDirector.SealTotal - 1) * step / 2f;
+            var seal = new Color(0.6f, 0.82f, 1f);
+            for (int i = 0; i < DungeonDirector.SealTotal; i++)
+                UiSkin.Diamond(new Vector2(x0 + i * step, y), 7f, i < d.SealCount ? seal : new Color(0.05f, 0.05f, 0.07f, 0.95f), new Color(0.42f, 0.53f, 0.63f));
+            floorReadout = SealGap + SealRow;
+        }
+
         private void DrawContract()
         {
+            questBottom = 0f;
             var d = DungeonDirector.Instance;
             if (d == null || d.Quests.Count == 0) return;
             int n = d.Quests.Count;
             float top = TopLeftInset;
+            questBottom = 14 + top + 22 + n * 38;
             Rect(14, 14 + top, 360, 22 + n * 38, Panel);
             GUI.Label(new Rect(22, 16 + top, 340, 20), "QUESTS  " + n + " / " + DungeonDirector.MaxQuests, UiSkin.Derive(small, Gold, fontStyle: FontStyle.Bold));
             for (int i = 0; i < n; i++)
@@ -969,7 +1020,7 @@ namespace Deepbound.UI
             if (PlayerLife.All.Count < 2) return;
             bool on = v.Speaking;
 
-            float x = 270f, y = h - 142f;
+            float x = BarsX + HpWidth + 14f, y = h - HudFoot - 46f;
             Rect(x, y, 58, 18, new Color(0f, 0f, 0f, on ? 0.6f : 0.35f));
             Rect(x + 4, y + 5, 8, 8, on ? new Color(0.4f, 1f, 0.5f) : new Color(0.4f, 0.4f, 0.4f));
             GUI.Label(new Rect(x + 16, y, 44, 18), Settings.VoiceMode == 1 ? Binds.Label(Bind.PushToTalk) + " talk" : "MIC", small);
@@ -981,17 +1032,25 @@ namespace Deepbound.UI
         {
             if (string.IsNullOrEmpty(recapKiller)) return;
             var lines = (recapLines ?? "").Split(new[] { '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
-            float pw = 300f, ph = 50f + lines.Length * 20f;
+            string[] only = lines.Length == 1 ? lines[0].Split('\t') : null;
+            bool solo = only != null && only[0] == recapKiller;
+            float pw = 300f, ph = solo ? 50f : 50f + lines.Length * 20f;
             float x = w - pw - 24f, y = h * 0.5f - ph / 2f;
+            var amountStyle = UiSkin.Derive(small, new Color(1f, 0.55f, 0.45f), align: TextAnchor.MiddleRight);
             Rect(x, y, pw, ph, Panel);
             GUI.Label(new Rect(x + 12, y + 8, pw - 24, 20), "DOWNED BY", UiSkin.Derive(small, new Color(0.75f, 0.7f, 0.65f), fontStyle: FontStyle.Bold));
             GUI.Label(new Rect(x + 12, y + 24, pw - 24, 22), recapKiller, UiSkin.Derive(label, new Color(1f, 0.4f, 0.3f), fontStyle: FontStyle.Bold));
+            if (solo)
+            {
+                if (only.Length > 1) GUI.Label(new Rect(x + pw - 72, y + 24, 60, 22), only[1], amountStyle);
+                return;
+            }
             for (int i = 0; i < lines.Length; i++)
             {
                 var parts = lines[i].Split('\t');
                 float ly = y + 48 + i * 20;
                 GUI.Label(new Rect(x + 12, ly, pw - 80, 20), parts[0], small);
-                if (parts.Length > 1) GUI.Label(new Rect(x + pw - 72, ly, 60, 20), parts[1], UiSkin.Derive(small, new Color(1f, 0.55f, 0.45f), align: TextAnchor.MiddleRight));
+                if (parts.Length > 1) GUI.Label(new Rect(x + pw - 72, ly, 60, 20), parts[1], amountStyle);
             }
         }
 
@@ -1332,7 +1391,7 @@ namespace Deepbound.UI
                 var (deed, name) = Deeds.Listed[i];
                 bool done = Deeds.Has(deed);
                 GUI.Label(new Rect(r.x + 26 + (i % 2) * col, dy + 24 + (i / 2) * 19f, col, 18), (done ? "+  " : "-  ") + name,
-                    UiSkin.Derive(small, done ? new Color(0.95f, 0.85f, 0.5f) : new Color(0.66f, 0.62f, 0.57f), fontSize: 12, align: TextAnchor.MiddleLeft));
+                    UiSkin.Derive(small, done ? new Color(0.95f, 0.85f, 0.5f) : new Color(0.76f, 0.72f, 0.66f), fontSize: 12, align: TextAnchor.MiddleLeft));
             }
 
             float sy = dy + 30 + deedRows * 19f;
@@ -1564,6 +1623,7 @@ namespace Deepbound.UI
                 DrawCrosshair(w, h);
                 UiTimer.Mark("Crosshair");
                 DrawVitals(w, h);
+                DrawWallet(w, h);
                 UiTimer.Mark("Vitals.Rest");
                 DrawAbilities(w, h);
             }
@@ -1602,6 +1662,9 @@ namespace Deepbound.UI
                 UiTimer.Mark("Tips.Draw");
                 DrawContract();
                 UiTimer.Mark("DrawContract");
+                DrawParty();
+                DrawSeals(w);
+                UiTimer.Mark("DrawParty");
                 if (!MenuOpen) DrawLobby(w, h);
                 UiTimer.Mark("DrawLobby");
                 if (!PauseMenu.Open) DrawFeed(h);
@@ -1845,164 +1908,237 @@ namespace Deepbound.UI
 
         private string infoText, infoFit;
 
+        private const float HudFoot = 30f, MedallionSize = 92f, BarsX = 130f, HpWidth = 340f, HpHeight = 26f, ResWidth = 300f, ResHeight = 10f;
+        private const float HpNotch = 100f, MaxNotches = 12f, WalletShow = 4f;
+        private static readonly Color NotchShade = new Color(0f, 0f, 0f, 0.4f), Bone = new Color(0.91f, 0.87f, 0.8f), Divider = new Color(0.45f, 0.37f, 0.26f, 0.6f);
+
         private void DrawVitals(float w, float h)
         {
-            float x = 24, y = h - 110, bw = 300;
-            DrawRelicRow(x, y - 44);
+            float baseY = h - HudFoot, hpY = baseY - 50f, statusY = hpY - 40f;
+            var statuses = StatusEffects.Gather(player);
+            DrawRelicRow(BarsX, statuses.Count > 0 ? statusY - 34f : hpY - 36f);
             UiTimer.Mark("Vitals.Relics");
-
-            StatusEffects.Draw(player, x, progress.RelicCount > 0 ? y - 84 : y - 50, MenuOpen);
+            StatusEffects.Draw(statuses, BarsX, statusY, MenuOpen);
             UiTimer.Mark("Vitals.Status");
-            Rect(x - 8, y - 10, bw + 16, 96, Panel);
 
-            float hp = health.Current.Value, max = Mathf.Max(1f, health.Max.Value);
-            Bar(x, y, bw, 22, hp / max, HealthRed, Trail(ref hpTrail, ref hpHold, hp / max));
+            DrawMedallion(new Rect(24f, baseY - MedallionSize, MedallionSize, MedallionSize));
 
-            if (health.Shield.Value > 0f)
-            {
-                Rect(x, y, bw * Mathf.Clamp01(health.Shield.Value / max), 7, new Color(1f, 0.85f, 0.4f, 0.95f));
-            }
-            GUI.Label(new Rect(x + 8, y + 1, bw, 22), Mathf.CeilToInt(hp) + " / " + Mathf.CeilToInt(max), label);
-
-            if (progress.SurvivalCut.Value > 0)
-            {
-                float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f);
-                GUI.Label(new Rect(x, y + 1, bw - 8, 22), Classes.PathTriads.Name(progress.ClassId.Value).ToUpperInvariant() + "  -" + progress.SurvivalCut.Value + "%",
-                    UiSkin.Derive(small, new Color(0.75f, 0.9f, 1f, pulse), 0, FontStyle.Bold, TextAnchor.MiddleRight));
-            }
-
-            float frac = hp / max;
+            float hp = health.Current.Value, max = Mathf.Max(1f, health.Max.Value), frac = hp / max;
+            var hpRect = new Rect(BarsX, hpY, HpWidth, HpHeight);
             if (frac < 0.3f && health.IsAlive)
             {
                 float beat = 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.Lerp(9f, 5f, frac / 0.3f));
                 var pc = new Color(1f, 0.15f, 0.1f, 0.35f + 0.5f * beat);
-                Rect(x - 8, y - 10, bw + 16, 2, pc); Rect(x - 8, y + 84, bw + 16, 2, pc);
-                Rect(x - 8, y - 10, 2, 96, pc); Rect(x + bw + 6, y - 10, 2, 96, pc);
+                Rect(hpRect.x - 5, hpRect.y - 5, hpRect.width + 10, 2, pc); Rect(hpRect.x - 5, hpRect.yMax + 3, hpRect.width + 10, 2, pc);
+                Rect(hpRect.x - 5, hpRect.y - 5, 2, hpRect.height + 10, pc); Rect(hpRect.xMax + 3, hpRect.y - 5, 2, hpRect.height + 10, pc);
+            }
+            UiSkin.Bar(hpRect, frac, HealthRed, 0, Trail(ref hpTrail, ref hpHold, frac));
+            float notch = HpNotch * Mathf.Max(1f, Mathf.Ceil(max / (HpNotch * MaxNotches)));
+            for (float n = notch; n < max; n += notch) Rect(hpRect.x + hpRect.width * n / max, hpRect.y, 1f, hpRect.height, NotchShade);
+            if (health.Shield.Value > 0f) Rect(hpRect.x, hpRect.y, hpRect.width * Mathf.Clamp01(health.Shield.Value / max), 7f, new Color(1f, 0.85f, 0.4f, 0.95f));
+            UiSkin.ShadowLabel(new Rect(hpRect.x, hpRect.y, hpRect.width - 8f, hpRect.height), Mathf.CeilToInt(hp).ToString(),
+                UiSkin.Derive(label, Color.white, 15, FontStyle.Bold, TextAnchor.MiddleRight, false, slot: 200), new Color(0f, 0f, 0f, 0.85f), 1f);
+            if (progress.SurvivalCut.Value > 0)
+            {
+                float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f);
+                GUI.Label(new Rect(hpRect.x + 8f, hpRect.y, hpRect.width - 60f, hpRect.height), Classes.PathTriads.Name(progress.ClassId.Value).ToUpperInvariant() + "  -" + progress.SurvivalCut.Value + "%",
+                    UiSkin.Derive(small, new Color(0.75f, 0.9f, 1f, pulse), 0, FontStyle.Bold, TextAnchor.MiddleLeft, slot: 201));
             }
             UiTimer.Mark("Vitals.Health");
+
             var kit = player.ActiveKit;
-            Bar(x, y + 32, bw, 12, kit.ResourceMax > 0f ? kit.Resource / kit.ResourceMax : 0f, kit.ResourceColor);
-            GUI.Label(new Rect(x + 6, y + 29, bw - 12, 16), kit.ResourceName.ToUpperInvariant() + "  " + Mathf.FloorToInt(kit.Resource) + " / " + Mathf.RoundToInt(kit.ResourceMax),
-                UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.85f), 10, FontStyle.Bold, TextAnchor.MiddleRight));
+            UiSkin.Bar(new Rect(BarsX, baseY - ResHeight - 4f, ResWidth, ResHeight), kit.ResourceMax > 0f ? kit.Resource / kit.ResourceMax : 0f, kit.ResourceColor);
             string resHint = kit.ResourceHintTeaches && Deeds.BossesFelled > 0 ? null : kit.ResourceHint;
             if (!string.IsNullOrEmpty(resHint))
             {
-                var hintSt = UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.8f), 10, FontStyle.Normal, TextAnchor.MiddleLeft);
-                GUI.Label(new Rect(x + 6, y + 29, bw * 0.62f, 16), UiSkin.Fit(resHint, hintSt, bw * 0.62f), hintSt);
+                var hintSt = UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.75f), 10, FontStyle.Normal, TextAnchor.MiddleLeft, false, slot: 202);
+                GUI.Label(new Rect(BarsX, baseY + 1f, ResWidth, 14f), UiSkin.Fit(resHint, hintSt, ResWidth), hintSt);
             }
-            string cls = progress.Class.Name.ToUpperInvariant();
-            string weapon = ClassDefinition.WeaponName(progress.ClassId.Value) + " +" + progress.WeaponLevel.Value;
-            var infoLine = UiSkin.Derive(small, small.normal.textColor, 0, null, null, false);
-            string info = (DungeonDirector.InLobby ? cls + "  ·  At camp" : cls + "  ·  Floor " + (CurrentDepth() + 1) + (DungeonDirector.Endless ? " · Endless" : "/" + DungeonDirector.FloorsPerRun + (CurrentDepth() >= DungeonDirector.AbyssDepth ? " Abyss" : "")))
-                + (DungeonDirector.Instance != null && DungeonDirector.Instance.SealCount > 0 ? "  ·  Seals " + DungeonDirector.Instance.SealCount + "/" + DungeonDirector.SealTotal : "") + "  ·  " + weapon;
-
-            GUI.Label(new Rect(x, y + 46, bw, 20), UiSkin.FitCached(ref infoText, ref infoFit, info, infoLine, bw), infoLine);
-            GUI.Label(new Rect(x, y + 64, bw, 20), progress.Embers.Value + " embers", UiSkin.Derive(small, LootInfo.EmberColor));
-            if (progress.Sigils.Value > 0)
-                GUI.Label(new Rect(x + 90, y + 64, bw, 20), progress.Sigils.Value + (progress.Sigils.Value == 1 ? " sigil" : " sigils"), UiSkin.Derive(small, LootInfo.SigilColor));
-            GUI.Label(new Rect(x, y + 64, bw, 20), progress.Gold.Value + " gold", UiSkin.Derive(small, Gold, 0, null, TextAnchor.UpperRight));
         }
 
-        private GUIStyle rareSt;
+        private static string ClassGlyph(ClassId id) => id switch
+        {
+            ClassId.Mage => "✹",
+            ClassId.Cleric => "✚",
+            ClassId.Rogue => "☾",
+            ClassId.Ranger => "➶",
+            ClassId.Flagellant => "✝",
+            ClassId.PlagueDoctor => "☠",
+            _ => "⛨",
+        };
+
+        private static Rect Grow(Rect r, float by) => new Rect(r.x - by, r.y - by, r.width + by * 2f, r.height + by * 2f);
+
+        private void DrawMedallion(Rect r)
+        {
+            var cls = progress.ClassId.Value;
+            bool has = player.TryGetComponent<Ultimates>(out var ult);
+            var c = has ? Ultimates.UltColor(cls) : Gold;
+            float k = has ? Mathf.Clamp01(ult.Charge.Value / Ultimates.ChargeMax) : 0f;
+            bool ready = has && ult.Ready;
+            bool hushed = player.TryGetComponent<Player.PlayerDebuffs>(out var deb) && deb.Silenced;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 5f);
+
+            UiSkin.Disc(Grow(r, 4f), new Color(0f, 0f, 0f, 0.55f));
+            if (ready && !hushed) UiSkin.Sweep(Grow(r, 5f), 1f, new Color(c.r, c.g, c.b, 0.25f + 0.3f * pulse), UiSkin.SweepShape.Ring);
+            UiSkin.Sweep(r, 1f, new Color(c.r * 0.3f, c.g * 0.3f, c.b * 0.3f, 0.95f), UiSkin.SweepShape.Ring);
+            UiSkin.Sweep(r, k, hushed ? new Color(0.45f, 0.45f, 0.5f, 0.9f) : new Color(c.r, c.g, c.b, ready ? 0.8f + 0.2f * pulse : 0.95f), UiSkin.SweepShape.Ring);
+            var inner = Grow(r, -9f);
+            UiSkin.Disc(inner, new Color(UiSkin.Iron.r, UiSkin.Iron.g, UiSkin.Iron.b, 0.97f));
+            UiSkin.Disc(Grow(inner, -2f), new Color(UiSkin.Leather.r, UiSkin.Leather.g, UiSkin.Leather.b, 0.97f));
+
+            EnsureGlyphFont();
+            EnsureBarStyles();
+            var gc = hushed ? new Color(0.5f, 0.5f, 0.55f, 0.6f) : ready ? UiSkin.Readable(c, 0.75f) : new Color(Gold.r, Gold.g, Gold.b, 0.45f + 0.4f * k);
+            GUI.Label(new Rect(inner.x, inner.y + 1f, inner.width, inner.height), ClassGlyph(cls), UiSkin.Derive(glyphSt, gc, 36, slot: 203));
+
+            int level = progress.WeaponLevel.Value;
+            if (level > 0)
+            {
+                var badge = new Rect(r.xMax - 24f, r.y + 2f, 26f, 17f);
+                Rect(badge.x - 1f, badge.y - 1f, badge.width + 2f, badge.height + 2f, new Color(Gold.r, Gold.g, Gold.b, 0.7f));
+                Rect(badge.x, badge.y, badge.width, badge.height, new Color(0.04f, 0.035f, 0.03f, 0.95f));
+                GUI.Label(badge, "+" + level, UiSkin.Derive(small, Gold, 11, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 204));
+            }
+            KeyChip(r.center.x, r.yMax - 9f, Binds.Live(Bind.Ultimate), ready ? Gold : Bone, true);
+        }
+
+        private void KeyChip(float x, float y, string key, Color tint, bool centred = false)
+        {
+            var st = UiSkin.Derive(small, tint, 10, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 205);
+            float cw = Mathf.Max(17f, Measure(st, key).x + 8f);
+            if (centred) x -= cw / 2f;
+            Rect(x - 1f, y - 1f, cw + 2f, 17f, new Color(0.35f, 0.27f, 0.15f, 0.9f));
+            Rect(x, y, cw, 15f, new Color(0.03f, 0.025f, 0.02f, 0.96f));
+            GUI.Label(new Rect(x, y, cw, 15f), key, st);
+        }
+
+        private void EnsureGlyphFont()
+        {
+            if (glyphFont != null) return;
+            glyphFont = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Symbol", "Arial Unicode MS", "Arial" }, 26);
+        }
+
+        private int walletGold = -1, walletEmbers = -1, walletSigils = -1;
+        private float walletUntil;
+
+        private void DrawWallet(float w, float h)
+        {
+            int gold = progress.Gold.Value, embers = progress.Embers.Value, sigils = progress.Sigils.Value;
+            if (gold != walletGold || embers != walletEmbers || sigils != walletSigils)
+            {
+                if (walletGold >= 0) walletUntil = Time.time + WalletShow;
+                walletGold = gold; walletEmbers = embers; walletSigils = sigils;
+            }
+            float a = DungeonDirector.InLobby ? 1f : Mathf.Clamp01((walletUntil - Time.time) / 0.6f);
+            if (a <= 0f) return;
+            var shade = new Color(0f, 0f, 0f, 0.85f * a);
+            float y = h - 50f;
+            UiSkin.ShadowLabel(new Rect(w - 224f, y, 200f, 20f), gold + " gold", UiSkin.Derive(small, new Color(Gold.r, Gold.g, Gold.b, a), 14, FontStyle.Bold, TextAnchor.MiddleRight, false, slot: 206), shade, 1f);
+            UiSkin.ShadowLabel(new Rect(w - 224f, y - 20f, 200f, 20f), embers + " embers", UiSkin.Derive(small, new Color(LootInfo.EmberColor.r, LootInfo.EmberColor.g, LootInfo.EmberColor.b, a), 14, FontStyle.Bold, TextAnchor.MiddleRight, false, slot: 207), shade, 1f);
+            if (sigils > 0)
+                UiSkin.ShadowLabel(new Rect(w - 224f, y - 40f, 200f, 20f), sigils + (sigils == 1 ? " sigil" : " sigils"), UiSkin.Derive(small, new Color(LootInfo.SigilColor.r, LootInfo.SigilColor.g, LootInfo.SigilColor.b, a), 14, FontStyle.Bold, TextAnchor.MiddleRight, false, slot: 208), shade, 1f);
+        }
+
+        private const float SlotBig = 62f, SlotSmall = 50f, SlotGap = 6f, GroupGap = 22f, VialWidth = 32f;
+
+        private static int GroupOf(string key) => key == "LMB" || key == "RMB" ? 0 : key == "Q" || key == "E" ? 1 : 2;
 
         private void DrawAbilities(float w, float h)
         {
-            float size = 58, gap = 10;
-            float total = size * 7 + gap * 6;
-            float x = w / 2f - total / 2f, y = h - size - 26;
-
+            float baseY = h - HudFoot;
             abilities.Clear();
             player.ActiveKit.FillAbilities(abilities);
             abilities.Add(new AbilityView { Key = "CTRL", Name = "Dodge", Remaining = life.DodgeReadyAt - Time.time, Cooldown = life.DodgeCooldownNow });
-            var kick = player.GetComponent<Kick>();
-            if (kick != null) abilities.Add(new AbilityView { Key = "V", Name = "Kick", Remaining = kick.ReadyAt - Time.time, Cooldown = Kick.Cooldown });
+            if (player.TryGetComponent<Kick>(out var kick)) abilities.Add(new AbilityView { Key = "V", Name = "Kick", Remaining = kick.ReadyAt - Time.time, Cooldown = Kick.Cooldown });
 
-            var hushed = player.GetComponent<Player.PlayerDebuffs>();
-            bool silenced = hushed != null && hushed.Silenced;
+            bool silenced = player.TryGetComponent<Player.PlayerDebuffs>(out var hushed) && hushed.Silenced;
+            bool hasBelt = player.TryGetComponent<Flasks>(out var belt);
+
+            float total = 0f;
+            for (int i = 0; i < abilities.Count; i++)
+            {
+                int g = GroupOf(abilities[i].Key);
+                if (i > 0) total += g != GroupOf(abilities[i - 1].Key) ? GroupGap : SlotGap;
+                total += g == 2 ? SlotSmall : SlotBig;
+            }
+            if (hasBelt) total += GroupGap + Flasks.All.Length * VialWidth + SlotGap + SlotSmall;
+
+            float x = Mathf.Round(w / 2f - total / 2f);
+            UnityEngine.Rect silence = default;
             for (int i = 0; i < abilities.Count; i++)
             {
                 var a = abilities[i];
-                if (silenced && (a.Key == "Q" || a.Key == "E")) a.Unaffordable = true;
-                Ability(x + (size + gap) * i, y, size, Binds.Show(a.Key), a.Name, a.Remaining, a.Cooldown, a.Active, a.Unaffordable);
-            }
-            DrawUltimate(x + (size + gap) * abilities.Count, y, size);
-            if (silenced)
-            {
-                var c = Enemies.CantorBrain.HushColor;
-                int qi = abilities.FindIndex(v => v.Key == "Q");
-                if (qi < 0) qi = 2;
-                var band = new Rect(x + (size + gap) * qi - 2, y + size / 2f - 11, size * 2 + gap + 4, 22);
-                Rect(band.x, band.y, band.width, band.height, new Color(0.05f, 0.05f, 0.09f, 0.85f));
-                UiSkin.Shadowed(band, "SILENCED", UiSkin.Derive(UiSkin.Small, c, 14, FontStyle.Bold, TextAnchor.MiddleCenter));
-            }
-
-            var belt = player.GetComponent<Flasks>();
-            if (belt != null)
-            {
-                float bw = 74f, bx = w / 2f - bw * 2f;
-                for (int k = 0; k < Flasks.All.Length; k++)
+                int g = GroupOf(a.Key);
+                if (i > 0) x += g != GroupOf(abilities[i - 1].Key) ? GroupGap : SlotGap;
+                float size = g == 2 ? SlotSmall : SlotBig;
+                var r = new Rect(x, baseY - size, size, size);
+                if (silenced && (a.Key == "Q" || a.Key == "E"))
                 {
-                    var kind = Flasks.All[k];
-                    var c = Flasks.ColorOf(kind);
-                    int n = belt.Count(kind);
-                    float sx = bx + k * bw;
-                    Rect(sx + 2, y - 30, bw - 4, 24, new Color(0f, 0f, 0f, 0.5f));
-
-                    var bc = n > 0 ? c : c * 0.35f;
-                    Rect(sx + 8, y - 25, 10, 14, bc);
-                    Rect(sx + 11, y - 29, 4, 4, n > 0 ? new Color(0.6f, 0.45f, 0.3f) : new Color(0.3f, 0.25f, 0.2f));
-                    if (kind == Flasks.Kind.Health && belt.Healing) Rect(sx + 2, y - 7, (bw - 4) * Mathf.PingPong(Time.time * 2f, 1f), 2, c);
-                    EnsureBarStyles();
-                    pouchSt.normal.textColor = n > 0 ? Color.white : new Color(0.6f, 0.6f, 0.6f);
-                    GUI.Label(new Rect(sx + 22, y - 30, bw - 24, 24), (k + 1) + "  " + n + "/" + Flasks.Max, pouchSt);
+                    a.Unaffordable = true;
+                    silence = silence.width > 0f ? UnityEngine.Rect.MinMaxRect(Mathf.Min(silence.xMin, r.xMin), r.yMin, Mathf.Max(silence.xMax, r.xMax), r.yMax) : r;
                 }
-
-                var rare = belt.RareHeld;
-                float rx = bx + Flasks.All.Length * bw, rw = 128f;
-                var rc = rare != RareItem.None ? RareItems.Color(rare) : new Color(0.4f, 0.38f, 0.35f);
-                Rect(rx + 1, y - 31, rw - 2, 26, new Color(Gold.r, Gold.g, Gold.b, rare != RareItem.None ? 0.55f + 0.25f * Mathf.Sin(Time.time * 3f) : 0.25f));
-                Rect(rx + 2, y - 30, rw - 4, 24, new Color(0.05f, 0.04f, 0.03f, 0.85f));
-                Rect(rx + 8, y - 25, 10, 14, rare != RareItem.None ? rc : rc * 0.5f);
-                pouchSt.normal.textColor = rare != RareItem.None ? UiSkin.Readable(rc) : new Color(0.55f, 0.55f, 0.55f);
-                rareSt ??= new GUIStyle(pouchSt) { wordWrap = false, clipping = TextClipping.Clip };
-                rareSt.normal.textColor = pouchSt.normal.textColor;
-                GUI.Label(new Rect(rx + 22, y - 30, rw - 24, 24), Binds.Live(Bind.Rare) + "  " + RareItems.Short(rare), rareSt);
+                Ability(r, a, Binds.Show(a.Key));
+                x += size;
             }
+            if (silence.width > 0f)
+            {
+                var band = new Rect(silence.x - 2f, silence.center.y - 11f, silence.width + 4f, 22f);
+                Rect(band.x, band.y, band.width, band.height, new Color(0.05f, 0.05f, 0.09f, 0.85f));
+                UiSkin.Shadowed(band, "SILENCED", UiSkin.Derive(UiSkin.Small, Enemies.CantorBrain.HushColor, 14, FontStyle.Bold, TextAnchor.MiddleCenter));
+            }
+            if (hasBelt) DrawBelt(belt, x + GroupGap, baseY);
         }
 
-        private void DrawUltimate(float x, float y, float size)
+        private void DrawBelt(Flasks belt, float x, float baseY)
         {
-            var ult = player.GetComponent<Ultimates>();
-            if (ult == null) return;
-            var cls = progress.ClassId.Value;
-            float k = Mathf.Clamp01(ult.Charge.Value / Ultimates.ChargeMax);
-            var c = Ultimates.UltColor(cls);
-            UiSkin.Panel(new Rect(x, y, size, size), 0.9f);
-            Rect(x + 3, y + 3 + (size - 6) * (1f - k), size - 6, (size - 6) * k, new Color(c.r, c.g, c.b, ult.Ready ? 0.45f + 0.2f * Mathf.Sin(Time.time * 5f) : 0.22f));
-            if (ult.Ready)
+            Rect(x - GroupGap / 2f, baseY - SlotBig + 6f, 1f, SlotBig - 6f, Divider);
+            var keySt = UiSkin.Derive(small, new Color(0.7f, 0.66f, 0.6f), 10, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 209);
+            for (int k = 0; k < Flasks.All.Length; k++)
             {
-                Rect(x - 3, y - 3, size + 6, 2, c); Rect(x - 3, y + size + 1, size + 6, 2, c);
-                Rect(x - 3, y - 3, 2, size + 6, c); Rect(x + size + 1, y - 3, 2, size + 6, c);
+                var kind = Flasks.All[k];
+                var c = Flasks.ColorOf(kind);
+                int n = belt.Count(kind);
+                float vx = x + k * VialWidth, cx = vx + VialWidth / 2f;
+                float fade = n > 0 ? 1f : 0.4f;
+                var glass = new Color(Bone.r, Bone.g, Bone.b, 0.75f * fade);
+                Rect(cx - 3f, baseY - 50f, 6f, 5f, n > 0 ? new Color(0.6f, 0.45f, 0.3f) : new Color(0.3f, 0.25f, 0.2f));
+                Rect(cx - 8f, baseY - 45f, 16f, 21f, glass);
+                Rect(cx - 7f, baseY - 44f, 14f, 19f, new Color(0.05f, 0.04f, 0.04f, 0.95f));
+                if (n > 0) Rect(cx - 7f, baseY - 38f, 14f, 13f, c);
+                for (int p = 0; p < Flasks.Max; p++)
+                {
+                    var at = new Vector2(cx + (p - (Flasks.Max - 1) / 2f) * 9f, baseY - 16f);
+                    UiSkin.Diamond(at, 5f, p < n ? c : new Color(0.06f, 0.05f, 0.05f, 0.95f), new Color(c.r * 0.6f, c.g * 0.6f, c.b * 0.6f, fade));
+                }
+                GUI.Label(new Rect(vx, baseY - 10f, VialWidth, 12f), (k + 1).ToString(), keySt);
+                if (kind == Flasks.Kind.Health && belt.Healing) Rect(vx + 2f, baseY + 3f, (VialWidth - 4f) * Mathf.PingPong(Time.time * 2f, 1f), 2f, c);
             }
-            GUI.Label(new Rect(x, y + 6, size, 20), Binds.Live(Bind.Ultimate), center);
-            string label = ult.Ready ? "READY" : Mathf.FloorToInt(k * 100f) + "%";
-            EnsureBarStyles();
-            ultSt.fontStyle = ult.Ready ? FontStyle.Bold : FontStyle.Normal;
-            GUI.Label(new Rect(x - 10, y + size - 22, size + 20, 18), label, ultSt);
+
+            var rare = belt.RareHeld;
+            bool held = rare != RareItem.None;
+            var rc = held ? RareItems.Color(rare) : new Color(0.4f, 0.38f, 0.35f);
+            var slot = new Rect(x + Flasks.All.Length * VialWidth + SlotGap, baseY - SlotSmall, SlotSmall, SlotSmall);
+            if (held)
+            {
+                var glow = new Color(Gold.r, Gold.g, Gold.b, 0.45f + 0.3f * Mathf.Sin(Time.time * 3f));
+                Rect(slot.x - 3f, slot.y - 3f, slot.width + 6f, slot.height + 6f, glow);
+            }
+            UiSkin.Panel(slot, 0.9f);
+            UiSkin.Diamond(slot.center, 14f, held ? rc : new Color(rc.r * 0.4f, rc.g * 0.4f, rc.b * 0.4f, 0.8f), held ? Bone : new Color(0.3f, 0.28f, 0.25f));
+            KeyChip(slot.x - 2f, slot.y - 2f, Binds.Live(Bind.Rare), held ? Gold : Bone);
+            if (held) UiSkin.ShadowLabel(new Rect(slot.x - 30f, baseY + 2f, slot.width + 60f, 14f), RareItems.Short(rare), UiSkin.Derive(small, UiSkin.Readable(rc), 10, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 210), new Color(0f, 0f, 0f, 0.85f), 1f);
         }
 
         private static Font glyphFont;
 
-        private GUIStyle glyphSt, abilityNameSt, cdSmallSt, cdBigSt, pouchSt, ultSt;
+        private GUIStyle glyphSt, cdSmallSt, cdBigSt;
         private void EnsureBarStyles()
         {
             if (glyphSt != null) return;
             glyphSt = new GUIStyle(GUI.skin.label) { font = glyphFont, fontSize = 28, alignment = TextAnchor.MiddleCenter };
-            abilityNameSt = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
             cdSmallSt = new GUIStyle(big) { fontSize = 18 };
             cdBigSt = new GUIStyle(big) { fontSize = 22 };
-            pouchSt = new GUIStyle(small) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-            ultSt = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
         }
         private readonly Dictionary<string, float> readyFlash = new Dictionary<string, float>();
         private readonly Dictionary<string, float> lastRemaining = new Dictionary<string, float>();
@@ -2031,50 +2167,53 @@ namespace Deepbound.UI
             return "✦";
         }
 
-        private void Ability(float x, float y, float size, string key, string name, float remaining, float cooldown, bool active = false, bool unaffordable = false)
+        private void Ability(Rect r, AbilityView a, string key)
         {
-            UiSkin.Panel(new Rect(x, y, size, size), 0.9f);
-
-            if (glyphFont == null) { try { glyphFont = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Symbol", "Arial Unicode MS", "Arial" }, 26); } catch { } }
-            bool cooling = remaining > 0f && cooldown > 0f;
-            var glyphCol = unaffordable ? new Color(0.5f, 0.6f, 0.9f, 0.5f) : cooling ? new Color(0.7f, 0.65f, 0.55f, 0.35f) : new Color(0.95f, 0.8f, 0.5f, 0.7f);
+            float size = r.width;
+            UiSkin.Panel(r, 0.9f);
+            EnsureGlyphFont();
             EnsureBarStyles();
-            glyphSt.normal.textColor = glyphCol;
-            GUI.Label(new Rect(x, y + 13, size, size - 30), GlyphFor(name), glyphSt);
+            bool cooling = a.Remaining > 0f && a.Cooldown > 0f;
+            var glyphCol = a.Unaffordable ? new Color(0.5f, 0.6f, 0.9f, 0.55f) : cooling ? new Color(0.7f, 0.65f, 0.55f, 0.4f) : a.Active ? new Color(1f, 0.92f, 0.7f, 1f) : new Color(0.95f, 0.82f, 0.55f, 0.9f);
+            GUI.Label(new Rect(r.x, r.y + 2f, size, size), GlyphFor(a.Name), UiSkin.Derive(glyphSt, glyphCol, Mathf.RoundToInt(size * 0.48f), slot: 211));
 
-            if (lastRemaining.TryGetValue(name, out var was) && was > 0f && remaining <= 0f && cooldown > 0f) readyFlash[name] = Time.time;
-            lastRemaining[name] = remaining;
-            if (readyFlash.TryGetValue(name, out var at) && Time.time - at < 0.45f)
+            if (lastRemaining.TryGetValue(a.Name, out var was) && was > 0f && a.Remaining <= 0f && a.Cooldown > 0f) readyFlash[a.Name] = Time.time;
+            lastRemaining[a.Name] = a.Remaining;
+            if (readyFlash.TryGetValue(a.Name, out var at) && Time.time - at < 0.45f)
             {
                 float f = 1f - (Time.time - at) / 0.45f;
                 var fc = new Color(1f, 0.9f, 0.6f, 0.8f * f);
                 float g = 2f + 5f * (1f - f);
-                Rect(x - g, y - g, size + 2 * g, 2, fc); Rect(x - g, y + size + g - 2, size + 2 * g, 2, fc);
-                Rect(x - g, y - g, 2, size + 2 * g, fc); Rect(x + size + g - 2, y - g, 2, size + 2 * g, fc);
-                Rect(x, y, size, size, new Color(1f, 0.85f, 0.5f, 0.18f * f));
+                Rect(r.x - g, r.y - g, size + 2 * g, 2, fc); Rect(r.x - g, r.yMax + g - 2, size + 2 * g, 2, fc);
+                Rect(r.x - g, r.y - g, 2, size + 2 * g, fc); Rect(r.xMax + g - 2, r.y - g, 2, size + 2 * g, fc);
+                Rect(r.x, r.y, size, size, new Color(1f, 0.85f, 0.5f, 0.18f * f));
             }
-            if (active)
+            if (a.Active)
             {
-                Rect(x - 3, y - 3, size + 6, 2, Gold); Rect(x - 3, y + size + 1, size + 6, 2, Gold);
-                Rect(x - 3, y - 3, 2, size + 6, Gold); Rect(x + size + 1, y - 3, 2, size + 6, Gold);
+                Rect(r.x - 3, r.y - 3, size + 6, 2, Gold); Rect(r.x - 3, r.yMax + 1, size + 6, 2, Gold);
+                Rect(r.x - 3, r.y - 3, 2, size + 6, Gold); Rect(r.xMax + 1, r.y - 3, 2, size + 6, Gold);
             }
-            if (unaffordable) Rect(x, y, size, size, new Color(0.1f, 0.15f, 0.4f, 0.45f));
-            GUI.Label(new Rect(x, y + 6, size, 20), key, center);
-            GUI.Label(new Rect(x, y + size - 22, size, 18), name, abilityNameSt);
+            if (a.Unaffordable) Rect(r.x, r.y, size, size, new Color(0.1f, 0.15f, 0.4f, 0.45f));
 
-            if (remaining > 0f && cooldown > 0f)
+            if (cooling)
             {
-                float k = Mathf.Clamp01(remaining / cooldown);
-                Rect(x, y + size * (1f - k), size, size * k, new Color(0f, 0f, 0f, 0.65f));
-
-                Rect(x + 2, y + size - 4, (size - 4) * (1f - k), 2, new Color(1f, 0.82f, 0.45f, 0.85f));
-                GUI.Label(new Rect(x, y, size, size), remaining < 3f ? remaining.ToString("0.0") : Mathf.CeilToInt(remaining).ToString(), remaining < 3f ? cdSmallSt : cdBigSt);
+                UiSkin.Sweep(r, Mathf.Clamp01(a.Remaining / a.Cooldown), new Color(0f, 0f, 0f, 0.72f), UiSkin.SweepShape.SquareWipe);
+                GUI.Label(r, a.Remaining < 3f ? a.Remaining.ToString("0.0") : Mathf.CeilToInt(a.Remaining).ToString(), a.Remaining < 3f ? cdSmallSt : cdBigSt);
             }
-            else if (!unaffordable && cooldown > 0f)
+            else if (!a.Unaffordable && a.Cooldown > 0f)
             {
                 var rc = new Color(1f, 0.8f, 0.45f, 0.35f);
-                Rect(x, y, size, 1, rc); Rect(x, y + size - 1, size, 1, rc);
+                Rect(r.x, r.y, size, 1, rc); Rect(r.x, r.yMax - 1, size, 1, rc);
             }
+            if (a.HasCharge)
+            {
+                float k = Mathf.Clamp01(a.Charge);
+                Rect(r.x + 3f, r.yMax - 6f, size - 6f, 3f, new Color(0f, 0f, 0f, 0.65f));
+                Rect(r.x + 3f, r.yMax - 6f, (size - 6f) * k, 3f, k >= 1f ? new Color(1f, 0.92f, 0.6f, 0.75f + 0.25f * Mathf.Sin(Time.time * 8f)) : Gold);
+            }
+            KeyChip(r.x - 2f, r.y - 2f, key, cooling ? new Color(0.7f, 0.66f, 0.6f) : Bone);
+            if (Cursor.lockState != CursorLockMode.Locked)
+                UiSkin.ShadowLabel(new Rect(r.x - 30f, r.y - 20f, size + 60f, 16f), a.Name, UiSkin.Derive(small, Bone, 11, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 212), new Color(0f, 0f, 0f, 0.85f), 1f);
         }
 
         private EnemyBrain rageFocus;
@@ -2107,7 +2246,7 @@ namespace Deepbound.UI
             var v = e.Rage.Value;
             if (v.Count == 0) return;
             bool boss = e is BossBrain;
-            float pw = 300f, x = w / 2f - pw / 2f, y = boss ? 116f : 62f;
+            float pw = 300f, x = w / 2f - pw / 2f, y = boss ? 146f : 62f;
             var rows = new List<(ulong id, float t)>();
             float top = 1f;
             for (int i = 0; i < 4; i++) { v.Get(i, out var id, out var t); if (id != 0) { rows.Add((id, t)); top = Mathf.Max(top, t); } }
@@ -2196,38 +2335,50 @@ namespace Deepbound.UI
             bool hurt = boss.Health.Fraction < 0.999f;
             if (!inRoom && !hurt) return;
 
-            float bw = Mathf.Min(620f, w * 0.6f), x = w / 2f - bw / 2f, y = 28;
-            GUI.Label(new Rect(x, y - 4, bw, 24), boss.DisplayName, UiSkin.Derive(center, Gold));
-            Rect(x - 3, y + 21, bw + 6, 20, Panel);
+            float bw = Mathf.Min(820f, w * 0.62f), x = Mathf.Round(w / 2f - bw / 2f), y = 26f;
+            var gold = new Color(0.8f, 0.62f, 0.3f, 0.85f);
+            var nameSt = UiSkin.Derive(center, Gold, 22, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 213);
+            string name = boss.DisplayName.ToUpperInvariant();
+            float half = Measure(nameSt, name).x / 2f + 16f;
+            UiSkin.ShadowLabel(new Rect(x, y, bw, 28f), name, nameSt, new Color(0f, 0f, 0f, 0.85f), 2f);
+            float mid = w / 2f, lineY = y + 14f;
+            Rect(mid - half - 70f, lineY, 70f, 1f, gold);
+            Rect(mid - half - 110f, lineY, 40f, 1f, new Color(gold.r, gold.g, gold.b, 0.3f));
+            Rect(mid + half, lineY, 70f, 1f, gold);
+            Rect(mid + half + 70f, lineY, 40f, 1f, new Color(gold.r, gold.g, gold.b, 0.3f));
+            UiSkin.Diamond(new Vector2(mid - half, lineY + 0.5f), 5f, Gold, new Color(0.1f, 0.07f, 0.03f));
+            UiSkin.Diamond(new Vector2(mid + half, lineY + 0.5f), 5f, Gold, new Color(0.1f, 0.07f, 0.03f));
+
+            var bar = new Rect(x, y + 34f, bw, 16f);
             var stance = boss.CurrentStance;
             var barColor = boss.Immune ? new Color(0.35f, 0.45f, 0.62f) : stance == BossBrain.Stance.Armored ? new Color(0.45f, 0.45f, 0.5f) : new Color(0.55f, 0.08f, 0.1f);
-            Bar(x, y + 24, bw, 14, boss.Health.Fraction, barColor, Trail(ref bossTrail, ref bossHold, boss.Health.Fraction));
-
+            UiSkin.Bar(bar, boss.Health.Fraction, barColor, 0, Trail(ref bossTrail, ref bossHold, boss.Health.Fraction));
+            var cap = new Color(UiSkin.Leather.r, UiSkin.Leather.g, UiSkin.Leather.b, 1f);
+            UiSkin.Diamond(new Vector2(bar.x - 9f, bar.center.y), 12f, cap, gold);
+            UiSkin.Diamond(new Vector2(bar.xMax + 9f, bar.center.y), 12f, cap, gold);
             foreach (float g in boss.Gates)
             {
                 bool passed = boss.Health.Fraction < g;
-                Rect(x + bw * g - 1, y + 21, 2, 20, passed ? new Color(1f, 0.82f, 0.4f, 0.9f) : new Color(1f, 1f, 1f, 0.55f));
+                UiSkin.Diamond(new Vector2(bar.x + bw * g, bar.center.y), 7f, passed ? new Color(1f, 0.82f, 0.4f) : cap, passed ? new Color(0.25f, 0.15f, 0.05f) : new Color(0.9f, 0.86f, 0.78f, 0.85f));
             }
+            GUI.Label(new Rect(bar.x, bar.y, bw - 8f, bar.height), Mathf.CeilToInt(boss.Health.Fraction * 100f) + "%", UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.92f), 11, FontStyle.Bold, TextAnchor.MiddleRight, slot: 214));
+            int party = 0;
+            foreach (var pl in PlayerLife.All) if (pl != null) party++;
+            GUI.Label(new Rect(bar.x + 8f, bar.y, bw, bar.height), party <= 1 ? "SOLO" : "PARTY OF " + party, UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.6f), 10, align: TextAnchor.MiddleLeft, slot: 215));
 
             float st = boss.Stagger.Value;
             if (st > 0.005f || boss.Broken.Value)
             {
                 bool broke = boss.Broken.Value;
                 float pulse = broke ? 0.75f + 0.25f * Mathf.Sin(Time.time * 14f) : 1f;
-                Rect(x, y + 43, bw, 5, new Color(0f, 0f, 0f, 0.6f));
-                Rect(x, y + 43, bw * Mathf.Clamp01(st), 5, broke ? new Color(1f, 0.95f, 0.75f, pulse) : new Color(0.95f, 0.72f, 0.3f, 0.95f));
+                Rect(bar.x, bar.yMax + 4f, bw, 4f, new Color(0f, 0f, 0f, 0.6f));
+                Rect(bar.x, bar.yMax + 4f, bw * Mathf.Clamp01(st), 4f, broke ? new Color(1f, 0.95f, 0.75f, pulse) : new Color(0.95f, 0.72f, 0.3f, 0.95f));
             }
-
-            Rect(x - 3, y + 20, bw + 6, 1, new Color(0.8f, 0.62f, 0.3f, 0.8f));
-            Rect(x - 3, y + 41, bw + 6, 1, new Color(0.8f, 0.62f, 0.3f, 0.8f));
-            GUI.Label(new Rect(x, y + 23, bw - 6, 16), Mathf.CeilToInt(boss.Health.Fraction * 100f) + "%", UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.9f), fontSize: 11, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleRight));
-            int party = 0;
-            foreach (var pl in Player.PlayerLife.All) if (pl != null) party++;
-            GUI.Label(new Rect(x + 6, y + 23, bw, 16), party <= 1 ? "SOLO" : "PARTY OF " + party, UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.6f), fontSize: 10, align: TextAnchor.MiddleLeft));
 
             string phase = boss.PhaseName.Value.ToString();
             if (phase.Length > 0)
-                GUI.Label(new Rect(x, y - 4, bw, 24), phase, UiSkin.Derive(small, new Color(0.85f, 0.8f, 0.7f), fontStyle: FontStyle.Italic, align: TextAnchor.MiddleRight));
+                UiSkin.ShadowLabel(new Rect(x, bar.yMax + 9f, bw, 18f), phase, UiSkin.Derive(small, new Color(0.85f, 0.8f, 0.7f), 13, FontStyle.Italic, TextAnchor.MiddleCenter, false, slot: 216), new Color(0f, 0f, 0f, 0.85f), 1f);
+
             string tags = Words(StatusTags(boss.Health, boss));
             string stanceTag = null;
             double left = boss.StanceEndsAt.Value > 0.0 && Unity.Netcode.NetworkManager.Singleton != null ? boss.StanceEndsAt.Value - Unity.Netcode.NetworkManager.Singleton.ServerTime.Time : 0.0;
@@ -2241,11 +2392,15 @@ namespace Deepbound.UI
             if (boss.Broken.Value) stanceTag = "<color=#FFE6A0>BROKEN</color>";
             if (stanceTag != null) tags = stanceTag + (tags.Length > 0 ? "   " + tags : "");
             else if (boss.Health.Fraction < 0.25f) tags = "<color=#E0403A>ENRAGED</color>" + (tags.Length > 0 ? "   " + tags : "");
+            float below = bar.yMax + (phase.Length > 0 ? 28f : 10f);
+            if (tags.Length > 0)
+            {
+                GUI.Label(new Rect(x, below, bw, 20), tags, UiSkin.Derive(richSmall, richSmall.normal.textColor, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 142));
+                below += 18f;
+            }
             string hint = boss.PhaseHint.Value.ToString();
             if (hint.Length > 0 && (boss.Immune || stance == BossBrain.Stance.Armored || Time.time - tauntAt < 12f))
-                GUI.Label(new Rect(x - 60, y + 58, bw + 120, 20), hint, UiSkin.Derive(small, new Color(0.8f, 0.85f, 1f), align: TextAnchor.MiddleCenter));
-            if (tags.Length > 0)
-                GUI.Label(new Rect(x, y + 40, bw, 20), tags, UiSkin.Derive(richSmall, richSmall.normal.textColor, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 142));
+                GUI.Label(new Rect(x - 60, below, bw + 120, 20), hint, UiSkin.Derive(small, new Color(0.8f, 0.85f, 1f), align: TextAnchor.MiddleCenter));
         }
 
         private const float GearCardWidth = 360f, GearStatRow = 18f;
@@ -2513,7 +2668,7 @@ namespace Deepbound.UI
             if (age > 25f || Minimap.LargeOpen) return;
             if (controlRowsFor != progress.ClassId.Value || controlRowsPad != Binds.PadActive) BuildControlRows(progress.ClassId.Value);
             float a = Mathf.Clamp01((25f - age) / 3f);
-            float height = controlRows.Count * ControlsRow + 16f, x = w - ControlsWidth - 10f, y = Minimap.SmallBottom;
+            float height = controlRows.Count * ControlsRow + 16f, x = w - ControlsWidth - 10f, y = RightColumnTop;
             UiSkin.Rect(new Rect(x, y, ControlsWidth, height), new Color(0f, 0f, 0f, 0.5f * a));
             UiSkin.Rect(new Rect(w - 12, y, 2, height), new Color(Gold.r, Gold.g, Gold.b, 0.6f * a));
             var keyStyle = UiSkin.Derive(small, new Color(Gold.r, Gold.g, Gold.b, a), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleRight, wrap: false, slot: 120);
@@ -3434,7 +3589,7 @@ namespace Deepbound.UI
             var hits = Progression.DamageSheet.For(progress);
             float pw = 300, rowH = 26, ph = 50 + Stats.Count * rowH + 70 + 88 + 22 + 22 + 22 + 22 + 22;
 
-            float x = w - pw - 24, y = Mathf.Max(h / 2f - ph / 2f, Mathf.Min(Minimap.SmallBottom + 8f, h - ph - 66f));
+            float x = w - pw - 24, y = Mathf.Max(h / 2f - ph / 2f, Mathf.Min(RightColumnTop + 8f, h - ph - 66f));
             Rect(x, y, pw, ph, Panel);
 
             float gy = y + 46 + Stats.Count * rowH;
@@ -3653,6 +3808,16 @@ namespace Deepbound.UI
                     string kind = e.GetType().Name;
                     if (Bestiary.IndexOf(kind) >= 0) BestiarySketch.Want(e, kind);
                 }
+                if (!BestiarySketch.Pending)
+                    foreach (var e in EnemyBrain.All)
+                    {
+                        if (e == null || e.IsDead) continue;
+                        string kind = e.GetType().Name;
+                        int entry = Bestiary.IndexOf(kind);
+                        if (entry < 0 || !Bestiary.Seen(entry) || BestiarySketch.For(kind) != null) continue;
+                        BestiarySketch.Want(e, kind);
+                        break;
+                    }
             }
 
             foreach (var hp in Health.All)

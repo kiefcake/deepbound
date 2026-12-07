@@ -15,6 +15,9 @@ namespace Deepbound.Player
         public bool Active;
 
         public bool Unaffordable;
+
+        public bool HasCharge;
+        public float Charge;
     }
 
     public interface IClassKit

@@ -201,7 +201,7 @@ namespace Deepbound.Loot
                     fanfarePlayed = true;
                     Sfx.Play2D(Sound.Relic, 1f);
                     Sfx.Play(Sound.Revive, transform.position + Vector3.up, 0.9f, 1.25f);
-                    UI.GameHud.ShowTitleCard("LEGENDARY", Gear.BaseName(item.Kind));
+                    UI.GameHud.ShowTitleCard("LEGENDARY", Gear.BaseName(item.Kind), Gear.QualityColor(item.Quality));
                 }
             }
 

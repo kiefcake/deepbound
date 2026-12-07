@@ -135,8 +135,8 @@ namespace Deepbound.UI
 
         private static string PadFor(string who, GUIStyle name, GUIStyle body)
         {
-            float target = name.CalcSize(new GUIContent(who + ":  ")).x;
-            float space = Mathf.Max(1f, body.CalcSize(new GUIContent(" ")).x);
+            float target = UiSkin.TextWidth(name, who + ":  ");
+            float space = Mathf.Max(1f, UiSkin.TextWidth(body, " "));
             return new string(' ', Mathf.CeilToInt(target / space));
         }
     }

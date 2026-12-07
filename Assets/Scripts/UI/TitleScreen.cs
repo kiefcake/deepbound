@@ -113,7 +113,7 @@ namespace Deepbound.UI
             var title = UiSkin.Derive(UiSkin.Small, new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, fade), fontSize: 14, fontStyle: FontStyle.Bold, slot: 1);
             var line = UiSkin.Derive(UiSkin.Small, new Color(0.9f, 0.86f, 0.78f, fade), fontSize: (int)WhatsNewLine, wrap: true, slot: 1);
             float textW = WhatsNewWidth - 32f, body = 0f;
-            for (int i = 0; i < WhatsNew.Length; i++) body += line.CalcHeight(new GUIContent("-  " + WhatsNew[i]), textW) + 4f;
+            for (int i = 0; i < WhatsNew.Length; i++) body += UiSkin.TextHeight(line, "-  " + WhatsNew[i], textW) + 4f;
             float ch = 44f + body;
             var r = new Rect(w - WhatsNewWidth - 40f, h - ch - 70f, WhatsNewWidth, ch);
             UiSkin.Rect(r, new Color(0f, 0f, 0f, 0.55f * fade));
@@ -122,9 +122,9 @@ namespace Deepbound.UI
             float y = r.y + 36f;
             for (int i = 0; i < WhatsNew.Length; i++)
             {
-                var content = new GUIContent("-  " + WhatsNew[i]);
-                float lh = line.CalcHeight(content, textW);
-                GUI.Label(new Rect(r.x + 16, y, textW, lh), content, line);
+                string entry = "-  " + WhatsNew[i];
+                float lh = UiSkin.TextHeight(line, entry, textW);
+                GUI.Label(new Rect(r.x + 16, y, textW, lh), entry, line);
                 y += lh + 4f;
             }
         }

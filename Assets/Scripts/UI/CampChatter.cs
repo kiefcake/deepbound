@@ -668,6 +668,7 @@ namespace Deepbound.UI
             {
                 if (f == null || string.IsNullOrEmpty(f.DisplayName)) continue;
                 if (f.Who.HasValue && speakers.TryGetValue(f.Who.Value, out var sp) && sp.Current != null && Time.time < sp.Until) continue;
+                if (f.DisplayName == TavernRegular.Name && f.TryGetComponent<TavernRegular>(out var regular) && regular.Talking) continue;
                 var top = f.HeadTop + Vector3.down * 0.25f;
                 float dist = Vector3.Distance(camPos, top);
                 if (dist > NameRange || dist < 0.8f) continue;

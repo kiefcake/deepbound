@@ -888,7 +888,7 @@ namespace Deepbound.World
         {
             var p = UiScale.World(cam, world);
             if (p.z <= 0f) return;
-            float tw = pill.CalcSize(new GUIContent(text)).x + 24f;
+            float tw = UiSkin.TextWidth(pill, text) + 24f;
             var r = new Rect(p.x - tw / 2f, UiScale.H - p.y - 15f, tw, 30f);
             UiSkin.Rect(r, new Color(0f, 0f, 0f, strong ? 0.8f : 0.62f));
             if (strong) UiSkin.Rect(new Rect(r.x, r.yMax - 2, r.width, 2), color);
@@ -897,8 +897,8 @@ namespace Deepbound.World
 
         private static bool Act(ref float x, float y, string key, string text, bool enabled, bool wide = false)
         {
-            float kw = Mathf.Max(30f, keyCap.CalcSize(new GUIContent(key)).x + 14f);
-            float tw = string.IsNullOrEmpty(text) ? 0f : label.CalcSize(new GUIContent(text)).x + 10f;
+            float kw = Mathf.Max(30f, UiSkin.TextWidth(keyCap, key) + 14f);
+            float tw = string.IsNullOrEmpty(text) ? 0f : UiSkin.TextWidth(label, text) + 10f;
             var whole = new Rect(x, y, kw + 8f + tw, 40f);
             bool hover = enabled && whole.Contains(Event.current.mousePosition);
             UiSkin.Rect(new Rect(x, y + 6, kw, 28), enabled ? (hover ? new Color(1f, 0.9f, 0.6f) : new Color(0.88f, 0.82f, 0.7f)) : new Color(0.4f, 0.38f, 0.35f));
