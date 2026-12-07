@@ -6,6 +6,7 @@ namespace Deepbound.World
     public static partial class DungeonBuilder
     {
         private const int DescentUnderSteps = 4;
+        private const float DescentRailStart = 0.3f;
         private const float DescentShaftRadius = 2.4f, DescentTrim = 0.04f;
 
         private static void DescentSlab(MeshKit.Batcher b, float x0, float x1, float z0, float z1, float top, string mat)
@@ -134,7 +135,8 @@ namespace Deepbound.World
             var side = flatRot * Vector3.right;
             var middle = new Vector3(room.Center.x, 0f, room.Center.z) - new Vector3(low.x, 0f, low.z);
             float open = Vector3.Dot(side, middle) >= 0f ? 1f : -1f;
-            dressing.AddBox((low + high) / 2f + side * open * (width / 2f + 0.12f) + up * 0.2f, new Vector3(0.22f, 0.5f, length), Mat.StoneWall, rot);
+            var railFrom = Vector3.Lerp(low, high, DescentRailStart);
+            dressing.AddBox((railFrom + high) / 2f + side * open * (width / 2f + 0.12f) + up * 0.2f, new Vector3(0.22f, 0.5f, length * (1f - DescentRailStart)), Mat.StoneWall, rot);
         }
 
         private static void DressDescent(DungeonLayout.Room room, MeshKit.Batcher dressing, Transform lights)

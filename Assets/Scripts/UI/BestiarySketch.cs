@@ -9,7 +9,7 @@ namespace Deepbound.UI
     {
         public const int Size = 128;
         private const int Layer = 31;
-        private const float Fov = 28f;
+        private const float Fov = 28f, FlatPart = 0.1f, Headroom = 0.3f, Reach = 1.2f;
 
         private static readonly Color Ink = new Color(0.16f, 0.1f, 0.06f), Paper = new Color(0.9f, 0.82f, 0.64f), Key = new Color(1f, 0f, 1f, 0f);
         private static readonly Dictionary<string, Texture2D> sketches = new Dictionary<string, Texture2D>();
@@ -64,8 +64,9 @@ namespace Deepbound.UI
         {
             if (subject == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return null;
             renderers.Clear();
+            var body = BodyBounds(subject);
             foreach (var r in subject.GetComponentsInChildren<Renderer>())
-                if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer)) renderers.Add(r);
+                if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer) && PartOfBody(r.bounds, body)) renderers.Add(r);
             if (renderers.Count == 0) return null;
 
             var bounds = renderers[0].bounds;
@@ -76,8 +77,9 @@ namespace Deepbound.UI
             facing.y = 0f;
             if (facing.sqrMagnitude < 0.01f) facing = Vector3.forward;
             var view = Quaternion.Euler(0f, -28f, 0f) * facing.normalized;
-            float reach = bounds.extents.magnitude / Mathf.Sin(Fov * 0.5f * Mathf.Deg2Rad) * 1.02f;
-            var eye = bounds.center + view * reach + Vector3.up * bounds.extents.y * 0.35f;
+            float span = Mathf.Max(bounds.extents.y, Mathf.Max(bounds.extents.x, bounds.extents.z)) * 1.12f;
+            float reach = span / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad) + Mathf.Max(bounds.extents.x, bounds.extents.z);
+            var eye = bounds.center + view * reach + Vector3.up * bounds.extents.y * 0.15f;
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(bounds.center - eye));
             cam.farClipPlane = reach * 2f + 2f;
             lamp.transform.position = eye + Vector3.up * bounds.extents.y + Quaternion.Euler(0f, 60f, 0f) * view * 0.5f;
@@ -109,6 +111,23 @@ namespace Deepbound.UI
             missing.Remove(type);
             if (Saving) Save(type, tex);
             return tex;
+        }
+
+        private static Bounds? BodyBounds(Component subject)
+        {
+            foreach (var c in subject.GetComponentsInChildren<Collider>())
+                if (c.enabled && !c.isTrigger) return c.bounds;
+            return null;
+        }
+
+        private static bool PartOfBody(Bounds part, Bounds? body)
+        {
+            if (part.size.y < FlatPart && Mathf.Max(part.size.x, part.size.z) > part.size.y * 4f) return false;
+            if (body == null) return true;
+            var b = body.Value;
+            if (part.min.y > b.max.y + Headroom) return false;
+            b.Expand(new Vector3(Reach, Headroom, Reach));
+            return b.Intersects(part);
         }
 
         private static void EnsureRig()

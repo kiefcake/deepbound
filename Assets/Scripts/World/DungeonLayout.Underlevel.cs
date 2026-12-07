@@ -46,6 +46,15 @@ namespace Deepbound.World
             return new Rect(x0, zTop - StairLane * 2f, StairLanding, StairLane * 2f);
         }
 
+        public static Bounds[] StairMassVolumes(Room host)
+        {
+            float bottom = host.Center.y - UnderDepth, upper = WellHalfZ - StairLane * 2f, lowRampEnd = StairRun * 0.2f;
+            var lanes = new Bounds(new Vector3(host.Center.x, bottom + 2.25f, host.Center.z + (upper + WellHalfZ) / 2f), new Vector3(WellHalfX * 2f - 0.2f, 5f, WellHalfZ - upper - 0.2f));
+            float footX0 = host.Center.x - WellHalfX + 0.1f, footX1 = host.Center.x + lowRampEnd;
+            var foot = new Bounds(new Vector3((footX0 + footX1) / 2f, bottom + 0.65f, host.Center.z + StairLaneZ(StairFlights - 1)), new Vector3(footX1 - footX0, 2.3f, StairLane - 0.2f));
+            return new[] { lanes, foot };
+        }
+
         public static bool InWell(Room room, Vector3 p, float margin)
         {
             var d = p - room.Center;

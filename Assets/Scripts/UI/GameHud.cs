@@ -70,7 +70,7 @@ namespace Deepbound.UI
         private void DrawRoomCleared(float w, float h)
         {
             float t = Time.time - clearedAt;
-            if (t > 1.8f || BossIntroShowing) return;
+            if (t > 1.8f || BossIntroShowing || (cardTitle != null && Time.time < cardUntil)) return;
             float a = Mathf.Clamp01(t * 6f) * Mathf.Clamp01((1.8f - t) / 0.5f);
             float s = 1f + Mathf.Max(0f, 0.25f - t) * 1.2f;
             var st = UiSkin.Derive(center, new Color(Gold.r, Gold.g, Gold.b, a), fontSize: Mathf.RoundToInt(22 * s), fontStyle: FontStyle.Bold, slot: 100);
@@ -1668,8 +1668,17 @@ namespace Deepbound.UI
                 var c = Relics.GemColor(relic);
                 float a = Mathf.Clamp01((30f - dist) / 8f);
                 var r = new Rect(sp.x - 160f, UiScale.H - sp.y - 30f, 320f, 22f);
-                UiSkin.Shadowed(r, "RELIC:  " + Relics.Name(relic), UiSkin.Derive(label, new Color(Mathf.Lerp(c.r, 1f, 0.3f), Mathf.Lerp(c.g, 1f, 0.3f), Mathf.Lerp(c.b, 1f, 0.3f), a), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter), a);
-                if (dist < 9f) GUI.Label(new Rect(r.x, r.y + 20f, r.width, 18f), Relics.Describe(relic), UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.8f * a), align: TextAnchor.MiddleCenter));
+                string name = "RELIC:  " + Relics.Name(relic);
+                var nameStyle = UiSkin.Derive(label, new Color(Mathf.Lerp(c.r, 1f, 0.55f), Mathf.Lerp(c.g, 1f, 0.55f), Mathf.Lerp(c.b, 1f, 0.55f), a), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter);
+                bool near = dist < 9f;
+                string describe = near ? Relics.Describe(relic) : null;
+                var describeStyle = UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.85f * a), align: TextAnchor.MiddleCenter, wrap: true);
+                float plateW = Mathf.Min(r.width, Measure(nameStyle, name).x + 16f);
+                float describeH = near ? MeasureHeight(describeStyle, describe, r.width - 12f) : 0f;
+                if (near) plateW = r.width;
+                UiSkin.Rect(new Rect(sp.x - plateW / 2f, r.y, plateW, r.height + describeH + 2f), new Color(0f, 0f, 0f, 0.55f * a));
+                UiSkin.Shadowed(r, name, nameStyle, a);
+                if (near) GUI.Label(new Rect(r.x + 6f, r.y + 20f, r.width - 12f, describeH), describe, describeStyle);
             }
         }
 

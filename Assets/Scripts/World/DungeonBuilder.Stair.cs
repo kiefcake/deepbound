@@ -8,6 +8,7 @@ namespace Deepbound.World
         private const float StairParapet = 1f, StairParapetThick = 0.24f;
         private const int StairFillSteps = 14;
         private const float StairPostHeight = 1.6f, StairPostWidth = 0.7f;
+        private const float MassPlinth = 0.35f, MassCornice = 0.3f, MassPilasterWidth = 0.6f, MassPilasterGap = 3.2f, MassSink = 0.05f;
 
         private static Rect WellHole(DungeonLayout.Room room)
         {
@@ -110,6 +111,32 @@ namespace Deepbound.World
             var exit = DungeonLayout.StairFlight(room, DungeonLayout.StairFlights - 1).low;
             foreach (float s in new[] { 1f, -1f })
                 Props.Brazier(lights, new Vector3(c.x + hx + 1.6f, bottom, exit.z + s * 2.4f), theme.TorchColor, false);
+
+            float exitX = c.x + hx - DungeonLayout.StairLanding, exitZ = exit.z + lane / 2f;
+            DressStairMass(dressing, new Vector3(c.x - hx, bottom, c.z - hz), new Vector3(c.x - hx, bottom, c.z + hz), Vector3.left, hubCeiling);
+            DressStairMass(dressing, new Vector3(c.x - hx, bottom, c.z + hz), new Vector3(c.x + hx, bottom, c.z + hz), Vector3.forward, hubCeiling);
+            DressStairMass(dressing, new Vector3(c.x + hx, bottom, exitZ), new Vector3(c.x + hx, bottom, c.z + hz), Vector3.right, hubCeiling);
+            DressStairMass(dressing, new Vector3(c.x - hx, bottom, c.z - hz), new Vector3(exitX, bottom, c.z - hz), Vector3.back, hubCeiling);
+        }
+
+        private static void DressStairMass(MeshKit.Batcher dressing, Vector3 from, Vector3 to, Vector3 outward, float ceiling)
+        {
+            var run = to - from;
+            float len = run.magnitude, floor = from.y;
+            var rot = Quaternion.LookRotation(run / len, Vector3.up);
+            var mid = (from + to) / 2f;
+            dressing.AddBox(mid + outward * 0.06f + Vector3.up * ((MassPlinth - MassSink) / 2f), new Vector3(0.12f, MassPlinth + MassSink, len + 0.24f), Mat.Marble, rot);
+            dressing.AddBox(new Vector3(mid.x, ceiling - (MassCornice - MassSink) / 2f, mid.z) + outward * 0.09f, new Vector3(0.18f, MassCornice + MassSink, len + 0.36f), Mat.Marble, rot);
+
+            int bays = Mathf.Max(1, Mathf.RoundToInt(len / MassPilasterGap));
+            float shaftBottom = floor + MassPlinth, shaftTop = ceiling - MassCornice - 0.2f;
+            for (int i = 0; i <= bays; i++)
+            {
+                var at = Vector3.Lerp(from, to, Mathf.Lerp(0.04f, 0.96f, (float)i / bays));
+                dressing.AddBox(new Vector3(at.x, (shaftBottom + shaftTop) / 2f, at.z) + outward * 0.08f, new Vector3(0.16f, shaftTop - shaftBottom + MassSink * 2f, MassPilasterWidth), Mat.StoneWall, rot);
+                dressing.AddBox(new Vector3(at.x, shaftTop + 0.1f + MassSink / 2f, at.z) + outward * 0.12f, new Vector3(0.24f, 0.2f + MassSink, MassPilasterWidth + 0.2f), Mat.Marble, rot);
+                dressing.AddBox(new Vector3(at.x, shaftBottom + 0.12f - MassSink / 2f, at.z) + outward * 0.11f, new Vector3(0.22f, 0.24f + MassSink, MassPilasterWidth + 0.14f), Mat.Marble, rot);
+            }
         }
 
         private static void DressUnder(DungeonLayout.Room room, MeshKit.Batcher dressing, Transform lights, System.Random rng)

@@ -1668,17 +1668,20 @@ namespace Deepbound.Networking
                     var lh = local.GetComponent<Health>();
                     float relShield = lh.Shield.Value;
                     lh.Shield.Value = 0f;
+                    bool scripted = false;
+                    System.Func<float, Vector3, float> onlyScripted = (d, f) => scripted ? d : 0f;
+                    lh.IncomingModifiers.Insert(0, onlyScripted);
+                    scripted = true;
                     lh.ServerDamage(lh.Max.Value * 0.06f, local.transform.position + local.transform.forward * 2f);
+                    scripted = false;
                     yield return new WaitForSeconds(0.2f);
                     float integ = relT.Integrity.Value;
                     bool stillCarried = relT.Carried;
                     var way2 = layout.WaystonePosition;
                     lfm2.Teleport(way2 + (layout.StartRoom.Center - way2).normalized * 1.5f + Vector3.up * 0.1f, local.transform.rotation);
 
-                    System.Func<float, Vector3, float> shieldT = (d, f) => 0f;
-                    lh.IncomingModifiers.Insert(0, shieldT);
                     for (float t = 0f; t < 6f && Reliquary.Current != null; t += 0.1f) { lh.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
-                    lh.IncomingModifiers.Remove(shieldT);
+                    lh.IncomingModifiers.Remove(onlyScripted);
                     Log("reliquary", "shield before the hit " + relShield.ToString("F0") + ", speed x" + speedMul.ToString("F2") + ", integrity after a hit " + integ.ToString("F0") + "%, still carried " + stillCarried +
                         ", delivered " + (Reliquary.Current == null) + ", gold " + goldBefore + " -> " + lprog.Gold.Value
                         + (Reliquary.Current != null ? " (carried " + Reliquary.Current.Carried + ", rite " + Reliquary.Current.Ritual.Value.ToString("F1") + ", me " + Vector3.Distance(local.transform.position, layout.WaystonePosition).ToString("F1") + " m from the waystone)" : ""),
@@ -2468,9 +2471,7 @@ namespace Deepbound.Networking
 
                         EnemyBrain.ForceWits = 0f;
                         var lprog2 = local.GetComponent<Progression.PlayerProgress>();
-                        foreach (var stray in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
-                            if (stray != null && !stray.IsDead && !(stray is BossBrain) && Vector3.Distance(stray.transform.position, local.transform.position) < 16f)
-                                stray.GetComponent<Health>().ServerDamage(1e6f, stray.transform.position);
+                        ClearStrays(local.transform.position, 30f, null);
                         var urnTarget = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 4f, false, true);
                         var urn = dd.ServerDebugBreakable(Breakable.Kind.Urn, local.transform.position + local.transform.forward * 1.2f);
                         yield return new WaitForSeconds(1.8f);
@@ -2481,6 +2482,7 @@ namespace Deepbound.Networking
                             float before = th.Current.Value;
                             uh.ServerDebugCarry(lprog2);
                             yield return new WaitForSeconds(0.2f);
+                            ClearStrays(local.transform.position, 30f, urnTarget);
                             string urnState = $"carried {uh.Carried} alive {urn != null && urn.IsSpawned}";
                             uh.ServerThrow(th.Center - (local.transform.position + Vector3.up * 1.6f));
                             urnState += $", flying {uh.Flying.Value}";
@@ -11209,6 +11211,13 @@ namespace Deepbound.Networking
             float len = 0f;
             for (int i = 1; i < p.corners.Length; i++) len += Vector3.Distance(p.corners[i - 1], p.corners[i]);
             return len;
+        }
+
+        private static void ClearStrays(Vector3 around, float radius, EnemyBrain keep)
+        {
+            foreach (var stray in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                if (stray != null && stray != keep && !stray.IsDead && !(stray is BossBrain) && Vector3.Distance(stray.transform.position, around) < radius)
+                    stray.GetComponent<Health>().ServerDamage(1e6f, stray.transform.position);
         }
 
         private static void Log(string check, string value, bool ok)

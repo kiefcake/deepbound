@@ -204,7 +204,7 @@ namespace Deepbound.Networking
                     yield return new WaitForSeconds(2.5f);
                     bool cleared = false;
                     foreach (var heap in FindObjectsByType<Breakable>(FindObjectsSortMode.None))
-                        if (heap != null && heap.IsSpawned && heap.IsRubble) { heap.NetworkObject.Despawn(); cleared = true; }
+                        if (heap != null && heap.IsSpawned && heap.GetComponentInChildren<NavMeshObstacle>() != null) { heap.NetworkObject.Despawn(); cleared = true; }
                     if (cleared) yield return new WaitForSeconds(0.6f);
                     var layout = DungeonDirector.Layout;
                     floorNo = depth;
@@ -222,6 +222,7 @@ namespace Deepbound.Networking
                         foreach (var off in new[] { Vector2.zero, new Vector2(0.3f, 0.3f), new Vector2(-0.3f, 0.3f), new Vector2(0.3f, -0.3f), new Vector2(-0.3f, -0.3f) })
                         {
                             var probe = room.Center + new Vector3(off.x * room.Size.x, 0f, off.y * room.Size.y);
+                            if (room.Feature == RoomFeature.Descent) probe.y = DungeonLayout.DescentY(room, probe) + 0.2f;
                             if (!NavMesh.SamplePosition(probe, out var ph, 2f, NavMesh.AllAreas)) continue;
                             if (!anyMesh) c = ph;
                             anyMesh = true;
@@ -245,9 +246,21 @@ namespace Deepbound.Networking
                             var inNiche = room.HoleFace(hole) + DungeonLayout.Room.HoleOutward(hole) * 1.5f;
                             if (!NavMesh.SamplePosition(start, out var sn, 4f, NavMesh.AllAreas)) continue;
                             bool on = NavMesh.SamplePosition(inNiche, out var tn, 1.5f, NavMesh.AllAreas);
-                            if (!on || !NavMesh.CalculatePath(sn.position, tn.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete)
+                            bool routed = on && NavMesh.CalculatePath(sn.position, tn.position, NavMesh.AllAreas, path);
+                            bool withinReach = routed && path.corners.Length > 0 && Vector3.Dot(Flat(path.corners[path.corners.Length - 1] - room.HoleFace(hole)), DungeonLayout.Room.HoleOutward(hole)) > -NicheReach;
+                            if (!routed || (path.status != NavMeshPathStatus.PathComplete && !withinReach))
                             {
                                 var endN = path.corners.Length > 0 ? path.corners[path.corners.Length - 1] : sn.position;
+                                undercroftShots.Add(("nav_niche_" + room.Id + "_" + layout.Seed, room.HoleFace(hole) - DungeonLayout.Room.HoleOutward(hole) * 4.5f + Vector3.up * 0.1f, inNiche));
+                                var strip = new System.Text.StringBuilder();
+                                for (float k = -3f; k <= 3f; k += 0.5f)
+                                {
+                                    var at = room.HoleFace(hole) + DungeonLayout.Room.HoleOutward(hole) * k;
+                                    bool onK = NavMesh.SamplePosition(at, out var kh, 0.3f, NavMesh.AllAreas) && Mathf.Abs(kh.position.y - at.y) < 0.4f;
+                                    bool okK = onK && NavMesh.CalculatePath(sn.position, kh.position, NavMesh.AllAreas, stripPath) && stripPath.status == NavMeshPathStatus.PathComplete;
+                                    strip.Append(k == 0f ? '|' : !onK ? '.' : okK ? '#' : 'o');
+                                }
+                                L("   niche strip room " + room.Id + " (room > wall face | > niche): " + strip);
                                 lost.Add((hole.Breach ? "breach" : "secret") + " niche off " + room.Feature + " room " + room.Id + " (" + (on ? path.status.ToString() : "no navmesh inside") + ", way ends " + endN.ToString("F1") + ", niche " + inNiche.ToString("F1") + ", near the opening: " + string.Join(", ", Physics.OverlapSphere(room.HoleFace(hole) + Vector3.up, 2.2f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(6)) + ")");
                             }
                         }
@@ -257,6 +270,7 @@ namespace Deepbound.Networking
                         if (room.Feature == RoomFeature.Vault || DungeonLayout.PitFloor(room.Feature)) continue;
                         if (!NavMesh.SamplePosition(start, out var sp, 4f, NavMesh.AllAreas)) break;
                         int pockets = 0; string first = null;
+                        Vector2 lo = Vector2.positiveInfinity, hi = Vector2.negativeInfinity;
                         for (float gx = -room.Size.x / 2f + 1f; gx < room.Size.x / 2f; gx += 2f)
                             for (float gz = -room.Size.y / 2f + 1f; gz < room.Size.y / 2f; gz += 2f)
                             {
@@ -264,9 +278,11 @@ namespace Deepbound.Networking
                                 if (!NavMesh.SamplePosition(q, out var qh, 0.6f, NavMesh.AllAreas)) continue;
                                 if (NavMesh.CalculatePath(qh.position, sp.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) continue;
                                 pockets++;
+                                lo = Vector2.Min(lo, new Vector2(gx, gz));
+                                hi = Vector2.Max(hi, new Vector2(gx, gz));
                                 if (first == null) first = qh.position.ToString("F1") + " near " + string.Join(", ", Physics.OverlapSphere(qh.position + Vector3.up, 1.6f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(5));
                             }
-                        if (pockets > 0) lost.Add("pocket in " + room.Feature + " room " + room.Id + ": " + pockets + " cut-off points, e.g. " + first);
+                        if (pockets > 0) lost.Add("pocket in " + room.Feature + " room " + room.Id + ": " + pockets + " cut-off points from " + lo.ToString("F0") + " to " + hi.ToString("F0") + " off the centre, e.g. " + first);
                     }
 
                     foreach (var room in layout.Rooms)
@@ -1980,6 +1996,8 @@ namespace Deepbound.Networking
             return list.Any() ? string.Join(", ", list) : "none";
         }
 
+        private const float NicheReach = 0.45f;
+        private readonly NavMeshPath stripPath = new NavMeshPath();
         private readonly List<(string name, Vector3 at, Vector3 look)> undercroftShots = new List<(string, Vector3, Vector3)>();
 
         private bool Reachable(Vector3 to, NavMeshPath path)

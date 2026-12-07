@@ -929,7 +929,25 @@ namespace Deepbound.World
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
             surface.minRegionArea = 6f;
+            AddSolidVolumes();
             surface.BuildNavMesh();
+        }
+
+        private void AddSolidVolumes()
+        {
+            var host = Layout?.Stairwell;
+            if (host == null || built == null) return;
+            int solid = NavMesh.GetAreaFromName("Not Walkable");
+            foreach (var box in DungeonLayout.StairMassVolumes(host))
+            {
+                var go = new GameObject("StairMassVolume");
+                go.transform.SetParent(built.transform, false);
+                go.transform.position = box.center;
+                var volume = go.AddComponent<NavMeshModifierVolume>();
+                volume.center = Vector3.zero;
+                volume.size = box.size;
+                volume.area = solid;
+            }
         }
 
         private void BakeNavMesh()
@@ -953,8 +971,8 @@ namespace Deepbound.World
             var surface = built.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-
             surface.minRegionArea = 6f;
+            AddSolidVolumes();
             surface.BuildNavMesh();
         }
 
@@ -1417,6 +1435,13 @@ namespace Deepbound.World
             obj.Spawn(destroyWithScene: true);
         }
 
+        private static bool BlocksHole(DungeonLayout.Room room, Vector3 spot)
+        {
+            foreach (var hole in room.Holes)
+                if (Vector3.Distance(room.HoleFace(hole), spot) < WallHole.Width / 2f + 1.8f) return true;
+            return false;
+        }
+
         private static Vector3 WallSpot(DungeonLayout.Room room, System.Random rng)
         {
             for (int tries = 0; tries < 8; tries++)
@@ -1429,7 +1454,7 @@ namespace Deepbound.World
                 if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth) continue;
                 float off = (alongX ? room.Size.y : room.Size.x) / 2f - 1.0f;
                 var spot = room.Center + new Vector3(d.x, 0f, d.y) * off + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
-
+                if (BlocksHole(room, spot)) continue;
                 if (tries < 7 && Physics.CheckBox(spot + Vector3.up * 0.9f, new Vector3(0.4f, 0.65f, 0.4f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
                 return spot;
             }
