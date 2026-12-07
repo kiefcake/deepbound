@@ -314,6 +314,14 @@ namespace Deepbound.Loot
                 progress.ServerAddPart(PartOf(kind), Amount.Value);
                 return true;
             }
+            if (kind == LootKind.Curio)
+                return progress.TryGetComponent<Flasks>(out var curioPouch) && curioPouch.ServerGiveCurio((Curio)Amount.Value);
+            if (kind == LootKind.Key)
+            {
+                if (!progress.TryGetComponent<Flasks>(out var ring) || !ring.ServerGiveKey((KeyKind)Amount.Value)) return false;
+                World.DungeonDirector.Instance?.ServerFeedAll(progress.name + " takes the " + Curios.KeyName((KeyKind)Amount.Value), Curios.KeyColor((KeyKind)Amount.Value));
+                return true;
+            }
             if (kind == LootKind.Ingot)
             {
                 if (progress.Ingots.Value >= PlayerProgress.MaxIngots) return false;
@@ -347,6 +355,7 @@ namespace Deepbound.Loot
                 else if (IsPart(k)) UI.GameHud.Pickup("part" + (int)k, Amount.Value, " " + Crafting.PartName(PartOf(k)), Crafting.PartColor(PartOf(k)));
                 else if (k == LootKind.Rune) UI.GameHud.Pickup("rune" + Amount.Value, 1, " " + Runes.Name((Rune)Amount.Value), Runes.Color((Rune)Amount.Value));
                 else if (k == LootKind.Ingot) UI.GameHud.Pickup("ingot", 1, " Warden's Ingot", PlayerProgress.IngotColor, "Refines Fine gear to Masterwork at the anvil.");
+                else if (k == LootKind.Key) UI.GameHud.Pickup("key" + Amount.Value, 1, " " + Curios.KeyName((KeyKind)Amount.Value), Curios.KeyColor((KeyKind)Amount.Value), "Opens the coffer chained with the same lock on this floor.");
                 else if (k == LootKind.Heirloom && NetworkPlayer.Local.TryGetComponent<PlayerProgress>(out var mine))
                 {
                     var cls = mine.ClassId.Value;
@@ -361,7 +370,8 @@ namespace Deepbound.Loot
             else if (Kind.Value == LootKind.Embers) Sfx.Play(Sound.Fire, at, 0.45f, 1.6f);
             else if (Kind.Value == LootKind.Sigil || Kind.Value == LootKind.Rune) Sfx.Play(Sound.Relic, at, 0.8f, 1.3f);
             else if (Kind.Value == LootKind.Heirloom) Sfx.Play(Sound.Relic, at, 1f, 0.75f);
-            else if (Kind.Value == LootKind.Ingot) Sfx.Play(Sound.Chain, at, 0.7f, 0.8f);
+            else if (Kind.Value == LootKind.Ingot || Kind.Value == LootKind.Key) Sfx.Play(Sound.Chain, at, 0.7f, Kind.Value == LootKind.Key ? 1.5f : 0.8f);
+            else if (Kind.Value == LootKind.Curio) Sfx.Play(Sound.Relic, at, 0.9f, 1.1f);
             else if (Kind.Value == LootKind.PotionHP || Kind.Value == LootKind.PotionMP) Sfx.Play(Sound.Potion, at, 0.7f, 1.1f);
             else if (IsPart(Kind.Value)) Sfx.Play(Kind.Value == LootKind.Bone ? Sound.Rattle : Kind.Value == LootKind.Iron ? Sound.Chain : Sound.Gear, at, 0.45f, 1.3f);
         }
@@ -425,6 +435,22 @@ namespace Deepbound.Loot
                     MeshKit.Part(visual, "Stopper", MeshKit.Cylinder(0.04f, 0.035f, 0.05f, 6), Mat.Gold, new Vector3(0f, 0.16f, 0f));
                 }
                 AddLight(rc, 2.4f);
+                return;
+            }
+
+            if (Kind.Value == LootKind.Curio)
+            {
+                var curio = (Curio)Amount.Value;
+                Art.CharacterArt.BuildCurio(visual, curio, 1.6f);
+                AddLight(Curios.Color(curio), 2.4f);
+                return;
+            }
+
+            if (Kind.Value == LootKind.Key)
+            {
+                var key = (KeyKind)Amount.Value;
+                Art.CharacterArt.BuildKey(MeshKit.Pivot(visual, "Tilt", Vector3.zero, new Vector3(0f, 0f, 25f)), key, 1.5f);
+                AddLight(Curios.KeyColor(key), 2f);
                 return;
             }
 

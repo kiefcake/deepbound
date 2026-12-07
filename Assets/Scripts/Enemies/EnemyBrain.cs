@@ -363,6 +363,7 @@ namespace Deepbound.Enemies
             health.Hurt += OnHurtVisual;
             if (GetComponent<EnemyStatusFx>() == null) gameObject.AddComponent<EnemyStatusFx>();
             Elite.OnValueChanged += (_, now) => ApplyEliteVisual(now);
+            WatchKey();
             if (Elite.Value) ApplyEliteVisual(true);
             EnemyOutline.Attach(this);
 
@@ -729,6 +730,7 @@ namespace Deepbound.Enemies
 
         protected virtual void Update()
         {
+            TickKeyJingle();
             if (IsServer)
             {
                 if (!IsDead) ServerTickThreat();
@@ -1546,6 +1548,7 @@ namespace Deepbound.Enemies
 
             if (AffixKind == EliteAffix.Gravebound) World.DungeonDirector.Instance?.ServerGravebound(this);
             else World.DungeonDirector.Instance?.ServerRestless(this);
+            ServerDropKey();
             IsDead = true;
             attacking = false;
             agent.isStopped = true;

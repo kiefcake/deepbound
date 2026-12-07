@@ -226,6 +226,18 @@ namespace Deepbound.Player
             }
         }
 
+        private void DressHeirloom(ClassId cls)
+        {
+            if (Rig == null || Rig.ArmR == null) return;
+            var hand = Rig.ArmR.Find("Grip");
+            var bow = cls == ClassId.Ranger && Rig.ArmL != null ? Rig.ArmL.Find("BowGrip") : null;
+            foreach (var hide in new[] { hand, bow })
+                if (hide != null)
+                    foreach (var r in hide.GetComponentsInChildren<Renderer>()) r.enabled = false;
+            if (hand == null) hand = MeshKit.Pivot(Rig.ArmR, "Grip", new Vector3(0f, -0.6f, 0.02f), new Vector3(80f, 0f, 0f));
+            CharacterArt.BuildHeirloomProp(cls, hand, Rig.ArmR, DressColor);
+        }
+
         private void BuildVisuals()
         {
             if (Rig != null) Destroy(Rig.gameObject);
@@ -240,6 +252,7 @@ namespace Deepbound.Player
             bool mage = cls == ClassId.Mage, cleric = cls == ClassId.Cleric, rogue = cls == ClassId.Rogue, ranger = cls == ClassId.Ranger;
             Rig = BuildBody(cls, transform, DressColor, CloakDye.Value, Pattern.Value, RegaliaCos.Value, TrinketCos.Value);
             MeshKit.MergeRig(Rig);
+            if (progress.HeirloomDrawn) DressHeirloom(cls);
 
             if (!IsOwner)
             {

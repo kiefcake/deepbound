@@ -1753,9 +1753,17 @@ namespace Deepbound.UI
             {
                 if (d == null) continue;
                 var k = d.Kind.Value;
-                if (k != LootKind.PotionHP && k != LootKind.PotionMP && k != LootKind.RareItem) continue;
+                if (k != LootKind.PotionHP && k != LootKind.PotionMP && k != LootKind.RareItem && k != LootKind.Curio) continue;
                 var off = d.transform.position - player.transform.position; off.y *= 0.5f;
                 if (off.magnitude > 1.8f) continue;
+                if (k == LootKind.Curio)
+                {
+                    if (pouch.CurioSlot.Value == 0) continue;
+                    var lying = (Curio)d.Amount.Value;
+                    GUI.Label(new Rect(0, UiScale.H / 2f + 44f, UiScale.W, 22f), "CURIO IN HAND  -  " + Curios.Name(lying) + " lies here; use your " + Curios.Name(pouch.CurioHeld) + " (" + Binds.Live(Bind.Curio) + ") to make room",
+                        UiSkin.Derive(small, Curios.Color(lying), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 322));
+                    return;
+                }
                 if (k == LootKind.RareItem)
                 {
                     if (pouch.Rare.Value == 0) continue;
@@ -2062,7 +2070,7 @@ namespace Deepbound.UI
                 if (i > 0) total += g != GroupOf(abilities[i - 1].Key) ? GroupGap : SlotGap;
                 total += g == 2 ? SlotSmall : SlotBig;
             }
-            if (hasBelt) total += GroupGap + Flasks.All.Length * VialWidth + SlotGap + SlotSmall;
+            if (hasBelt) total += GroupGap + Flasks.All.Length * VialWidth + 2f * (SlotGap + SlotSmall);
 
             float x = Mathf.Round(w / 2f - total / 2f);
             UnityEngine.Rect silence = default;
@@ -2128,6 +2136,44 @@ namespace Deepbound.UI
             UiSkin.Diamond(slot.center, 14f, held ? rc : new Color(rc.r * 0.4f, rc.g * 0.4f, rc.b * 0.4f, 0.8f), held ? Bone : new Color(0.3f, 0.28f, 0.25f));
             KeyChip(slot.x - 2f, slot.y - 2f, Binds.Live(Bind.Rare), held ? Gold : Bone);
             if (held) UiSkin.ShadowLabel(new Rect(slot.x - 30f, baseY + 2f, slot.width + 60f, 14f), RareItems.Short(rare), UiSkin.Derive(small, UiSkin.Readable(rc), 10, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 210), new Color(0f, 0f, 0f, 0.85f), 1f);
+            DrawCurioSlot(belt, new Rect(slot.xMax + SlotGap, slot.y, SlotSmall, SlotSmall), baseY);
+        }
+
+        private static readonly KeyKind[] KeyKinds = { KeyKind.Bone, KeyKind.Iron, KeyKind.Gilded };
+
+        private void DrawCurioSlot(Flasks belt, Rect slot, float baseY)
+        {
+            var curio = belt.CurioHeld;
+            bool held = curio != Curio.None;
+            var cc = held ? Curios.Color(curio) : new Color(0.4f, 0.38f, 0.35f);
+            if (belt.LanternLit)
+            {
+                var lit = new Color(cc.r, cc.g, cc.b, 0.35f + 0.25f * Mathf.Sin(Time.time * 5f));
+                Rect(slot.x - 3f, slot.y - 3f, slot.width + 6f, slot.height + 6f, lit);
+            }
+            UiSkin.Panel(slot, 0.9f);
+            var c = slot.center;
+            var dim = new Color(cc.r * 0.4f, cc.g * 0.4f, cc.b * 0.4f, 0.8f);
+            Rect(c.x - 9f, c.y - 9f, 18f, 18f, held ? new Color(Bone.r, Bone.g, Bone.b, 0.9f) : new Color(0.3f, 0.28f, 0.25f));
+            Rect(c.x - 7f, c.y - 7f, 14f, 14f, held ? cc : dim);
+            KeyChip(slot.x - 2f, slot.y - 2f, Binds.Live(Bind.Curio), held ? Gold : Bone);
+            if (held)
+            {
+                int charges = belt.CurioCharges.Value;
+                for (int p = 0; p < charges; p++) UiSkin.Diamond(new Vector2(slot.xMax - 8f, slot.yMax - 8f - p * 9f), 4f, cc, Bone);
+                UiSkin.ShadowLabel(new Rect(slot.x - 30f, baseY + 2f, slot.width + 60f, 14f), Curios.Short(curio), UiSkin.Derive(small, UiSkin.Readable(cc), 10, FontStyle.Bold, TextAnchor.MiddleCenter, false, slot: 321), new Color(0f, 0f, 0f, 0.85f), 1f);
+            }
+            float kx = slot.x;
+            foreach (var k in KeyKinds)
+            {
+                if (!belt.HasKey(k)) continue;
+                var kc = Curios.KeyColor(k);
+                Rect(kx, slot.y - 20f, 14f, 14f, new Color(0.03f, 0.025f, 0.02f, 0.9f));
+                UiSkin.Diamond(new Vector2(kx + 7f, slot.y - 16f), 4f, kc, Bone);
+                Rect(kx + 6f, slot.y - 13f, 2f, 6f, kc);
+                Rect(kx + 8f, slot.y - 9f, 3f, 2f, kc);
+                kx += 17f;
+            }
         }
 
         private static Font glyphFont;

@@ -834,12 +834,14 @@ namespace Deepbound.World
             MaybeSpawnRift(Layout);
             ApplyOmen(true);
             SpawnEnemies(Layout);
+            AssignKeys(Layout);
             if (!Practice.Value && !tutorial) BeginContract(Layout.Depth);
 
             foreach (var p in PlayerLife.All)
             {
                 p.ServerRevive(1f);
                 if (p.TryGetComponent<PlayerProgress>(out var prog)) prog.ServerNewFloor();
+                if (p.TryGetComponent<Flasks>(out var ring)) ring.ServerClearKeys();
             }
 
             if (depth == AbyssDepth && !pit) AbyssArrivalRpc(SealCount);

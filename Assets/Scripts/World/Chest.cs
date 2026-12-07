@@ -14,7 +14,10 @@ namespace Deepbound.World
         public readonly NetworkVariable<bool> Opened = new NetworkVariable<bool>();
 
         public readonly NetworkVariable<bool> Mimic = new NetworkVariable<bool>();
-        private float nextBreath;
+        public readonly NetworkVariable<byte> Lock = new NetworkVariable<byte>();
+        public KeyKind LockKind => (KeyKind)Lock.Value;
+        private Transform lockVisual;
+        private float nextBreath, nextRattle;
 
         private Transform lid;
         private float breathUntil;
@@ -24,13 +27,36 @@ namespace Deepbound.World
 
         public void SetLootPrefab(NetworkObject prefab) => lootPrefab = prefab;
 
-        public override string Prompt(PlayerProgress who) => Opened.Value ? null : "Open the chest";
+        public override string Prompt(PlayerProgress who)
+        {
+            if (Opened.Value) return null;
+            if (Lock.Value == 0) return "Open the chest";
+            var name = Curios.KeyName(LockKind);
+            return who != null && who.TryGetComponent<Flasks>(out var ring) && ring.HasKey(LockKind) ? "Unlock the coffer with the " + name : "Locked: needs a " + name;
+        }
 
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
             BuildVisual();
+            Lock.OnValueChanged += (_, now) => ShowLock((KeyKind)now);
+            ShowLock(LockKind);
         }
+
+        private void ShowLock(KeyKind kind)
+        {
+            if (lockVisual != null)
+            {
+                Destroy(lockVisual.gameObject);
+                lockVisual = null;
+                var at = transform.position + transform.forward * 0.45f + Vector3.up * 0.45f;
+                Sfx.Play(Sound.Chain, at, 0.9f, 0.8f);
+                Vfx.Embers(at, 16, new Color(0.8f, 0.8f, 0.85f), 3f, 0.05f, 0.8f);
+            }
+            if (kind != KeyKind.None) lockVisual = CharacterArt.BuildCofferLock(transform, kind);
+        }
+
+        public void ServerSetLock(KeyKind kind) => Lock.Value = (byte)kind;
 
         protected override void ServerUse(PlayerProgress who)
         {
@@ -39,6 +65,17 @@ namespace Deepbound.World
                 DungeonDirector.Instance.ServerSpringMimic(this, who.GetComponent<Health>());
                 return;
             }
+            var locked = LockKind;
+            if (locked != KeyKind.None)
+            {
+                if (!who.TryGetComponent<Flasks>(out var ring) || !ring.ServerTakeKey(locked))
+                {
+                    RattleRpc();
+                    return;
+                }
+                Lock.Value = 0;
+                ServerHoard(locked);
+            }
             Opened.Value = true;
             DungeonDirector.Instance?.QuestOnChest();
             Player.PetPerks.ServerChestOpened(transform.position);
@@ -46,6 +83,34 @@ namespace Deepbound.World
             LootDrop.ServerSpawnFromTable(lootPrefab, LootTable.Chest, transform.position + transform.forward * 1.1f, 1f + 0.5f * DungeonDirector.Tier(depth), Enemies.Difficulty.FixedLootShare(Enemies.Difficulty.Party));
             GearDrop.ServerSpawnForParty(transform.position + transform.forward * 1.6f, 0.4f, 0);
             OpenFxRpc();
+        }
+
+        private void ServerHoard(KeyKind kind)
+        {
+            var dd = DungeonDirector.Instance;
+            if (dd == null) return;
+            var front = transform.position + transform.forward * 1.3f + Vector3.up * 0.5f;
+            Vector3 Spot(int i) => front + Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward * 0.7f;
+            dd.ServerDropLoot(front, LootKind.Curio, (int)Curios.Random());
+            if (kind >= KeyKind.Iron)
+                for (int i = 0; i < Enemies.Difficulty.Party; i++) dd.ServerDropLoot(Spot(i), LootKind.Ingot, 1);
+            if (kind == KeyKind.Gilded)
+            {
+                dd.ServerDropLoot(Spot(4), LootKind.Heirloom, 1);
+                dd.ServerDropLoot(Spot(2) + Vector3.up * 0.2f, LootKind.Relic, (int)Relics.Random());
+            }
+            dd.ServerFeedAll("The " + Curios.KeyName(kind).ToLowerInvariant() + " turns; the coffer gives up its hoard", Curios.KeyColor(kind));
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void RattleRpc()
+        {
+            if (Time.time < nextRattle) return;
+            nextRattle = Time.time + 0.6f;
+            var at = transform.position + transform.forward * 0.45f + Vector3.up * 0.45f;
+            Sfx.Play(Sound.Chain, at, 0.8f, 1.3f);
+            Sfx.Play(Sound.Creak, at, 0.4f, 1.6f);
+            if (lockVisual != null) lockVisual.localRotation = Quaternion.Euler(0f, Random.Range(-4f, 4f), 0f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

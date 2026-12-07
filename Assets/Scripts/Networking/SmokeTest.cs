@@ -1812,6 +1812,106 @@ namespace Deepbound.Networking
                     int goldGained = chestProg.GoldEarned.Value - goldBeforeChest;
                     Log("open chest", "opened " + chests[0].Opened.Value + ", drops " + dropsBefore + " -> " + dropsAfter + " (" + newDrops + " new, +" + goldGained + " gold taken)", chests[0].Opened.Value && (newDrops > 0 || goldGained > 0));
                     cmotor.Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
+                    var keyPouch = local.GetComponent<Flasks>();
+                    yield return new WaitForSeconds(0.3f);
+                    var kmotor = local.GetComponent<FirstPersonMotor>();
+                    var kHome = local.transform.position;
+                    var coffer = DungeonDirector.Instance.ServerDebugChest(kHome + local.transform.right * 3f, Quaternion.LookRotation(-local.transform.right));
+                    var carrier = DungeonDirector.Instance.ServerDebugSpawn("skeleton", kHome + local.transform.forward * 4f, false, calm: true);
+                    if (coffer != null && carrier != null)
+                    {
+                        keyPouch.ServerClearKeys();
+                        coffer.ServerSetLock(KeyKind.Iron);
+                        carrier.ServerGiveKey(KeyKind.Iron);
+                        yield return null;
+                        kmotor.Teleport(coffer.transform.position + coffer.transform.forward * 1.6f, Quaternion.LookRotation(-coffer.transform.forward));
+                        yield return new WaitForSeconds(0.3f);
+                        coffer.UseRpc(local.NetworkObject);
+                        yield return new WaitForSeconds(0.3f);
+                        bool heldShut = !coffer.Opened.Value && coffer.LockKind == KeyKind.Iron;
+                        for (float t = 0f; t < 4f && carrier != null && !carrier.IsDead; t += 0.2f)
+                        {
+                            carrier.GetComponent<Health>().ServerDamage(1e6f, carrier.transform.position + Vector3.forward, local.NetworkObjectId);
+                            yield return new WaitForSeconds(0.2f);
+                        }
+                        yield return new WaitForSeconds(0.2f);
+                        var keyDrop = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).FirstOrDefault(d => d.Kind.Value == LootKind.Key && d.Amount.Value == (int)KeyKind.Iron);
+                        int keyDrops = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Count(d => d.Kind.Value == LootKind.Key);
+                        var finder = PlayerLife.All.Select(pl => pl != null ? pl.GetComponent<Flasks>() : null).FirstOrDefault(f => f != null && f != keyPouch && f.HasKey(KeyKind.Iron));
+                        bool keyFound = keyDrop != null || finder != null;
+                        if (finder != null) finder.ServerClearKeys();
+                        if (keyDrop != null) keyDrop.NetworkObject.Despawn();
+                        bool took = keyPouch.ServerGiveKey(KeyKind.Iron), refusedTwice = !keyPouch.ServerGiveKey(KeyKind.Iron);
+                        var before = new System.Collections.Generic.HashSet<LootDrop>(FindObjectsByType<LootDrop>(FindObjectsSortMode.None));
+                        keyPouch.CurioSlot.Value = 0;
+                        var coinProg = local.GetComponent<PlayerProgress>();
+                        int ingotsBefore = coinProg.Ingots.Value;
+                        coffer.UseRpc(local.NetworkObject);
+                        yield return new WaitForSeconds(0.4f);
+                        var hoard = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Where(d => !before.Contains(d)).ToArray();
+                        bool curioIn = hoard.Any(d => d.Kind.Value == LootKind.Curio) || keyPouch.CurioHeld != Curio.None, ingotIn = hoard.Any(d => d.Kind.Value == LootKind.Ingot) || coinProg.Ingots.Value > ingotsBefore;
+                        Log("locked coffer", "shut without the key " + heldShut + ", carrier dropped it " + keyFound + (finder != null ? " (an ally took it)" : "") + " (carrier " + (carrier == null ? "gone" : "dead " + carrier.IsDead + ", key " + carrier.KeyHeld) + ", key drops " + keyDrops + ")" + ", one of each kind " + (took && refusedTwice) + ", opened " + coffer.Opened.Value + ", key spent " + !keyPouch.HasKey(KeyKind.Iron) + ", curio " + curioIn + ", ingot " + ingotIn,
+                            heldShut && keyFound && took && refusedTwice && coffer.Opened.Value && !keyPouch.HasKey(KeyKind.Iron) && curioIn && ingotIn);
+                        foreach (var d in hoard) if (d != null && d.IsSpawned) d.NetworkObject.Despawn();
+                        kmotor.Teleport(kHome + Vector3.up * 0.1f, local.transform.rotation);
+                        yield return new WaitForSeconds(0.3f);
+                    }
+                    else Log("locked coffer", "no chest or carrier to test (chest " + (coffer != null) + ", carrier " + (carrier != null) + ")", false);
+
+                    keyPouch.CurioSlot.Value = 0;
+                    var cAhead = local.transform.position + local.transform.forward * 6f;
+                    var plate = SpikeTrap.All.OrderBy(t => Vector3.Distance(t.transform.position, local.transform.position)).FirstOrDefault();
+                    bool lanternOk = keyPouch.ServerGiveCurio(Curio.GraveLantern), plateSeen = true;
+                    if (plate != null)
+                    {
+                        kmotor.Teleport(plate.transform.position + Vector3.up * 0.1f + Vector3.forward * 3f, local.transform.rotation);
+                        yield return new WaitForSeconds(0.2f);
+                        plate.Hidden.Value = true;
+                    }
+                    keyPouch.ServerUseCurio(cAhead);
+                    yield return new WaitForSeconds(0.7f);
+                    if (plate != null) plateSeen = !plate.Hidden.Value;
+                    bool lit = keyPouch.LanternLit, oneLeft = keyPouch.CurioCharges.Value == 1;
+                    keyPouch.LanternUntil.Value = 0;
+                    kmotor.Teleport(kHome + Vector3.up * 0.1f, local.transform.rotation);
+                    yield return new WaitForSeconds(0.3f);
+
+                    keyPouch.CurioSlot.Value = 0;
+                    var bellFoe = DungeonDirector.Instance.ServerDebugSpawn("skeleton", kHome + local.transform.forward * 7f, false, calm: true);
+                    keyPouch.ServerGiveCurio(Curio.DrownedBell);
+                    keyPouch.ServerUseCurio(kHome + local.transform.right * 5f);
+                    yield return new WaitForSeconds(Curios.Flight + 1.3f);
+                    bool bellLured = bellFoe != null && bellFoe.Lured;
+
+                    keyPouch.CurioSlot.Value = 0;
+                    var waspFoe = DungeonDirector.Instance.ServerDebugSpawn("skeleton", kHome + local.transform.forward * 5f, false, calm: true);
+                    bool stungAll = false, keyShaken = false;
+                    if (waspFoe != null)
+                    {
+                        waspFoe.ServerGiveKey(KeyKind.Bone);
+                        var wh = waspFoe.GetComponent<Health>();
+                        float w0 = wh.Current.Value;
+                        keyPouch.ServerGiveCurio(Curio.GraveWasps);
+                        keyPouch.ServerUseCurio(waspFoe.transform.position);
+                        yield return new WaitForSeconds(Curios.Flight + 1.2f);
+                        keyShaken = waspFoe.KeyHeld == KeyKind.None && FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Any(d => d.Kind.Value == LootKind.Key && d.Amount.Value == (int)KeyKind.Bone);
+                        stungAll = wh.Current.Value < w0 && waspFoe.Lured;
+                    }
+
+                    keyPouch.CurioSlot.Value = 0;
+                    keyPouch.ServerGiveCurio(Curio.SaintsFinger);
+                    bool fingerHeld = !keyPouch.ServerUseCurio(kHome) && keyPouch.CurioHeld == Curio.SaintsFinger;
+
+                    keyPouch.CurioSlot.Value = 0;
+                    float tallyBefore = DungeonDirector.Instance.TallyArriveAfter.Value;
+                    keyPouch.ServerGiveCurio(Curio.TallymansCoin);
+                    bool paid = keyPouch.ServerUseCurio(kHome) && DungeonDirector.Instance.TallyArriveAfter.Value >= tallyBefore + Curios.CoinSeconds - 0.5f && keyPouch.CurioHeld == Curio.None;
+                    DungeonDirector.Instance.TallyArriveAfter.Value = tallyBefore;
+                    Log("curios", "lantern took " + lanternOk + ", lit " + lit + ", charge left " + oneLeft + ", plate shown " + plateSeen + (plate == null ? " (no plate)" : "") + ", bell lured " + bellLured + ", wasps stung and routed " + stungAll + ", shook the key loose " + keyShaken + ", finger kept with no one down " + fingerHeld + ", coin paid " + paid,
+                        lanternOk && lit && oneLeft && plateSeen && bellLured && stungAll && keyShaken && fingerHeld && paid);
+                    keyPouch.CurioSlot.Value = 0;
+                    foreach (var d in FindObjectsByType<LootDrop>(FindObjectsSortMode.None)) if (d.Kind.Value == LootKind.Key && d.IsSpawned) d.NetworkObject.Despawn();
+                    foreach (var f in new[] { bellFoe, waspFoe }) if (f != null && f.IsSpawned) f.NetworkObject.Despawn();
                 }
                 var barrel = FindObjectsByType<Breakable>(FindObjectsSortMode.None).FirstOrDefault(b => b.Type.Value == Breakable.Kind.PowderBarrel);
                 if (barrel != null)
@@ -3798,7 +3898,13 @@ namespace Deepbound.Networking
                     yield return new WaitForSeconds(0.3f);
                 }
 
-                var victims = FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(e => !(e is BossBrain) && layout.RoomAt(e.transform.position, 0f) != null).Take(14).ToList();
+                var victims = FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(e => !(e is BossBrain) && !e.IsDead && layout.RoomAt(e.transform.position, 0f) != null).Take(14).ToList();
+                for (int extra = victims.Count; extra < 10; extra++)
+                {
+                    var filler = DungeonDirector.Instance.ServerDebugSpawn("skeleton", local.transform.position + Quaternion.Euler(0f, extra * 36f, 0f) * Vector3.forward * 6f, false, calm: true);
+                    if (filler != null) victims.Add(filler);
+                }
+                yield return new WaitForSeconds(1.5f);
 
                 var lootBeforeKills = new System.Collections.Generic.HashSet<LootDrop>(FindObjectsByType<LootDrop>(FindObjectsSortMode.None));
                 foreach (var v in victims) v.GetComponent<Health>().ServerDamage(1e6f, v.transform.position, local.NetworkObjectId);
@@ -6832,6 +6938,7 @@ namespace Deepbound.Networking
                         stormHit && sanctHit < plainHit * 0.8f);
                     if (prey != null && prey.IsSpawned) prey.NetworkObject.Despawn();
 
+
                     var beast = DungeonDirector.Instance.ServerDebugSpawn("brute", local.transform.position + local.transform.forward * 4f, false);
                     if (beast != null)
                     {
@@ -9450,9 +9557,64 @@ namespace Deepbound.Networking
                     UI.Binds.BotSetPrimary(false);
                     yield return new WaitForSeconds(0.12f);
                     yield return Shot(dir, qn + "_loose");
-                    yield return new WaitForSeconds(1.6f);
+                    yield return new WaitForSeconds(0.6f);
+                    local.GetComponent<Emotes>().DebugEmote(Art.Emote.Point);
+                    yield return new WaitForSeconds(1.1f);
+                    yield return Shot(dir, qn + "_third");
+                    yield return new WaitForSeconds(1.4f);
                 }
                 qp.HeirloomState.Value = PlayerProgress.HeirloomNone;
+                NetworkPlayer.DebugShowHands = false;
+                var qRight = Vector3.Cross(Vector3.up, facing).normalized;
+                var cam = Art.ViewCamera.Current;
+                var showcase = new GameObject("CurioShowcase").transform;
+                var eye = cam != null ? cam.transform : local.transform;
+                showcase.SetPositionAndRotation(eye.position + eye.forward * 1.5f, Quaternion.LookRotation(-Flat3(eye.forward)));
+                for (int i = 0; i < Curios.Count; i++)
+                    Art.CharacterArt.BuildCurio(Art.MeshKit.Pivot(showcase, "C" + i, new Vector3((i - 2f) * 0.32f, 0.12f, 0f), new Vector3(0f, 25f, 0f)), (Curio)(i + 1), 1.15f);
+                for (int i = 1; i <= 3; i++)
+                    Art.CharacterArt.BuildKey(Art.MeshKit.Pivot(showcase, "K" + i, new Vector3((i - 2f) * 0.3f, -0.26f, 0f), new Vector3(0f, 0f, 70f)), (KeyKind)i, 1.1f);
+                var showLight = new GameObject("ShowLight").AddComponent<Light>();
+                showLight.transform.SetParent(showcase, false);
+                showLight.transform.localPosition = new Vector3(0f, 0.6f, 0.8f);
+                showLight.range = 4f;
+                showLight.intensity = 2.5f;
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "q_curios");
+                Destroy(showcase.gameObject);
+                Chest qCoffer = null;
+                var qSpot = Vector3.zero;
+                foreach (var c in FindObjectsByType<Chest>(FindObjectsSortMode.None).Where(c => !c.Opened.Value && !c.Mimic.Value).OrderBy(c => Vector3.Distance(c.transform.position, stand)))
+                {
+                    var spot = c.transform.position + c.transform.forward * 2.4f + c.transform.right * 0.8f;
+                    if (!UnityEngine.AI.NavMesh.SamplePosition(spot, out var sh, 0.4f, UnityEngine.AI.NavMesh.AllAreas) || Physics.Linecast(sh.position + Vector3.up * 1.5f, c.transform.position + c.transform.forward * 0.6f + Vector3.up * 0.6f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                    qCoffer = c;
+                    qSpot = sh.position;
+                    break;
+                }
+                if (qCoffer != null)
+                {
+                    foreach (var (kind, label) in new[] { (KeyKind.Bone, "bone"), (KeyKind.Gilded, "gilded") })
+                    {
+                        qCoffer.ServerSetLock(kind);
+                        motor.Teleport(qSpot + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(qCoffer.transform.position - qSpot)));
+                        motor.SetPitch(28f);
+                        yield return new WaitForSeconds(0.8f);
+                        yield return Shot(dir, "q_coffer_" + label);
+                    }
+                    qCoffer.ServerSetLock(KeyKind.None);
+                }
+                var qCarrier = dd.ServerDebugSpawn("skeleton", stand + facing * 1.7f, false, calm: true);
+                if (qCarrier != null)
+                {
+                    motor.Teleport(stand + Vector3.up * 0.1f, Quaternion.LookRotation(facing));
+                    motor.SetPitch(16f);
+                    qCarrier.ServerGiveKey(KeyKind.Iron);
+                    qCarrier.transform.rotation = Quaternion.LookRotation(-facing);
+                    yield return new WaitForSeconds(1.2f);
+                    yield return Shot(dir, "q_carrier");
+                    qCarrier.NetworkObject.Despawn();
+                }
                 qp.ClassId.Value = qClass;
                 NetworkPlayer.DebugShowHands = false;
                 motor.SetPitch(0f);

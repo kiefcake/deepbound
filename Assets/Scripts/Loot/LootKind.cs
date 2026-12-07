@@ -19,6 +19,8 @@ namespace Deepbound.Loot
         Iron = 17,
         Heirloom = 18,
         Ingot = 19,
+        Curio = 20,
+        Key = 21,
     }
 
     public static class LootInfo
@@ -57,6 +59,8 @@ namespace Deepbound.Loot
             if (kind == LootKind.Iron) return "iron scrap";
             if (kind == LootKind.Heirloom) return "an heirloom";
             if (kind == LootKind.Ingot) return "a Warden's Ingot";
+            if (kind == LootKind.Curio) return "a curio";
+            if (kind == LootKind.Key) return "a key";
             if (kind == LootKind.PotionMP) return "a " + Player.Flasks.FullName(Player.Flasks.Kind.Mana);
             return kind.ToString();
         }

@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 
 namespace Deepbound.Player
 {
-    public class Flasks : NetworkBehaviour
+    public partial class Flasks : NetworkBehaviour
     {
         public enum Kind : byte { Health, Mana, Frost, Holy }
 
@@ -290,7 +290,7 @@ namespace Deepbound.Player
             Health.Value = 2; Mana.Value = 0; Frost.Value = 1; Holy.Value = 1;
         }
 
-        public void ServerReset() { Health.Value = 0; Mana.Value = 0; Frost.Value = 0; Holy.Value = 0; Rare.Value = 0; IronbarkUntil.Value = BloodfuryUntil.Value = StasisUntil.Value = 0; }
+        public void ServerReset() { Health.Value = 0; Mana.Value = 0; Frost.Value = 0; Holy.Value = 0; Rare.Value = 0; IronbarkUntil.Value = BloodfuryUntil.Value = StasisUntil.Value = 0; ServerResetCurios(); }
 
         private void Update()
         {
@@ -298,6 +298,7 @@ namespace Deepbound.Player
             TickSurge();
             var kb = Keyboard.current;
             if (kb == null || Time.time < readyAt || !life.CanAct || !motor.ActionsReady) return;
+            if (TickCurioInput()) return;
             if (UI.Binds.Down(UI.Bind.Rare) && !(World.DungeonDirector.InLobby && PlayerProgress.ClassChangeAllowed) && Time.time >= rareReadyAt)
             {
                 rareReadyAt = Time.time + 1f;

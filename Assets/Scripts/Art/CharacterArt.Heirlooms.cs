@@ -16,6 +16,44 @@ namespace Deepbound.Art
             return MeshKit.Lathe("ring" + radius.ToString("F3") + "_" + thickness.ToString("F3"), profile, 18, false);
         }
 
+        private static readonly string[] ArmParts = { "Sleeve", "Cuff", "CuffTrim", "Palm", "Finger0", "Finger1", "Finger2", "Finger3", "Gauntlet", "Knuckle0", "Knuckle1", "Knuckle2", "Knuckle3", "Bracer" };
+
+        public static Transform BuildHeirloomProp(ClassId cls, Transform grip, Transform arm, Color teamColor)
+        {
+            var bench = new GameObject("HeirloomBench").transform;
+            var vm = cls switch
+            {
+                ClassId.Mage => BuildOrreryViewModel(bench, teamColor),
+                ClassId.Ranger => BuildRepeaterViewModel(bench, teamColor),
+                ClassId.Rogue => BuildFangViewModel(bench, teamColor),
+                ClassId.Knight => BuildMaulViewModel(bench, teamColor),
+                ClassId.Cleric => BuildCenserViewModel(bench, teamColor),
+                ClassId.Flagellant => BuildThornwhipViewModel(bench, teamColor),
+                ClassId.PlagueDoctor => BuildBellowsViewModel(bench, teamColor),
+                _ => null,
+            };
+            if (vm == null)
+            {
+                Object.Destroy(bench.gameObject);
+                return null;
+            }
+            var prop = vm.SwordPivot;
+            foreach (var part in ArmParts)
+            {
+                var t = prop.Find(part);
+                if (t != null) Object.DestroyImmediate(t.gameObject);
+            }
+            vm.ShowCharges(1f);
+            prop.name = "Heirloom";
+            prop.SetParent(grip, false);
+            prop.localPosition = Vector3.zero;
+            prop.localRotation = cls == ClassId.Ranger ? Quaternion.Euler(-90f, 0f, 0f) : Quaternion.identity;
+            if (vm.Pendulum != null) vm.Pendulum.rotation = arm.rotation;
+            Object.Destroy(bench.gameObject);
+            foreach (var r in prop.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            return prop;
+        }
+
         public static ViewModel BuildOrreryViewModel(Transform camera, Color teamColor)
         {
             var root = MeshKit.Pivot(camera, "ViewModel", Vector3.zero);
@@ -142,7 +180,7 @@ namespace Deepbound.Art
 
         public static void BuildFang(Transform parent, float scale)
         {
-            var blackSteel = new Color(0.32f, 0.33f, 0.36f);
+            var blackSteel = new Color(0.52f, 0.54f, 0.6f);
             var center = new Vector3(0f, 0.15f, 0f) * scale;
             const int segments = 11;
             for (int i = 0; i < segments; i++)
@@ -172,11 +210,11 @@ namespace Deepbound.Art
             var root = MeshKit.Pivot(camera, "ViewModel", Vector3.zero);
             var leather = new Color(0.32f, 0.27f, 0.24f);
 
-            var right = MeshKit.Pivot(root, "RightHand", new Vector3(0.3f, -0.36f, 0.5f), new Vector3(-25f, -10f, -15f));
+            var right = MeshKit.Pivot(root, "RightHand", new Vector3(0.3f, -0.36f, 0.62f), new Vector3(-10f, -10f, -15f));
             CasterArm(right, leather, teamColor, true);
             var fangGrip = MeshKit.Pivot(right, "Grip", new Vector3(0f, 0.01f, 0.02f), new Vector3(-10f, 0f, 0f));
-            var fang = MeshKit.Pivot(fangGrip, "Fang", Vector3.zero, new Vector3(0f, 90f, 0f));
-            BuildFang(fang, 1.05f);
+            var fang = MeshKit.Pivot(fangGrip, "Fang", new Vector3(-0.02f, -0.02f, 0f), new Vector3(0f, -15f, 0f));
+            BuildFang(fang, 1.35f);
             MeshKit.Pivot(fangGrip, "TipMark", new Vector3(0f, 0.3f, 0f));
             MeshKit.Pivot(fangGrip, "EdgeMark", new Vector3(0f, 0.15f, 0f));
 
@@ -226,15 +264,16 @@ namespace Deepbound.Art
                 return hand;
             }
 
-            var main = Gauntlet("MaulHand", new Vector3(0.34f, -0.5f, 0.6f), new Vector3(-30f, -14f, 10f));
-            var haft = MeshKit.Pivot(main, "Haft", new Vector3(0f, 0.02f, 0.02f), new Vector3(-8f, 0f, 0f));
+            var main = Gauntlet("MaulHand", new Vector3(0.4f, -0.56f, 0.62f), new Vector3(-30f, -14f, 10f));
+            var haft = MeshKit.Pivot(main, "Haft", new Vector3(0f, 0.02f, 0.02f), new Vector3(42f, 0f, -22f));
             var wood = MeshKit.Part(haft, "Shaft", MeshKit.Lathe("maulHaft", new[] { new Vector2(0.026f, -0.34f), new Vector2(0.022f, -0.1f), new Vector2(0.024f, 0.45f), new Vector2(0.03f, 0.62f) }, 8), Mat.Wood, Vector3.zero);
             ArtLibrary.Tint(wood.GetComponent<Renderer>(), new Color(0.24f, 0.17f, 0.13f));
             foreach (float y in new[] { -0.3f, -0.05f, 0.22f })
                 MeshKit.Part(haft, "Strap", MeshKit.Cylinder(0.029f, 0.029f, 0.04f, 8), Mat.Leather, new Vector3(0f, y, 0f));
             MeshKit.Part(haft, "Pommel", MeshKit.Ball(0.04f, 8, 6), Mat.Steel, new Vector3(0f, -0.36f, 0f));
 
-            var head = MeshKit.Pivot(haft, "Head", new Vector3(0f, 0.68f, 0f), new Vector3(0f, 0f, 90f));
+            var head = MeshKit.Pivot(haft, "Head", new Vector3(0f, 0.66f, 0f), new Vector3(0f, 0f, 90f));
+            head.localScale = Vector3.one * 0.8f;
             MeshKit.Part(head, "Yoke", MeshKit.Box(new Vector3(0.09f, 0.32f, 0.09f)), Mat.Steel, Vector3.zero);
             var bell = MeshKit.Part(head, "Bell", MeshKit.Lathe("graveBell", new[] { new Vector2(0f, 0.17f), new Vector2(0.05f, 0.16f), new Vector2(0.075f, 0.1f), new Vector2(0.085f, 0.02f), new Vector2(0.11f, -0.06f), new Vector2(0.12f, -0.09f) }, 14, false), Mat.Gold, new Vector3(0f, -0.02f, 0f));
             ArtLibrary.Tint(bell.GetComponent<Renderer>(), BellBronze);
@@ -265,8 +304,8 @@ namespace Deepbound.Art
             var white = new Color(0.88f, 0.85f, 0.78f);
             var brass = new Color(0.78f, 0.6f, 0.32f);
 
-            var handEuler = new Vector3(-6f, -8f, -12f);
-            var hand = MeshKit.Pivot(root, "CenserHand", new Vector3(0.3f, -0.17f, 0.62f), handEuler);
+            var handEuler = new Vector3(-55f, -10f, -10f);
+            var hand = MeshKit.Pivot(root, "CenserHand", new Vector3(0.3f, -0.14f, 0.72f), handEuler);
             CasterArm(hand, white, teamColor, true);
             var chain = MeshKit.Pivot(hand, "Chain", new Vector3(0f, 0.02f, 0.04f));
             chain.localRotation = Quaternion.Inverse(Quaternion.Euler(handEuler));
@@ -274,7 +313,8 @@ namespace Deepbound.Art
             const int links = 8;
             for (int i = 0; i < links; i++)
                 MeshKit.Part(chain, "Link" + i, Ring(0.013f, 0.0035f), Mat.Gold, new Vector3(0f, -0.02f - i * 0.03f, 0f), new Vector3(0f, i % 2 == 0 ? 0f : 90f, 90f));
-            var body = MeshKit.Pivot(chain, "Censer", new Vector3(0f, -0.36f, 0f));
+            var body = MeshKit.Pivot(chain, "Censer", new Vector3(0f, -0.3f, 0f));
+            body.localScale = Vector3.one * 0.72f;
             foreach (float a in new[] { 0f, 120f, 240f })
             {
                 var dir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
@@ -332,7 +372,8 @@ namespace Deepbound.Art
                 ArtLibrary.Tint(band.GetComponent<Renderer>(), new Color(0.3f, 0.08f, 0.06f));
             }
             var lashColor = new Color(0.32f, 0.12f, 0.1f);
-            var coil = MeshKit.Pivot(grip, "Coil", new Vector3(0.02f, 0.2f, 0.03f), new Vector3(18f, 0f, -24f));
+            var coil = MeshKit.Pivot(grip, "Coil", new Vector3(0.02f, 0.17f, 0.03f), new Vector3(18f, 0f, -24f));
+            coil.localScale = Vector3.one * 0.62f;
             for (int c = 0; c < 3; c++)
             {
                 var loop = MeshKit.Part(coil, "Loop" + c, Ring(0.075f - c * 0.006f, 0.009f), Mat.Leather, new Vector3(0f, 0.07f, c * 0.016f), new Vector3(90f, c * 21f, 0f));
@@ -342,7 +383,7 @@ namespace Deepbound.Art
                     float a = (t * 51f + c * 23f) * Mathf.Deg2Rad;
                     float r = 0.075f - c * 0.006f;
                     var at = new Vector3(Mathf.Cos(a) * r, 0.07f + Mathf.Sin(a) * r, c * 0.016f);
-                    var thorn = MeshKit.Part(coil, "Thorn", MeshKit.Lathe("thorn", new[] { new Vector2(0.006f, 0f), new Vector2(0f, 0.022f) }, 4), Mat.Bone, at, new Vector3(0f, 0f, a * Mathf.Rad2Deg - 90f));
+                    var thorn = MeshKit.Part(coil, "Thorn", MeshKit.Lathe("thorn", new[] { new Vector2(0.006f, 0f), new Vector2(0f, 0.013f) }, 4), Mat.Bone, at, new Vector3(0f, 0f, a * Mathf.Rad2Deg - 90f));
                     ArtLibrary.Tint(thorn.GetComponent<Renderer>(), new Color(0.75f, 0.68f, 0.55f));
                 }
             }
