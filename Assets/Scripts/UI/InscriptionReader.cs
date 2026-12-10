@@ -67,10 +67,10 @@ namespace Deepbound.UI
 
         private void OnGUI()
         {
+            useGUILayout = false;
             if (shown == null || alpha <= 0f || GameHud.PhotoMode || GameHud.Cinematic || GameHud.MenuOpen || PauseMenu.Open) return;
             UiTimer.Begin();
             UiSkin.Apply();
-            useGUILayout = false;
             int split = shown.IndexOf('\n');
             string head = split < 0 ? shown : shown.Substring(0, split), body = split < 0 ? null : shown.Substring(split + 1);
             float x = (UiScale.W - Width) / 2f, y = UiScale.H * 0.66f;

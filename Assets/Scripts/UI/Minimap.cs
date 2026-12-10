@@ -11,7 +11,7 @@ namespace Deepbound.UI
 {
     public class Minimap : MonoBehaviour
     {
-        private const float RadarRange = 22f;
+        private const float RadarRange = 22f, ViewMargin = 24f;
 
         private NetworkPlayer player;
         private readonly HashSet<int> explored = new HashSet<int>();
@@ -174,6 +174,7 @@ namespace Deepbound.UI
             float wallPx = Mathf.Max(2f, 0.9f * scale);
             var here = layout.RoomAt(player.transform.position, 1f);
             bool below = player.transform.position.y < DungeonLayout.UnderLine;
+            var view = new Rect(-ViewMargin, -ViewMargin, size + ViewMargin * 2f, size + ViewMargin * 2f);
 
             foreach (var link in layout.Links)
             {
@@ -189,6 +190,7 @@ namespace Deepbound.UI
                 var min = Vector2.Min(pa, pb);
                 var max = Vector2.Max(pa, pb);
                 var r = horiz ? new Rect(min.x, pa.y - thick / 2f, max.x - min.x, thick) : new Rect(pa.x - thick / 2f, min.y, thick, max.y - min.y);
+                if (!view.Overlaps(r)) continue;
                 var edge = seenA && seenB ? Wall : WallDim;
                 UiSkin.Rect(new Rect(r.x - (horiz ? 0 : wallPx), r.y - (horiz ? wallPx : 0), r.width + (horiz ? 0 : wallPx * 2f), r.height + (horiz ? wallPx * 2f : 0)), new Color(edge.r, edge.g, edge.b, 0.9f));
                 UiSkin.Rect(r, floor * (seenA && seenB ? 0.9f : 0.6f));
@@ -203,6 +205,7 @@ namespace Deepbound.UI
                 if (!seen && !boss && !hint) continue;
                 var r = WorldRect(room.Center.x, room.Center.z, room.Size.x, room.Size.y);
                 var outer = new Rect(r.x - wallPx, r.y - wallPx, r.width + wallPx * 2f, r.height + wallPx * 2f);
+                if (!view.Overlaps(outer)) continue;
 
                 if (!seen)
                 {

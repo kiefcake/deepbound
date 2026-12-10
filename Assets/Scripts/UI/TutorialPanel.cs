@@ -52,6 +52,7 @@ namespace Deepbound.UI
 
         private void OnGUI()
         {
+            useGUILayout = false;
             UiSkin.Apply();
             if (!DungeonDirector.InTutorial || DungeonDirector.Instance == null) return;
             GUI.depth = 8;

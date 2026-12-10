@@ -150,8 +150,8 @@ namespace Deepbound.World
 
         private void OnGUI()
         {
-            if (localGate != this || GameHud.MenuOpen) return;
             useGUILayout = false;
+            if (localGate != this || GameHud.MenuOpen) return;
             UiSkin.Apply();
             float w = UiScale.W, h = UiScale.H;
             const float bw = 260f, bh = 8f;

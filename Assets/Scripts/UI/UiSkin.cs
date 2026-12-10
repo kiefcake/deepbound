@@ -115,9 +115,32 @@ namespace Deepbound.UI
         public static readonly Color Iron = new Color(0.16f, 0.15f, 0.15f);
         public static readonly Color Leather = new Color(0.07f, 0.05f, 0.045f);
 
+        private const int FrameMargin = 7, FrameBorder = 11, FrameInner = 10, FrameSamples = 4, FrameShades = 256;
+        private const float StudSize = 5f;
+        private static readonly GUIStyle[] frames = new GUIStyle[FrameShades * 2];
+
         public static void Panel(Rect r, float alpha = 0.88f)
         {
-            float a = alpha;
+            float a = Mathf.Clamp01(alpha);
+            if (r.width >= FrameInner && r.height >= FrameInner)
+            {
+                if (Event.current != null && Event.current.type == EventType.Repaint)
+                {
+                    bool studs = r.width > 40 && r.height > 24;
+                    int shade = Mathf.RoundToInt(a * (FrameShades - 1));
+                    int key = shade * 2 + (studs ? 1 : 0);
+                    var frame = frames[key] ??= BakeFrame(shade / (float)(FrameShades - 1), studs);
+                    var keepColor = GUI.color;
+                    var keepBack = GUI.backgroundColor;
+                    GUI.color = Color.white;
+                    GUI.backgroundColor = Color.white;
+                    frame.Draw(new Rect(r.x - FrameMargin, r.y - FrameMargin, r.width + FrameMargin * 2, r.height + FrameMargin * 2), GUIContent.none, false, false, false, false);
+                    GUI.color = keepColor;
+                    GUI.backgroundColor = keepBack;
+                }
+                Rect(new Rect(r.x, r.y, r.width, Mathf.Min(18f, r.height * 0.3f)), new Color(0.35f, 0.22f, 0.1f, 0.12f * a));
+                return;
+            }
             Rect(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(0f, 0f, 0f, 0.5f * a));
             Rect(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(Iron.r, Iron.g, Iron.b, 0.95f * a));
             Rect(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), new Color(Gold.r * 0.8f, Gold.g * 0.8f, Gold.b * 0.8f, 0.85f * a));
@@ -131,6 +154,66 @@ namespace Deepbound.UI
                 Stud(new Vector2(r.x - 2, r.yMax + 2), 5f, a);
                 Stud(new Vector2(r.xMax + 2, r.yMax + 2), 5f, a);
             }
+        }
+
+        private static GUIStyle BakeFrame(float a, bool studs)
+        {
+            var shadow = new Color(0f, 0f, 0f, 0.5f * a);
+            var iron = new Color(Iron.r, Iron.g, Iron.b, 0.95f * a);
+            var gild = new Color(Gold.r * 0.8f, Gold.g * 0.8f, Gold.b * 0.8f, 0.85f * a);
+            var leather = new Color(Leather.r, Leather.g, Leather.b, 0.94f * a);
+            var rivet = new Color(0.1f, 0.07f, 0.03f, a);
+            var stud = new Color(Gold.r, Gold.g, Gold.b, a);
+            float rivetReach = (StudSize + 2f) * 0.5f * Mathf.Sqrt(2f), studReach = StudSize * 0.5f * Mathf.Sqrt(2f);
+            int size = FrameInner + FrameMargin * 2;
+            float inner = FrameInner;
+            var corners = new[] { new Vector2(-2f, -2f), new Vector2(inner + 2f, -2f), new Vector2(-2f, inner + 2f), new Vector2(inner + 2f, inner + 2f) };
+            var pixels = new Color[size * size];
+            for (int ty = 0; ty < size; ty++)
+                for (int tx = 0; tx < size; tx++)
+                {
+                    float pr = 0f, pg = 0f, pb = 0f, pa = 0f;
+                    for (int sy = 0; sy < FrameSamples; sy++)
+                        for (int sx = 0; sx < FrameSamples; sx++)
+                        {
+                            float x = tx + (sx + 0.5f) / FrameSamples - FrameMargin;
+                            float y = ty + (sy + 0.5f) / FrameSamples - FrameMargin;
+                            float cr = 0f, cg = 0f, cb = 0f, ca = 0f;
+                            void Over(Color c)
+                            {
+                                cr = c.r * c.a + cr * (1f - c.a);
+                                cg = c.g * c.a + cg * (1f - c.a);
+                                cb = c.b * c.a + cb * (1f - c.a);
+                                ca = c.a + ca * (1f - c.a);
+                            }
+                            bool Within(float grow) => x >= -grow && x < inner + grow && y >= -grow && y < inner + grow;
+                            if (Within(4f)) Over(shadow);
+                            if (Within(3f)) Over(iron);
+                            if (Within(1f)) Over(gild);
+                            if (Within(0f)) Over(leather);
+                            if (studs)
+                                foreach (var c in corners)
+                                {
+                                    float d = Mathf.Abs(x - c.x) + Mathf.Abs(y - c.y);
+                                    if (d <= rivetReach) Over(rivet);
+                                    if (d <= studReach) Over(stud);
+                                }
+                            pr += cr; pg += cg; pb += cb; pa += ca;
+                        }
+                    float n = FrameSamples * FrameSamples;
+                    pr /= n; pg /= n; pb /= n; pa /= n;
+                    var outc = pa > 0f ? new Color(pr / pa, pg / pa, pb / pa, pa) : Color.clear;
+                    pixels[(size - 1 - ty) * size + tx] = outc;
+                }
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+            };
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            var style = new GUIStyle { border = new RectOffset(FrameBorder, FrameBorder, FrameBorder, FrameBorder) };
+            style.normal.background = tex;
+            return style;
         }
 
         private const int FeatherSteps = 16;

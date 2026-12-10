@@ -18,6 +18,7 @@ namespace Deepbound.World
         private Quaternion flameRest;
         private float nextEmber;
         private Transform[] tongues;
+        private Renderer[] flameRenderers;
 
         private static readonly System.Collections.Generic.List<Torch> all = new System.Collections.Generic.List<Torch>();
 
@@ -104,9 +105,17 @@ namespace Deepbound.World
                 var list = new System.Collections.Generic.List<Transform>();
                 for (int i = 0; i < 3; i++) { var tg = Flame.Find("Tongue" + i); if (tg != null) list.Add(tg); }
                 tongues = list.ToArray();
+                flameRenderers = Flame.GetComponentsInChildren<Renderer>(true);
             }
             if (Light != null) lightRest = Light.transform.localPosition;
             nextEmber = Time.time + Random.value * 2f;
+        }
+
+        private bool FlameSeen()
+        {
+            if (flameRenderers == null || flameRenderers.Length == 0) return true;
+            foreach (var r in flameRenderers) if (r != null && r.isVisible) return true;
+            return false;
         }
 
         private void Update()
@@ -115,13 +124,13 @@ namespace Deepbound.World
             float t = Time.time * 7f + offset;
             float n = Mathf.PerlinNoise(t, offset) * 0.7f + Mathf.PerlinNoise(t * 2.7f, offset + 5f) * 0.3f;
 
-            if (Light != null)
+            if (Light != null && Light.enabled)
             {
                 Light.intensity = BaseIntensity * (0.75f + n * 0.45f) * Dim;
 
                 Light.transform.localPosition = lightRest + new Vector3(Mathf.PerlinNoise(t * 0.6f, offset + 9f) - 0.5f, 0f, Mathf.PerlinNoise(offset + 3f, t * 0.6f) - 0.5f) * 0.06f;
             }
-            if (Flame != null)
+            if (Flame != null && FlameSeen())
             {
                 Flame.localScale = new Vector3(flameScale.x * (0.9f + n * 0.2f), flameScale.y * (0.8f + n * 0.45f), flameScale.z * (0.9f + n * 0.2f));
                 Flame.localRotation = flameRest * Quaternion.Euler((Mathf.PerlinNoise(t * 0.8f, offset + 1f) - 0.5f) * 14f, 0f, (Mathf.PerlinNoise(offset + 2f, t * 0.8f) - 0.5f) * 14f);
@@ -132,7 +141,9 @@ namespace Deepbound.World
                         float k = Mathf.PerlinNoise(t * 1.3f + i * 3.1f, offset + i);
                         tongues[i].localScale = new Vector3(1f, 0.5f + k * 0.9f, 1f);
                     }
-
+            }
+            if (Flame != null)
+            {
                 if (Time.time >= nextEmber)
                 {
                     nextEmber = Time.time + Random.Range(0.35f, 1.2f);

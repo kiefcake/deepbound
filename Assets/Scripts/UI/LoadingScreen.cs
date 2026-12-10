@@ -121,9 +121,9 @@ namespace Deepbound.UI
 
         private void OnGUI()
         {
+            useGUILayout = false;
             if (beginAt < 0f || Time.time < visibleAt) return;
             UiSkin.Apply();
-            useGUILayout = false;
             GUI.depth = -1000;
             float w = UiScale.W, h = UiScale.H;
             float a = Mathf.Clamp01((Time.time - visibleAt) / FadeIn);
