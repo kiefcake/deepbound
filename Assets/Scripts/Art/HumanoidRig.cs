@@ -37,6 +37,7 @@ namespace Deepbound.Art
         Drink = 27,
         Lash = 28,
         Point = 29,
+        Alarm = 30,
     }
 
     public enum Emote : byte { None = 0, Wave = 1, Cheer = 2, Bow = 3, Laugh = 4, Dance = 5, Point = 6, Beckon = 7, Sit = 8, Salute = 9, Kneel = 10, Shrug = 11, Clap = 12 }
@@ -94,6 +95,11 @@ namespace Deepbound.Art
         public float CloakLift { get; private set; }
         public const float EmoteBlend = 0.4f;
 
+        public void EndEmote()
+        {
+            if (EmoteNow != Emote.None) emoteUntil = Mathf.Min(emoteUntil, Time.time + EmoteBlend);
+        }
+
         public void PlayEmote(Emote e, float seconds)
         {
             EmoteNow = e;
@@ -102,6 +108,16 @@ namespace Deepbound.Art
         }
 
         public bool WatchViewer;
+
+        public bool Gazing;
+        public Vector3 GazePoint;
+        public float GlanceYaw;
+        public float GlancePitch;
+        public float HeadBob;
+        public float Wounded;
+        public const float GazeYawLimit = 75f, GazePitchLimit = 35f, GazeTorsoShare = 0.3f, GazeRate = 7f, GlanceRate = 3f;
+        private float headPitch;
+        private Vector3 lastPush;
 
         private readonly Quaternion[] current = new Quaternion[6];
         private bool poseKnown;
@@ -117,6 +133,7 @@ namespace Deepbound.Art
             local.y = 0f;
             if (local.sqrMagnitude < 0.001f) local = Vector3.back;
             local.Normalize();
+            lastPush = local;
             strength = Mathf.Clamp01(strength);
 
             flinch += new Vector3(-local.z * 14f, local.x * 10f, -local.x * 12f) * (0.45f + strength);
@@ -244,6 +261,16 @@ namespace Deepbound.Art
             Vector3 legR = new Vector3(-swing, 0f, 0f);
             Vector3 hipsOffset = new Vector3(0.02f * sway, bob + 0.008f * breath, 0f);
             float glow = 1f;
+
+            if (Wounded > 0f && !Downed)
+            {
+                float stance = Mathf.Max(0f, -Mathf.Cos(walkPhase)) * walkAmount * Wounded;
+                if (legR.x < 0f) legR.x *= 1f - 0.45f * Wounded;
+                torso += new Vector3(9f * Wounded + 6f * stance - 2f * breath * Wounded, 0f, -10f * stance);
+                head += new Vector3(-4f * Wounded, 0f, 6f * stance);
+                armL += new Vector3(-12f * Wounded, 0f, 10f * Wounded);
+                hipsOffset += new Vector3(0f, -0.07f * stance - 0.02f * Wounded, 0f);
+            }
 
             switch (action)
             {
@@ -609,13 +636,28 @@ namespace Deepbound.Art
                     break;
                 }
 
+                case RigAction.Alarm:
+                {
+                    float al = Ease(Mathf.Clamp01(t * 4f)) * (1f - Ease(Mathf.Clamp01((t - 0.75f) / 0.25f)));
+                    float jolt = Mathf.Sin(Mathf.Clamp01(t * 3f) * Mathf.PI);
+                    armR = Vector3.Lerp(armR, new Vector3(-75f, 15f, 30f), al);
+                    armL = Vector3.Lerp(armL, new Vector3(-45f, -10f, -35f), al);
+                    torso += new Vector3(-14f * jolt + 8f * al, 0f, 0f);
+                    head += new Vector3(10f * al - 12f * jolt, 0f, 0f);
+                    legL += new Vector3(-16f, 0f, -6f) * al;
+                    legR += new Vector3(12f, 0f, 6f) * al;
+                    hipsOffset += new Vector3(0f, -0.07f * al, -0.04f * jolt);
+                    glow = 1f + 3f * jolt;
+                    break;
+                }
+
                 case RigAction.Death:
 
                     float d = Ease(t);
-                    float fold = seed < 0.35f ? -40f : 55f;
+                    float fold = lastPush.z < -0.35f ? -40f : lastPush.z > 0.35f ? 55f : seed < 0.35f ? -40f : 55f;
                     legL = new Vector3(-70f, 0f, -6f) * d;
                     legR = new Vector3(-62f, 0f, 8f) * d;
-                    torso += new Vector3(fold, 10f * (seed - 0.5f), 12f * (seed - 0.5f)) * d;
+                    torso += new Vector3(fold, 10f * (seed - 0.5f), 12f * (seed - 0.5f) - 18f * lastPush.x) * d;
                     head += new Vector3(fold > 0 ? 30f : -35f, 25f * (seed - 0.5f), 20f) * d;
                     armR = new Vector3(-20f, 0f, 35f) * d;
                     armL = new Vector3(-10f, 0f, -40f) * d;
@@ -664,8 +706,19 @@ namespace Deepbound.Art
             head += flinch * 0.6f;
             flinch = Vector3.Lerp(flinch, Vector3.zero, 1f - Mathf.Exp(-dt * 9f));
 
-            float yawTarget = 0f;
-            if (WatchViewer && action != RigAction.Death && !Downed)
+            float yawTarget = 0f, pitchTarget = 0f;
+            bool alive = action != RigAction.Death && !Downed;
+            if (alive && Gazing && Head != null)
+            {
+                var to = GazePoint - Head.position;
+                var flat = new Vector3(to.x, 0f, to.z);
+                if (flat.sqrMagnitude > 0.04f)
+                {
+                    yawTarget = Mathf.Clamp(Vector3.SignedAngle(transform.forward, flat, Vector3.up), -GazeYawLimit, GazeYawLimit);
+                    pitchTarget = Mathf.Clamp(-Mathf.Atan2(to.y, flat.magnitude) * Mathf.Rad2Deg, -GazePitchLimit, GazePitchLimit);
+                }
+            }
+            else if (alive && WatchViewer)
             {
                 var cam = ViewCamera.Current;
                 if (cam != null)
@@ -676,8 +729,21 @@ namespace Deepbound.Art
                         yawTarget = Mathf.Clamp(Vector3.SignedAngle(transform.forward, to, Vector3.up), -55f, 55f);
                 }
             }
-            headYaw = Mathf.Lerp(headYaw, yawTarget, 1f - Mathf.Exp(-dt * 4f));
-            head.y += headYaw;
+            else if (alive && Head != null)
+            {
+                yawTarget = GlanceYaw;
+                pitchTarget = GlancePitch;
+            }
+            if (alive && HeadBob > 0f) head.x += HeadBob * Mathf.Abs(Mathf.Sin((Time.time + seed * 5f) * 4.5f));
+            float gazeK = 1f - Mathf.Exp(-dt * (Gazing ? GazeRate : WatchViewer ? 4f : GlanceRate));
+            headYaw = Mathf.Lerp(headYaw, yawTarget, gazeK);
+            headPitch = Mathf.Lerp(headPitch, pitchTarget, gazeK);
+            if (WatchViewer && !Gazing) head.y += headYaw;
+            else
+            {
+                head += new Vector3(headPitch, headYaw * (1f - GazeTorsoShare), 0f);
+                torso.y += headYaw * GazeTorsoShare;
+            }
 
             float rate = action == RigAction.Swing || action == RigAction.Slam || action == RigAction.Bash || action == RigAction.Lob || action == RigAction.Thrust || action == RigAction.Fan || action == RigAction.Lash ? 28f : action == RigAction.Death ? 10f : 14f;
             float a = poseKnown ? 1f - Mathf.Exp(-dt * rate) : 1f;

@@ -353,7 +353,6 @@ namespace Deepbound.Enemies
             }
 
             MeshKit.MergeRig(Rig);
-            if (Rig != null) Rig.WatchViewer = true;
 
             ApplySize();
             Title.OnValueChanged += (_, t) => { if (t.Length > 0) ScaleAsChampion(); };
@@ -654,7 +653,7 @@ namespace Deepbound.Enemies
 
         private float UnawareModifier(float dealt, Vector3 attackerPosition)
         {
-            if (IsBoss || target != null || Investigating || Entering || dealt >= BossBrain.KillDamage) return dealt;
+            if (IsBoss || target != null || Investigating || Entering || suspicion >= UnawareSuspicion || dealt >= BossBrain.KillDamage) return dealt;
             if (Time.time - health.LastHurtTime < Difficulty.UnawareCalm) return dealt;
             Openers++;
             UnawareRpc();
@@ -731,9 +730,11 @@ namespace Deepbound.Enemies
         protected virtual void Update()
         {
             TickKeyJingle();
+            TickGazeVisual();
             if (IsServer)
             {
                 if (!IsDead) ServerTickThreat();
+                ServerTickGaze();
                 ServerTickEmberbound();
                 ServerSyncStatus();
                 if (wardUp && (IsStunned || health.Chilled.Value)) ServerBreakWard();
@@ -742,7 +743,7 @@ namespace Deepbound.Enemies
 
             ApplyKnockback();
 
-            agent.speed = (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.OmenSpeed * World.DungeonDirector.EventSpeed;
+            agent.speed = (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.OmenSpeed * World.DungeonDirector.EventSpeed * Mathf.Lerp(1f, WoundedPace, Wounded);
 
             byte fx = (byte)((wardUp ? 1 : 0) | (Enraged && Time.time < enragedUntil ? 2 : 0) | (Severed ? 4 : 0));
             if (FxFlags.Value != fx) FxFlags.Value = fx;
@@ -785,9 +786,11 @@ namespace Deepbound.Enemies
                 float left = busyUntil - Time.time;
                 if (left > 0.25f && !IsStunned && !attacking) PlayActionRpc(RigAction.Recover, left);
             }
+            if (IsResting && ShouldRise) Rise();
             if (Time.time < busyUntil && !Planning)
             {
                 agent.isStopped = true;
+                if (target != null && Time.time - noticedAt < NoticeTurnSeconds) TurnToward(target.transform.position, NoticeTurn);
                 return;
             }
 
@@ -798,6 +801,7 @@ namespace Deepbound.Enemies
                 if (Time.time >= repathAt) { repathAt = Time.time + 0.4f; agent.SetDestination(lureAt); }
                 return;
             }
+            if (TickCall()) return;
             var hadTarget = target;
             target = PickTarget();
             if (target != null && Searcher) TickSight();
@@ -807,14 +811,14 @@ namespace Deepbound.Enemies
             if (target != null && !engaged)
             {
                 engaged = true;
+                noticedAt = Time.time;
                 if (!IsBoss && visualKind != CharacterArt.SkeletonKind.Gargoyle && visualKind != CharacterArt.SkeletonKind.Mourner && visualKind != CharacterArt.SkeletonKind.Mimic)
                 {
                     busyUntil = Mathf.Max(busyUntil, Time.time + 0.4f);
-                    var look = target.transform.position - transform.position; look.y = 0f;
-                    if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(look);
-                    PlayActionRpc(RigAction.Cast, 0.4f);
+                    PlayActionRpc(callPack ? RigAction.Point : RigAction.Alarm, callPack ? 0.55f : 0.45f);
                     NoticeRpc();
                 }
+                callPack = false;
             }
             else if (target == null) engaged = false;
             if (target != null && IsChampion && !championAnnounced)
@@ -822,6 +826,8 @@ namespace Deepbound.Enemies
                 championAnnounced = true;
                 ChampionSeenRpc(Title.Value.ToString());
             }
+            if (target != null) { if (suspect != null) ClearSuspicion(); }
+            else if (TickSuspicion()) return;
             if (target == null && Time.time < investigateUntil)
             {
                 agent.isStopped = false;
@@ -1111,24 +1117,32 @@ namespace Deepbound.Enemies
 
             if (Time.time < nextAcquire) return null;
             nextAcquire = Time.time + 0.15f + (NetworkObjectId % 5) * 0.02f;
+            float scanDt = lastScanAt < 0f ? 0.15f : Mathf.Min(0.5f, Time.time - lastScanAt);
+            lastScanAt = Time.time;
 
-            Health best = null;
+            PlayerLife best = null;
             float bestDist = aggroRange;
             foreach (var p in PlayerLife.All)
             {
                 if (p == null || !p.Targetable) continue;
                 float d = FlatDistance(p.transform.position) / (p.Crouched.Value && !engaged ? PlayerLife.CrouchSightScale : 1f);
-                if (d < bestDist && CombatQuery.ClearLine(transform.position + Vector3.up * 1.5f, p.Health))
+                if (d < bestDist && ServerSees(p, d) && CombatQuery.ClearLine(transform.position + Vector3.up * 1.5f, p.Health))
                 {
-                    best = p.Health;
+                    best = p;
                     bestDist = d;
                 }
             }
 
-            if (best != null && best == blindTo) blindTo = null;
-            if (best != null && target == null) AlertPack(best);
-            if (best != null) ServerAddThreat(best.NetworkObjectId, 1f);
-            return best;
+            if (best == null)
+            {
+                LoseSuspect(scanDt);
+                return null;
+            }
+            if (!Notices(best, bestDist, scanDt)) return null;
+            if (best.Health == blindTo) blindTo = null;
+            if (target == null) callPack = AlertPack(best.Health) > 0;
+            ServerAddThreat(best.NetworkObjectId, 1f);
+            return best.Health;
         }
 
         private readonly Dictionary<ulong, float> threat = new Dictionary<ulong, float>();
@@ -1219,14 +1233,17 @@ namespace Deepbound.Enemies
             if (!Rage.Value.Equals(view)) Rage.Value = view;
         }
 
-        private void AlertPack(Health found)
+        private int AlertPack(Health found)
         {
+            int n = 0;
             foreach (var h in Health.All)
             {
                 if (h == null || h.Team != Team.Enemies || h == health) continue;
-                if (Vector3.Distance(h.transform.position, transform.position) > 12f) continue;
-                if (h.TryGetComponent<EnemyBrain>(out var other) && other.target == null) other.target = found;
+                float d = Vector3.Distance(h.transform.position, transform.position);
+                if (d > CallRadius) continue;
+                if (h.TryGetComponent<EnemyBrain>(out var other) && other.ServerCall(found, this, d)) n++;
             }
+            return n;
         }
 
         private float nextIdleStroll;
@@ -1274,6 +1291,11 @@ namespace Deepbound.Enemies
 
         private void ReturnHome()
         {
+            if (IsResting)
+            {
+                agent.isStopped = true;
+                return;
+            }
             agent.isStopped = false;
             if (patrol != null)
             {
@@ -1555,6 +1577,8 @@ namespace Deepbound.Enemies
             agent.enabled = false;
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
             PlayActionRpc(RigAction.Death, 1.1f);
+            Resting.Value = RestPose.None;
+            ServerWarnOfFall();
             if (IsChampion && !NoLoot)
             {
                 GearDrop.ServerSpawnForParty(transform.position, 1f, 0);

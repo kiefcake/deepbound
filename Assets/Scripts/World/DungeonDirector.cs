@@ -1025,6 +1025,7 @@ namespace Deepbound.World
                         if (UnityEngine.Random.value < eliteChance) brain.ServerMakeElite();
                         spawned.Add(obj);
                         NoteSpawnRoom(brain, room);
+                        if (!TestMode && formation == Formation.None && UnityEngine.Random.value < EnemyBrain.RestChance) brain.ServerRest(room.Center - at);
                     }
                 }
             }

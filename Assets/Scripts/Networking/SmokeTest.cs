@@ -6535,6 +6535,73 @@ namespace Deepbound.Networking
                 hhp.ServerSetFraction(1f);
                 Log("noise draws the dead", "unheard standing " + quiet + " (saw through the wall " + sawFirst + "), a fight heard " + heard + ", walking silent " + silentWalk + ", sprinting carries " + loudRun + ", heard so far " + hd.NoisesHeard,
                     hadListener && quiet && !sawFirst && heard && silentWalk && loudRun);
+
+                yield return new WaitForSeconds(0.8f);
+                {
+                    var seeAt = local.transform.position + hfwd * 8f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(seeAt, out var snav, 2f, UnityEngine.AI.NavMesh.AllAreas)) seeAt = snav.position;
+                    var watcher = hd.ServerDebugSpawn("skeleton", seeAt, false, true);
+                    var mate = watcher != null ? hd.ServerDebugSpawn("skeleton", seeAt + Vector3.Cross(Vector3.up, hfwd) * 3f, false, true) : null;
+                    bool blindBack = false, wary = false, noticed = false, gazed = false, mateWaited = false, mateJoined = false, sawFall = false;
+                    float noticeTime = 0f;
+                    if (watcher != null && mate != null)
+                    {
+                        var away = watcher.transform.position - local.transform.position;
+                        watcher.ServerDebugHold(away, 30f);
+                        mate.ServerDebugHold(away, 30f);
+                        yield return new WaitForSeconds(1.2f);
+                        blindBack = !watcher.HasTarget && !watcher.Suspicious;
+                        watcher.ServerDebugHold(-away, 30f);
+                        float t0 = Time.time;
+                        for (float t = 0f; t < 3f && !watcher.HasTarget; t += Time.deltaTime)
+                        {
+                            if (watcher.Suspicious) wary = true;
+                            yield return null;
+                        }
+                        noticed = watcher.HasTarget;
+                        noticeTime = Time.time - t0;
+                        mateWaited = mate.AwaitingCall && !mate.HasTarget;
+                        yield return new WaitForSeconds(1f);
+                        mateJoined = mate.HasTarget;
+                        gazed = watcher.GazeNow.Value.Mode == GazeMode.Watch && watcher.GazeNow.Value.On == local.NetworkObjectId;
+                        watcher.ServerStun(2f);
+                        mate.ServerStun(2f);
+                        watcher.ServerDebugPlace(seeAt);
+                        mate.ServerDebugPlace(seeAt + Vector3.Cross(Vector3.up, hfwd) * 2.5f);
+                        yield return new WaitForSeconds(0.1f);
+                        int seen0 = mate.CorpsesSeen;
+                        watcher.GetComponent<Health>().ServerDamage(1e6f, watcher.transform.position);
+                        yield return null;
+                        sawFall = mate.CorpsesSeen == seen0 + 1;
+                    }
+                    foreach (var e in new[] { watcher, mate }) if (e != null && !e.IsDead) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
+                    hhp.ServerSetFraction(1f);
+                    Log("enemy senses", "blind behind " + blindBack + ", wary first " + wary + ", noticed " + noticed + " after " + noticeTime.ToString("0.00") + " s, watches you " + gazed + ", pack mate waited " + mateWaited + " then joined " + mateJoined + ", saw its fellow fall " + sawFall,
+                        blindBack && wary && noticed && noticeTime > 0.25f && gazed && mateWaited && mateJoined && sawFall);
+                }
+                yield return new WaitForSeconds(1f);
+                {
+                    var restAt = local.transform.position + hfwd * 7f;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(restAt, out var rnav, 2f, UnityEngine.AI.NavMesh.AllAreas)) restAt = rnav.position;
+                    var rester = hd.ServerDebugSpawn("skeleton", restAt, false, true);
+                    bool sat = false, drowsy = false, rose = false;
+                    string woke = "";
+                    if (rester != null)
+                    {
+                        var toMe = local.transform.position - rester.transform.position;
+                        rester.ServerDebugHold(toMe, 30f);
+                        sat = rester.ServerRest(toMe) && rester.IsResting;
+                        yield return new WaitForSeconds(0.7f);
+                        drowsy = !rester.HasTarget && rester.IsResting;
+                        woke = " (target " + rester.HasTarget + ", looking " + rester.Investigating + ", heard " + rester.Heard + ", suspicion " + rester.Suspicion.ToString("0.00") + ")";
+                        rester.GetComponent<Health>().ServerDamage(5f, local.transform.position, local.NetworkObjectId);
+                        yield return new WaitForSeconds(0.15f);
+                        rose = !rester.IsResting && rester.Rises == 1;
+                        rester.GetComponent<Health>().ServerDamage(1e6f, rester.transform.position);
+                    }
+                    hhp.ServerSetFraction(1f);
+                    Log("resting foes", "sat " + sat + ", slow to wake " + drowsy + woke + ", rose when struck " + rose, sat && drowsy && rose);
+                }
             }
 
             if (net.IsServer && local != null)
@@ -9852,6 +9919,81 @@ namespace Deepbound.Networking
                     yield return Shot(dir, "b_chalk_door");
                 }
                 bPouch.CurioSlot.Value = 0;
+                motor.SetPitch(0f);
+                dd.ServerDebugCamp();
+                yield return new WaitForSeconds(4f);
+            }
+
+            if (part.Contains("n"))
+            {
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                var nLife = local.GetComponent<PlayerLife>();
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(f => f != null && f.IsSpawned && !f.IsDead && (f.transform.position - local.transform.position).sqrMagnitude < 1600f))
+                    foe.NetworkObject.Despawn();
+                nLife.VeiledUntil = Time.time + 300f;
+                UI.GameHud.PhotoMode = true;
+                NetworkPlayer.DebugShowHands = false;
+                motor.SetPitch(8f);
+                yield return new WaitForSeconds(0.3f);
+                var nFwd = Flat3(local.transform.forward);
+                var nRight = Vector3.Cross(Vector3.up, nFwd);
+                var nEye = local.transform.position + Vector3.up * 1.6f;
+                var hub = local.transform.position + nFwd * 6f;
+                var camp = new[] { ("skeleton", hub - nRight * 1.7f, false), ("skeleton", hub + nRight * 1.6f + nFwd * 0.5f, false), ("necromancer", hub + nFwd * 1.9f, false), ("ghoul", hub - nFwd * 0.9f + nRight * 0.2f, true) };
+                var resters = new System.Collections.Generic.List<EnemyBrain>();
+                foreach (var (kind, at, facesYou) in camp)
+                {
+                    var b = dd.ServerDebugSpawn(kind, at, false, true);
+                    if (b == null) continue;
+                    var face = facesYou ? local.transform.position - b.transform.position : hub - b.transform.position;
+                    b.ServerDebugHold(face, 90f);
+                    b.ServerRest(face);
+                    resters.Add(b);
+                }
+                yield return new WaitForSeconds(1.6f);
+                yield return Shot(dir, "n_rest_camp");
+                var sitter = resters.FirstOrDefault(r => r != null && r.Resting.Value == RestPose.Sit);
+                if (sitter != null)
+                {
+                    sitter.ServerDebugGlance(nEye, 8f);
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, "n_rest_looks_up");
+                }
+                foreach (var r in resters) if (r != null && r.IsSpawned) r.NetworkObject.Despawn();
+
+                var nWatch = dd.ServerDebugSpawn("skeleton", local.transform.position + nFwd * 3.4f, false, true);
+                if (nWatch != null)
+                {
+                    nWatch.ServerDebugHold(nRight, 90f);
+                    yield return new WaitForSeconds(0.8f);
+                    yield return Shot(dir, "n_gaze_ahead");
+                    nWatch.ServerDebugGlance(nEye, 8f);
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, "n_gaze_turns");
+                    nWatch.ServerDebugHold(-nFwd, 90f);
+                    nWatch.ServerDebugPose(Art.RigAction.Alarm, 1.2f);
+                    yield return new WaitForSeconds(0.35f);
+                    yield return Shot(dir, "n_alarm");
+                    yield return new WaitForSeconds(1.2f);
+                    nWatch.ServerDebugPose(Art.RigAction.Point, 1.2f);
+                    yield return new WaitForSeconds(0.45f);
+                    yield return Shot(dir, "n_point");
+                    yield return new WaitForSeconds(1f);
+                    var nwh = nWatch.GetComponent<Health>();
+                    nwh.ServerSetFraction(0.18f);
+                    nWatch.ServerInvestigate(local.transform.position + nFwd * 3.4f + nRight * 7f, 6f);
+                    yield return new WaitForSeconds(0.55f);
+                    yield return Shot(dir, "n_limp_a");
+                    yield return new WaitForSeconds(0.25f);
+                    yield return Shot(dir, "n_limp_b");
+                    nWatch.ServerDebugHold(local.transform.position - nWatch.transform.position, 90f);
+                    yield return new WaitForSeconds(0.5f);
+                    nwh.ServerDamage(1e6f, local.transform.position, local.NetworkObjectId);
+                    yield return new WaitForSeconds(0.6f);
+                    yield return Shot(dir, "n_death_back");
+                }
+                nLife.VeiledUntil = 0f;
                 motor.SetPitch(0f);
                 dd.ServerDebugCamp();
                 yield return new WaitForSeconds(4f);
