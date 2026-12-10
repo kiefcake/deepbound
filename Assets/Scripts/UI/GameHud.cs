@@ -187,6 +187,8 @@ namespace Deepbound.UI
 
         public static bool BossIntroShowing => UnityEngine.Time.time - introAt < IntroLength;
 
+        private bool BossIntroUp => introName != null && Time.time - introAt <= IntroLength;
+
         private void DrawBossIntro(float w, float h)
         {
             float t = Time.time - introAt;
@@ -1622,10 +1624,14 @@ namespace Deepbound.UI
             {
                 DrawCrosshair(w, h);
                 UiTimer.Mark("Crosshair");
-                DrawVitals(w, h);
-                DrawWallet(w, h);
+                bool introBars = BossIntroUp;
+                if (!introBars)
+                {
+                    DrawVitals(w, h);
+                    DrawWallet(w, h);
+                }
                 UiTimer.Mark("Vitals.Rest");
-                DrawAbilities(w, h);
+                if (!introBars) DrawAbilities(w, h);
             }
             UiTimer.Mark("Abilities");
             DrawBoss(w);
@@ -2066,7 +2072,7 @@ namespace Deepbound.UI
                 UiSkin.ShadowLabel(new Rect(w - 224f, y - 40f, 200f, 20f), sigils + (sigils == 1 ? " sigil" : " sigils"), UiSkin.Derive(small, new Color(LootInfo.SigilColor.r, LootInfo.SigilColor.g, LootInfo.SigilColor.b, a), 14, FontStyle.Bold, TextAnchor.MiddleRight, false, slot: 208), shade, 1f);
         }
 
-        private const float SlotBig = 62f, SlotSmall = 50f, SlotGap = 6f, GroupGap = 22f, VialWidth = 32f;
+        private const float SlotBig = 62f, SlotSmall = 50f, SlotGap = 16f, GroupGap = 30f, VialWidth = 50f, PipStep = 9f, BarClearance = 24f, WalletWidth = 224f;
 
         private static int GroupOf(string key) => key == "LMB" || key == "RMB" ? 0 : key == "Q" || key == "E" ? 1 : 2;
 
@@ -2090,7 +2096,16 @@ namespace Deepbound.UI
             }
             if (hasBelt) total += GroupGap + Flasks.All.Length * VialWidth + 2f * (SlotGap + SlotSmall);
 
-            float x = Mathf.Round(w / 2f - total / 2f);
+            float left = BarsX + HpWidth + BarClearance, right = w - WalletWidth - BarClearance;
+            float room = Mathf.Max(1f, right - left);
+            var keepMatrix = GUI.matrix;
+            float x;
+            if (total <= room) x = Mathf.Round(Mathf.Clamp(w / 2f - total / 2f, left, right - total));
+            else
+            {
+                x = left;
+                GUIUtility.ScaleAroundPivot(Vector2.one * (room / total), new Vector2(left, baseY));
+            }
             UnityEngine.Rect silence = default;
             for (int i = 0; i < abilities.Count; i++)
             {
@@ -2114,6 +2129,7 @@ namespace Deepbound.UI
                 UiSkin.Shadowed(band, "SILENCED", UiSkin.Derive(UiSkin.Small, Enemies.CantorBrain.HushColor, 14, FontStyle.Bold, TextAnchor.MiddleCenter));
             }
             if (hasBelt) DrawBelt(belt, x + GroupGap, baseY);
+            GUI.matrix = keepMatrix;
         }
 
         private void DrawBelt(Flasks belt, float x, float baseY)
@@ -2134,7 +2150,7 @@ namespace Deepbound.UI
                 if (n > 0) Rect(cx - 7f, baseY - 38f, 14f, 13f, c);
                 for (int p = 0; p < Flasks.Max; p++)
                 {
-                    var at = new Vector2(cx + (p - (Flasks.Max - 1) / 2f) * 9f, baseY - 16f);
+                    var at = new Vector2(cx + (p - (Flasks.Max - 1) / 2f) * PipStep, baseY - 16f);
                     UiSkin.Diamond(at, 5f, p < n ? c : new Color(0.06f, 0.05f, 0.05f, 0.95f), new Color(c.r * 0.6f, c.g * 0.6f, c.b * 0.6f, fade));
                 }
                 GUI.Label(new Rect(vx, baseY - 10f, VialWidth, 12f), (k + 1).ToString(), keySt);

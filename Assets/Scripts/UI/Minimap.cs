@@ -24,7 +24,8 @@ namespace Deepbound.UI
 
         public static float SmallSize => 220f * Settings.MinimapSize;
 
-        public static float SmallBottom => Settings.ShowMinimap ? 18f + SmallSize + 16f : 18f;
+        private const float FooterGap = 4f, FooterLine = 20f, FooterHeight = FooterLine * 2f + 2f, FooterPad = 6f, FooterClearance = 6f;
+        public static float SmallBottom => Settings.ShowMinimap ? 18f + SmallSize + FooterGap + FooterHeight + FooterClearance : 18f;
 
         public bool Large { get => large; set => large = value; }
 
@@ -418,16 +419,7 @@ namespace Deepbound.UI
             if (!large)
             {
                 string place = DungeonDirector.InTutorial ? "THE PROVING PATH" : "FLOOR " + (layout.Depth + 1) + (layout.Depth >= DungeonDirector.AbyssDepth ? " ABYSS" : "") + "  ·  " + DungeonTheme.FloorName(layout.Depth);
-
-                UiSkin.Rect(new Rect(frame.x, frame.yMax + 4f, frame.width, 20f), new Color(0f, 0f, 0f, 0.55f));
-
-                var hintStyle = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, 0, null, TextAnchor.UpperRight, false);
-                string hint = Binds.Live(Bind.Map) + " map  " + Binds.Live(Bind.MapZoom) + " zoom";
-                float hintW = UiSkin.TextWidth(hintStyle, hint);
-                placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
-                var placeStyle = placeSt;
-                GUI.Label(new Rect(frame.x + 6f, frame.yMax + 5f, frame.width - 20f - hintW, 18), UiSkin.FitCached(ref placeText, ref placeFit, place, placeStyle, frame.width - 20f - hintW), placeStyle);
-                GUI.Label(new Rect(frame.x, frame.yMax + 5f, frame.width - 6f, 18), hint, hintStyle);
+                DrawFooter(frame, place);
             }
             else DrawLegend(layout, frame);
         }
@@ -607,16 +599,20 @@ namespace Deepbound.UI
             GUI.Label(new Rect(frame.center.x - 15f, frame.y - 4f, 30f, 18f), "N", UiSkin.Derive(UiSkin.Small, UiSkin.Gold, 0, FontStyle.Bold, TextAnchor.MiddleCenter));
             if (!large)
             {
-                UiSkin.Rect(new Rect(frame.x, frame.yMax + 4f, frame.width, 20f), new Color(0f, 0f, 0f, 0.55f));
-                var hintStyle = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, 0, null, TextAnchor.UpperRight, false);
-                string hint = Binds.Live(Bind.Map) + " map  " + Binds.Live(Bind.MapZoom) + " zoom";
-                float hintW = UiSkin.TextWidth(hintStyle, hint);
-                placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
-                var placeStyle = placeSt;
-                GUI.Label(new Rect(frame.x + 6f, frame.yMax + 5f, frame.width - 20f - hintW, 18), UiSkin.FitCached(ref placeText, ref placeFit, "RAVENHOLD", placeStyle, frame.width - 20f - hintW), placeStyle);
-                GUI.Label(new Rect(frame.x, frame.yMax + 5f, frame.width - 6f, 18), hint, hintStyle);
+                DrawFooter(frame, "RAVENHOLD");
             }
             else DrawCampLegend(frame);
+        }
+
+        private void DrawFooter(Rect frame, string place)
+        {
+            UiSkin.Rect(new Rect(frame.x, frame.yMax + FooterGap, frame.width, FooterHeight), new Color(0f, 0f, 0f, 0.55f));
+            placeSt ??= new GUIStyle(UiSkin.Small) { alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip, wordWrap = false, normal = { textColor = UiSkin.Gold } };
+            float textW = frame.width - FooterPad * 2f;
+            GUI.Label(new Rect(frame.x + FooterPad, frame.yMax + FooterGap + 1f, textW, FooterLine), UiSkin.FitCached(ref placeText, ref placeFit, place, placeSt, textW), placeSt);
+            var hintStyle = UiSkin.Derive(UiSkin.Small, new Color(0.62f, 0.6f, 0.56f), 11, null, TextAnchor.UpperRight, false, slot: 401);
+            string hint = Binds.Live(Bind.Map) + " map   " + Binds.Live(Bind.MapZoom) + " zoom";
+            GUI.Label(new Rect(frame.x + FooterPad, frame.yMax + FooterGap + FooterLine, textW, FooterLine), hint, hintStyle);
         }
 
         private const float LabelReach = 18f;
