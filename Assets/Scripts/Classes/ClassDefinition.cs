@@ -57,23 +57,23 @@ namespace Deepbound.Classes
             {
                 ("PASSIVE", "Mortification", "Deal up to 40% more damage as your health drops. Every hit restores a little health."),
                 ("LMB", "Flail", "Wide, heavy swings. Every third swing is an overhead Crash that bursts on impact."),
-                ("RMB", "Scourge", "Sacrifice 10% health to gain Fervor and Zeal: faster, stronger swings for 5 s."),
+                ("RMB", "Scourge", "Sacrifice 10% health to gain mana and Zeal: faster, stronger swings for 5 s."),
                 ("Q", "Chains of Penance", "Pull the targeted enemy to you and stun it. Heavy enemies pull you to them instead."),
-                ("E", "Penitent Leap", "Leap to the target point and slam down, spending all Fervor for bonus damage."),
+                ("E", "Penitent Leap", "Leap to the target point and slam down, spending all mana for bonus damage."),
             }
             : id == ClassId.PlagueDoctor
             ? new[]
             {
                 ("PASSIVE", "Contagion", "Vials inflict Blight: poison damage, and the target takes 10% more damage from all sources. Repeated vials make it fester, up to four stacks; each stack strengthens the poison and adds 15% to your vial hits. Blight spreads when its host dies."),
-                ("LMB", "Vial", "Lob a vial that shatters in a small splash. Costs reagents; without them, vials deal reduced damage and do not Blight. Blighted kills restore reagents."),
-                ("RMB", "Expunge", "Tear the blight out of every enemy within 16 m: 16 damage per stack, and the blight ends. You and allies within 12 m heal 5% plus 3% per stack drawn, up to 30%. Each stack drawn restores 3 reagents, up to 45."),
+                ("LMB", "Vial", "Lob a vial that shatters in a small splash. Costs mana; without it, vials deal reduced damage and do not Blight. Blighted kills restore mana."),
+                ("RMB", "Expunge", "Tear the blight out of every enemy within 16 m: 16 damage per stack, and the blight ends. You and allies within 12 m heal 5% plus 3% per stack drawn, up to 30%. Each stack drawn restores 3 mana, up to 45."),
                 ("Q", "Miasma", "Create a lingering plague cloud that damages enemies inside it."),
                 ("E", "Plague Mask", "Cleanse and heal nearby allies, and make them immune to afflictions for 4 s."),
             }
             : id == ClassId.Ranger
             ? new[]
             {
-                ("PASSIVE", "Hunter's Mark", "Three consecutive hits Mark an enemy: it takes 25% more damage from all sources. Landed arrows build Focus; at full Focus, your next full draw is a Deadeye shot (2.2x damage)."),
+                ("PASSIVE", "Hunter's Mark", "Three consecutive hits Mark an enemy: it takes 25% more damage from all sources. Mana fills over time and faster from landed arrows; at full mana, your next full draw is a Deadeye shot (2.2x damage)."),
                 ("LMB", "Longbow", "Hold to draw, release to fire. Fully drawn arrows pierce."),
                 ("RMB", "Disengage", "Leap backwards and loose a frost arrow that chills what it hits."),
                 ("Q", "Snare Shot", "Fire a weighted net that roots and damages enemies where it lands. Snared enemies take 25% more damage from your arrows."),
@@ -84,7 +84,7 @@ namespace Deepbound.Classes
             {
                 ("PASSIVE", "Ambush", "Hits on an enemy that has its back to you or is fighting someone else deal 50% more damage (30% against bosses). For 1.5 s after a Shadowstep, every hit on that enemy is an Ambush. Your crosshair turns violet when an Ambush is ready."),
                 ("LMB", "Twin Daggers", "Rapid, short-range stabs against a single target."),
-                ("RMB", "Fan of Knives", "Throw three knives in a narrow spread. Costs Energy."),
+                ("RMB", "Fan of Knives", "Throw three knives in a narrow spread. Costs mana."),
                 ("Q", "Shadowstep", "Teleport behind the targeted enemy. With no target, dash a short distance forward at half the cooldown."),
                 ("E", "Smoke Bomb", "Vanish and lose all enemies. You cannot be targeted inside the cloud for 3 s, even after attacking. Your first strike from the smoke deals double damage and stuns."),
             }
@@ -108,7 +108,7 @@ namespace Deepbound.Classes
             }
             : new[]
             {
-                ("PASSIVE", "Bulwark", "Blocking negates 80% of frontal damage at a stamina cost. Attacking within 1.6 s of a block Counters for 40% more damage."),
+                ("PASSIVE", "Bulwark", "Blocking negates 80% of frontal damage at a mana cost. Attacking within 1.6 s of a block Counters for 40% more damage."),
                 ("LMB", "Sword Swing", "A wide sweeping arc that alternates sides. Deals 25% more damage when playing solo."),
                 ("RMB", "Block", "Hold to raise your shield. Reduces movement speed."),
                 ("Q", "Shield Bash", "Lunge forward and stun the target. Interrupts enemy attacks, including those of bosses."),

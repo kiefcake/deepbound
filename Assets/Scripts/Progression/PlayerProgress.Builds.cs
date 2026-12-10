@@ -64,7 +64,7 @@ namespace Deepbound.Progression
         {
             StatType.HP => "HP MASTERY: +5% max health",
             StatType.VIT => "VIT MASTERY: health mends 60% faster",
-            StatType.DEF => "DEF MASTERY: blocking costs 30% less stamina, 5% less damage taken",
+            StatType.DEF => "DEF MASTERY: blocking costs 30% less mana, 5% less damage taken",
             StatType.ATT => "ATT MASTERY: +5% damage",
             StatType.DEX => "DEX MASTERY: +4% crit chance",
             StatType.MP => "MP MASTERY: mana returns 25% faster",

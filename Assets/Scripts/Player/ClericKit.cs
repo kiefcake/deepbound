@@ -104,7 +104,7 @@ namespace Deepbound.Player
         public string ResourceName => "Mana";
         public string ResourceHint => BeamTarget.Value != 0 ? "Beam active: no regeneration" : "Spent by Mending Beam and spells";
         public bool ResourceHintTeaches => BeamTarget.Value == 0;
-        public Color ResourceColor => new Color(0.95f, 0.8f, 0.35f);
+        public Color ResourceColor => Flasks.ManaColor;
         public float Resource => Mana;
         public float ResourceMax => ManaMax;
         public void RestoreResource(float fraction) => Mana = Mathf.Min(ResourceMax, Mana + ResourceMax * fraction);

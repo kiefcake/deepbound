@@ -87,7 +87,7 @@ namespace Deepbound.UI
                 float h = UiScale.H, w = UiScale.W;
                 sparks.Add(new Spark { P = new Vector2(Random.Range(w * 0.05f, w * 0.95f), h + 4f), V = new Vector2(Random.Range(-12f, 12f), -Random.Range(h * 0.12f, h * 0.25f)), Born = Time.time, Life = Random.Range(1.2f, 2f), Size = h * Random.Range(0.004f, 0.009f), C = new Color(1f, 0.85f, 0.45f) });
             }
-            if (pon && pouch.Surging) surgeColor = Player.Flasks.DraughtColor(Player.Flasks.LocalClass);
+            if (pon && pouch.Surging) surgeColor = Player.Flasks.ManaColor;
 
             if ((mendK > 0.3f || surgeK > 0.3f) && Time.time >= nextSpark)
             {

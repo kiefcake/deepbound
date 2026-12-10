@@ -152,17 +152,6 @@ namespace Deepbound.Progression
             }
             var buyer = PlayerProgress.ForClient(clientId);
 
-            if (buyer != null)
-                for (int i = 0; i < list.Count; i++)
-                    if (list[i].Kind == ItemKind.Potion && (int)list[i].Amount == 1)
-                    {
-                        var it = list[i];
-                        var cls = buyer.ClassId.Value;
-                        it.Name = Player.Flasks.DraughtName(cls);
-                        it.Description = "For the pouch (2): " + Player.Flasks.DraughtText(cls) + ". Up to 5";
-                        list[i] = it;
-                    }
-
             for (int i = 0; i < list.Count; i++)
                 if (list[i].Kind == ItemKind.Potion)
                 {
@@ -209,7 +198,7 @@ namespace Deepbound.Progression
 
         public static string RegimenName(Classes.ClassId c) => RegimenOf(c) switch
         {
-            Regimen.Martial => "THE LINE: steel, shield and stamina",
+            Regimen.Martial => "THE LINE: steel, shield and stout lungs",
             Regimen.Skirmish => "THE SKIRMISH: aim, footwork and speed",
             _ => "THE VIGIL: forms, breath and stillness - for those who fight with the mind",
         };
@@ -218,7 +207,7 @@ namespace Deepbound.Progression
         {
             new Item { Name = "Endurance Run", Description = "Laps of the wall in full kit. +25 max HP for the run", Price = 50, Kind = ItemKind.Drill, Stat = StatType.HP, Amount = 25f, Cap = 6, Seller = Vendor.Yard },
 
-            new Item { Name = "Roadwork", Description = "Ten miles with a sack of stones. +5 VIT for the run (health back faster; a Knight's stamina too)", Price = 45, Kind = ItemKind.Drill, Stat = StatType.VIT, Amount = 5f, Cap = 6, Seller = Vendor.Yard },
+            new Item { Name = "Roadwork", Description = "Ten miles with a sack of stones. +5 VIT for the run (health back faster; a Knight's mana too)", Price = 45, Kind = ItemKind.Drill, Stat = StatType.VIT, Amount = 5f, Cap = 6, Seller = Vendor.Yard },
             new Item { Name = "Hardening", Description = "Brann's sparring, no padding. +2 DEF for the run", Price = 55, Kind = ItemKind.Drill, Stat = StatType.DEF, Amount = 2f, Cap = 4, Seller = Vendor.Yard, Regimens = (byte)(Regimen.Skirmish | Regimen.Arcane) },
 
             new Item { Name = "Sword Drill", Description = "The pell, a thousand cuts. +2 ATT for the run", Price = 60, Kind = ItemKind.Drill, Stat = StatType.ATT, Amount = 2f, Cap = 6, Seller = Vendor.Yard, Regimens = (byte)Regimen.Martial },
@@ -230,7 +219,7 @@ namespace Deepbound.Progression
 
             new Item { Name = "Casting Forms", Description = "The gestures, slow then fast, until the hand knows them. +2 ATT for the run (spells hit harder)", Price = 60, Kind = ItemKind.Drill, Stat = StatType.ATT, Amount = 2f, Cap = 6, Seller = Vendor.Yard, Regimens = (byte)Regimen.Arcane },
             new Item { Name = "Breathing", Description = "Hold it under the cold well water. +12 max MP for the run", Price = 45, Kind = ItemKind.Drill, Stat = StatType.MP, Amount = 12f, Cap = 6, Seller = Vendor.Yard, Regimens = (byte)Regimen.Arcane },
-            new Item { Name = "Meditation", Description = "An hour still in the yard, Brann shouting the whole time. +3 WIS for the run (ultimate charges 4.5% faster; mana and reagents return faster; Cleric heals stronger)", Price = 55, Kind = ItemKind.Drill, Stat = StatType.WIS, Amount = 3f, Cap = 6, Seller = Vendor.Yard, Regimens = (byte)Regimen.Arcane },
+            new Item { Name = "Meditation", Description = "An hour still in the yard, Brann shouting the whole time. +3 WIS for the run (ultimate charges 4.5% faster; caster mana returns faster; Cleric heals stronger)", Price = 55, Kind = ItemKind.Drill, Stat = StatType.WIS, Amount = 3f, Cap = 6, Seller = Vendor.Yard, Regimens = (byte)Regimen.Arcane },
             new Item { Name = "Quick Hands", Description = "Catch the falling pebbles. +3 DEX for the run (faster casting)", Price = 50, Kind = ItemKind.Drill, Stat = StatType.DEX, Amount = 3f, Cap = 6, Seller = Vendor.Yard, Regimens = (byte)Regimen.Arcane },
         };
         public const int DrillStep = 30;

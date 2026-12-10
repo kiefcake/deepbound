@@ -500,7 +500,7 @@ namespace Deepbound.Networking
                 Log("ranger mark", "marked " + dummy.Marked.Value + ", dummy " + dummy.Current.Value.ToString("F0") + " / " + dummy.Max.Value.ToString("F0"), dummy.Marked.Value);
 
                 {
-                    float focus = ranger.Focus;
+                    float focus = ranger.Mana;
                     dummy.ServerSetFraction(1f);
                     var o = me.transform.position + Vector3.up * 1.6f;
                     float deHp0 = dummy.Current.Value;
@@ -563,7 +563,7 @@ namespace Deepbound.Networking
                         flag.ServerSwing(me.transform.position + Vector3.up * 1.5f, dummy.Center - (me.transform.position + Vector3.up * 1.5f), 1f);
                         yield return new WaitForSeconds(0.1f);
                     }
-                    float fervor = flag.Fervor.Value;
+                    float fervor = flag.Mana.Value;
                     bool healed = fh.Current.Value > hp0, hurt = dummy.Current.Value < d0;
                     fh.ServerSetFraction(1f);
                     flag.ServerScourge();
@@ -572,8 +572,8 @@ namespace Deepbound.Networking
                     float d1 = dummy.Current.Value;
                     flag.ServerLeapCrash(dummy.transform.position);
                     yield return new WaitForSeconds(0.1f);
-                    Log("flagellant", "swings hurt " + hurt + ", penance healed " + healed + ", fervor " + fervor.ToString("F0") + ", scourge paid " + paid + " zeal " + zeal + ", leap dealt " + (d1 - dummy.Current.Value).ToString("F0") + " fervor now " + flag.Fervor.Value.ToString("F0"),
-                        hurt && healed && fervor > 0f && paid && zeal && dummy.Current.Value < d1 && flag.Fervor.Value < 1f);
+                    Log("flagellant", "swings hurt " + hurt + ", penance healed " + healed + ", fervor " + fervor.ToString("F0") + ", scourge paid " + paid + " zeal " + zeal + ", leap dealt " + (d1 - dummy.Current.Value).ToString("F0") + " fervor now " + flag.Mana.Value.ToString("F0"),
+                        hurt && healed && fervor > 0f && paid && zeal && dummy.Current.Value < d1 && flag.Mana.Value < 1f);
                     bool chained = flag.ServerChain(dummy);
                     Log("flagellant chains", "chain landed " + chained, chained);
                     fh.ServerSetFraction(1f);
@@ -3381,7 +3381,7 @@ namespace Deepbound.Networking
                             Mathf.Approximately(dd.TallyArriveSeconds, DungeonDirector.TallyBaseSeconds + DungeonDirector.TallyPerRoom * DungeonDirector.Layout.Rooms.Count)
                             || Mathf.Approximately(dd.TallyArriveSeconds, DungeonDirector.TallyBaseSeconds + DungeonDirector.TallyPerRoom * DungeonDirector.Layout.Rooms.Count + DungeonDirector.TallyLedgerDelay));
 
-                        var tally = dd.ServerDebugTally(local.transform.position + local.transform.forward * 7f);
+                        var tally = dd.ServerDebugTally(local.transform.position + local.transform.forward * 7f, stay: true);
                         if (tally != null)
                         {
                             float startD = Vector3.Distance(tally.Pos.Value, local.transform.position);

@@ -67,7 +67,7 @@ namespace Deepbound.Player
         public string ResourceName => "Mana";
         public string ResourceHint => "Spent by Frostbolt and spells";
         public bool ResourceHintTeaches => true;
-        public Color ResourceColor => new Color(0.3f, 0.5f, 1f);
+        public Color ResourceColor => Flasks.ManaColor;
         public float Resource => Mana;
         public float ResourceMax => ManaMax;
         public void RestoreResource(float fraction) => Mana = Mathf.Min(ResourceMax, Mana + ResourceMax * fraction);

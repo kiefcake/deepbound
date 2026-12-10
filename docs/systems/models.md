@@ -118,7 +118,7 @@ Windowed, for when the user is not playing: `cd Builds/DeepboundNext3 && ./Deepb
 
 ## Feat unlocks (14)
 
-Candidates and the user's decisions are in `docs/UNLOCKS_BRAINSTORM.md`. The rules (the user, 2026-12-06): only the player who performs the feat earns it; every unlock stays secret until earned; a locked feat item is blacked out in the wardrobe and named "???" with no hint; feat items cannot be bought.
+The rules (the user, 2026-12-06): only the player who performs the feat earns it; every unlock stays secret until earned; a locked feat item is blacked out in the wardrobe and named "???" with no hint; feat items cannot be bought.
 
 **Code:** `Progression/Feats.cs`: `Feat` enum (append only, at most 31), bits in Prefs `deepbound.feats` (in memory while `Deeds.TestMode`). `Cosmetics.Item.NeedsFeat` marks a feat item (Cost 0, `NeedsBoss` -1): `Owns`/`Unlocked` return `Feats.Has` whatever `AllFree` says, `Hidden(kind, i)` is true until earned, `Worn` falls back to 0 for an unearned feat item, `Rewarding(feat)` names the item. Earning: the server calls `Feats.ServerGrant(PlayerProgress | playerObjectId, feat)` -> `PlayerProgress.FeatRpc` (`SendTo.Owner`) -> `Feats.Earn` on the doer's machine, which shows the title card "UNLOCKED: <ITEM>" and a feed line. Feats every player does on their own machine (a daily floor, reaching the Abyss) call `Feats.Earn` locally. Kills are credited to `Health.LastHitFrom` (the killing blow's player object id) through `Health.AnyDied` (server only). Wardrobe: a hidden row draws a black icon and "???", no subtitle, no button and no hover preview; "Show: can buy" skips feat items; an earned one reads "Earned".
 

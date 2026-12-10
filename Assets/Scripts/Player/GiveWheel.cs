@@ -195,7 +195,7 @@ namespace Deepbound.Player
         private string Label(Gift g)
         {
             var k = PotionOf(g);
-            if (k.HasValue) return (k.Value == Flasks.Kind.Mana ? Flasks.DraughtShort(progress.ClassId.Value) : Flasks.NameOf(k.Value)) + "  " + (pouch != null ? pouch.Count(k.Value) : 0);
+            if (k.HasValue) return (Flasks.NameOf(k.Value)) + "  " + (pouch != null ? pouch.Count(k.Value) : 0);
             return g switch
             {
                 Gift.Gold => GoldStep + " GOLD", Gift.Embers => EmberStep + " EMBERS",

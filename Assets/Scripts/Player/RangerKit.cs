@@ -27,17 +27,17 @@ namespace Deepbound.Player
         public const float SnareExposed = 1.25f, SnareSeconds = 4f;
         public const float VolleyCooldown = 16f, VolleyRadius = 4f, VolleyDelay = 0.8f, VolleyDamage = 11f;
         public const int VolleyWaves = 6;
-        public const float FocusMax = 100f;
+        public const float ManaMax = 100f;
 
-        public const float FocusPerHit = 9f, FocusFullDraw = 7f, FocusHold = 5f, FocusFade = 8f, DeadeyeDamage = 2.2f;
-        private float lastFocusGain = -99f, nextDeadeyeGlint;
+        public const float ManaPerHit = 7f, ManaFullDraw = 5f, ManaRegen = 3f, DeadeyeDamage = 2.2f;
+        private float nextDeadeyeGlint;
         private bool deadeyeWasReady;
-        public bool DeadeyeReady => Focus >= FocusMax - 0.5f;
-        public string ResourceHint => DeadeyeReady ? "Deadeye ready: release a full draw" : "Builds from landed arrows  ·  Full: Deadeye";
+        public bool DeadeyeReady => Mana >= ManaMax - 0.5f;
+        public string ResourceHint => DeadeyeReady ? "Deadeye ready: release a full draw" : "Fills over time and from landed arrows  ·  Full: Deadeye";
         public bool ResourceHintTeaches => !DeadeyeReady;
 
         [Rpc(SendTo.Owner)]
-        private void FocusGainRpc(float amount) { Focus = Mathf.Min(FocusMax, Focus + amount); lastFocusGain = Time.time; }
+        private void ManaGainRpc(float amount) { Mana = Mathf.Min(ManaMax, Mana + amount); }
         public const int MarkHits = 3;
         public const float MarkSeconds = 6f;
 
@@ -47,7 +47,7 @@ namespace Deepbound.Player
         private NetworkPlayer player;
         private PlayerProgress progress;
 
-        public float Focus { get; private set; }
+        public float Mana { get; private set; }
         private float drawStart = -1f;
         private float disengageReadyAt, snareReadyAt, volleyReadyAt;
 
@@ -72,11 +72,11 @@ namespace Deepbound.Player
         private bool Active => progress.ClassId.Value == ClassId.Ranger;
 
         public ClassId Class => ClassId.Ranger;
-        public string ResourceName => "Focus";
-        public Color ResourceColor => new Color(0.45f, 0.85f, 0.4f);
-        public float Resource => Focus;
-        public float ResourceMax => FocusMax;
-        public void RestoreResource(float fraction) => Focus = Mathf.Min(ResourceMax, Focus + ResourceMax * fraction);
+        public string ResourceName => "Mana";
+        public Color ResourceColor => Flasks.ManaColor;
+        public float Resource => Mana;
+        public float ResourceMax => ManaMax;
+        public void RestoreResource(float fraction) => Mana = Mathf.Min(ResourceMax, Mana + ResourceMax * fraction);
         public void ShaveCooldowns(float seconds) { snareReadyAt -= seconds; volleyReadyAt -= seconds; }
         public float Charge => drawStart < 0f ? 0f : Mathf.Clamp01((Time.time - drawStart) / DrawFull);
 
@@ -98,7 +98,7 @@ namespace Deepbound.Player
                 return;
             }
 
-            if (Time.time - lastFocusGain > FocusHold && Focus > 0f) Focus = Mathf.Max(0f, Focus - FocusFade * Time.deltaTime);
+            Mana = Mathf.Min(ManaMax, Mana + ManaRegen * Time.deltaTime);
 
             if (DeadeyeReady)
             {
@@ -134,7 +134,7 @@ namespace Deepbound.Player
                     float charge = Mathf.Clamp01(held / (DrawFull * progress.AttackTimeMultiplier));
                     player.ViewModelCast(charge >= 1f);
                     bool deadeye = charge >= 1f && DeadeyeReady;
-                    if (deadeye) { Focus = 0f; UI.GameHud.ShowCombo(player.AimOrigin + player.AimForward * 3f, "DEADEYE", new Color(0.6f, 1f, 0.55f)); }
+                    if (deadeye) { Mana = 0f; UI.GameHud.ShowCombo(player.AimOrigin + player.AimForward * 3f, "DEADEYE", new Color(0.6f, 1f, 0.55f)); }
                     ShootRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, charge, deadeye);
                 }
             }
@@ -199,7 +199,7 @@ namespace Deepbound.Player
         private float lastDisengageShot = -99f;
 
         public const float RepeaterInterval = 0.17f, RepeaterDamage = 11f, RepeaterHeavy = 2.6f, RepeaterReload = 1.25f;
-        public const float RepeaterSpeed = 42f, RepeaterRange = 26f, RepeaterGravity = 2.5f, RepeaterSpread = 2.2f, RepeaterFocus = 2.5f;
+        public const float RepeaterSpeed = 42f, RepeaterRange = 26f, RepeaterGravity = 2.5f, RepeaterSpread = 2.2f, RepeaterMana = 2.5f;
 
         private int magazine = Heirlooms.RepeaterMagazine;
         private float reloadDoneAt = -1f, nextBolt, recoilHeat, lastRepeaterShot = -10f;
@@ -233,7 +233,7 @@ namespace Deepbound.Player
             bool deadeye = heavy && DeadeyeReady;
             if (deadeye)
             {
-                Focus = 0f;
+                Mana = 0f;
                 UI.GameHud.ShowCombo(player.AimOrigin + player.AimForward * 3f, "DEADEYE", new Color(0.6f, 1f, 0.55f));
             }
             player.ViewModelCast(heavy);
@@ -258,7 +258,7 @@ namespace Deepbound.Player
                 if (this == null) return;
                 h.Tag(heavy ? "Repeater heavy bolt" : "Repeater").ServerDamage(dmg * Snared(h), from, me);
                 if (h.Team != Team.Enemies) return;
-                if (!deadeye) FocusGainRpc(RepeaterFocus);
+                if (!deadeye) ManaGainRpc(RepeaterMana);
                 if (!heavy) return;
                 h.ServerMark(MarkSeconds);
                 MarkFxRpc(h.Center);
@@ -285,7 +285,7 @@ namespace Deepbound.Player
 
             charge = Mathf.Clamp01(charge);
             float dmg = Mathf.Lerp(ArrowMinDamage, ArrowMaxDamage, charge) * progress.AttackMultiplier * (deadeye ? DeadeyeDamage : 1f);
-            float focusGain = FocusPerHit + (charge >= 1f ? FocusFullDraw : 0f);
+            float manaGain = ManaPerHit + (charge >= 1f ? ManaFullDraw : 0f);
             bool gainedThisShot = false;
             var kit = this;
             bool pierce = charge >= 1f;
@@ -303,7 +303,7 @@ namespace Deepbound.Player
                 {
                     h.Tag("RangerKit").ServerDamage(dmg * (pierce && h.Team == Team.Enemies ? Combos.TryShatter(h, progress) : 1f) * (kit != null ? kit.Snared(h) : 1f), from, me);
                     if (this == null) return;
-                    if (!deadeye && !gainedThisShot && h.Team == Team.Enemies) { gainedThisShot = true; FocusGainRpc(focusGain); }
+                    if (!deadeye && !gainedThisShot && h.Team == Team.Enemies) { gainedThisShot = true; ManaGainRpc(manaGain); }
                     if (instantMark && h.Team == Team.Enemies)
                     {
                         h.ServerMark(MarkSeconds);
@@ -360,7 +360,7 @@ namespace Deepbound.Player
             SnareShotFxRpc(origin, direction);
         }
 
-        public const float FreeNetWindow = 3f, LarderRefund = 4f, LarderFocus = 15f, BlastDelay = 0.6f, ChainNetRange = 10f;
+        public const float FreeNetWindow = 3f, LarderRefund = 4f, LarderMana = 15f, BlastDelay = 0.6f, ChainNetRange = 10f;
         private float freeNetUntil;
 
         public override void OnNetworkSpawn()
@@ -383,7 +383,7 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.Owner)]
-        private void LarderRpc() { snareReadyAt -= LarderRefund; Focus = Mathf.Min(FocusMax, Focus + LarderFocus); }
+        private void LarderRpc() { snareReadyAt -= LarderRefund; Mana = Mathf.Min(ManaMax, Mana + LarderMana); }
 
         public void ServerSnareBurst(Vector3 at) => ServerSnareBurst(at, true);
 

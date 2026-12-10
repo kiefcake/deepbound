@@ -26,12 +26,11 @@ namespace Deepbound.Player
         private float ReachMul => progress != null ? progress.ReachMultiplier : 1f;
         public const float BashCooldown = 7f, BashRange = 2.4f, BashDamage = 24f, BashStun = 1.6f;
         public const float WarCryCooldown = 16f, WarCryRadius = 12f, WarCryDuration = 5f;
-        public const float StaminaMax = 100f;
+        public const float ManaMax = 100f;
 
-        private const float HeldSwingReserve = 0f;
-        private const float SwingStamina = 0f, SprintStaminaPerSec = 12f, BlockedHitStamina = 11f;
+        private const float BlockedHitMana = 11f;
 
-        private float StaminaRegen => 12f + (progress != null ? progress.Value(StatType.VIT) : 40f) * 0.25f;
+        private float ManaRegen => 12f + (progress != null ? progress.Value(StatType.VIT) : 40f) * 0.25f;
 
         public readonly NetworkVariable<bool> Blocking = new NetworkVariable<bool>(false,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -42,10 +41,10 @@ namespace Deepbound.Player
         private NetworkPlayer player;
         private PlayerProgress progress;
 
-        public float Stamina { get; private set; } = StaminaMax;
+        public float Mana { get; private set; } = ManaMax;
         public float BashReadyAt { get; private set; }
         public float WarCryReadyAt { get; private set; }
-        private float swingBusyUntil, staminaRegenAt;
+        private float swingBusyUntil, manaRegenAt;
         private bool swingPending;
         private float swingStrikeAt;
         private float side = 1f;
@@ -207,19 +206,19 @@ namespace Deepbound.Player
         private bool Active => progress.ClassId.Value == ClassId.Knight;
 
         public ClassId Class => ClassId.Knight;
-        public string ResourceName => "Stamina";
-        public string ResourceHint => Stamina < 15f ? "Depleted: guard and sprint unavailable" : "Spent by blocking and sprinting";
-        public bool ResourceHintTeaches => Stamina >= 15f;
-        public Color ResourceColor => new Color(0.9f, 0.68f, 0.18f);
-        public float Resource => Stamina;
-        public float ResourceMax => StaminaMax;
-        public void RestoreResource(float fraction) => Stamina = Mathf.Min(ResourceMax, Stamina + ResourceMax * fraction);
+        public string ResourceName => "Mana";
+        public string ResourceHint => Mana < 15f ? "Depleted: guard unavailable" : "Spent by blocked blows";
+        public bool ResourceHintTeaches => Mana >= 15f;
+        public Color ResourceColor => Flasks.ManaColor;
+        public float Resource => Mana;
+        public float ResourceMax => ManaMax;
+        public void RestoreResource(float fraction) => Mana = Mathf.Min(ResourceMax, Mana + ResourceMax * fraction);
         public void ShaveCooldowns(float seconds) { BashReadyAt -= seconds; WarCryReadyAt -= seconds; }
 
         public void FillAbilities(List<AbilityView> into)
         {
             double warCryLeft = WarCryEnds.Value - NetworkManager.ServerTime.Time;
-            into.Add(new AbilityView { Key = "LMB", Name = "Swing", Unaffordable = Stamina < SwingStamina });
+            into.Add(new AbilityView { Key = "LMB", Name = "Swing", });
             bool charging = progress != null && progress.OnPath(Classes.PathTriads.Path);
             into.Add(new AbilityView { Key = "RMB", Name = "Block", Active = Blocking.Value, HasCharge = charging, Charge = charging ? progress.ShieldCharge.Value : 0f });
             into.Add(new AbilityView { Key = "Q", Name = "Bash", Remaining = BashReadyAt - Time.time, Cooldown = BashCooldown * progress.CooldownFor(AbilitySlot.Q) });
@@ -239,28 +238,19 @@ namespace Deepbound.Player
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
 
-            bool wantBlock = (canAct && UI.Binds.SecondaryHeld && Stamina > 0f && !swingPending) || DebugHoldBlock;
+            bool wantBlock = (canAct && UI.Binds.SecondaryHeld && Mana > 0f && !swingPending) || DebugHoldBlock;
             if (Blocking.Value != wantBlock) Blocking.Value = wantBlock;
 
-            bool sprinting = motor.IsSprinting && motor.SpeedMultiplier > 0.9f;
-            if (sprinting)
-            {
-                Stamina = Mathf.Max(0f, Stamina - SprintStaminaPerSec * Time.deltaTime);
-                staminaRegenAt = Time.time + 0.6f;
-            }
-            else if (Time.time >= staminaRegenAt && !wantBlock)
-            {
-                Stamina = Mathf.Min(StaminaMax, Stamina + StaminaRegen * Time.deltaTime);
-            }
-            motor.CanSprint = Stamina > 5f && !wantBlock;
+            if (Time.time >= manaRegenAt && !wantBlock)
+                Mana = Mathf.Min(ManaMax, Mana + ManaRegen * Time.deltaTime);
+            motor.CanSprint = !wantBlock;
             motor.SpeedMultiplier = (wantBlock ? 0.5f : 1f) * (Time.time < commitUntil ? SwingCommit : 1f) * progress.SpeedMultiplier;
 
             bool maul = progress.HeirloomDrawn;
             if (maul && canAct && !wantBlock && UI.Binds.PrimaryHeld && Time.time >= swingBusyUntil) StartMaul();
             else if (!maul && canAct && !wantBlock && UI.Binds.PrimaryHeld &&
-                Time.time >= swingBusyUntil && Stamina >= SwingStamina + (UI.Binds.PrimaryDown ? 0f : HeldSwingReserve))
+                Time.time >= swingBusyUntil)
             {
-                Stamina -= SwingStamina;
                 side = -side;
                 swingPending = true;
                 swingStrikeAt = Time.time + SwingWindup;
@@ -312,9 +302,9 @@ namespace Deepbound.Player
             UI.Tips.OfferNow("counter", "COUNTER: you turned a blow on your shield. Swing within " + CounterWindow + " s of a block and the swing hits x" + CounterDamage + " (x" + RiposteDamage + " on the Riposte path).");
 
             bool unbreakable = progress != null && progress.B(AbilitySlot.E, 2) && WarCryEnds.Value > NetworkManager.ServerTime.Time;
-            if (!unbreakable) Stamina = Mathf.Max(0f, Stamina - BlockedHitStamina * (progress != null ? progress.BuildBlockCostScale : 1f));
-            staminaRegenAt = Time.time + 0.8f;
-            if (Stamina <= 0f)
+            if (!unbreakable) Mana = Mathf.Max(0f, Mana - BlockedHitMana * (progress != null ? progress.BuildBlockCostScale : 1f));
+            manaRegenAt = Time.time + 0.8f;
+            if (Mana <= 0f)
             {
                 Blocking.Value = false;
                 motor.AddImpulse(-transform.forward * 6f);

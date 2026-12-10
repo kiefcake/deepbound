@@ -41,10 +41,10 @@ namespace Deepbound.Player
         private float readyAt;
         private float healingUntil;
 
-        public static Color ColorOf(Kind k) => k == Kind.Health ? new Color(0.95f, 0.2f, 0.2f) : k == Kind.Mana ? DraughtColor(LocalClass)
+        public static Color ColorOf(Kind k) => k == Kind.Health ? new Color(0.95f, 0.2f, 0.2f) : k == Kind.Mana ? ManaColor
             : k == Kind.Frost ? new Color(0.55f, 0.85f, 1f) : new Color(1f, 0.92f, 0.6f);
-        public static string NameOf(Kind k) => k == Kind.Health ? "Health" : k == Kind.Mana ? DraughtShort(LocalClass) : k == Kind.Frost ? "Frost" : "Holy";
-        public static string FullName(Kind k) => k == Kind.Health ? "Health Potion" : k == Kind.Mana ? DraughtName(LocalClass) : k == Kind.Frost ? "Frost Flask" : "Holy Water";
+        public static string NameOf(Kind k) => k == Kind.Health ? "Health" : k == Kind.Mana ? "Mana" : k == Kind.Frost ? "Frost" : "Holy";
+        public static string FullName(Kind k) => k == Kind.Health ? "Health Potion" : k == Kind.Mana ? ManaName : k == Kind.Frost ? "Frost Flask" : "Holy Water";
 
         public static Classes.ClassId LocalClass
         {
@@ -55,41 +55,8 @@ namespace Deepbound.Player
             }
         }
 
-        public static string DraughtName(Classes.ClassId c) => c switch
-        {
-            Classes.ClassId.Knight => "Draught of Iron",
-            Classes.ClassId.Rogue => "Adder's Tonic",
-            Classes.ClassId.Ranger => "Hawkeye Draught",
-            Classes.ClassId.Flagellant => "Martyr's Blood",
-            Classes.ClassId.PlagueDoctor => "Reagent Phial",
-            _ => "Mana Potion",
-        };
-
-        public static string DraughtShort(Classes.ClassId c) => c switch
-        {
-            Classes.ClassId.Knight => "Iron", Classes.ClassId.Rogue => "Adder", Classes.ClassId.Ranger => "Hawkeye",
-            Classes.ClassId.Flagellant => "Blood", Classes.ClassId.PlagueDoctor => "Phial", _ => "Mana",
-        };
-
-        public static string DraughtResource(Classes.ClassId c) => c switch
-        {
-            Classes.ClassId.Knight => "stamina", Classes.ClassId.Rogue => "energy", Classes.ClassId.Ranger => "focus",
-            Classes.ClassId.Flagellant => "fervor", Classes.ClassId.PlagueDoctor => "reagents", _ => "mana",
-        };
-
-        public static Color DraughtColor(Classes.ClassId c) => c switch
-        {
-            Classes.ClassId.Knight => new Color(0.9f, 0.68f, 0.18f),
-            Classes.ClassId.Rogue => new Color(0.85f, 0.9f, 0.3f),
-            Classes.ClassId.Ranger => new Color(0.45f, 0.85f, 0.4f),
-            Classes.ClassId.Flagellant => new Color(0.9f, 0.2f, 0.15f),
-            Classes.ClassId.PlagueDoctor => new Color(0.5f, 0.95f, 0.35f),
-            Classes.ClassId.Cleric => new Color(0.95f, 0.8f, 0.35f),
-            _ => new Color(0.3f, 0.5f, 1f),
-        };
-
-        public static string DraughtText(Classes.ClassId c) =>
-            "refills 70% of your " + DraughtResource(c) + ", then for " + SurgeSeconds.ToString("F0") + " s it never runs dry";
+        public static readonly Color ManaColor = new Color(0.3f, 0.5f, 1f);
+        public const string ManaName = "Mana Potion";
 
         public bool Surging => Time.time < surgeUntil;
         private float surgeUntil, nextSurgeTop;
@@ -262,7 +229,7 @@ namespace Deepbound.Player
             return true;
         }
 
-        public static string FullNameFor(Kind k, Classes.ClassId c) => k == Kind.Health ? "Health Potion" : k == Kind.Mana ? DraughtName(c) : k == Kind.Frost ? "Frost Flask" : "Holy Water";
+        public static string FullNameFor(Kind k, Classes.ClassId c) => k == Kind.Health ? "Health Potion" : k == Kind.Mana ? ManaName : k == Kind.Frost ? "Frost Flask" : "Holy Water";
 
         public int ServerAdd(Kind k, int count)
         {
@@ -383,7 +350,7 @@ namespace Deepbound.Player
         {
             player.ActiveKit?.RestoreResource(ManaFraction);
             surgeUntil = Time.time + SurgeSeconds;
-            if (!IsOwner) global::Deepbound.Art.Vfx.Embers(transform.position + Vector3.up * 1.2f, 12, DraughtColor(progress.ClassId.Value), 3f, 0.05f, 0.7f);
+            if (!IsOwner) global::Deepbound.Art.Vfx.Embers(transform.position + Vector3.up * 1.2f, 12, ManaColor, 3f, 0.05f, 0.7f);
         }
 
         private void TickSurge()
@@ -399,7 +366,7 @@ namespace Deepbound.Player
             player.Act(RigAction.Drink, 0.6f);
             var k = (Kind)kind;
             Sfx.Play(Sound.Drink, transform.position + Vector3.up * 1.5f, 0.8f);
-            var drunkColor = k == Kind.Mana ? DraughtColor(progress.ClassId.Value) : ColorOf(k);
+            var drunkColor = k == Kind.Mana ? ManaColor : ColorOf(k);
             Vfx.Embers(transform.position + Vector3.up * 1.2f, 8, drunkColor, 1.5f, 0.05f, 0.9f);
             if (IsOwner) UI.AfflictionOverlay.Drank(k == Kind.Health ? 0 : 1, drunkColor);
             if (k == Kind.Health) healingUntil = Time.time + HealSeconds;

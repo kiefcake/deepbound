@@ -20,15 +20,15 @@ namespace Deepbound.Player
         public const float SwingRange = 2.6f, SwingArc = 120f, SwingDamage = 22f;
         public const int CrashEvery = 3;
         public const float CrashMultiplier = 1.6f, CrashRadius = 1.7f;
-        public const float ScourgeCooldown = 6f, ScourgeCost = 0.1f, ScourgeFervor = 30f, ZealSeconds = 5f, ZealAttackTime = 0.7f, ZealDamage = 1.15f;
+        public const float ScourgeCooldown = 6f, ScourgeCost = 0.1f, ScourgeMana = 30f, ZealSeconds = 5f, ZealAttackTime = 0.7f, ZealDamage = 1.15f;
         public const float ChainCooldown = 9f, ChainRange = 16f, ChainStun = 0.9f, ChainDamage = 14f;
         public const float LeapCooldown = 12f, LeapRange = 12f, LeapDamage = 40f, LeapRadius = 3.5f, LeapStun = 1f;
-        public const float FervorMax = 100f, FervorPerHit = 8f, FervorDecay = 6f;
+        public const float ManaMax = 100f, ManaPerHit = 8f, ManaRegen = 3f;
         public const float MortificationMax = 0.4f, Penance = 0.04f;
 
         public float AttackRange => SwingRange * (progress != null ? progress.ReachMultiplier : 1f);
 
-        public readonly NetworkVariable<float> Fervor = new NetworkVariable<float>();
+        public readonly NetworkVariable<float> Mana = new NetworkVariable<float>();
 
         public readonly NetworkVariable<double> ZealEnds = new NetworkVariable<double>();
 
@@ -43,7 +43,7 @@ namespace Deepbound.Player
         private float swingBusyUntil, swingStrikeAt, scourgeReadyAt, chainReadyAt, leapReadyAt;
         private bool swingPending;
         private float side = 1f;
-        private float lastServerSwing, lastHitAt;
+        private float lastServerSwing;
         private int swings;
 
         private void Awake()
@@ -61,14 +61,14 @@ namespace Deepbound.Player
         public bool Martyr => MartyrEnds.Value > Now;
 
         public ClassId Class => ClassId.Flagellant;
-        public string ResourceName => "Fervor";
+        public string ResourceName => "Mana";
 
-        public string ResourceHint => Fervor.Value < 1f ? "Builds from dealing and taking damage" : "+" + Mathf.RoundToInt(Fervor.Value / 5f) + "% damage  ·  Spent by Penitent Leap";
-        public bool ResourceHintTeaches => Fervor.Value < 1f;
-        public Color ResourceColor => new Color(0.9f, 0.2f, 0.15f);
-        public float Resource => Fervor.Value;
-        public float ResourceMax => FervorMax;
-        public void RestoreResource(float fraction) => AddFervorRpc(FervorMax * fraction);
+        public string ResourceHint => "Fills over time and from blood dealt and taken  ·  Penitent Leap spends it all";
+        public bool ResourceHintTeaches => true;
+        public Color ResourceColor => Flasks.ManaColor;
+        public float Resource => Mana.Value;
+        public float ResourceMax => ManaMax;
+        public void RestoreResource(float fraction) => AddManaRpc(ManaMax * fraction);
         public void ShaveCooldowns(float seconds) { chainReadyAt -= seconds; leapReadyAt -= seconds; }
 
         public void FillAbilities(List<AbilityView> into)
@@ -102,13 +102,13 @@ namespace Deepbound.Player
         {
             if (this == null || !Active || dealt <= 0f) return;
 
-            if (t == health) Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + dealt / Mathf.Max(1f, health.Max.Value) * 60f);
+            if (t == health) Mana.Value = Mathf.Min(ManaMax, Mana.Value + dealt / Mathf.Max(1f, health.Max.Value) * 60f);
         }
 
         private void Update()
         {
-            if (IsServer && Active && Time.time - lastHitAt > 3f && Fervor.Value > 0f)
-                Fervor.Value = Mathf.Max(0f, Fervor.Value - FervorDecay * Time.deltaTime);
+            if (IsServer && Active && Mana.Value < ManaMax)
+                Mana.Value = Mathf.Min(ManaMax, Mana.Value + ManaRegen * Time.deltaTime);
             if (!IsOwner || !Active) return;
 
             motor.SpeedMultiplier = progress.SpeedMultiplier * (Zealous ? 1.08f : 1f) * (Time.time < commitUntil ? SwingCommit : 1f);
@@ -209,7 +209,7 @@ namespace Deepbound.Player
             get
             {
                 float missing = 1f - health.Fraction;
-                float m = progress.AttackMultiplier * (1f + Mathf.Min(MortificationMax, missing * 0.5f)) * (1f + Fervor.Value / 500f);
+                float m = progress.AttackMultiplier * (1f + Mathf.Min(MortificationMax, missing * 0.5f));
                 if (Zealous) m *= ZealDamage;
                 if (Martyr) m *= 1.3f;
                 return m;
@@ -221,12 +221,11 @@ namespace Deepbound.Player
         private void AfterHits(float dealt)
         {
             if (dealt <= 0f) return;
-            lastHitAt = Time.time;
             health.ServerHeal(dealt * Lifesteal);
         }
 
         [Rpc(SendTo.Server)]
-        private void AddFervorRpc(float amount) => Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + Mathf.Clamp(amount, 0f, FervorMax));
+        private void AddManaRpc(float amount) => Mana.Value = Mathf.Min(ManaMax, Mana.Value + Mathf.Clamp(amount, 0f, ManaMax));
 
         public const float WhipWindup = 0.22f, WhipRecovery = 0.42f, WhipReach = 5.5f, WhipCone = 22f, WhipDamage = 18f;
         public const float WhipTip = 1.5f, WhipTipShare = 1.8f, WhipBleedDps = 5f, WhipBleedSeconds = 3f;
@@ -338,7 +337,7 @@ namespace Deepbound.Player
                 struck.AddRange(CombatQuery.Circle(crashAt, radius, Team.Enemies));
                 Classes.Combos.ServerPlagueCrash(struck, crashAt, radius + 0.8f, progress);
             }
-            if (total > 0f) Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + FervorPerHit * (crash ? 1.5f : 1f));
+            if (total > 0f) Mana.Value = Mathf.Min(ManaMax, Mana.Value + ManaPerHit * (crash ? 1.5f : 1f));
             AfterHits(total);
             SwingFxRpc(swingSide, total > 0f, crash, crashAt);
         }
@@ -353,9 +352,8 @@ namespace Deepbound.Player
             if (!life.CanAct || health.Fraction < 0.25f) return;
             float cost = health.Max.Value * ScourgeCost;
             health.ServerSetFraction((health.Current.Value - cost) / health.Max.Value);
-            Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + ScourgeFervor);
+            Mana.Value = Mathf.Min(ManaMax, Mana.Value + ScourgeMana);
             ZealEnds.Value = Now + ZealSeconds;
-            lastHitAt = Time.time;
 
             if (progress.Mastered(2))
                 foreach (var ally in PlayerLife.All)
@@ -423,9 +421,8 @@ namespace Deepbound.Player
                     progress.AbilityBurstRpc(transform.position, CrashRadius * 1.4f, PlayerProgress.FxKind.Blood);
                 });
 
-            if (progress.B(AbilitySlot.Q, 4)) { health.ServerHeal(health.Max.Value * 0.06f); Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + 20f); }
-            Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + FervorPerHit);
-            lastHitAt = Time.time;
+            if (progress.B(AbilitySlot.Q, 4)) { health.ServerHeal(health.Max.Value * 0.06f); Mana.Value = Mathf.Min(ManaMax, Mana.Value + 20f); }
+            Mana.Value = Mathf.Min(ManaMax, Mana.Value + ManaPerHit);
             ChainFxRpc(transform.position + Vector3.up * 1.3f, target.Center, dragged, target.NetworkObjectId, dragged ? haulFor : 0.2f);
             if (!dragged && first) DragMeRpc(target.transform.position - toMe * 1.8f);
 
@@ -469,9 +466,9 @@ namespace Deepbound.Player
         public void ServerLeapCrash(Vector3 at)
         {
             float potency = progress.Potency(AbilitySlot.E);
-            float fervor = Fervor.Value;
-            Fervor.Value = 0f;
-            float dmg = LeapDamage * DamageMultiplier * potency * (1f + fervor / 100f);
+            float mana = Mana.Value;
+            Mana.Value = 0f;
+            float dmg = LeapDamage * DamageMultiplier * potency * (1f + mana / 100f);
             ulong me = NetworkObjectId;
 
             if (progress.A(AbilitySlot.E, 3))
@@ -518,13 +515,13 @@ namespace Deepbound.Player
 
             if (progress.B(AbilitySlot.E, 1)) StartCoroutine(Brand(at));
 
-            if (progress.B(AbilitySlot.E, 2) && fervor > 0f)
+            if (progress.B(AbilitySlot.E, 2) && mana > 0f)
             {
-                foreach (var ally in CombatQuery.Circle(at, 5f, Team.Players)) ally.ServerHeal(ally.Max.Value * 0.2f * (fervor / FervorMax));
+                foreach (var ally in CombatQuery.Circle(at, 5f, Team.Players)) ally.ServerHeal(ally.Max.Value * 0.2f * (mana / ManaMax));
                 progress.AbilityBurstRpc(at, 5f, PlayerProgress.FxKind.Blood);
             }
             AfterHits(total);
-            LeapFxRpc(at, fervor);
+            LeapFxRpc(at, mana);
         }
 
         public const float WhirlShare = 0.7f, BurnSeconds = 2f, EruptRadius = 4f, EruptEvery = 20f, EruptEveryMastered = 12f;
@@ -572,7 +569,7 @@ namespace Deepbound.Player
         public void ServerLitany()
         {
             MartyrEnds.Value = Now + LitanySeconds;
-            Fervor.Value = FervorMax;
+            Mana.Value = ManaMax;
             StartCoroutine(Litany());
         }
 
@@ -590,7 +587,7 @@ namespace Deepbound.Player
                     h.Tag("Red Litany").ServerDamage(SwingDamage * LitanyShare * DamageMultiplier, transform.position, NetworkObjectId);
                     total += Mathf.Max(0f, before - h.Current.Value);
                 }
-                if (total > 0f) { AfterHits(total); Fervor.Value = Mathf.Min(FervorMax, Fervor.Value + FervorPerHit * 0.5f); }
+                if (total > 0f) { AfterHits(total); Mana.Value = Mathf.Min(ManaMax, Mana.Value + ManaPerHit * 0.5f); }
                 LitanyFxRpc(beat++, total > 0f);
                 yield return new WaitForSeconds(LitanyTick);
             }
@@ -700,9 +697,9 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void LeapFxRpc(Vector3 at, float fervor)
+        private void LeapFxRpc(Vector3 at, float mana)
         {
-            float k = 1f + fervor / 100f;
+            float k = 1f + mana / 100f;
             Sfx.Play(Sound.Slam, at, 1f, 0.8f);
             Vfx.Embers(at + Vector3.up * 0.3f, Mathf.RoundToInt(14 * k), Blood, 5f * k, 0.06f, 0.7f);
             Vfx.AbilityFlash(at + Vector3.up, new Color(1f, 0.3f, 0.2f), 4f * k, 8f, 0.35f);

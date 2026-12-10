@@ -15,9 +15,9 @@ namespace Deepbound.Player
         public const float StabInterval = 0.26f, StabRange = 2.2f, StabArc = 75f, StabDamage = 13f;
         public const float StabWeight = 0.45f, StabShove = 2.4f;
 
-        public string ResourceHint => LocalBehind ? "Ambush: +50% damage" : "Energy fuels thrown knives";
+        public string ResourceHint => LocalBehind ? "Ambush: +50% damage" : "Mana fuels thrown knives";
         public bool ResourceHintTeaches => !LocalBehind;
-        public const float FanCooldown = 1.8f, FanEnergy = 30f, FanDamage = 15f, FanSpeed = 30f, FanRange = 14f, FanGravity = 6f;
+        public const float FanCooldown = 1.8f, FanMana = 30f, FanDamage = 15f, FanSpeed = 30f, FanRange = 14f, FanGravity = 6f;
         public float AttackRange => StabRange * (progress != null ? progress.ReachMultiplier : 1f);
         private float RangeMul => progress != null ? progress.RangeMultiplier : 1f;
         private float Reach => StabRange * (progress != null ? progress.ReachMultiplier : 1f);
@@ -25,7 +25,7 @@ namespace Deepbound.Player
         public const float SmokeCooldown = 18f, SmokeSeconds = 7f;
         public const float AmbushMultiplier = 1.5f, OpenerMultiplier = 2f, OpenerStun = 1.2f;
         public const float BossAmbushMultiplier = 1.3f, BossAssassinMultiplier = 1.6f;
-        public const float EnergyMax = 100f, EnergyRegen = 22f;
+        public const float ManaMax = 100f, ManaRegen = 22f;
 
         public const float DashRange = 7f, DashCooldownShare = 0.5f, AmbushWindow = 1.5f, BehindAngle = 110f;
 
@@ -46,7 +46,7 @@ namespace Deepbound.Player
         private NetworkPlayer player;
         private PlayerProgress progress;
 
-        public float Energy { get; private set; } = EnergyMax;
+        public float Mana { get; private set; } = ManaMax;
         private float nextStab, fanReadyAt, stepReadyAt, smokeReadyAt;
         private bool lastHitFromBehind;
         private Vector3 smokeCloudAt;
@@ -81,18 +81,18 @@ namespace Deepbound.Player
         private bool Active => progress.ClassId.Value == ClassId.Rogue;
 
         public ClassId Class => ClassId.Rogue;
-        public string ResourceName => "Energy";
-        public Color ResourceColor => new Color(0.85f, 0.9f, 0.3f);
-        public float Resource => Energy;
-        public float ResourceMax => EnergyMax;
-        public void RestoreResource(float fraction) => Energy = Mathf.Min(ResourceMax, Energy + ResourceMax * fraction);
+        public string ResourceName => "Mana";
+        public Color ResourceColor => Flasks.ManaColor;
+        public float Resource => Mana;
+        public float ResourceMax => ManaMax;
+        public void RestoreResource(float fraction) => Mana = Mathf.Min(ResourceMax, Mana + ResourceMax * fraction);
         public void ShaveCooldowns(float seconds) { stepReadyAt -= seconds; smokeReadyAt -= seconds; }
 
         public void FillAbilities(List<AbilityView> into)
         {
             float cd = progress.CooldownMultiplier;
             into.Add(new AbilityView { Key = "LMB", Name = "Daggers" });
-            into.Add(new AbilityView { Key = "RMB", Name = "Knives", Remaining = fanReadyAt - Time.time, Cooldown = FanCooldown, Unaffordable = Energy < FanEnergy });
+            into.Add(new AbilityView { Key = "RMB", Name = "Knives", Remaining = fanReadyAt - Time.time, Cooldown = FanCooldown, Unaffordable = Mana < FanMana });
             into.Add(new AbilityView { Key = "Q", Name = "Shadowstep", Remaining = stepReadyAt - Time.time, Cooldown = StepCooldown * progress.CooldownFor(AbilitySlot.Q) });
             into.Add(new AbilityView { Key = "E", Name = "Smoke", Remaining = smokeReadyAt - Time.time, Cooldown = SmokeCooldown * progress.CooldownFor(AbilitySlot.E), Active = life.Hidden.Value });
         }
@@ -202,7 +202,7 @@ namespace Deepbound.Player
 
             if (!IsOwner || !Active) return;
 
-            Energy = Mathf.Min(EnergyMax, Energy + EnergyRegen * Time.deltaTime);
+            Mana = Mathf.Min(ManaMax, Mana + ManaRegen * Time.deltaTime);
             motor.SpeedMultiplier = progress.SpeedMultiplier * (life.Hidden.Value ? 1.3f : 1f);
             motor.CanSprint = true;
 
@@ -213,7 +213,7 @@ namespace Deepbound.Player
 
             bool fang = progress.HeirloomDrawn;
             if (fang) player.ViewModelCharges(FangHome ? 1f : 0f);
-            if (fang && FangHome && UI.Binds.PrimaryHeld && Time.time >= nextStab && Energy >= FangEnergy) ThrowFang();
+            if (fang && FangHome && UI.Binds.PrimaryHeld && Time.time >= nextStab && Mana >= FangMana) ThrowFang();
             else if (UI.Binds.PrimaryHeld && Time.time >= nextStab)
             {
                 side = fang ? -1f : -side;
@@ -226,9 +226,9 @@ namespace Deepbound.Player
                 StabRpc(player.AimOrigin, player.AimForward, side);
             }
 
-            if (UI.Binds.SecondaryDown && Time.time >= fanReadyAt && Energy >= FanEnergy)
+            if (UI.Binds.SecondaryDown && Time.time >= fanReadyAt && Mana >= FanMana)
             {
-                Energy -= FanEnergy;
+                Mana -= FanMana;
                 fanReadyAt = Time.time + FanCooldown;
                 player.Gesture(RigAction.Fan, 0.35f);
                 FanRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward);
@@ -343,7 +343,7 @@ namespace Deepbound.Player
             return gaze.Mode == Enemies.GazeMode.Watch && gaze.On != 0 && gaze.On != NetworkObjectId;
         }
 
-        public const float FangSpeed = 26f, FangReturnSpeed = 30f, FangRange = 11f, FangDamage = 12f, FangEnergy = 6f, FangOneHand = 1.5f;
+        public const float FangSpeed = 26f, FangReturnSpeed = 30f, FangRange = 11f, FangDamage = 12f, FangMana = 6f, FangOneHand = 1.5f;
 
         private float fangBackAt = -1f, lastServerFang = -10f;
 
@@ -352,7 +352,7 @@ namespace Deepbound.Player
         private void ThrowFang()
         {
             float range = FangRange * RangeMul;
-            Energy -= FangEnergy;
+            Mana -= FangMana;
             nextStab = Time.time + StabInterval * progress.AttackTimeMultiplier;
             fangBackAt = Time.time + range / FangSpeed + range / FangReturnSpeed + 0.05f;
             player.ViewModelCast(false);

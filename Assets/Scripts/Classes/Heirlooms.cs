@@ -35,7 +35,7 @@ namespace Deepbound.Classes
             ClassId.Knight => "A slow overhead slam that staggers; the bell's toll then rolls three shockwaves along the ground ahead.",
             ClassId.Cleric => "Swing the censer through foes close by, singeing them; every swing that lands heals you and allies near you.",
             ClassId.Flagellant => "Crack the whip through every foe in a long line; the barbed tip cuts deepest and leaves them bleeding.",
-            ClassId.PlagueDoctor => "Hold to spray a cone of blight mist that hurts more the deeper the rot. Drinks reagents fast; dry, it only wheezes.",
+            ClassId.PlagueDoctor => "Hold to spray a cone of blight mist that hurts more the deeper the rot. Drinks mana fast; dry, it only wheezes.",
             _ => "",
         };
 

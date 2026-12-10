@@ -22,7 +22,7 @@ namespace Deepbound.Player
         public const float StackBonus = 0.15f;
         public const float MiasmaCooldown = 12f, MiasmaRadius = 4f, MiasmaSeconds = 6f, MiasmaDps = 9f;
         public const float MaskCooldown = 18f, MaskRadius = 8f, MaskHeal = 0.1f, MaskWard = 4f;
-        public const float ReagentMax = 100f, ReagentRegen = 7f, BrewPause = 1.5f, HarvestReagents = 12f, DiluteDamage = 0.6f;
+        public const float ManaMax = 100f, ManaRegen = 7f, BrewPause = 1.5f, HarvestMana = 12f, DiluteDamage = 0.6f;
         public const float ExpungeRefundPerStack = 3f, ExpungeRefundCap = 45f;
         private float lastThrowAt = -99f;
         public const float ContagionRadius = 6f;
@@ -36,7 +36,7 @@ namespace Deepbound.Player
         private NetworkPlayer player;
         private PlayerProgress progress;
 
-        public float Reagents { get; private set; } = ReagentMax;
+        public float Mana { get; private set; } = ManaMax;
         private float nextVial, expungeReadyAt, miasmaReadyAt, maskReadyAt;
 
         private struct Cloud { public Vector3 At; public float Radius, Until, Dps, NextChoke; public bool Black, Small; public int Id; }
@@ -55,17 +55,17 @@ namespace Deepbound.Player
         private bool Active => progress.ClassId.Value == ClassId.PlagueDoctor;
 
         public ClassId Class => ClassId.PlagueDoctor;
-        public string ResourceName => "Reagents";
-        public Color ResourceColor => new Color(0.5f, 0.95f, 0.35f);
-        public float Resource => Reagents;
-        public float ResourceMax => ReagentMax;
-        public void RestoreResource(float fraction) => Reagents = Mathf.Min(ReagentMax, Reagents + ReagentMax * fraction);
+        public string ResourceName => "Mana";
+        public Color ResourceColor => Flasks.ManaColor;
+        public float Resource => Mana;
+        public float ResourceMax => ManaMax;
+        public void RestoreResource(float fraction) => Mana = Mathf.Min(ManaMax, Mana + ManaMax * fraction);
         public void ShaveCooldowns(float seconds) { miasmaReadyAt -= seconds; maskReadyAt -= seconds; }
 
         public void FillAbilities(List<AbilityView> into)
         {
-            into.Add(new AbilityView { Key = "LMB", Name = "Vial", Unaffordable = Reagents < VialCost });
-            into.Add(new AbilityView { Key = "RMB", Name = "Expunge", Remaining = expungeReadyAt - Time.time, Cooldown = ExpungeCooldown, Unaffordable = Reagents < ExpungeCost });
+            into.Add(new AbilityView { Key = "LMB", Name = "Vial", Unaffordable = Mana < VialCost });
+            into.Add(new AbilityView { Key = "RMB", Name = "Expunge", Remaining = expungeReadyAt - Time.time, Cooldown = ExpungeCooldown, Unaffordable = Mana < ExpungeCost });
             into.Add(new AbilityView { Key = "Q", Name = "Miasma", Remaining = miasmaReadyAt - Time.time, Cooldown = MiasmaCooldown * progress.CooldownFor(AbilitySlot.Q) });
             into.Add(new AbilityView { Key = "E", Name = "Mask", Remaining = maskReadyAt - Time.time, Cooldown = MaskCooldown * progress.CooldownFor(AbilitySlot.E) });
         }
@@ -94,7 +94,7 @@ namespace Deepbound.Player
                 }
                 if (NetworkManager.Singleton == null || !NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(source, out var obj) || !obj.TryGetComponent<PlagueDoctorKit>(out var kit)) return;
                 kit.ServerContagion(dead.transform.position);
-                kit.HarvestRpc(HarvestReagents);
+                kit.HarvestRpc(HarvestMana);
             };
         }
 
@@ -151,19 +151,19 @@ namespace Deepbound.Player
             if (!IsOwner || !Active) return;
 
             float brew = Time.time - lastThrowAt > BrewPause ? 2f : 1f;
-            Reagents = Mathf.Min(ReagentMax, Reagents + ReagentRegen * brew * Mathf.Max(0.5f, 1f + (progress.Value(Core.StatType.WIS) - 42f) * 0.025f) * Time.deltaTime);
+            Mana = Mathf.Min(ManaMax, Mana + ManaRegen * brew * Mathf.Max(0.5f, 1f + (progress.Value(Core.StatType.WIS) - 42f) * 0.025f) * Time.deltaTime);
             motor.SpeedMultiplier = progress.SpeedMultiplier;
             motor.CanSprint = true;
             if (!life.CanAct || !motor.ActionsReady) return;
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
 
-            if (progress.HeirloomDrawn) player.ViewModelCharges(Reagents / ReagentMax);
+            if (progress.HeirloomDrawn) player.ViewModelCharges(Mana / ManaMax);
             if (progress.HeirloomDrawn && UI.Binds.PrimaryHeld && Time.time >= nextVial) Puff();
             else if (!progress.HeirloomDrawn && UI.Binds.PrimaryHeld && Time.time >= nextVial)
             {
-                bool dilute = Reagents < VialCost;
-                if (!dilute) Reagents -= VialCost;
+                bool dilute = Mana < VialCost;
+                if (!dilute) Mana -= VialCost;
                 lastThrowAt = Time.time;
                 nextVial = Time.time + VialInterval * progress.AttackTimeMultiplier;
                 player.ViewModelCast(false);
@@ -171,9 +171,9 @@ namespace Deepbound.Player
                 VialRpc(player.AimOrigin + player.AimForward * 0.6f, LobDirection(), dilute);
             }
 
-            if (UI.Binds.SecondaryDown && Time.time >= expungeReadyAt && Reagents >= ExpungeCost)
+            if (UI.Binds.SecondaryDown && Time.time >= expungeReadyAt && Mana >= ExpungeCost)
             {
-                Reagents -= ExpungeCost;
+                Mana -= ExpungeCost;
                 lastThrowAt = Time.time;
                 expungeReadyAt = Time.time + ExpungeCooldown;
                 player.Gesture(RigAction.Siphon, 0.8f);
@@ -216,10 +216,10 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.Owner)]
-        private void HarvestRpc(float amount) => Reagents = Mathf.Min(ReagentMax, Reagents + amount);
+        private void HarvestRpc(float amount) => Mana = Mathf.Min(ManaMax, Mana + amount);
 
-        public string ResourceHint => Reagents >= VialCost ? "Vials apply Blight  ·  Blighted kills and Expunge restore reagents" : "Depleted: vials will not Blight";
-        public bool ResourceHintTeaches => Reagents >= VialCost;
+        public string ResourceHint => Mana >= VialCost ? "Vials apply Blight  ·  Blighted kills and Expunge restore mana" : "Depleted: vials will not Blight";
+        public bool ResourceHintTeaches => Mana >= VialCost;
 
         public const float PuffInterval = 0.18f, PuffCost = 3f, PuffReach = 5f, PuffArc = 40f, PuffDamage = 5f, PuffDryReach = 0.5f;
 
@@ -227,8 +227,8 @@ namespace Deepbound.Player
 
         private void Puff()
         {
-            bool dry = Reagents < PuffCost;
-            if (!dry) Reagents -= PuffCost;
+            bool dry = Mana < PuffCost;
+            if (!dry) Mana -= PuffCost;
             lastThrowAt = Time.time;
             nextVial = Time.time + PuffInterval * progress.AttackTimeMultiplier;
             player.ViewModelCast(false);

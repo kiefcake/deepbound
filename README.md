@@ -20,7 +20,7 @@ CASTLE RAVENHOLD (camp)  ──carriage──▶  FLOOR  ──▶  GUARDIAN  �
                          five acts, two floors each, ten floors in all
 ```
 
-- **Camp** is a walled courtyard between floors: shops, the smith's anvil, the runewright's stones, a shrine, a
+- **Camp** is a walled courtyard between floors: shops, the smith's anvil, Ysolde's rank stones, a shrine, a
   training yard and archery range, a gambling tent (dice, slots, blackjack against a skeleton), the **Gutted Lantern**
   tavern (mead and a band you can pay for a song), a tailor for cosmetics, a bounty board, the Omen Stone, and a cat.
   When everyone sits on Corwin's carriage, the party sets off.
@@ -46,8 +46,8 @@ CASTLE RAVENHOLD (camp)  ──carriage──▶  FLOOR  ──▶  GUARDIAN  �
 | **Flagellant** | Bruiser | Hits harder and heals the more hurt it is; Scourge, Chains, Penitent Leap |
 | **Plague Doctor** | Afflicter / support | Blighting vials, healing tonics, Miasma, the Plague Mask |
 
-Every class has an ultimate, a weapon to temper (+10, with paths and edges), runes, ability ranks, relics, armour and
-charms, a potion pouch, and a kick.
+Every class has an ultimate, a mana bar, a weapon to temper (+10, with paths and edges), ability ranks, relics,
+armour, curios, a potion pouch and a kick.
 
 ## Playing with friends
 
@@ -71,10 +71,8 @@ The player lands in `Builds/Deepbound/Deepbound.exe` (Windows, DirectX 11). Do n
 ## Testing
 
 - **Regression run** (`python tools/run_tests.py [--build Builds/DeepboundNext]`): a source audit, then the headless host + client
-  smoke test (about 230 checks). It also fails if a required check quietly did not run, and names any that this floor's seed skipped.
+  smoke test (about 370 checks). It also fails if a required check quietly did not run, and names any that this floor's seed skipped.
 - **Source audit** (`python tools/audit.py`): UI code must draw through `UiScale`, every sound must have a recording, no removed names linger.
-- **Party test** (`python tools/test_party.py [--classes Mage Knight Cleric Rogue] [--floors 1]`): real windows, one bot per player; fails if
-  anyone deals no damage, uses no abilities, gets stuck or throws an exception. Opens windows: not while playing.
 - **Screenshots:** `Deepbound.exe -shots <absolute dir> -screen-fullscreen 0 -screen-width 1280 -screen-height 720`
 - **Boss test:** `Deepbound.exe -bosstest <dir>` walks every boss through its phases.
 - **Autoplay:** `Deepbound.exe -autoplay <dir> [-autoclass Mage] [-autodepth N]` — a bot plays a whole run and logs
@@ -92,16 +90,16 @@ Assets/
     Combat/      Server-authoritative health, area queries, projectiles, telegraphs
     Enemies/     Enemy brains, bosses and wardens, difficulty and party scaling
     Player/      Movement, camera, the seven class kits, ultimates, revive, voice, pings, emotes
-    Progression/ Stats, gear, relics, runes, shop, records, cosmetics
-    Loot/        Drops, gear, relics, runes
+    Progression/ Stats, gear, relics, shop, records, cosmetics
+    Loot/        Drops, gear, relics, curios and keys
     World/       Dungeon layout and builder, the director (run state), camp, interactables
     UI/          HUD, menus, map, tips, settings, audio director
     Networking/  Host/join, Steam transport and lobbies, smoke test, autoplay
   Shaders/       The retro pass and other custom shaders
   Resources/     Generated materials and the recorded CC0 audio
 docs/
-  DESIGN_DOC.md  Design decisions and open questions
-  GAME_LOOP.md   The run, camp and progression in detail
+  DESIGN_DOC.md  The design in one page
+  systems/       Each area of the game as it is now
   LORE.md        The story of Ravenhold and the deep
   PRODUCTION.md  Readability, accessibility and performance rules
   CREDITS.md     Every third-party asset (all CC0 or similarly free) and its source
