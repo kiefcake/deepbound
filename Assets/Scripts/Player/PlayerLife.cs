@@ -567,7 +567,7 @@ namespace Deepbound.Player
                     var use = World.Interactable.Nearest(cam.AimOrigin, cam.AimForward, progress);
 
                     if (use != null && merged && ShiftHeld && (use is Loot.GearDrop || use is World.CampCat)) return;
-                    if (use != null) use.UseRpc(NetworkObject);
+                    if (use != null) use.LocalUse(NetworkObject);
                     else if (progress != null && progress.CanUseRope) progress.UseRopeRpc();
                 }
                 return;
@@ -666,7 +666,10 @@ namespace Deepbound.Player
             float bell = 0f;
             foreach (var p in All)
                 if (p != null && p.progress != null && p.progress.HasRelic(Loot.Relic.RallyingBell) && Vector3.Distance(p.transform.position, transform.position) < 15f)
+                {
                     bell = Mathf.Max(bell, p.progress.RelicPower(Loot.Relic.RallyingBell));
+                    p.progress.ServerRelicFired(Loot.Relic.RallyingBell);
+                }
             if (bell > 0f)
                 foreach (var p in All)
                     if (p != null && p.progress != null && Vector3.Distance(p.transform.position, transform.position) < 15f) p.progress.ServerRally(5f, bell);

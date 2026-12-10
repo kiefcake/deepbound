@@ -93,7 +93,7 @@ namespace Deepbound.World
                     break;
                 case Fate.Embers: d?.ServerDropEmbers(front, 14 + 4 * depth); break;
                 case Fate.Sigil: d?.ServerDropLoot(front, LootKind.Sigil, 1); break;
-                case Fate.Relic: d?.ServerDropLoot(front, LootKind.Relic, (int)Relics.Random()); break;
+                case Fate.Relic: d?.ServerOfferRelics(front, transform.position); break;
                 case Fate.Blood:
                     foreach (var p in PlayerLife.All)
                         if (p != null && p.Health.IsAlive && !p.Downed.Value)
@@ -106,7 +106,7 @@ namespace Deepbound.World
                         d?.ServerDropLoot(front + Quaternion.Euler(0f, i * 36f, 0f) * Vector3.forward * 1.6f, LootKind.Gold, 15 + 10 * depth);
                     d?.ServerDropEmbers(front, 20 + 6 * depth);
                     d?.ServerDropLoot(front + Vector3.left, LootKind.Sigil, 1);
-                    d?.ServerDropLoot(front + Vector3.right, LootKind.Relic, (int)Relics.Random());
+                    d?.ServerOfferRelics(front + Vector3.right, transform.position);
                     break;
                 case Fate.Apothecary:
 

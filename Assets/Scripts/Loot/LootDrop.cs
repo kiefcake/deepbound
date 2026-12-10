@@ -116,6 +116,11 @@ namespace Deepbound.Loot
             {
                 float a = (i / (float)Mathf.Max(1, rolls.Count)) * Mathf.PI * 2f + Random.value;
                 var pos = World.DropSpots.Settle(at, at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (rolls.Count > 1 ? 0.9f : 0f));
+                if (rolls[i].Item1 == LootKind.Relic && World.DungeonDirector.Instance != null)
+                {
+                    World.DungeonDirector.Instance.ServerOfferRelics(pos, at);
+                    continue;
+                }
                 var obj = Object.Instantiate(prefab, pos, Quaternion.identity);
                 var drop = obj.GetComponent<LootDrop>();
                 drop.Kind.Value = rolls[i].Item1;
@@ -259,6 +264,8 @@ namespace Deepbound.Loot
             if (kind == LootKind.Gold)
             {
                 int got = Mathf.RoundToInt(Amount.Value * progress.GoldMultiplier);
+                progress.ServerRelicFired(Relic.GildedSkull);
+                progress.ServerRelicFired(Relic.TallymansLedger);
                 PlayerProgress.ServerShareGold(progress, got);
                 if (!World.DungeonDirector.InLobby) World.DungeonDirector.Instance?.QuestOnGold(got);
                 return true;
@@ -544,17 +551,7 @@ namespace Deepbound.Loot
         {
             var color = Relics.GemColor(relic);
             visual.localScale = Vector3.one * 1.7f;
-            var gem = MeshKit.Part(visual, "Gem", MeshKit.Lathe("relicGem", new[]
-            {
-                new Vector2(0f, -0.14f), new Vector2(0.1f, 0f), new Vector2(0f, 0.16f),
-            }, 6), Mat.Glow, Vector3.zero);
-            ArtLibrary.SetGlow(gem.GetComponent<Renderer>(), color * 2.2f);
-            for (int i = 0; i < 4; i++)
-            {
-                MeshKit.Part(visual, "Cage" + i, MeshKit.Box(new Vector3(0.02f, 0.34f, 0.02f)), Mat.Gold,
-                    Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0f, 0f, 0.12f), new Vector3(0f, i * 90f, 0f));
-            }
-            MeshKit.Part(visual, "Ring", MeshKit.Cylinder(0.14f, 0.14f, 0.025f, 12), Mat.Gold, new Vector3(0f, -0.17f, 0f));
+            RelicArt.Build(visual, relic);
 
             var beam = MeshKit.Part(transform, "Beam", MeshKit.Cylinder(0.07f, 0.03f, 11f, 8), Mat.Glow, Vector3.zero);
             ArtLibrary.SetGlow(beam.GetComponent<Renderer>(), color * 1.4f);

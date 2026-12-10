@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Deepbound.Combat
 {
-    public enum ProjectileKind : byte { Arrow = 0, Firebolt = 1, Frostbolt = 2, ShadowBolt = 3, Smite = 4, Knife = 5, Spit = 6, Vial = 7, Tonic = 8, Soul = 9, Seedpod = 10, Ember = 11, Fang = 12 }
+    public enum ProjectileKind : byte { Arrow = 0, Firebolt = 1, Frostbolt = 2, ShadowBolt = 3, Smite = 4, Knife = 5, Spit = 6, Vial = 7, Tonic = 8, Soul = 9, Seedpod = 10, Ember = 11, Fang = 12, Glint = 13 }
 
     public class Arrows : MonoBehaviour
     {
@@ -259,6 +259,11 @@ namespace Deepbound.Combat
                 if (h == null || !CombatQuery.Matches(h, a.Targets) || !h.IsAlive) continue;
                 if (!h.SegmentTouchesBody(from, to, ProjectileRadius) && !HitZones.Touches(h, from, to, ProjectileRadius)) continue;
                 if (a.Pierce && !a.AlreadyHit.Add(h)) continue;
+                if (a.Targets == Team.Players && h.TryGetComponent<Player.Flasks>(out var shard) && shard.ServerReflect(h.Center - a.Velocity.normalized * 0.5f, a.Velocity, a.Damage, a.Shooter))
+                {
+                    a.OnEnd = null;
+                    return true;
+                }
 
                 float falloff = a.Targets == Team.Enemies && !LongShadow(a.Shooter) ? Falloff(a.Travelled, a.Range > 0f ? a.Range : MaxRange) : 1f;
                 if (a.OnHit != null)
@@ -390,6 +395,12 @@ namespace Deepbound.Combat
             }
             else if (kind == ProjectileKind.ShadowBolt)
                 Art.SpriteGlow.Attach(root, "twirl_02", Vector3.zero, 0.62f, Sprite(new Color(0.72f, 0.35f, 1f, 0.9f)), 540f, 0.12f);
+            else if (kind == ProjectileKind.Glint)
+            {
+                Art.ClassFx.BoltTrail(root, new Color(2f, 2.2f, 2.5f, 0.75f), 0.9f, 0.07f);
+                Art.SpriteGlow.Attach(root, "star_06", Vector3.zero, 0.55f, new Color(0.92f, 0.96f, 1f, 0.95f), -480f, 0.1f);
+                Art.SpriteGlow.Attach(root, "light_01", Vector3.zero, 0.38f, new Color(0.85f, 0.92f, 1f, 0.8f));
+            }
             else if (kind == ProjectileKind.Spit)
                 Art.SpriteGlow.Attach(root, "smoke_04", Vector3.zero, 0.55f, Sprite(new Color(0.5f, 0.85f, 0.2f, 0.9f)), 120f, 0.18f);
             else if (kind == ProjectileKind.Smite)
@@ -446,6 +457,7 @@ namespace Deepbound.Combat
                 : kind == ProjectileKind.Smite ? new Color(1f, 0.85f, 0.4f)
                 : kind == ProjectileKind.ShadowBolt ? new Color(0.7f, 0.3f, 1f)
                 : kind == ProjectileKind.Ember ? new Color(1f, 0.64f, 0.22f)
+                : kind == ProjectileKind.Glint ? new Color(0.86f, 0.93f, 1f)
                 : fire ? new Color(1f, 0.45f, 0.12f) : new Color(0.45f, 0.8f, 1f);
         }
 

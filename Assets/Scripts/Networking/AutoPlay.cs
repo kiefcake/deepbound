@@ -1871,7 +1871,7 @@ namespace Deepbound.Networking
 
         private static bool Usable(Interactable c) => c is Chest || c is HearthBrazier || c is ExpeditionRemains || c is ShaftCat || c is VigilCandle || c is FateWheel || c is BloodAltar
             || c is BargainAltar || c is Lever || c is SideShrine || c is LorePage || c is PrisonerCage || c is Chandelier || c is CellarHatch
-            || c is Fountain || c is StatDraught;
+            || c is Fountain || c is StatDraught || c is Triptych;
 
         private Interactable NearestChest(HashSet<ulong> opened)
         {

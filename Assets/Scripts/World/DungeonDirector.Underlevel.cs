@@ -45,7 +45,7 @@ namespace Deepbound.World
                 spawned.Add(chest);
             }
             var relicAt = hub.FeatureSpots.Count > 1 ? hub.FeatureSpots[1] : hub.Center;
-            ServerDropLoot(relicAt + Vector3.up * 0.4f, LootKind.Relic, (int)Relics.Random(), settle: false);
+            ServerOfferRelics(relicAt, settle: false, face: hub.Center);
             ServerDropLoot((hub.FeatureSpots.Count > 3 ? hub.FeatureSpots[3] : hub.Center) + Vector3.up * 0.4f, LootKind.Sigil, 1, settle: false);
             WardsKindledRpc(hub.Center);
         }

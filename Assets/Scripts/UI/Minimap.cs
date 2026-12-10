@@ -43,7 +43,7 @@ namespace Deepbound.UI
         private Lever[] levers;
 
         private static readonly Color[] FloorCol = { new Color(0.27f, 0.25f, 0.22f), new Color(0.17f, 0.25f, 0.24f), new Color(0.23f, 0.22f, 0.29f), new Color(0.3f, 0.17f, 0.16f), new Color(0.2f, 0.14f, 0.27f) };
-        private static readonly Color Wall = new Color(0.62f, 0.56f, 0.46f), WallDim = new Color(0.4f, 0.37f, 0.32f);
+        private static readonly Color Wall = new Color(0.62f, 0.56f, 0.46f), WallDim = new Color(0.4f, 0.37f, 0.32f), TriptychMark = new Color(1f, 0.82f, 0.4f);
 
         private void Update()
         {
@@ -337,8 +337,12 @@ namespace Deepbound.UI
             }
             var me = player.GetComponent<Progression.PlayerProgress>();
             foreach (var i in Interactable.All)
+            {
                 if (i is GearDrop g && (g.For.Value == me.OwnerClientId || g.Shared) && !g.Item.Value.IsEmpty)
                     MapIcons.Draw(MapIcons.Id.Gear, ToMap(g.transform.position), Gear.QualityColor(g.Item.Value.Quality), px * 0.85f);
+                else if (i is Triptych t && t.Open && Visible(layout, t.transform.position))
+                    MapIcons.Draw(MapIcons.Id.Gem, ToMap(t.transform.position), TriptychMark, px);
+            }
 
             foreach (var hp in Health.All)
             {

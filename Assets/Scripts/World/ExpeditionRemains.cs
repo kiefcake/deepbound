@@ -29,7 +29,7 @@ namespace Deepbound.World
             {
                 int tier = Mathf.RoundToInt(DungeonDirector.Tier(DungeonDirector.Layout != null ? DungeonDirector.Layout.Depth : 0));
                 var at = transform.position + transform.forward * 1.1f + Vector3.up * 0.4f;
-                dir.ServerDropLoot(at, LootKind.Relic, (int)Relics.Random());
+                dir.ServerOfferRelics(at, transform.position);
                 for (int g = 0; g < 3; g++) dir.ServerDropLoot(at + Quaternion.Euler(0f, g * 120f, 0f) * Vector3.forward * 0.4f, LootKind.Gold, 10 + 4 * tier);
                 dir.ServerDropEmbers(at, 8 + 3 * tier);
             }

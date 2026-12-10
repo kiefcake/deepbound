@@ -139,7 +139,7 @@ namespace Deepbound.World
             var d = DungeonDirector.Instance;
             var front = transform.position + transform.forward * 1.2f + Vector3.up * 0.4f;
             float roll = Random.value;
-            if (roll < 0.25f) d?.ServerDropLoot(front, LootKind.Relic, (int)Relics.Random());
+            if (roll < 0.25f) d?.ServerOfferRelics(front, transform.position);
             else if (roll < 0.55f) { d?.ServerDropLoot(front, LootKind.PotionHP, 2); }
             else if (roll < 0.72f) d?.ServerDropLoot(front, LootKind.Sigil, 1);
             else for (int i = 0; i < 4; i++) d?.ServerDropLoot(front + Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward * 0.8f, LootKind.Gold, price * 2, fixedSum: true);

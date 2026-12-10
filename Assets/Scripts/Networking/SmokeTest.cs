@@ -1912,6 +1912,121 @@ namespace Deepbound.Networking
                     keyPouch.CurioSlot.Value = 0;
                     foreach (var d in FindObjectsByType<LootDrop>(FindObjectsSortMode.None)) if (d.Kind.Value == LootKind.Key && d.IsSpawned) d.NetworkObject.Despawn();
                     foreach (var f in new[] { bellFoe, waspFoe }) if (f != null && f.IsSpawned) f.NetworkObject.Despawn();
+
+                    var mirrorFoe = DungeonDirector.Instance.ServerDebugSpawn("skeleton", kHome + local.transform.forward * 6f, false, calm: true);
+                    bool raisedOk = false, spared = false, struckBack = false, watchedBehind = false, blindBehind = false;
+                    if (mirrorFoe != null)
+                    {
+                        yield return new WaitForSeconds(0.3f);
+                        mirrorFoe.ServerStun(4f);
+                        var mh = mirrorFoe.GetComponent<Health>();
+                        var meHp = local.GetComponent<Health>();
+                        var meLife = local.GetComponent<PlayerLife>();
+                        keyPouch.ServerGiveCurio(Curio.MirrorShard);
+                        raisedOk = keyPouch.ServerUseCurio(kHome) && keyPouch.MirrorRaised && keyPouch.CurioCharges.Value == 1;
+                        float foe0 = mh.Current.Value, me0 = meHp.Current.Value;
+                        var shotFrom = mh.Center + (meHp.Center - mh.Center).normalized * 0.8f;
+                        Arrows.ServerFire(shotFrom, meHp.Center - shotFrom, 15f, Team.Players, mirrorFoe.NetworkObjectId, 14f);
+                        yield return new WaitForSeconds(1.2f);
+                        spared = meHp.Current.Value >= me0;
+                        struckBack = mh == null || mh.Current.Value < foe0;
+                        if (mh != null && mh.IsAlive)
+                        {
+                            var away = local.transform.position - mh.transform.position;
+                            away.y = 0f;
+                            kmotor.Teleport(local.transform.position, Quaternion.LookRotation(away));
+                            watchedBehind = MournerBrain.Watches(meLife, mh);
+                            keyPouch.MirrorUntil.Value = 0;
+                            blindBehind = !MournerBrain.Watches(meLife, mh);
+                        }
+                        else watchedBehind = blindBehind = true;
+                        keyPouch.MirrorUntil.Value = 0;
+                        if (mirrorFoe != null && mirrorFoe.IsSpawned) mirrorFoe.NetworkObject.Despawn();
+                    }
+                    Log("mirror shard", "raised " + raisedOk + ", spared " + spared + ", the bolt flew back " + struckBack + ", watched behind " + watchedBehind + ", blind behind when lowered " + blindBehind,
+                        raisedOk && spared && struckBack && watchedBehind && blindBehind);
+
+                    keyPouch.CurioSlot.Value = 0;
+                    kmotor.Teleport(kHome + Vector3.up * 0.1f, local.transform.rotation);
+                    yield return new WaitForSeconds(0.2f);
+                    var stone = DungeonDirector.Layout.WaystonePosition;
+                    var chalkEye = kHome + Vector3.up * 1.5f;
+                    bool wallFound = false, drawn = false, spent = false, crossed = false, once = false;
+                    Vector3 wallPoint = default, wallFace = default;
+                    for (int a = 0; a < 16 && !wallFound; a++)
+                    {
+                        var d = Quaternion.Euler(0f, a * 22.5f, 0f) * Vector3.forward;
+                        if (!Physics.Raycast(chalkEye, d, out var wh, 12f, ~0, QueryTriggerInteraction.Ignore) || wh.distance < 2.6f) continue;
+                        if (Mathf.Abs(wh.normal.y) > 0.3f || wh.collider.GetComponentInParent<Health>() != null || wh.collider.GetComponentInParent<Interactable>() != null) continue;
+                        if (Vector3.Distance(wh.point, stone) < 5f) continue;
+                        wallPoint = wh.point;
+                        wallFace = new Vector3(wh.normal.x, 0f, wh.normal.z).normalized;
+                        wallFound = true;
+                    }
+                    if (wallFound)
+                    {
+                        var standAt = new Vector3(wallPoint.x, kHome.y, wallPoint.z) + wallFace * 2.5f;
+                        kmotor.Teleport(standAt + Vector3.up * 0.1f, Quaternion.LookRotation(-wallFace));
+                        yield return new WaitForSeconds(0.25f);
+                        keyPouch.ServerGiveCurio(Curio.ChalkOfPassage);
+                        int doorsBefore = keyPouch.OpenChalkDoors;
+                        drawn = keyPouch.ServerUseCurio(local.transform.position + Vector3.up * 1.5f - wallFace * 2.5f);
+                        spent = keyPouch.CurioHeld == Curio.None;
+                        yield return new WaitForSeconds(Curios.ChalkDraw + 0.3f);
+                        drawn &= keyPouch.OpenChalkDoors == doorsBefore + 1;
+                        var mouthAt = new Vector3(wallPoint.x, local.transform.position.y, wallPoint.z) + wallFace * 0.4f;
+                        kmotor.Teleport(mouthAt, local.transform.rotation);
+                        yield return new WaitForSeconds(0.5f);
+                        crossed = Vector3.Distance(local.transform.position, mouthAt) > 2f && Vector3.Distance(local.transform.position, stone) < 3.5f;
+                        kmotor.Teleport(mouthAt, local.transform.rotation);
+                        yield return new WaitForSeconds(0.5f);
+                        once = Vector3.Distance(local.transform.position, mouthAt) < 1f;
+                    }
+                    Log("chalk of passage", "wall found " + wallFound + ", drawn " + drawn + ", spent " + spent + ", stepped through to the waystone " + crossed + ", only once " + once,
+                        wallFound && drawn && spent && crossed && once);
+                    keyPouch.CurioSlot.Value = 0;
+                    kmotor.Teleport(kHome + Vector3.up * 0.1f, local.transform.rotation);
+                }
+                {
+                    var tp = local.GetComponent<PlayerProgress>();
+                    var tmotor = local.GetComponent<FirstPersonMotor>();
+                    var tHome = local.transform.position;
+                    var heldBefore = new System.Collections.Generic.List<Relic>();
+                    for (int i = 0; i < tp.RelicCount; i++) heldBefore.Add(tp.RelicAt(i));
+                    int trisBefore = FindObjectsByType<Triptych>(FindObjectsSortMode.None).Length;
+                    int relicDropsBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Count(d => d.IsSpawned && d.Kind.Value == LootKind.Relic);
+                    LootDrop.ServerSpawnFromTable(DungeonDirector.Instance.LootPrefab, new LootTable().Add(10f, LootKind.Relic), tHome + local.transform.forward * 3f, 1f);
+                    yield return new WaitForSeconds(0.2f);
+                    var made = FindObjectsByType<Triptych>(FindObjectsSortMode.None);
+                    bool fromTable = made.Length == trisBefore + 1 && FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Count(d => d.IsSpawned && d.Kind.Value == LootKind.Relic) == relicDropsBefore;
+                    var tri = made.FirstOrDefault(m => m.Open && Vector3.Distance(m.transform.position, tHome) < 8f);
+                    bool distinct = tri != null && tri.OfferAt(0) != tri.OfferAt(1) && tri.OfferAt(1) != tri.OfferAt(2) && tri.OfferAt(0) != tri.OfferAt(2);
+                    bool prompted = false, took = false, got = false, refused = false, gone = false, flashed = false;
+                    int n0 = 0, n1 = 0;
+                    if (tri != null)
+                    {
+                        while (tp.RelicCount >= Relics.MaxCarried) tp.ServerRemoveRelic(tp.RelicAt(0));
+                        var want = tri.OfferAt(1);
+                        if (tp.HasRelic(want)) tp.ServerRemoveRelic(want);
+                        n0 = tp.RelicCount;
+                        tmotor.Teleport(tri.transform.position + tri.transform.forward * 1.5f, Quaternion.LookRotation(-tri.transform.forward));
+                        yield return new WaitForSeconds(0.2f);
+                        prompted = tri.Prompt(tp) != null;
+                        took = tri.ServerTake(tp, 1);
+                        got = tp.HasRelic(want);
+                        n1 = tp.RelicCount;
+                        refused = !tri.ServerTake(tp, 0);
+                        tp.ServerRelicFired(want);
+                        yield return null;
+                        flashed = tp.RelicPulse(want) > 0f;
+                        yield return new WaitForSeconds(Triptych.Linger + 0.4f);
+                        gone = tri == null;
+                    }
+                    Log("relic triptych", "relic roll made one " + fromTable + ", three different " + distinct + ", prompt " + prompted + ", took the middle " + took + " (" + got + ", relics " + n0 + " -> " + n1 + "), second refused " + refused + ", HUD chip flashed " + flashed + ", gone after " + gone,
+                        fromTable && distinct && prompted && took && got && n1 == n0 + 1 && refused && flashed && gone);
+                    for (int i = tp.RelicCount - 1; i >= 0; i--) if (!heldBefore.Contains(tp.RelicAt(i))) tp.ServerRemoveRelic(tp.RelicAt(i));
+                    foreach (var r in heldBefore) if (!tp.HasRelic(r)) tp.ServerAddRelic(r);
+                    tmotor.Teleport(tHome, local.transform.rotation);
                 }
                 var barrel = FindObjectsByType<Breakable>(FindObjectsSortMode.None).FirstOrDefault(b => b.Type.Value == Breakable.Kind.PowderBarrel);
                 if (barrel != null)
@@ -9571,7 +9686,7 @@ namespace Deepbound.Networking
                 var eye = cam != null ? cam.transform : local.transform;
                 showcase.SetPositionAndRotation(eye.position + eye.forward * 1.5f, Quaternion.LookRotation(-Flat3(eye.forward)));
                 for (int i = 0; i < Curios.Count; i++)
-                    Art.CharacterArt.BuildCurio(Art.MeshKit.Pivot(showcase, "C" + i, new Vector3((i - 2f) * 0.32f, 0.12f, 0f), new Vector3(0f, 25f, 0f)), (Curio)(i + 1), 1.15f);
+                    Art.CharacterArt.BuildCurio(Art.MeshKit.Pivot(showcase, "C" + i, new Vector3((i - (Curios.Count - 1) * 0.5f) * 0.32f, 0.12f, 0f), new Vector3(0f, 25f, 0f)), (Curio)(i + 1), 1.15f);
                 for (int i = 1; i <= 3; i++)
                     Art.CharacterArt.BuildKey(Art.MeshKit.Pivot(showcase, "K" + i, new Vector3((i - 2f) * 0.3f, -0.26f, 0f), new Vector3(0f, 0f, 70f)), (KeyKind)i, 1.1f);
                 var showLight = new GameObject("ShowLight").AddComponent<Light>();
@@ -9617,6 +9732,126 @@ namespace Deepbound.Networking
                 }
                 qp.ClassId.Value = qClass;
                 NetworkPlayer.DebugShowHands = false;
+                motor.SetPitch(0f);
+                dd.ServerDebugCamp();
+                yield return new WaitForSeconds(4f);
+            }
+
+            if (part.Contains("b"))
+            {
+                dd.ServerDebugStartFloor(1);
+                yield return new WaitForSeconds(4f);
+                foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(f => f != null && f.IsSpawned && !f.IsDead)) foe.ServerStun(150f);
+                var bp = local.GetComponent<PlayerProgress>();
+                var bPouch = local.GetComponent<Flasks>();
+                var bCam = Art.ViewCamera.Current;
+                var bEye = bCam != null ? bCam.transform : local.transform;
+                motor.SetPitch(0f);
+                yield return new WaitForSeconds(0.3f);
+                for (int page = 0; page * 15 < Relics.Count; page++)
+                {
+                    var shelf = new GameObject("RelicShelf").transform;
+                    shelf.SetPositionAndRotation(bEye.position + Flat3(bEye.forward) * 1.7f, Quaternion.LookRotation(-Flat3(bEye.forward)));
+                    for (int i = 0; i < 15 && page * 15 + i < Relics.Count; i++)
+                        Art.RelicArt.Build(Art.MeshKit.Pivot(shelf, "R" + i, new Vector3((2 - i % 5) * 0.42f, (1 - i / 5) * 0.42f, 0f), new Vector3(0f, -25f, 0f)), (Relic)(page * 15 + i));
+                    var shelfLight = new GameObject("ShelfLight").AddComponent<Light>();
+                    shelfLight.transform.SetParent(shelf, false);
+                    shelfLight.transform.localPosition = new Vector3(0f, 0.5f, 1f);
+                    shelfLight.range = 4f;
+                    shelfLight.intensity = 2.5f;
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "b_relics_" + page);
+                    Destroy(shelf.gameObject);
+                }
+
+                var cShow = new GameObject("NewCurios").transform;
+                cShow.SetPositionAndRotation(bEye.position + Flat3(bEye.forward) * 0.9f, Quaternion.LookRotation(-Flat3(bEye.forward)));
+                Art.CharacterArt.BuildCurio(Art.MeshKit.Pivot(cShow, "Mirror", new Vector3(0.16f, 0f, 0f), new Vector3(0f, -20f, 0f)), Curio.MirrorShard, 1.6f);
+                Art.CharacterArt.BuildCurio(Art.MeshKit.Pivot(cShow, "Chalk", new Vector3(-0.16f, 0f, 0f), new Vector3(0f, 20f, 0f)), Curio.ChalkOfPassage, 1.6f);
+                var cLight = new GameObject("CurioLight").AddComponent<Light>();
+                cLight.transform.SetParent(cShow, false);
+                cLight.transform.localPosition = new Vector3(0f, 0.4f, 0.6f);
+                cLight.range = 3f;
+                cLight.intensity = 2f;
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "b_curios_new");
+                Destroy(cShow.gameObject);
+
+                var tri = dd.ServerOfferRelics(local.transform.position + Flat3(bEye.forward) * 2.6f, settle: false, face: local.transform.position);
+                if (tri != null)
+                {
+                    yield return new WaitForSeconds(1.6f);
+                    motor.SetPitch(12f);
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Shot(dir, "b_triptych");
+                    var mid = tri.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Slot1");
+                    var focusAt = mid != null ? mid.position : tri.transform.position + Vector3.up;
+                    var standTri = tri.transform.position + tri.transform.forward * 1.9f;
+                    motor.Teleport(standTri + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(tri.transform.position - standTri)));
+                    yield return new WaitForSeconds(0.3f);
+                    var eyeAt = local.AimOrigin;
+                    motor.SetPitch(Mathf.Atan2(eyeAt.y - focusAt.y, Flat3(focusAt - eyeAt).magnitude) * Mathf.Rad2Deg);
+                    UI.GameHud.PhotoMode = false;
+                    yield return new WaitForSeconds(0.8f);
+                    yield return Shot(dir, "b_triptych_focus");
+                    UI.GameHud.PhotoMode = true;
+                    tri.ServerTake(bp, 1);
+                    yield return new WaitForSeconds(0.45f);
+                    yield return Shot(dir, "b_triptych_take");
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, "b_triptych_folded");
+                }
+
+                NetworkPlayer.DebugShowHands = true;
+                motor.SetPitch(4f);
+                var behind = dd.ServerDebugSpawn("skeleton", local.transform.position - local.transform.forward * 3.2f, false, calm: true);
+                bPouch.CurioSlot.Value = 0;
+                bPouch.ServerGiveCurio(Curio.MirrorShard);
+                bPouch.ServerUseCurio(local.transform.position + local.transform.forward * 3f);
+                yield return new WaitForSeconds(0.7f);
+                yield return Shot(dir, "b_mirror_eye");
+                var ahead = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 5f, false, calm: true);
+                yield return new WaitForSeconds(0.3f);
+                if (ahead != null)
+                {
+                    var aheadHp = ahead.GetComponent<Health>();
+                    var myCentre = local.GetComponent<Health>().Center;
+                    var shotFrom = aheadHp.Center + (myCentre - aheadHp.Center).normalized * 0.8f;
+                    Arrows.ServerFire(shotFrom, myCentre - shotFrom, 15f, Team.Players, ahead.NetworkObjectId, 14f);
+                    yield return new WaitForSeconds(0.36f);
+                    yield return Shot(dir, "b_mirror_reflect");
+                }
+                bPouch.MirrorUntil.Value = 0;
+                NetworkPlayer.DebugShowHands = false;
+                foreach (var f in new[] { behind, ahead }) if (f != null && f.IsSpawned) f.NetworkObject.Despawn();
+
+                bPouch.CurioSlot.Value = 0;
+                var bEyePos = local.transform.position + Vector3.up * 1.5f;
+                Vector3 bWall = default, bFace = default;
+                bool bFound = false;
+                for (int a = 0; a < 16 && !bFound; a++)
+                {
+                    var d = Quaternion.Euler(0f, a * 22.5f, 0f) * Vector3.forward;
+                    if (!Physics.Raycast(bEyePos, d, out var wh, 10f, ~0, QueryTriggerInteraction.Ignore) || wh.distance < 3.4f) continue;
+                    if (Mathf.Abs(wh.normal.y) > 0.3f || wh.collider.GetComponentInParent<Health>() != null || wh.collider.GetComponentInParent<Interactable>() != null) continue;
+                    bWall = wh.point;
+                    bFace = Flat3(wh.normal).normalized;
+                    bFound = true;
+                }
+                if (bFound)
+                {
+                    var chalkStand = new Vector3(bWall.x, local.transform.position.y, bWall.z) + bFace * 3.2f;
+                    motor.Teleport(chalkStand + Vector3.up * 0.1f, Quaternion.LookRotation(-bFace));
+                    motor.SetPitch(-4f);
+                    yield return new WaitForSeconds(0.4f);
+                    bPouch.ServerGiveCurio(Curio.ChalkOfPassage);
+                    bPouch.ServerUseCurio(local.transform.position + Vector3.up * 1.5f - bFace * 3.2f);
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "b_chalk_draw");
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot(dir, "b_chalk_door");
+                }
+                bPouch.CurioSlot.Value = 0;
                 motor.SetPitch(0f);
                 dd.ServerDebugCamp();
                 yield return new WaitForSeconds(4f);

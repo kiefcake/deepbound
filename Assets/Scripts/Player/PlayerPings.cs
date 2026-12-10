@@ -223,6 +223,7 @@ namespace Deepbound.Player
         private static string ObjectLabel(Interactable it, PlayerProgress me)
         {
             if (it is GearDrop gear) return gear.Item.Value.IsEmpty ? null : Gear.Name(gear.Item.Value);
+            if (it is Triptych triptych) return triptych.Open ? "Relics" : null;
             string prompt = me != null ? it.Prompt(me) : null;
             if (string.IsNullOrEmpty(prompt)) return null;
             int cut = prompt.IndexOf("  ", System.StringComparison.Ordinal);

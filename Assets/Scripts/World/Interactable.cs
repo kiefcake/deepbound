@@ -24,6 +24,8 @@ namespace Deepbound.World
             base.OnDestroy();
         }
 
+        public virtual void LocalUse(NetworkObject user) => UseRpc(user);
+
         [Rpc(SendTo.Server)]
         public void UseRpc(NetworkObjectReference user)
         {

@@ -176,7 +176,7 @@ namespace Deepbound.World
                     }
                 int tier = Mathf.RoundToInt(Tier(layout.Depth));
                 for (int g = 0; g < 5; g++) ServerDropLoot(cc + new Vector3(-half + 0.6f + g * 0.35f, 0.3f, half - 0.3f), LootKind.Gold, 10 + 5 * tier, settle: false);
-                if (rng.NextDouble() < 0.5) ServerDropLoot(cc + new Vector3(half - 0.5f, 0.3f, half - 0.5f), LootKind.Relic, (int)Relics.Random(), settle: false);
+                if (rng.NextDouble() < 0.5) ServerOfferRelics(cc + new Vector3(half - 0.8f, 0f, half - 0.8f), settle: false, face: cc);
 
                 if (!TestMode && skeletonPrefab != null)
                 {
@@ -245,7 +245,7 @@ namespace Deepbound.World
                         for (int g = 0; g < 4; g++) ServerDropLoot(plinth + Quaternion.Euler(0f, g * 90f, 0f) * Vector3.forward * 0.35f, LootKind.Gold, 8 + 4 * tier, settle: false);
                         ServerDropEmbers(plinth, 6 + 2 * tier);
                     }
-                    else if (roll < 0.62) ServerDropLoot(plinth, LootKind.Relic, (int)Relics.Random(), settle: false);
+                    else if (roll < 0.62) ServerOfferRelics(back + outward * 0.5f + Vector3.up * 0.6f, settle: false, face: back - outward);
                     else ServerDropLoot(plinth, roll < 0.81 ? LootKind.Sigil : LootKind.Rune, (int)Runes.Random(), settle: false);
                 }
             }
@@ -627,7 +627,7 @@ namespace Deepbound.World
                         ServerDropLoot(at, LootKind.Rune, (int)Runes.Random());
                         break;
                     case Hoard.Relic:
-                        ServerDropLoot(at, LootKind.Relic, (int)Relics.Random());
+                        ServerOfferRelics(at);
                         break;
                     case Hoard.Sigil:
                         ServerDropLoot(at, LootKind.Sigil, 1);

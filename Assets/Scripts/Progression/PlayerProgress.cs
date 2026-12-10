@@ -871,6 +871,23 @@ namespace Deepbound.Progression
 
         public float RelicPower(Relic r) => HasRelic(r) ? Relics.Power(RelicTier(r)) : 0f;
 
+        private const float RelicPulseGap = 0.8f, RelicPulseSeconds = 0.6f;
+        private readonly float[] relicPulseReady = new float[32];
+        private readonly float[] relicPulseUntil = new float[32];
+
+        public void ServerRelicFired(Relic r)
+        {
+            int i = (int)r & 31;
+            if (!IsServer || Time.time < relicPulseReady[i] || !HasRelic(r)) return;
+            relicPulseReady[i] = Time.time + RelicPulseGap;
+            RelicFiredRpc((byte)i);
+        }
+
+        [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
+        private void RelicFiredRpc(byte r) => relicPulseUntil[r & 31] = Time.time + RelicPulseSeconds;
+
+        public float RelicPulse(Relic r) => Mathf.Clamp01((relicPulseUntil[(int)r & 31] - Time.time) / RelicPulseSeconds);
+
         public string RelicLabel(int i) => Relics.Name(RelicAt(i)) + Relics.TierName(RelicTierAt(i));
 
         public bool CanTakeRelic(Relic r)
@@ -879,6 +896,18 @@ namespace Deepbound.Progression
             if (relics.Count < Relics.MaxCarried) return true;
             for (int i = 0; i < relics.Count; i++) if (Relics.Scales(RelicAt(i)) && RelicTierAt(i) < Relics.MaxTier) return true;
             return false;
+        }
+
+        public int FeedIndex()
+        {
+            int pick = -1, lowest = int.MaxValue;
+            for (int i = 0; i < relics.Count; i++)
+            {
+                if (!Relics.Scales(RelicAt(i)) || RelicTierAt(i) >= Relics.MaxTier || RelicTierAt(i) >= lowest) continue;
+                lowest = RelicTierAt(i);
+                pick = i;
+            }
+            return pick;
         }
 
         private void ServerEmpower(int index, Relic fedBy)
@@ -958,16 +987,7 @@ namespace Deepbound.Progression
             }
             if (relics.Count >= Relics.MaxCarried)
             {
-                int lowest = 99;
-                var pick = new System.Collections.Generic.List<int>();
-                for (int i = 0; i < relics.Count; i++)
-                {
-                    if (!Relics.Scales(RelicAt(i)) || RelicTierAt(i) >= Relics.MaxTier) continue;
-                    int t = RelicTierAt(i);
-                    if (t < lowest) { lowest = t; pick.Clear(); }
-                    if (t == lowest) pick.Add(i);
-                }
-                ServerEmpower(pick[UnityEngine.Random.Range(0, pick.Count)], r);
+                ServerEmpower(FeedIndex(), r);
                 return true;
             }
             relics.Add((byte)((byte)r | (Mathf.Clamp(tier, 0, Relics.MaxTier) << 5)));
@@ -1019,6 +1039,7 @@ namespace Deepbound.Progression
             if (!HasRelic(Relic.PhoenixFeather) || phoenixSpent) return false;
             phoenixSpent = true;
             PhoenixFxRpc();
+            ServerRelicFired(Relic.PhoenixFeather);
             return true;
         }
 
@@ -1028,6 +1049,7 @@ namespace Deepbound.Progression
             {
                 boneWardReadyAt = Time.time + 12f / RelicPower(Relic.BoneWard);
                 BoneWardFxRpc();
+                ServerRelicFired(Relic.BoneWard);
                 return 0f;
             }
 
@@ -1041,7 +1063,11 @@ namespace Deepbound.Progression
                     float d = Vector3.Distance(h.transform.position, attackerPosition);
                     if (d < best) { best = d; nearest = h; }
                 }
-                if (nearest != null) nearest.Tag("PlayerProgress").ServerDamage(damage * 0.4f * RelicPower(Relic.ThornedMail), transform.position, NetworkObjectId);
+                if (nearest != null)
+                {
+                    nearest.Tag("PlayerProgress").ServerDamage(damage * 0.4f * RelicPower(Relic.ThornedMail), transform.position, NetworkObjectId);
+                    ServerRelicFired(Relic.ThornedMail);
+                }
             }
             return damage;
         }
@@ -1053,7 +1079,11 @@ namespace Deepbound.Progression
             damage = PathTriads.Absorb(this, damage);
             ServerThornCrown(damage, attackerPosition);
 
-            if (HasRelic(Relic.IronPsalter) && Vector3.Distance(attackerPosition, transform.position) >= 5f) damage *= 1f - 0.15f * RelicPower(Relic.IronPsalter);
+            if (damage > 0f && HasRelic(Relic.IronPsalter) && Vector3.Distance(attackerPosition, transform.position) >= 5f)
+            {
+                damage *= 1f - 0.15f * RelicPower(Relic.IronPsalter);
+                ServerRelicFired(Relic.IronPsalter);
+            }
             return damage;
         }
 
@@ -1412,7 +1442,11 @@ namespace Deepbound.Progression
             if (Embers.Value < cost || Gold.Value < gold) return false;
             Embers.Value -= cost;
             Gold.Value -= gold;
-            if (gold > 0 && HasRelic(Relic.PilgrimsPurse)) Embers.Value += gold / 10;
+            if (gold > 0 && HasRelic(Relic.PilgrimsPurse))
+            {
+                Embers.Value += gold / 10;
+                ServerRelicFired(Relic.PilgrimsPurse);
+            }
             WeaponLevel.Value++;
             ServerAddBonus(StatType.ATT, ClassDefinition.WeaponAttPerLevel);
             ServerAddBonus(StatType.DEX, ClassDefinition.WeaponDexPerLevel);
@@ -1668,7 +1702,11 @@ namespace Deepbound.Progression
             {
                 RunLog.Note("buy", vendor + ": " + item.Name + " (" + item.Price + "g)", this);
                 Gold.Value -= item.Price;
-                if (HasRelic(Relic.PilgrimsPurse) && World.DungeonDirector.InLobby) ServerAddEmbers(item.Price / 10);
+                if (HasRelic(Relic.PilgrimsPurse) && World.DungeonDirector.InLobby)
+                {
+                    ServerAddEmbers(item.Price / 10);
+                    ServerRelicFired(Relic.PilgrimsPurse);
+                }
                 PurchasedRpc();
             }
         }

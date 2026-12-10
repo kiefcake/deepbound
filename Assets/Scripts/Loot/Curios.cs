@@ -2,19 +2,21 @@ using UnityEngine;
 
 namespace Deepbound.Loot
 {
-    public enum Curio : byte { None = 0, GraveLantern = 1, DrownedBell = 2, SaintsFinger = 3, TallymansCoin = 4, GraveWasps = 5 }
+    public enum Curio : byte { None = 0, GraveLantern = 1, DrownedBell = 2, SaintsFinger = 3, TallymansCoin = 4, GraveWasps = 5, MirrorShard = 6, ChalkOfPassage = 7 }
 
     public enum KeyKind : byte { None = 0, Bone = 1, Iron = 2, Gilded = 3 }
 
     public static class Curios
     {
-        public const int Count = 5;
+        public const int Count = 7;
         public const float LanternSeconds = 25f, LanternRadius = 14f;
         public const float BellRadius = 16f, BellSeconds = 5f;
         public const float FingerRange = 15f, FingerHealth = 0.3f;
         public const float CoinSeconds = 90f;
         public const float WaspRadius = 3.5f, WaspSeconds = 5f, WaspSting = 6f, WaspFlee = 10f;
         public const float ThrowRange = 16f, Flight = 0.6f;
+        public const float MirrorSeconds = 6f, MirrorReflect = 2.5f, MirrorFloor = 12f, MirrorSpeed = 24f, MirrorRange = 40f, MirrorWatchAngle = 45f;
+        public const float ChalkSeconds = 40f, ChalkReach = 4.5f, ChalkStep = 0.8f, ChalkDraw = 0.8f;
 
         public static string Name(Curio c) => c switch
         {
@@ -23,6 +25,8 @@ namespace Deepbound.Loot
             Curio.SaintsFinger => "Saint's Finger",
             Curio.TallymansCoin => "Tallyman's Coin",
             Curio.GraveWasps => "Jar of Grave Wasps",
+            Curio.MirrorShard => "Mirror Shard",
+            Curio.ChalkOfPassage => "Chalk of Passage",
             _ => "",
         };
 
@@ -33,6 +37,8 @@ namespace Deepbound.Loot
             Curio.SaintsFinger => "Finger",
             Curio.TallymansCoin => "Coin",
             Curio.GraveWasps => "Wasps",
+            Curio.MirrorShard => "Mirror",
+            Curio.ChalkOfPassage => "Chalk",
             _ => "",
         };
 
@@ -43,6 +49,8 @@ namespace Deepbound.Loot
             Curio.SaintsFinger => "Raise a fallen ally within 15 m at 30% health.",
             Curio.TallymansCoin => "Pay the Tallyman: he comes 90 s later, and if he is already here he leaves.",
             Curio.GraveWasps => "Throw the jar: the dead it bursts on flee in panic for 5 s, stung as they run, and drop any key they carry.",
+            Curio.MirrorShard => "Raise it for 6 s: missiles that strike you fly back at their sender, and the glass shows what stands behind you.",
+            Curio.ChalkOfPassage => "Draw a door on a wall within reach: for 40 s each of the party may step through it once and come out at the waystone.",
             _ => "",
         };
 
@@ -51,6 +59,7 @@ namespace Deepbound.Loot
             Curio.GraveLantern => 2,
             Curio.DrownedBell => 3,
             Curio.GraveWasps => 2,
+            Curio.MirrorShard => 2,
             _ => 1,
         };
 
@@ -63,6 +72,8 @@ namespace Deepbound.Loot
             Curio.SaintsFinger => new Color(1f, 0.88f, 0.55f),
             Curio.TallymansCoin => new Color(0.85f, 0.75f, 0.5f),
             Curio.GraveWasps => new Color(1f, 0.7f, 0.15f),
+            Curio.MirrorShard => new Color(0.8f, 0.9f, 1f),
+            Curio.ChalkOfPassage => new Color(0.96f, 0.94f, 0.86f),
             _ => UnityEngine.Color.white,
         };
 

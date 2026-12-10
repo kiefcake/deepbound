@@ -19,6 +19,8 @@ namespace Deepbound.Art
                 case Curio.SaintsFinger: BuildSaintsFinger(root, glow); break;
                 case Curio.TallymansCoin: BuildTallyCoin(root, glow); break;
                 case Curio.GraveWasps: BuildWaspJar(root, glow); break;
+                case Curio.MirrorShard: BuildMirrorShard(root, glow); break;
+                case Curio.ChalkOfPassage: BuildChalk(root, glow); break;
             }
         }
 
@@ -126,6 +128,144 @@ namespace Deepbound.Art
                 var wasp = MeshKit.Part(root, "Wasp" + i, MeshKit.Ball(0.012f, 6, 4), Mat.Glow, Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward * 0.14f + Vector3.up * (0.05f + i * 0.03f), Vector3.zero, new Vector3(0.7f, 0.7f, 1.6f));
                 ArtLibrary.SetGlow(wasp.GetComponent<Renderer>(), glow * 1.1f);
             }
+        }
+
+        private static readonly Vector2[] ShardEdge =
+        {
+            new Vector2(-0.048f, -0.085f), new Vector2(0.05f, -0.09f), new Vector2(0.058f, -0.01f), new Vector2(0.03f, 0.05f),
+            new Vector2(0.012f, 0.125f), new Vector2(-0.022f, 0.06f), new Vector2(-0.056f, 0f),
+        };
+
+        private static Mesh shardGlass;
+
+        private static Mesh ShardGlass()
+        {
+            if (shardGlass != null) return shardGlass;
+            int n = ShardEdge.Length;
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+            foreach (var e in ShardEdge)
+            {
+                minX = Mathf.Min(minX, e.x);
+                maxX = Mathf.Max(maxX, e.x);
+                minY = Mathf.Min(minY, e.y);
+                maxY = Mathf.Max(maxY, e.y);
+            }
+            var verts = new Vector3[n * 2];
+            var uvs = new Vector2[n * 2];
+            for (int i = 0; i < n; i++)
+            {
+                var e = ShardEdge[i];
+                var uv = new Vector2((e.x - minX) / (maxX - minX), (e.y - minY) / (maxY - minY));
+                verts[i] = new Vector3(e.x, e.y, 0.002f);
+                verts[i + n] = new Vector3(e.x, e.y, -0.002f);
+                uvs[i] = uv;
+                uvs[i + n] = uv;
+            }
+            var tris = new int[(n - 2) * 6];
+            for (int i = 1, k = 0; i < n - 1; i++)
+            {
+                tris[k++] = 0; tris[k++] = i; tris[k++] = i + 1;
+                tris[k++] = n; tris[k++] = n + i + 1; tris[k++] = n + i;
+            }
+            shardGlass = new Mesh { name = "ShardGlass", vertices = verts, uv = uvs, triangles = tris };
+            shardGlass.RecalculateNormals();
+            shardGlass.RecalculateBounds();
+            return shardGlass;
+        }
+
+        private static void BuildMirrorShard(Transform root, Color glow)
+        {
+            var backing = MeshKit.Part(root, "Backing", ShardGlass(), Mat.Steel, new Vector3(0.002f, -0.002f, -0.005f), Vector3.zero, new Vector3(1.1f, 1.07f, 1f));
+            ArtLibrary.Tint(backing.GetComponent<Renderer>(), new Color(0.2f, 0.21f, 0.24f));
+            var glass = MeshKit.Part(root, "Glass", ShardGlass(), Mat.Steel, Vector3.zero);
+            ArtLibrary.Tint(glass.GetComponent<Renderer>(), new Color(0.8f, 0.86f, 0.95f));
+            var sheenA = MeshKit.Part(root, "Sheen", MeshKit.Box(new Vector3(0.005f, 0.1f, 0.002f)), Mat.Glow, new Vector3(0.012f, 0.005f, 0.004f), new Vector3(0f, 0f, -24f));
+            ArtLibrary.SetGlow(sheenA.GetComponent<Renderer>(), glow * 1.2f);
+            var sheenB = MeshKit.Part(root, "Sheen", MeshKit.Box(new Vector3(0.004f, 0.05f, 0.002f)), Mat.Glow, new Vector3(-0.02f, -0.035f, 0.004f), new Vector3(0f, 0f, -24f));
+            ArtLibrary.SetGlow(sheenB.GetComponent<Renderer>(), glow * 0.9f);
+
+            var gilt = new Color(0.62f, 0.48f, 0.26f);
+            var frame = MeshKit.Part(root, "Frame", MeshKit.Box(new Vector3(0.115f, 0.018f, 0.018f)), Mat.Gold, new Vector3(0f, -0.094f, -0.002f), new Vector3(0f, 0f, -3f));
+            ArtLibrary.Tint(frame.GetComponent<Renderer>(), gilt);
+            for (int i = 0; i < 4; i++)
+            {
+                var bead = MeshKit.Part(root, "Bead" + i, MeshKit.Ball(0.007f, 6, 4), Mat.Gold, new Vector3(-0.04f + i * 0.027f, -0.094f + 0.0014f * (1.5f - i), 0.008f));
+                ArtLibrary.Tint(bead.GetComponent<Renderer>(), gilt * 1.15f);
+            }
+
+            var hide = new Color(0.34f, 0.24f, 0.17f);
+            var wrap = MeshKit.Part(root, "Wrap", MeshKit.Cylinder(0.02f, 0.017f, 0.078f, 6), Mat.Leather, new Vector3(0f, -0.18f, -0.002f));
+            ArtLibrary.Tint(wrap.GetComponent<Renderer>(), hide);
+            foreach (float y in new[] { -0.165f, -0.125f })
+            {
+                var bind = MeshKit.Part(root, "Binding", Ring(0.021f, 0.0045f), Mat.Leather, new Vector3(0f, y, -0.002f));
+                ArtLibrary.Tint(bind.GetComponent<Renderer>(), hide * 0.6f);
+            }
+            var tail = MeshKit.Part(root, "Tail", MeshKit.Box(new Vector3(0.008f, 0.05f, 0.003f)), Mat.Leather, new Vector3(0.024f, -0.2f, -0.002f), new Vector3(0f, 0f, 14f));
+            ArtLibrary.Tint(tail.GetComponent<Renderer>(), hide * 0.8f);
+        }
+
+        private static void BuildChalk(Transform root, Color glow)
+        {
+            var brass = new Color(0.7f, 0.55f, 0.3f);
+            var holder = MeshKit.Pivot(root, "Holder", Vector3.zero, new Vector3(0f, 0f, 28f));
+            var tube = MeshKit.Part(holder, "Tube", MeshKit.Cylinder(0.014f, 0.014f, 0.15f, 8), Mat.Gold, new Vector3(0f, -0.08f, 0f));
+            ArtLibrary.Tint(tube.GetComponent<Renderer>(), brass);
+            foreach (float y in new[] { 0.06f, -0.07f })
+            {
+                var ring = MeshKit.Part(holder, "Ring", Ring(0.017f, 0.005f), Mat.Gold, new Vector3(0f, y, 0f));
+                ArtLibrary.Tint(ring.GetComponent<Renderer>(), brass * 1.15f);
+            }
+            var white = new Color(0.95f, 0.94f, 0.88f);
+            var stick = MeshKit.Part(holder, "Chalk", MeshKit.Cylinder(0.011f, 0.009f, 0.06f, 6), Mat.Bone, new Vector3(0f, 0.07f, 0f));
+            ArtLibrary.Tint(stick.GetComponent<Renderer>(), white);
+            var worn = MeshKit.Part(holder, "Worn", MeshKit.Ball(0.009f, 6, 4), Mat.Bone, new Vector3(0f, 0.13f, 0f), Vector3.zero, new Vector3(1f, 0.6f, 1f));
+            ArtLibrary.Tint(worn.GetComponent<Renderer>(), white);
+            var red = MeshKit.Part(holder, "RedChalk", MeshKit.Cylinder(0.011f, 0.011f, 0.03f, 6), Mat.Bone, new Vector3(0f, -0.11f, 0f));
+            ArtLibrary.Tint(red.GetComponent<Renderer>(), new Color(0.75f, 0.32f, 0.28f));
+            var etch = MeshKit.Part(holder, "Etch", MeshKit.Box(new Vector3(0.004f, 0.05f, 0.002f)), Mat.Glow, new Vector3(0f, -0.01f, 0.0145f));
+            ArtLibrary.SetGlow(etch.GetComponent<Renderer>(), glow * 1.3f);
+            var cord = MeshKit.Part(holder, "Cord", MeshKit.Box(new Vector3(0.003f, 0.05f, 0.003f)), Mat.Leather, new Vector3(0.02f, -0.1f, 0f), new Vector3(0f, 0f, 20f));
+            ArtLibrary.Tint(cord.GetComponent<Renderer>(), new Color(0.35f, 0.26f, 0.18f));
+            var tag = MeshKit.Part(holder, "Tag", MeshKit.Box(new Vector3(0.03f, 0.04f, 0.003f)), Mat.Cloth, new Vector3(0.035f, -0.135f, 0f), new Vector3(0f, 0f, 12f));
+            ArtLibrary.Tint(tag.GetComponent<Renderer>(), new Color(0.85f, 0.78f, 0.6f));
+            var mark = MeshKit.Part(holder, "Mark", MeshKit.Box(new Vector3(0.012f, 0.018f, 0.002f)), Mat.Glow, new Vector3(0.035f, -0.135f, 0.002f), new Vector3(0f, 0f, 12f));
+            ArtLibrary.SetGlow(mark.GetComponent<Renderer>(), glow * 1.1f);
+        }
+
+        public static void BuildChalkDoor(Transform door, Color chalk)
+        {
+            const float half = 0.55f, jamb = 1.55f, arch = 0.55f, line = 0.035f;
+            var opening = MeshKit.Pivot(door, "Opening", new Vector3(0f, 0f, 0.008f));
+            MeshKit.Part(opening, "Void", MeshKit.Box(new Vector3(half * 2f - 0.06f, jamb, 0.01f)), Mat.Dark, new Vector3(0f, jamb / 2f, 0f));
+            MeshKit.Part(opening, "VoidArch", MeshKit.Cylinder(arch - 0.03f, arch - 0.03f, 0.01f, 14), Mat.Dark, new Vector3(0f, jamb, 0f), new Vector3(90f, 0f, 0f));
+            SpriteGlow.Attach(door, "light_01", new Vector3(0f, 1.1f, 0.06f), 1.6f, new Color(chalk.r, chalk.g, chalk.b, 0.25f), 0f, 0.3f);
+
+            var strokes = MeshKit.Pivot(door, "Strokes", new Vector3(0f, 0f, 0.022f));
+            int count = 0;
+            Vector3 Wobble(float x, float y) => new Vector3(x + Mathf.Sin(count * 2.3f + y * 7f) * 0.012f, y, 0f);
+            void Stroke(Vector3 from, Vector3 to, float width)
+            {
+                var d = to - from;
+                var pivot = MeshKit.Pivot(strokes, "Stroke" + count++, from, Quaternion.FromToRotation(Vector3.up, d).eulerAngles);
+                var mark = MeshKit.Part(pivot, "Line", MeshKit.Box(new Vector3(width, d.magnitude + width, 0.012f)), Mat.Glow, Vector3.up * d.magnitude * 0.5f);
+                ArtLibrary.SetGlow(mark.GetComponent<Renderer>(), chalk * 1.1f);
+            }
+            Stroke(Wobble(-half, 0f), Wobble(-half, jamb), line);
+            const int archSegments = 8;
+            for (int i = 0; i < archSegments; i++)
+            {
+                float a0 = Mathf.PI * (1f - i / (float)archSegments), a1 = Mathf.PI * (1f - (i + 1) / (float)archSegments);
+                Stroke(new Vector3(Mathf.Cos(a0) * half, jamb + Mathf.Sin(a0) * arch, 0f), new Vector3(Mathf.Cos(a1) * half, jamb + Mathf.Sin(a1) * arch, 0f), line);
+            }
+            Stroke(Wobble(half, jamb), Wobble(half, 0f), line);
+            Stroke(new Vector3(half, 0.02f, 0f), new Vector3(-half, 0.02f, 0f), line * 0.8f);
+            float knobX = half - 0.16f, knobY = 0.95f;
+            Stroke(new Vector3(knobX - 0.04f, knobY - 0.04f, 0f), new Vector3(knobX + 0.04f, knobY + 0.04f, 0f), line * 0.8f);
+            Stroke(new Vector3(knobX - 0.04f, knobY + 0.04f, 0f), new Vector3(knobX + 0.04f, knobY - 0.04f, 0f), line * 0.8f);
+            float sigil = jamb + arch + 0.2f;
+            Stroke(new Vector3(-0.09f, sigil + 0.09f, 0f), new Vector3(0f, sigil - 0.06f, 0f), line * 0.9f);
+            Stroke(new Vector3(0f, sigil - 0.06f, 0f), new Vector3(0.09f, sigil + 0.09f, 0f), line * 0.9f);
         }
 
         public static void BuildKey(Transform parent, KeyKind kind, float scale = 1f)

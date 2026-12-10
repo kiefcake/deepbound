@@ -212,6 +212,17 @@ namespace Deepbound.Loot
             (Synergy.RebornInFlame, Relic.CinderCrown, Relic.PhoenixFeather, "Reborn in Flame", "standing in your own burning patches restores 1.5% health every half second"),
         };
 
+        public static int CompletesSynergy(PlayerProgress p, Relic r)
+        {
+            if (p == null || p.HasRelic(r) || p.RelicCount >= MaxCarried) return -1;
+            for (int i = 0; i < Synergies.Length; i++)
+            {
+                var s = Synergies[i];
+                if ((s.a == r && p.HasRelic(s.b)) || (s.b == r && p.HasRelic(s.a))) return i;
+            }
+            return -1;
+        }
+
         public static bool Has(PlayerProgress p, Synergy s)
         {
             foreach (var x in Synergies) if (x.kind == s) return p.HasRelic(x.a) && p.HasRelic(x.b);
@@ -252,7 +263,11 @@ namespace Deepbound.Loot
             if (!obj.TryGetComponent<PlayerProgress>(out var p)) return;
             p.ServerCreditDamage(dealt, !target.IsAlive);
 
-            if (p.HasRelic(Relic.VampiricFang)) obj.GetComponent<Health>().ServerHeal(dealt * (Has(p, Synergy.Bloodbound) ? 0.12f : 0.06f) * p.RelicPower(Relic.VampiricFang));
+            if (p.HasRelic(Relic.VampiricFang) && obj.TryGetComponent<Health>(out var fangHp) && fangHp.Fraction < 1f)
+            {
+                fangHp.ServerHeal(dealt * (Has(p, Synergy.Bloodbound) ? 0.12f : 0.06f) * p.RelicPower(Relic.VampiricFang));
+                p.ServerRelicFired(Relic.VampiricFang);
+            }
 
             if (!target.IsAlive && p.HasRelic(Relic.WraithChain))
             {
@@ -263,6 +278,7 @@ namespace Deepbound.Loot
                     foreach (var foe in CombatQuery.Circle(at, 4f, Team.Enemies))
                         foe.Tag("Wraith Chain").ServerDamage(22f * p.RelicPower(Relic.WraithChain) * p.AttackMultiplier, at, attackerId);
                     p.WraithNovaFxRpc(at);
+                    p.ServerRelicFired(Relic.WraithChain);
                 }
                 finally { resolvingProc = false; }
             }
@@ -275,6 +291,7 @@ namespace Deepbound.Loot
                 {
                     hits = 0;
                     LastLightning[attackerId] = Time.time;
+                    p.ServerRelicFired(Relic.ThunderSigil);
                     resolvingProc = true;
                     try { Lightning(target, p, attackerId); }
                     finally { resolvingProc = false; }

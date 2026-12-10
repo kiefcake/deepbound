@@ -1743,7 +1743,25 @@ namespace Deepbound.UI
                 UiSkin.Shadowed(r, name, nameStyle, a);
                 if (near) GUI.Label(new Rect(r.x + 6f, r.y + 20f, r.width - 12f, describeH), describe, describeStyle);
             }
+            foreach (var i in Interactable.All)
+            {
+                if (!(i is Triptych t) || !t.Open) continue;
+                var at = t.transform.position + Vector3.up * 1.45f;
+                float dist = Vector3.Distance(cam.transform.position, at);
+                if (dist > 30f || dist < TriptychTagNear) continue;
+                var sp = UiScale.World(cam, at);
+                if (sp.z <= 0f) continue;
+                if (Physics.Linecast(cam.transform.position, at, out var block, ~0, QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<Player.NetworkPlayer>() == null) continue;
+                float a = Mathf.Clamp01((30f - dist) / 8f) * Mathf.Clamp01((dist - TriptychTagNear) / 1.5f);
+                var style = UiSkin.Derive(label, new Color(1f, 0.85f, 0.55f, a), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 328);
+                float plateW = Measure(style, t.OfferLine).x + 16f;
+                var r = new Rect(sp.x - plateW / 2f, UiScale.H - sp.y - 30f, plateW, 22f);
+                UiSkin.Rect(r, new Color(0f, 0f, 0f, 0.55f * a));
+                UiSkin.Shadowed(r, t.OfferLine, style, a);
+            }
         }
+
+        private const float TriptychTagNear = 3.5f;
 
         private void DrawPouchFull()
         {
@@ -2146,9 +2164,10 @@ namespace Deepbound.UI
             var curio = belt.CurioHeld;
             bool held = curio != Curio.None;
             var cc = held ? Curios.Color(curio) : new Color(0.4f, 0.38f, 0.35f);
-            if (belt.LanternLit)
+            if (belt.LanternLit || belt.MirrorRaised)
             {
-                var lit = new Color(cc.r, cc.g, cc.b, 0.35f + 0.25f * Mathf.Sin(Time.time * 5f));
+                var on = Curios.Color(belt.MirrorRaised ? Curio.MirrorShard : Curio.GraveLantern);
+                var lit = new Color(on.r, on.g, on.b, 0.35f + 0.25f * Mathf.Sin(Time.time * 5f));
                 Rect(slot.x - 3f, slot.y - 3f, slot.width + 6f, slot.height + 6f, lit);
             }
             UiSkin.Panel(slot, 0.9f);
@@ -2471,6 +2490,42 @@ namespace Deepbound.UI
 
         private float GearCardHeight(GearItem item, bool compare) => GearCardHeight(item, compare, out _, out _);
 
+        private string RelicOfferStatus(Relic r, out bool can)
+        {
+            can = progress.CanTakeRelic(r);
+            if (progress.HasRelic(r))
+                return can ? "Empowers your " + Relics.Name(r) + " to " + (progress.RelicTier(r) == 0 ? "II" : "III") : "Already at full power";
+            if (!can) return "Your tray cannot take it";
+            if (progress.RelicCount < Relics.MaxCarried) return "New relic: " + (progress.RelicCount + 1) + " of " + Relics.MaxCarried + " carried";
+            int fed = progress.FeedIndex();
+            return "Tray full: empowers your " + progress.RelicLabel(fed) + " instead";
+        }
+
+        private void DrawRelicOffer(Relic r, float x, float y)
+        {
+            const float cw = GearCardWidth;
+            var c = Relics.GemColor(r);
+            string status = RelicOfferStatus(r, out bool can);
+            int synergy = Relics.CompletesSynergy(progress, r);
+            string pairing = synergy >= 0 ? "Completes " + Relics.Synergies[synergy].name + ": " + Relics.Synergies[synergy].text : null;
+            var bodyStyle = UiSkin.Derive(small, new Color(0.92f, 0.9f, 0.85f), wrap: true, slot: 323);
+            var pairStyle = UiSkin.Derive(small, new Color(0.6f, 0.85f, 1f), wrap: true, slot: 324);
+            string describe = Relics.Describe(r);
+            float describeH = MeasureHeight(bodyStyle, describe, cw - 20f);
+            float pairH = pairing != null ? MeasureHeight(pairStyle, pairing, cw - 20f) + 2f : 0f;
+            float ch = 34f + describeH + 22f + pairH + 6f;
+            Rect(x - 2, y - 2, cw + 4, ch + 4, new Color(c.r, c.g, c.b, 0.55f));
+            Rect(x, y, cw, ch, new Color(0.04f, 0.035f, 0.03f, 0.93f));
+            GUI.Label(new Rect(x + 10, y + 6, cw - 20, 22), Relics.Name(r), UiSkin.Derive(label, Color.Lerp(c, Color.white, 0.35f), fontStyle: FontStyle.Bold, slot: 325));
+            GUI.Label(new Rect(x + 10, y + 6, cw - 20, 22), "RELIC", UiSkin.Derive(small, small.normal.textColor, align: TextAnchor.UpperRight, slot: 326));
+            float ry = y + 32f;
+            GUI.Label(new Rect(x + 10, ry, cw - 20, describeH), describe, bodyStyle);
+            ry += describeH + 2f;
+            GUI.Label(new Rect(x + 10, ry, cw - 20, 20), status, UiSkin.Derive(small, can ? Gold : new Color(0.62f, 0.6f, 0.58f), slot: 327));
+            ry += 22f;
+            if (pairing != null) GUI.Label(new Rect(x + 10, ry, cw - 20, pairH), pairing, pairStyle);
+        }
+
         private void DrawGearCard(GearItem item, float x, float y, bool compare)
         {
             const float cw = GearCardWidth;
@@ -2575,6 +2630,11 @@ namespace Deepbound.UI
                 else if (use == null && !statsHeld && World.SpikeTrap.PromptFor(progress) is string jam) PromptLine(w, h, jam);
                 else if (use == null && !statsHeld && !DungeonDirector.InLobby && DungeonDirector.ChokePrompt(progress) is string choke) PromptLine(w, h, choke);
                 if (use is GearDrop gear && !statsHeld) DrawGearCard(gear.Item.Value, w / 2f - 180, h / 2f + 70, true);
+                if (use is Triptych triptych && !statsHeld)
+                {
+                    triptych.MarkFocused();
+                    if (triptych.Aimed >= 0) DrawRelicOffer(triptych.OfferAt(triptych.Aimed), w / 2f - 180, h / 2f + 70);
+                }
                 return;
             }
 
@@ -3453,6 +3513,15 @@ namespace Deepbound.UI
             }
         }
 
+        private static readonly Color ChipBack = new Color(0.04f, 0.035f, 0.03f, 0.92f);
+
+        private float RelicGlow(Relic r)
+        {
+            float pulse = progress.RelicPulse(r);
+            if (r == Relic.BerserkersBrand && health != null && health.IsAlive && health.Fraction < 0.5f) pulse = Mathf.Max(pulse, 0.35f + 0.15f * Mathf.Sin(Time.time * 5f));
+            return pulse;
+        }
+
         private void DrawRelicRow(float x, float y)
         {
             const int maxChips = 8;
@@ -3464,16 +3533,19 @@ namespace Deepbound.UI
             {
                 var r = progress.RelicAt(i);
                 var c = Relics.GemColor(r);
+                float glow = RelicGlow(r);
                 float cx = x + i * 30;
                 var chip = new Rect(cx, y, 24, 24);
                 if (cursorFree && chip.Contains(mouse)) hover = i;
-                Rect(cx - 1, y - 1, 26, 26, new Color(c.r, c.g, c.b, hover == i ? 1f : 0.7f));
-                Rect(cx, y, 24, 24, new Color(0.04f, 0.035f, 0.03f, 0.92f));
+                if (glow > 0f) Rect(cx - 1 - 4f * glow, y - 1 - 4f * glow, 26 + 8f * glow, 26 + 8f * glow, new Color(c.r, c.g, c.b, 0.5f * glow));
+                Rect(cx - 1, y - 1, 26, 26, new Color(c.r, c.g, c.b, hover == i ? 1f : 0.7f + 0.3f * glow));
+                Rect(cx, y, 24, 24, Color.Lerp(ChipBack, new Color(c.r * 0.4f, c.g * 0.4f, c.b * 0.4f, 0.95f), glow));
 
                 var keep = GUI.matrix;
                 UiScale.Rotate(45f, chip.center);
-                Rect(chip.center.x - 6, chip.center.y - 6, 12, 12, c);
-                Rect(chip.center.x - 6, chip.center.y - 6, 5, 5, new Color(1f, 1f, 1f, 0.45f));
+                float gem = 6f + 2.5f * glow;
+                Rect(chip.center.x - gem, chip.center.y - gem, gem * 2f, gem * 2f, Color.Lerp(c, Color.white, 0.4f * glow));
+                Rect(chip.center.x - gem, chip.center.y - gem, gem * 0.84f, gem * 0.84f, new Color(1f, 1f, 1f, 0.45f + 0.4f * glow));
                 GUI.matrix = keep;
             }
             if (n > shown)

@@ -42,18 +42,22 @@ namespace Deepbound.Enemies
         public static bool Watched(Health self)
         {
             foreach (var p in PlayerLife.All)
-            {
-                if (p == null || !p.Health.IsAlive && !p.Downed.Value) continue;
-                if (p.Soul.Value) continue;
-                var eye = p.transform.position + Vector3.up * 1.6f;
-                var to = self.Center - eye;
-                if (to.magnitude > WatchRange) continue;
-                var flatTo = new Vector3(to.x, 0f, to.z);
-                var flatFwd = new Vector3(p.transform.forward.x, 0f, p.transform.forward.z);
-                if (flatTo.sqrMagnitude < 0.01f || Vector3.Angle(flatFwd, flatTo) > WatchAngle) continue;
-                if (CombatQuery.ClearLine(eye, self)) return true;
-            }
+                if (Watches(p, self)) return true;
             return false;
+        }
+
+        public static bool Watches(PlayerLife p, Health self)
+        {
+            if (p == null || !p.Health.IsAlive && !p.Downed.Value || p.Soul.Value) return false;
+            var eye = p.transform.position + Vector3.up * 1.6f;
+            var to = self.Center - eye;
+            if (to.magnitude > WatchRange) return false;
+            var flatTo = new Vector3(to.x, 0f, to.z);
+            var flatFwd = new Vector3(p.transform.forward.x, 0f, p.transform.forward.z);
+            if (flatTo.sqrMagnitude < 0.01f) return false;
+            float angle = Vector3.Angle(flatFwd, flatTo);
+            bool mirrored = angle >= 180f - Deepbound.Loot.Curios.MirrorWatchAngle && p.TryGetComponent<Flasks>(out var shard) && shard.MirrorRaised;
+            return (angle <= WatchAngle || mirrored) && CombatQuery.ClearLine(eye, self);
         }
 
         protected override void Update()

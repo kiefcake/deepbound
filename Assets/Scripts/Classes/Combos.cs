@@ -146,8 +146,11 @@ namespace Deepbound.Classes
             }
             m *= Player.Teamwork.ServerPincer(target, attacker);
 
-            if (target.Blighted.Value && attacker.HasRelic(Loot.Relic.PlagueCenser) && attacker.TryGetComponent<Health>(out var censerHp) && censerHp.IsAlive)
+            if (target.Blighted.Value && attacker.HasRelic(Loot.Relic.PlagueCenser) && attacker.TryGetComponent<Health>(out var censerHp) && censerHp.IsAlive && censerHp.Fraction < 1f)
+            {
                 censerHp.ServerHeal(censerHp.Max.Value * 0.006f * attacker.RelicPower(Loot.Relic.PlagueCenser));
+                attacker.ServerRelicFired(Loot.Relic.PlagueCenser);
+            }
             float purge = PurgeFor(attacker.ClassId.Value, target);
             if (purge > 1f) { m *= purge; Popup(target, ComboKind.Purge, attacker); }
             if (Player.ClericKit.InConsecration(attacker.transform.position)) m *= BlessedMultiplier;

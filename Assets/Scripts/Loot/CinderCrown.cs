@@ -21,6 +21,7 @@ namespace Deepbound.Loot
             float hit = PerTick * p.AttackMultiplier * p.RelicPower(Relic.CinderCrown);
             patches.Add(new Patch { At = at, Until = Time.time + Seconds, By = p.NetworkObjectId, Hit = hit });
             p.CinderPatchRpc(at);
+            p.ServerRelicFired(Relic.CinderCrown);
         }
 
         public static void ServerTick()

@@ -52,27 +52,44 @@ namespace Deepbound.Loot
             if (!Health.InTick && p.ServerConsumeDodgeStrike()) m *= 1.6f;
             if (!Health.InTick && p.ServerConsumePerfectStrike()) m *= PlayerProgress.PerfectStrikeMultiplier;
             if (p.Blessed(Blessing.Wrath)) m *= 1.15f;
-            if (p.HasRelic(Relic.ExecutionersCoin) && target.Fraction < (Relics.Has(p, Relics.Synergy.Reaper) ? 0.45f : 0.3f)) m *= 1f + 0.5f * p.RelicPower(Relic.ExecutionersCoin);
-            if (p.HasRelic(Relic.WintersTooth) && target.Chilled.Value) m *= 1f + 0.25f * p.RelicPower(Relic.WintersTooth) + (Relics.Has(p, Relics.Synergy.DeepWinter) ? 0.25f : 0f);
+            if (p.HasRelic(Relic.ExecutionersCoin) && target.Fraction < (Relics.Has(p, Relics.Synergy.Reaper) ? 0.45f : 0.3f))
+            {
+                m *= 1f + 0.5f * p.RelicPower(Relic.ExecutionersCoin);
+                p.ServerRelicFired(Relic.ExecutionersCoin);
+            }
+            if (p.HasRelic(Relic.WintersTooth) && target.Chilled.Value)
+            {
+                m *= 1f + 0.25f * p.RelicPower(Relic.WintersTooth) + (Relics.Has(p, Relics.Synergy.DeepWinter) ? 0.25f : 0f);
+                p.ServerRelicFired(Relic.WintersTooth);
+            }
             m *= Player.Ultimates.OutgoingMultiplier(p);
             if (p.TryGetComponent<Player.Emotes>(out var em) && em.Brothers) m *= 1.1f;
             if (Player.Teamwork.InLastStand(p.GetComponent<Player.PlayerLife>())) m *= Player.Teamwork.LastStandDamage;
             if (p.TryGetComponent<Player.PlayerDebuffs>(out var curse))
             {
                 m *= curse.DamageMultiplier;
-                if (curse.Rooted && p.HasRelic(Relic.RootbreakerCharm)) m *= 1f + 0.5f * p.RelicPower(Relic.RootbreakerCharm);
+                if (curse.Rooted && p.HasRelic(Relic.RootbreakerCharm))
+                {
+                    m *= 1f + 0.5f * p.RelicPower(Relic.RootbreakerCharm);
+                    p.ServerRelicFired(Relic.RootbreakerCharm);
+                }
             }
 
             if (!World.DungeonDirector.TestMode && Random.value < CritChance(p))
             {
                 m *= p.HasRelic(Relic.WhettedFang) ? 2f + 0.25f * p.RelicTier(Relic.WhettedFang) : 1.75f;
+                p.ServerRelicFired(Relic.WhettedFang);
 
                 if (Relics.Has(p, Relics.Synergy.ColdSteel) && target.ServerConsumeChill())
                 {
                     m *= 1.4f;
                     Classes.Combos.Popup(target, Classes.ComboKind.Shatter, p);
                 }
-                else if (p.HasRelic(Relic.FrostCharm)) target.ServerChill(3f);
+                else if (p.HasRelic(Relic.FrostCharm))
+                {
+                    target.ServerChill(3f);
+                    p.ServerRelicFired(Relic.FrostCharm);
+                }
                 p.CritFxRpc(target.Center + Vector3.up * 0.4f);
             }
             if (World.DungeonDirector.InRitualWard(target.transform.position)) m *= 0.5f;

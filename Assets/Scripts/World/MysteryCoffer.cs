@@ -103,7 +103,7 @@ namespace Deepbound.World
                     else { var item = Gear.Roll(depth, 1); GearDrop.ServerSpawn(item, who.OwnerClientId, at); prize = Gear.Name(item); }
                     break;
                 default:
-                    dir.ServerDropLoot(at, LootKind.Relic, (int)Relics.Random());
+                    dir.ServerOfferRelics(at, transform.position);
                     prize = "A RELIC";
                     break;
             }

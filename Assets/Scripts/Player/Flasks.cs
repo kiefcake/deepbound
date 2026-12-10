@@ -363,7 +363,11 @@ namespace Deepbound.Player
                     float d = Vector3.Distance(pl.transform.position, transform.position);
                     if (d < best) { best = d; ally = pl.Health; }
                 }
-                if (ally != null) allyEach = ally.Max.Value * HealFraction * 0.5f * vow.RelicPower(Loot.Relic.SharedVow) / ticks;
+                if (ally != null)
+                {
+                    allyEach = ally.Max.Value * HealFraction * 0.5f * vow.RelicPower(Loot.Relic.SharedVow) / ticks;
+                    vow.ServerRelicFired(Loot.Relic.SharedVow);
+                }
             }
             for (int i = 0; i < ticks; i++)
             {

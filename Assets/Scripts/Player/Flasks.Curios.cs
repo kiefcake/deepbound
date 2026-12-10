@@ -7,6 +7,8 @@ using Deepbound.Loot;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Deepbound.Player
 {
@@ -16,9 +18,11 @@ namespace Deepbound.Player
         public readonly NetworkVariable<byte> CurioCharges = new NetworkVariable<byte>();
         public readonly NetworkVariable<byte> Keys = new NetworkVariable<byte>();
         public readonly NetworkVariable<double> LanternUntil = new NetworkVariable<double>();
+        public readonly NetworkVariable<double> MirrorUntil = new NetworkVariable<double>();
 
         public Curio CurioHeld => (Curio)CurioSlot.Value;
         public bool LanternLit => Now < LanternUntil.Value;
+        public bool MirrorRaised => Now < MirrorUntil.Value;
         public bool HasKey(KeyKind k) => k != KeyKind.None && (Keys.Value & Curios.Bit(k)) != 0;
 
         private static readonly Color RefusedColor = new Color(0.8f, 0.7f, 0.5f), Threat = new Color(1f, 0.35f, 0.3f);
@@ -26,6 +30,17 @@ namespace Deepbound.Player
         private Light lanternLight;
         private GameObject lanternProp;
         private readonly Dictionary<Transform, GameObject> revealed = new Dictionary<Transform, GameObject>();
+
+        private static readonly Vector3 MirrorViewAt = new Vector3(-0.17f, -0.12f, 0.4f), MirrorHeldAt = new Vector3(-0.3f, 1.4f, 0.35f);
+        private static readonly Color MirrorTint = new Color(0.84f, 0.88f, 0.94f), MirrorDark = new Color(0.02f, 0.02f, 0.03f);
+        private const float MirrorViewScale = 0.5f, MirrorHeldScale = 1.2f, MirrorRise = 0.18f, MirrorFlash = 0.3f;
+        private const int MirrorWidth = 96, MirrorHeight = 128;
+        private Transform mirrorProp;
+        private Camera mirrorCam;
+        private RenderTexture mirrorRt;
+        private Material mirrorMat;
+        private bool mirrorInView;
+        private float mirrorUpAt, mirrorFlashUntil;
 
         public bool ServerGiveCurio(Curio c)
         {
@@ -66,6 +81,7 @@ namespace Deepbound.Player
             CurioCharges.Value = 0;
             Keys.Value = 0;
             LanternUntil.Value = 0;
+            MirrorUntil.Value = 0;
         }
 
         private bool TickCurioInput()
@@ -106,6 +122,12 @@ namespace Deepbound.Player
                     fallen.ServerRevive(Curios.FingerHealth);
                     FingerFxRpc(fallen.NetworkObjectId);
                     break;
+                case Curio.MirrorShard:
+                    MirrorUntil.Value = Now + Curios.MirrorSeconds;
+                    break;
+                case Curio.ChalkOfPassage:
+                    if (!ServerDrawDoor(aim)) { CurioRefusedRpc(2); return false; }
+                    break;
                 case Curio.TallymansCoin:
                     var dd = World.DungeonDirector.Instance;
                     if (dd == null || !dd.ServerPayTallyman(Curios.CoinSeconds)) { CurioRefusedRpc(1); return false; }
@@ -123,6 +145,31 @@ namespace Deepbound.Player
             if (CurioCharges.Value == 0) CurioSlot.Value = 0;
             CurioUsedRpc((byte)c);
             return true;
+        }
+
+        public bool ServerReflect(Vector3 from, Vector3 incoming, float damage, ulong shooter)
+        {
+            if (!IsServer || !MirrorRaised || life.Downed.Value) return false;
+            var dir = -incoming;
+            if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(shooter, out var source) && source.TryGetComponent<Health>(out var sender) && sender.IsAlive && sender.Team == Team.Enemies)
+                dir = sender.Center - from;
+            dir = dir.sqrMagnitude > 0.01f ? dir.normalized : transform.forward;
+            float speed = Mathf.Max(incoming.magnitude, Curios.MirrorSpeed);
+            Arrows.ServerFire(from, dir, Mathf.Max(damage, Curios.MirrorFloor) * Curios.MirrorReflect, Team.Enemies, NetworkObjectId, speed, null, false, Curios.MirrorRange);
+            MirrorFxRpc(from, dir, speed);
+            return true;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void MirrorFxRpc(Vector3 from, Vector3 dir, float speed)
+        {
+            var silver = Curios.Color(Curio.MirrorShard);
+            Arrows.SpawnVisual(from, dir, ProjectileKind.Glint, speed, Curios.MirrorRange);
+            Sfx.Play(Sound.Block, from, 0.9f, 1.7f);
+            Sfx.Play(Sound.Shatter, from, 0.3f, 2.3f);
+            Vfx.Flash(from, silver, 2.5f, 4f, 0.2f);
+            Vfx.Embers(from, 12, silver, 3f, 0.03f, 0.5f);
+            mirrorFlashUntil = Time.time + MirrorFlash;
         }
 
         private PlayerLife NearestFallen()
@@ -195,8 +242,12 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.Owner)]
-        private void CurioRefusedRpc(byte reason) =>
-            UI.GameHud.Feed(reason == 0 ? "No fallen ally within " + Curios.FingerRange.ToString("F0") + " m" : "The Tallyman keeps no count here", RefusedColor);
+        private void CurioRefusedRpc(byte reason) => UI.GameHud.Feed(reason switch
+        {
+            0 => "No fallen ally within " + Curios.FingerRange.ToString("F0") + " m",
+            1 => "The Tallyman keeps no count here",
+            _ => "Draw it on a bare wall within reach",
+        }, RefusedColor);
 
         [Rpc(SendTo.ClientsAndHost)]
         private void CurioUsedRpc(byte c)
@@ -218,6 +269,11 @@ namespace Deepbound.Player
                     break;
                 case Curio.SaintsFinger:
                     player.Act(RigAction.Cast, 0.7f);
+                    break;
+                case Curio.MirrorShard:
+                    Sfx.Play(Sound.Unsheathe, chest, 0.55f, 1.7f);
+                    Sfx.Play(Sound.Whisper, chest, 0.3f, 2f);
+                    player.Act(RigAction.Cast, 0.4f);
                     break;
             }
         }
@@ -328,6 +384,14 @@ namespace Deepbound.Player
 
         private void LateUpdate()
         {
+            bool raised = MirrorRaised && life != null && !life.Downed.Value;
+            if (raised != (mirrorProp != null))
+            {
+                if (raised) RaiseMirror();
+                else LowerMirror();
+            }
+            if (raised) PoseMirror();
+
             bool lit = LanternLit && life != null && !life.Downed.Value;
             if (lit != (lanternLight != null))
             {
@@ -342,6 +406,8 @@ namespace Deepbound.Player
         public override void OnDestroy()
         {
             DouseLantern();
+            LowerMirror();
+            ClearChalkDoors();
             base.OnDestroy();
         }
 
@@ -367,6 +433,94 @@ namespace Deepbound.Player
             lanternLight = null;
             foreach (var mark in revealed.Values) if (mark != null) Destroy(mark);
             revealed.Clear();
+        }
+
+        private void RaiseMirror()
+        {
+            LowerMirror();
+            mirrorUpAt = Time.time;
+            mirrorProp = new GameObject("MirrorShard").transform;
+            var hands = IsOwner && player != null ? player.ViewModelRoot : null;
+            mirrorInView = hands != null;
+            mirrorProp.SetParent(mirrorInView ? hands : transform, false);
+            if (IsOwner && !mirrorInView) return;
+            CharacterArt.BuildCurio(mirrorProp, Curio.MirrorShard, mirrorInView ? MirrorViewScale : MirrorHeldScale);
+            if (mirrorInView)
+            {
+                foreach (var t in mirrorProp.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = NetworkPlayer.ViewModelLayerIndex;
+                foreach (var r in mirrorProp.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                if (player.Camera != null) ShowBehind(player.Camera);
+            }
+            else SpriteGlow.Attach(mirrorProp, "star_06", new Vector3(0f, 0.1f, 0f), 0.4f, Curios.Color(Curio.MirrorShard), 90f, 0.5f);
+            PoseMirror();
+        }
+
+        private void ShowBehind(Camera eye)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            Renderer glass = null;
+            foreach (var r in mirrorProp.GetComponentsInChildren<Renderer>()) if (r.name == "Glass") glass = r;
+            var cards = ArtLibrary.Get("Cards");
+            if (glass == null || cards == null) return;
+            mirrorRt = new RenderTexture(MirrorWidth, MirrorHeight, 16) { name = "ShardRT", filterMode = FilterMode.Point };
+            mirrorMat = new Material(cards) { name = "ShardGlass", mainTexture = mirrorRt };
+            if (mirrorMat.HasProperty("_BaseMap")) mirrorMat.SetTexture("_BaseMap", mirrorRt);
+            if (mirrorMat.HasProperty("_BaseColor")) mirrorMat.SetColor("_BaseColor", MirrorTint);
+            glass.sharedMaterial = mirrorMat;
+
+            mirrorCam = new GameObject("ShardCamera").AddComponent<Camera>();
+            mirrorCam.transform.SetParent(eye.transform, false);
+            mirrorCam.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            mirrorCam.fieldOfView = 70f;
+            mirrorCam.nearClipPlane = 0.3f;
+            mirrorCam.farClipPlane = 40f;
+            mirrorCam.cullingMask = ~(1 << NetworkPlayer.ViewModelLayerIndex);
+            mirrorCam.clearFlags = CameraClearFlags.SolidColor;
+            mirrorCam.backgroundColor = MirrorDark;
+            mirrorCam.depth = -10f;
+            mirrorCam.targetTexture = mirrorRt;
+            var data = mirrorCam.GetUniversalAdditionalCameraData();
+            data.renderShadows = false;
+            data.renderPostProcessing = false;
+            data.antialiasing = AntialiasingMode.None;
+            data.requiresDepthTexture = false;
+            data.requiresColorTexture = false;
+        }
+
+        private void PoseMirror()
+        {
+            if (mirrorProp == null) return;
+            float up = Mathf.SmoothStep(0f, 1f, (Time.time - mirrorUpAt) / MirrorRise);
+            float down = Mathf.SmoothStep(0f, 1f, 1f - (float)(MirrorUntil.Value - Now) / MirrorRise);
+            float lift = up * (1f - down);
+            float flash = Mathf.Clamp01((mirrorFlashUntil - Time.time) / MirrorFlash);
+            if (mirrorInView)
+            {
+                mirrorProp.localPosition = MirrorViewAt + Vector3.up * ((lift - 1f) * 0.25f + Mathf.Sin(Time.time * 2.2f) * 0.004f);
+                mirrorProp.localRotation = Quaternion.Euler(-14f + 10f * flash, 160f, 10f);
+            }
+            else
+            {
+                mirrorProp.localPosition = MirrorHeldAt + Vector3.up * ((lift - 1f) * 0.5f);
+                mirrorProp.localRotation = Quaternion.Euler(-15f, 140f, 8f);
+            }
+            mirrorProp.localScale = Vector3.one * (1f + 0.15f * flash);
+        }
+
+        private void LowerMirror()
+        {
+            if (mirrorProp != null) Destroy(mirrorProp.gameObject);
+            mirrorProp = null;
+            if (mirrorCam != null) Destroy(mirrorCam.gameObject);
+            mirrorCam = null;
+            if (mirrorRt != null)
+            {
+                mirrorRt.Release();
+                Destroy(mirrorRt);
+                mirrorRt = null;
+            }
+            if (mirrorMat != null) Destroy(mirrorMat);
+            mirrorMat = null;
         }
 
         private void RevealAround()

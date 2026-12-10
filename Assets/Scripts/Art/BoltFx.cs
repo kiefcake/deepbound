@@ -111,6 +111,11 @@ namespace Deepbound.Art
                         Vfx.Spawn(MeshKit.Ball(0.5f, 6, 4), Mat.Glow, at, Random.insideUnitSphere * 2.5f + Vector3.up * 2f, 0.55f, 0.08f, 0.03f, color * 1.3f, 9f, 0.4f);
                     FxSprite.Billboard(FxSprite.AnySmoke, at, Vector3.up * 0.5f, 0.7f, 0.3f, 0.9f, new Color(0.45f, 0.75f, 0.2f, 0.45f), 40f);
                     break;
+                case ProjectileKind.Glint:
+                    Flash(at, color, 2.6f, 3.5f);
+                    FxSprite.Billboard("star_06", at, Vector3.zero, 0.3f, 0.55f, 1.3f, new Color(0.92f, 0.96f, 1f, 0.95f), 420f);
+                    Vfx.Embers(at, 10, color, 4f, 0.03f, 0.5f);
+                    break;
                 default:
                     Flash(at, color, 2.5f, 3f);
                     Vfx.Embers(at, 6, color, 3.5f, 0.04f, 0.45f);

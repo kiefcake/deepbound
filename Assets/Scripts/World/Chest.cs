@@ -97,7 +97,7 @@ namespace Deepbound.World
             if (kind == KeyKind.Gilded)
             {
                 dd.ServerDropLoot(Spot(4), LootKind.Heirloom, 1);
-                dd.ServerDropLoot(Spot(2) + Vector3.up * 0.2f, LootKind.Relic, (int)Relics.Random());
+                dd.ServerOfferRelics(Spot(2), transform.position);
             }
             dd.ServerFeedAll("The " + Curios.KeyName(kind).ToLowerInvariant() + " turns; the coffer gives up its hoard", Curios.KeyColor(kind));
         }

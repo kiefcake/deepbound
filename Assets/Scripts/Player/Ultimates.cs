@@ -315,8 +315,11 @@ namespace Deepbound.Player
             lockedUntil = Time.time + (progress.ClassId.Value == ClassId.Rogue ? RogueLockAfterCast : LockAfterCast);
             var cls = progress.ClassId.Value;
             if (progress.HasRelic(Relic.WarlordsHorn))
+            {
+                progress.ServerRelicFired(Relic.WarlordsHorn);
                 foreach (var ally in CombatQuery.Circle(transform.position, 12f, Team.Players))
                     ally.ServerHeal(ally.Max.Value * 0.25f * progress.RelicPower(Relic.WarlordsHorn));
+            }
             float att = progress.AttackMultiplier;
             switch (cls)
             {
@@ -338,7 +341,11 @@ namespace Deepbound.Player
             }
             CastFxRpc((byte)cls);
             float myStar = progress.HasRelic(Relic.ConvergentStar) ? progress.RelicPower(Relic.ConvergentStar) : 0f;
-            if (ServerNoteCast(OwnerClientId, transform.position, (byte)cls, Time.time, myStar, out var partnerAt, out var partnerCls, out var pairStar)) ServerConverge(partnerAt, partnerCls, pairStar);
+            if (ServerNoteCast(OwnerClientId, transform.position, (byte)cls, Time.time, myStar, out var partnerAt, out var partnerCls, out var pairStar))
+            {
+                ServerConverge(partnerAt, partnerCls, pairStar);
+                progress.ServerRelicFired(Relic.ConvergentStar);
+            }
         }
 
         private IEnumerator Cataclysm(Vector3 center, float att)
