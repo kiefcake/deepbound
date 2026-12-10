@@ -12,7 +12,6 @@ namespace Deepbound.Enemies
         {
             public int WeaponLevel, Relics;
             public Loot.GearItem Armor, Charm;
-            public bool Rune;
             public float Att, Def, Hp, DamageMult;
 
             public static Loadout For(int depth)
@@ -25,8 +24,6 @@ namespace Deepbound.Enemies
                     Armor = depth >= 1 ? new Loot.GearItem(Loot.GearId.OssuaryPlate, 1, depth - 1) : default,
                     Charm = depth >= 1 ? new Loot.GearItem(Loot.GearId.HuntersTooth, 1, depth - 1) : default,
 
-                    Rune = depth >= 1,
-
                     Relics = (depth + 1) / 2,
                 };
                 float gearAtt = Loot.Gear.StatValue(l.Armor, Core.StatType.ATT) + Loot.Gear.StatValue(l.Charm, Core.StatType.ATT);
@@ -38,12 +35,12 @@ namespace Deepbound.Enemies
                 l.Def = k[(int)Core.StatType.DEF] + gearDef + shopDef;
                 l.Hp = k[(int)Core.StatType.HP] + gearHp + shopHp;
 
-                l.DamageMult = (l.Rune ? 1.05f : 1f) * (l.WeaponLevel >= 3 ? 1.04f : 1f) * (1f + 0.06f * l.Relics) * (l.WeaponLevel >= World.Anvil.AscendedLevel ? World.Anvil.AscendedDamage : 1f);
+                l.DamageMult = (l.WeaponLevel >= 3 ? 1.04f : 1f) * (1f + 0.06f * l.Relics) * (l.WeaponLevel >= World.Anvil.AscendedLevel ? World.Anvil.AscendedDamage : 1f);
                 return l;
             }
 
             public override string ToString() => "+" + WeaponLevel + " sword, ATT " + Att.ToString("F0") + ", DEF " + Def.ToString("F0") + ", HP " + Hp.ToString("F0") +
-                (Armor.IsEmpty ? "" : ", " + Loot.Gear.Name(Armor) + " + " + Loot.Gear.Name(Charm)) + (Rune ? ", a rune" : "") + ", " + Relics + " relic(s)";
+                (Armor.IsEmpty ? "" : ", " + Loot.Gear.Name(Armor) + " + " + Loot.Gear.Name(Charm)) + ", " + Relics + " relic(s)";
         }
 
         public struct Row

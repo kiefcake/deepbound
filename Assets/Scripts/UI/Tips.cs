@@ -12,7 +12,7 @@ namespace Deepbound.UI
     {
         public static readonly string[] Keys =
         {
-            "breath", "pings", "history", "reach", "rift", "shieldcharge", "blink", "repulse", "breach", "bargain", "cellar", "jam", "choke",
+            "breath", "pings", "history", "reach", "rift", "shieldcharge", "blink", "repulse", "breach", "cellar", "jam", "choke",
             "flamevents", "expedition", "edges", "relictray", "hone", "purse", "falloff", "entling", "rare", "necro", "hiddenplates", "gravewarden", "silenced",
             "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "slime", "lurker", "sunderer", "tormentor", "lava", "rubble", "sinkhole", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
         };

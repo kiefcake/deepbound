@@ -125,7 +125,6 @@ namespace Deepbound.EditorTools
             var puzzleMirror = BuildObjectPrefab<PuzzleMirror>("PuzzleMirror", new Vector3(0.7f, 1.6f, 0.7f));
             var scaleWeight = BuildObjectPrefab<ScaleWeight>("ScaleWeight", Vector3.zero);
             var statDraught = BuildObjectPrefab<StatDraught>("StatDraught", new Vector3(0.4f, 0.6f, 0.4f));
-            var bargainAltar = BuildObjectPrefab<BargainAltar>("BargainAltar", new Vector3(1.2f, 1.1f, 0.7f));
             var soulRift = BuildSoulRiftPrefab();
             var cellarHatch = BuildCellarHatchPrefab();
             var wellFishing = BuildObjectPrefab<WellFishing>("WellFishing", Vector3.zero);
@@ -214,7 +213,6 @@ namespace Deepbound.EditorTools
             dso.FindProperty("puzzleMirrorPrefab").objectReferenceValue = puzzleMirror.GetComponent<NetworkObject>();
             dso.FindProperty("scaleWeightPrefab").objectReferenceValue = scaleWeight.GetComponent<NetworkObject>();
             dso.FindProperty("statDraughtPrefab").objectReferenceValue = statDraught.GetComponent<NetworkObject>();
-            dso.FindProperty("bargainAltarPrefab").objectReferenceValue = bargainAltar.GetComponent<NetworkObject>();
             dso.FindProperty("soulRiftPrefab").objectReferenceValue = soulRift.GetComponent<NetworkObject>();
             dso.FindProperty("cellarHatchPrefab").objectReferenceValue = cellarHatch.GetComponent<NetworkObject>();
             dso.FindProperty("wellFishingPrefab").objectReferenceValue = wellFishing.GetComponent<NetworkObject>();
@@ -239,7 +237,7 @@ namespace Deepbound.EditorTools
             RegisterNetworkPrefabs(lairs);
             RegisterNetworkPrefabs(vharoth, rift);
             RegisterNetworkPrefabs(wardens);
-            RegisterNetworkPrefabs(player, skeleton, archer, warden, lich, king, director, loot, dummy, ghoul, brute, necro, chest, altar, trap, breakable, gate, lever, fountain, sarcophagus, anvil, gearDrop, crackedWall, coffer, gong, shrine, rangeTarget, wraith, cardinal, unsung, shieldbearer, mimic, hoarder, fateWheel, bountyNotice, gargoyle, omenStone, plaguebearer, frostWight, hexer, soulSkull, mourner, reliquary, triptych, cat, slots, blackjack, lorePage, folkBody, phoenix, handTorch, questCargo, questTrinket, poker, oilSlick, chandelier, vigilCandle, wardStone, crumble, sluice, prisoner, puzzleRoom, puzzleStatue, wellFishing, knifeBoard, bellFrame, armWrestle, puzzleMirror, scaleWeight, statDraught, bargainAltar, soulRift, cellarHatch, hearth, remains);
+            RegisterNetworkPrefabs(player, skeleton, archer, warden, lich, king, director, loot, dummy, ghoul, brute, necro, chest, altar, trap, breakable, gate, lever, fountain, sarcophagus, anvil, gearDrop, crackedWall, coffer, gong, shrine, rangeTarget, wraith, cardinal, unsung, shieldbearer, mimic, hoarder, fateWheel, bountyNotice, gargoyle, omenStone, plaguebearer, frostWight, hexer, soulSkull, mourner, reliquary, triptych, cat, slots, blackjack, lorePage, folkBody, phoenix, handTorch, questCargo, questTrinket, poker, oilSlick, chandelier, vigilCandle, wardStone, crumble, sluice, prisoner, puzzleRoom, puzzleStatue, wellFishing, knifeBoard, bellFrame, armWrestle, puzzleMirror, scaleWeight, statDraught, soulRift, cellarHatch, hearth, remains);
             BuildScene(player, director);
 
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

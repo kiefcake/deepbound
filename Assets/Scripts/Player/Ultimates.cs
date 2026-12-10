@@ -209,7 +209,7 @@ namespace Deepbound.Player
             if (progress.HasRelic(Relic.EchoStone)) amount *= 1f + 0.2f * progress.RelicPower(Relic.EchoStone);
             if (progress.Wears(GearId.RosaryOfAsh)) amount *= 1.35f;
             amount *= WisdomCharge(progress);
-            amount *= DungeonDirector.OmenUltCharge * DungeonDirector.EventUltCharge;
+            amount *= DungeonDirector.OmenUltCharge;
 
             if (progress.ClassId.Value == ClassId.Rogue) amount *= RogueChargeScale;
             Charge.Value = Mathf.Min(ChargeMax, Charge.Value + amount);

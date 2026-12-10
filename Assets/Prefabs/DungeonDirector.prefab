@@ -92,7 +92,6 @@ MonoBehaviour:
   soulSkullPrefab: {fileID: 2749980807616642887, guid: 9d23c8acc5cae7e42b89372e6848278a, type: 3}
   sarcophagusPrefab: {fileID: 450747277759864904, guid: ba5736d10dcde4a4d9af9adbdbab1f2b, type: 3}
   crackedWallPrefab: {fileID: 3855241515496535436, guid: 943bd248e66bc7e4faabab7fd6969047, type: 3}
-  bargainAltarPrefab: {fileID: 7035068946349983244, guid: 60a04e9a35b95c442a7e34d16e1be694, type: 3}
   cellarHatchPrefab: {fileID: 3352739897469317294, guid: 09cae1169e29cae4b9e28af0837456b3, type: 3}
   FolkHeldAt:
     UpdateTraits:

@@ -29,7 +29,6 @@ namespace Deepbound.Loot
                 if (Random.value > chance) continue;
                 int amount = Random.Range(e.MinAmount, e.MaxAmount + 1);
                 if (e.Kind == LootKind.Relic) amount = (int)Relics.Random();
-                if (e.Kind == LootKind.Rune) amount = (int)Runes.Random();
                 if (e.Kind == LootKind.RareItem) amount = (int)Progression.RareItems.Random();
                 if (e.Kind == LootKind.Gold) amount = Mathf.Max(1, Mathf.RoundToInt(amount * goldScale));
                 if (e.Kind == LootKind.Embers) amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f + (goldScale - 1f) * 0.5f)));
@@ -50,7 +49,6 @@ namespace Deepbound.Loot
             .Add(1f, LootKind.Embers, 7, 11)
             .Add(0.1f, LootKind.Relic)
             .Add(0.035f, LootKind.Sigil)
-            .Add(0.1f, LootKind.Rune)
             .Add(0.04f, LootKind.RareItem)
             .Add(0.15f, LootKind.PotionHP, 1, 1)
             .Add(1f, LootKind.Bone, 2, 3)
@@ -62,7 +60,6 @@ namespace Deepbound.Loot
             .Add(1f, LootKind.Embers, 9, 14)
             .Add(0.12f, LootKind.Relic)
             .Add(0.06f, LootKind.Sigil)
-            .Add(0.15f, LootKind.Rune)
             .Add(0.07f, LootKind.RareItem)
             .Add(0.2f, LootKind.PotionHP, 1, 1)
             .Add(0.8f, LootKind.Cloth, 2, 4)
@@ -78,7 +75,6 @@ namespace Deepbound.Loot
             .Add(1f, LootKind.Gold, 14, 24)
             .Add(0.7f, LootKind.Embers, 4, 7)
             .Add(0.12f, LootKind.PotionHP, 1, 1)
-            .Add(0.08f, LootKind.Rune)
             .Add(0.04f, LootKind.Relic)
             .Add(0.07f, LootKind.RareItem)
             .Add(0.03f, LootKind.Sigil)

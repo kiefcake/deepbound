@@ -192,9 +192,6 @@ namespace Deepbound.Player
             gameObject.AddComponent<Waterway>().Init(this);
             WeaponGlowCos.OnValueChanged += (_, __) => RefreshWeaponGlow();
             progress.WeaponLevel.OnValueChanged += (_, __) => RefreshWeaponGlow();
-            progress.Socket0.OnValueChanged += (_, __) => RefreshWeaponGlow();
-            progress.Socket1.OnValueChanged += (_, __) => RefreshWeaponGlow();
-            progress.Socket2.OnValueChanged += (_, __) => RefreshWeaponGlow();
 
             bool isLocal = IsOwner;
             playerCamera.enabled = isLocal;
@@ -369,15 +366,14 @@ namespace Deepbound.Player
             var old = hand.Find("WeaponGlow");
             if (old != null) Destroy(old.gameObject);
             int level = progress.WeaponLevel.Value;
-            var rune = progress.Socketed(0) != Loot.Rune.None ? progress.Socketed(0) : progress.Socketed(1) != Loot.Rune.None ? progress.Socketed(1) : progress.Socketed(2);
             var oldEdge = hand.Find("CosmeticEdge");
             if (oldEdge != null) Destroy(oldEdge.gameObject);
             var cosmetic = Cosmetics.WeaponGlowColor(WeaponGlowCos.Value);
             bool firstPerson = hand != (Rig != null ? Rig.ArmR : null);
             if (cosmetic.HasValue) BuildCosmeticEdge(hand, cosmetic.Value, firstPerson);
-            if (level == 0 && rune == Loot.Rune.None && !cosmetic.HasValue) return;
+            if (level == 0 && !cosmetic.HasValue) return;
 
-            var color = cosmetic ?? (rune != Loot.Rune.None ? Loot.Runes.Color(rune) : Loot.LootInfo.EmberColor);
+            var color = cosmetic ?? Loot.LootInfo.EmberColor;
             var glow = new GameObject("WeaponGlow").AddComponent<Light>();
             glow.transform.SetParent(hand, false);
             glow.transform.localPosition = firstPerson ? new Vector3(0f, 0.35f, 0.15f) : new Vector3(0f, -0.7f, 0.2f);

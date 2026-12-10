@@ -469,7 +469,7 @@ namespace Deepbound.Enemies
             health.ServerSetMax(health.Max.Value * 2.2f, refill: true);
             health.Defense += 3f;
 
-            var affix = forced != EliteAffix.None ? forced : World.DungeonDirector.CurrentEvent == World.FloorEvent.EmberMarch ? EliteAffix.Emberbound : EliteAffixes.Roll();
+            var affix = forced != EliteAffix.None ? forced : EliteAffixes.Roll();
             Affix.Value = (byte)affix;
             if (affix == EliteAffix.Warded)
             {
@@ -1569,7 +1569,6 @@ namespace Deepbound.Enemies
             if (AffixKind == EliteAffix.Splitting) World.DungeonDirector.Instance?.ServerSpawnSplit(transform.position, scaledPlayersBase, depthForLoot);
 
             if (AffixKind == EliteAffix.Gravebound) World.DungeonDirector.Instance?.ServerGravebound(this);
-            else World.DungeonDirector.Instance?.ServerRestless(this);
             ServerDropKey();
             IsDead = true;
             attacking = false;
@@ -1598,8 +1597,6 @@ namespace Deepbound.Enemies
                 if (this is BossBrain)
                 {
                     GearDrop.ServerSpawnForParty(transform.position, 1f, 0, (BossBrain)this);
-                    for (int i = 0; i < Difficulty.Party; i++)
-                        World.DungeonDirector.Instance?.ServerDropLoot(transform.position + Vector3.up * 0.5f + Quaternion.Euler(0f, 45f + i * 90f, 0f) * Vector3.forward * 1.1f, LootKind.Ingot, 1, transform.position);
                     if (Classes.Heirlooms.ServerShouldDrop(depthForLoot)) World.DungeonDirector.Instance?.ServerDropLoot(transform.position + Vector3.up * 0.6f + transform.right * 1.4f, LootKind.Heirloom, 1, transform.position);
                 }
                 else if (Elite.Value) GearDrop.ServerSpawnForParty(transform.position, 0.18f * Difficulty.DropCut, 0);

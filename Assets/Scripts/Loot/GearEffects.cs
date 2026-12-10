@@ -30,7 +30,7 @@ namespace Deepbound.Loot
             if (target.Team != Team.Enemies) return 1f;
             var p = Attacker(attackerId);
             if (p == null) return 1f;
-            float m = Classes.Combos.ServerMultiplier(target, p) * Runes.OutgoingMultiplier(target, p) * Edges.OutgoingMultiplier(target, p);
+            float m = Classes.Combos.ServerMultiplier(target, p) * Edges.OutgoingMultiplier(target, p);
             if (p.Wears(GearId.HuntersTooth) && target.TryGetComponent<EnemyBrain>(out var brain) && (brain.Elite.Value || brain is BossBrain || brain.IsChampion))
             {
                 m *= 1.15f;

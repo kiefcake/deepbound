@@ -82,9 +82,9 @@ namespace Deepbound.Classes
             : id == ClassId.Rogue
             ? new[]
             {
-                ("PASSIVE", "Ambush", "Attacks from behind deal 50% more damage (30% against bosses) and cost no Energy. Frontal stabs cost Energy; at zero you are Winded and attack slower. Your crosshair turns violet when you are behind a target."),
+                ("PASSIVE", "Ambush", "Hits on an enemy that has its back to you or is fighting someone else deal 50% more damage (30% against bosses). For 1.5 s after a Shadowstep, every hit on that enemy is an Ambush. Your crosshair turns violet when an Ambush is ready."),
                 ("LMB", "Twin Daggers", "Rapid, short-range stabs against a single target."),
-                ("RMB", "Fan of Knives", "Throw three knives in a narrow spread."),
+                ("RMB", "Fan of Knives", "Throw three knives in a narrow spread. Costs Energy."),
                 ("Q", "Shadowstep", "Teleport behind the targeted enemy. With no target, dash a short distance forward at half the cooldown."),
                 ("E", "Smoke Bomb", "Vanish and lose all enemies. You cannot be targeted inside the cloud for 3 s, even after attacking. Your first strike from the smoke deals double damage and stuns."),
             }

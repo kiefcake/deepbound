@@ -93,7 +93,7 @@ namespace Deepbound.World
             Vector3 Spot(int i) => front + Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward * 0.7f;
             dd.ServerDropLoot(front, LootKind.Curio, (int)Curios.Random());
             if (kind >= KeyKind.Iron)
-                for (int i = 0; i < Enemies.Difficulty.Party; i++) dd.ServerDropLoot(Spot(i), LootKind.Ingot, 1);
+                for (int i = 0; i < Enemies.Difficulty.Party; i++) dd.ServerDropLoot(Spot(i), LootKind.Embers, Enemies.Difficulty.Embers(20));
             if (kind == KeyKind.Gilded)
             {
                 dd.ServerDropLoot(Spot(4), LootKind.Heirloom, 1);

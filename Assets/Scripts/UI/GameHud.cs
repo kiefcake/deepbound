@@ -761,18 +761,9 @@ namespace Deepbound.UI
                 var nameSt = UiSkin.Derive(label, label.normal.textColor, fontStyle: FontStyle.Bold, wrap: false, slot: 107);
                 GUI.Label(new Rect(r.x + 58, r.y + 7, LW - 66, 22), UiSkin.Fit(weapon, nameSt, LW - 66), nameSt);
 
-                int sockets = Runes.SocketsAt(progress.WeaponLevel.Value);
-                string runes = "";
-                for (int s = 0; s < sockets; s++)
-                {
-                    var rune = progress.Socketed(s);
-                    bool empty = rune == default(Rune);
-                    var dot = new Rect(r.x + 58 + s * 20, r.y + 34, 14, 14);
-                    Rect(dot.x, dot.y, dot.width, dot.height, new Color(0.5f, 0.45f, 0.35f, 0.8f));
-                    Rect(dot.x + 2, dot.y + 2, dot.width - 4, dot.height - 4, empty ? new Color(0.06f, 0.05f, 0.04f) : Runes.Color(rune));
-                    runes += (s > 0 ? ", " : "") + Runes.Name(rune);
-                }
-                if (r.Contains(mouse)) hoverText = weapon + (sockets > 0 ? ": " + runes : ": sockets open at the anvil.");
+                var subSt = UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.55f), wrap: false, slot: 108);
+                string path = progress.WeaponPath.Value != 0 ? WeaponPaths.Name(progress.ClassId.Value, progress.WeaponPath.Value) : "No path yet";
+                GUI.Label(new Rect(r.x + 58, r.y + 31, LW - 66, 18), UiSkin.Fit(path, subSt, LW - 66), subSt);
                 cy += 62;
             }
             foreach (var slot in new[] { GearSlot.Armor, GearSlot.Charm })
@@ -898,25 +889,6 @@ namespace Deepbound.UI
             }
             float ry = gy + 2 * (cellH + gap) + 6;
 
-            if (progress.RuneBagCount > 0)
-            {
-                GUI.Label(new Rect(gx, ry, MW, 22), "RUNES  " + progress.RuneBagCount, head);
-                ry += 22;
-                float rw = (MW - 2 * 6f) / 3f;
-                for (int i = 0; i < progress.RuneBagCount && i < 6; i++)
-                {
-                    var rune = progress.RuneInBag(i);
-                    var rr = new Rect(gx + (i % 3) * (rw + 6f), ry + (i / 3) * 30, rw, 26);
-                    bool over = rr.Contains(mouse);
-                    var rc = Runes.Color(rune);
-                    ItemFrame(rr, rc, over, false);
-                    MapIcons.Draw(MapIcons.Id.Rune, new Vector2(rr.x + 14, rr.y + 13), rc, 2f);
-                    var rs = UiSkin.Derive(small, rc, wrap: false, slot: 111);
-                    GUI.Label(new Rect(rr.x + 28, rr.y + 4, rw - 30, 18), UiSkin.Fit(Runes.Name(rune), rs, rw - 30), rs);
-                    if (over) hoverText = Runes.Name(rune) + ": " + Runes.Describe(rune);
-                }
-                ry += ((Mathf.Min(progress.RuneBagCount, 6) + 2) / 3) * 30;
-            }
 
             float dx = gx + MW + 24f, dy = py + 68f;
             if (dx + 360f > px + pw) { dx = gx; dy = Mathf.Min(ry + 8f, py + ph - 214f); }
@@ -1448,15 +1420,15 @@ namespace Deepbound.UI
                     return key + "The anvil  -  " + (level >= Anvil.MaxLevel ? "your " + ClassDefinition.WeaponName(progress.ClassId.Value) + " is +" + level + " (hone it at the grindstone)"
                         : "temper your " + ClassDefinition.WeaponName(progress.ClassId.Value) + " (+" + level + "), choose its path and edges");
                 case CampStations.Job.Grindstone:
-                    return key + "The grindstone  -  hone a +" + Anvil.MaxLevel + " blade, refine the gear you wear";
+                    return key + "The grindstone  -  hone a +" + Anvil.MaxLevel + " blade";
                 case CampStations.Job.Hearth:
-                    return key + "The forge  -  melt pack gear down for embers" + (progress.BagCount > 0 ? " (" + progress.BagCount + " in your pack)" : "") + ", attune your gear";
+                    return key + "The forge  -  melt pack gear down for embers" + (progress.BagCount > 0 ? " (" + progress.BagCount + " in your pack)" : "");
             }
             var v = CampStations.VendorOf(s.Job).Value;
             string noun = char.ToUpperInvariant(s.Noun[0]) + s.Noun.Substring(1);
             if (!NearVendor(v)) return noun + "  -  " + Dialogue.NameOf(PlayerProgress.VendorFolk(v)) + " is away";
             return key + noun + "  -  " + (s.Job == CampStations.Job.Merchant ? "potions and provisions"
-                : s.Job == CampStations.Job.Runes ? "set and meld runes, sigils, ability ranks" : "drills: a stat for gold");
+                : s.Job == CampStations.Job.Runes ? "sigils and ability ranks" : "drills: a stat for gold");
         }
         public void OpenRunes() { runeOpen = true; shopOpen = forgeOpen = invOpen = false; panelOpenedAt = Time.time; }
 
@@ -3008,7 +2980,6 @@ namespace Deepbound.UI
                     : "Temper to +" + (level + 1) + ":  +" + ClassDefinition.WeaponAttPerLevel + " ATT, +" + ClassDefinition.WeaponDexPerLevel + " DEX, +5% range" +
                       (Edges.SlotAt(level + 1) >= 0 ? ", an EDGE" : "") +
                       (level + 1 == WeaponPaths.MasteryLevel && path != 0 ? ", path mastery" : "") +
-                      (level + 1 == Runes.SocketLevels[2] ? ", a 3rd rune socket" : "") +
                       (level + 1 == Anvil.AscendedLevel ? ", ASCENDED (+10% dmg)" : "") +
                       (level + 1 == Anvil.MasterworkLevel ? ", MASTERWORK (+8% crit)" : "");
                 GUI.Label(new Rect(x + 16, y + 80, leftW - 32, 20), UiSkin.Fit(next, UiSkin.Derive(small, small.normal.textColor, wrap: false), leftW - 32), UiSkin.Derive(small, small.normal.textColor, wrap: false));
@@ -3102,7 +3073,7 @@ namespace Deepbound.UI
 
             if (forgeTab == ForgeTab.Grindstone) DrawGrindTab(x, y0 + 74, pw, weapon);
             else if (forgeTab == ForgeTab.Hearth) DrawHearthTab(x, y0 + 74, pw, ember);
-            else GUI.Label(new Rect(x + 16, y0 + ph - 50, pw - 32, 20), "Runes, sigils and ability ranks are Ysolde's work: find her at the standing stones.", UiSkin.Derive(small, new Color(0.6f, 0.85f, 1f), wrap: false));
+            else GUI.Label(new Rect(x + 16, y0 + ph - 50, pw - 32, 20), "Sigils and ability ranks are Ysolde's work: find her at the standing stones.", UiSkin.Derive(small, new Color(0.6f, 0.85f, 1f), wrap: false));
             GUI.Label(new Rect(x + pw - 216, y0 + ph - 26, 200, 20), "F or Esc to close", UiSkin.Derive(small, new Color(0.6f, 0.58f, 0.55f), align: TextAnchor.UpperRight));
             if (!string.IsNullOrEmpty(GUI.tooltip)) GUI.Label(new Rect(x + 16, y0 + ph - 26, pw - 250, 20), GUI.tooltip, UiSkin.Derive(small, Gold));
         }
@@ -3128,48 +3099,12 @@ namespace Deepbound.UI
                 if (GUI.Button(new Rect(x + pw - 216, cy, 200, 28), reason ?? ("Hone  (" + Anvil.HoneEmbers(hones) + " embers, " + Anvil.HoneGold(hones) + "g)"))) progress.HoneRpc();
                 GUI.enabled = true;
             }
-            cy += 52;
-            GUI.Label(new Rect(x + 16, cy, pw - 32, 20), "REFINE  -  grind the gear you wear up a quality", bold);
-            GUI.Label(new Rect(x + 16, cy, pw - 32, 20), "Warden's Ingots  " + progress.Ingots.Value, UiSkin.Derive(small, PlayerProgress.IngotColor, align: TextAnchor.MiddleRight, slot: 320));
-            cy += 26;
-            foreach (var gslot in new[] { GearSlot.Armor, GearSlot.Charm })
-            {
-                var g = progress.Equipped(gslot);
-                GUI.Label(new Rect(x + 16, cy + 4, pw - 250, 20), g.IsEmpty ? gslot + ": nothing worn" : Gear.Name(g),
-                    UiSkin.Derive(small, g.IsEmpty ? new Color(1f, 1f, 1f, 0.4f) : Gear.QualityColor(g.Quality)));
-                if (!g.IsEmpty)
-                {
-                    int refine = Gear.RefineCost(g), ingots = Gear.RefineIngots(g);
-                    GUI.enabled = refine > 0 && progress.Embers.Value >= refine && progress.Ingots.Value >= ingots;
-                    string refineLabel = refine <= 0 ? "Fully refined" : ingots > 0 ? "Refine  (" + refine + " embers, " + ingots + " ingot)" : "Refine  (" + refine + " embers)";
-                    if (GUI.Button(new Rect(x + pw - 216, cy, 200, 26), refineLabel)) progress.ReforgeRpc((byte)gslot, 0);
-                    GUI.enabled = true;
-                }
-                cy += 34;
-            }
         }
 
         private void DrawHearthTab(float x, float top, float pw, Color ember)
         {
             int floorDepth = DungeonDirector.GearDepth;
             float cy = top;
-            GUI.Label(new Rect(x + 16, cy, pw - 32, 20), "ATTUNE  -  rework the gear you wear to floor " + (floorDepth + 1) + "'s depth", UiSkin.Derive(small, Gold, fontStyle: FontStyle.Bold));
-            cy += 26;
-            foreach (var gslot in new[] { GearSlot.Armor, GearSlot.Charm })
-            {
-                var g = progress.Equipped(gslot);
-                GUI.Label(new Rect(x + 16, cy + 4, pw - 250, 20), g.IsEmpty ? gslot + ": nothing worn" : Gear.Name(g) + "  (floor " + (g.Depth + 1) + ")",
-                    UiSkin.Derive(small, g.IsEmpty ? new Color(1f, 1f, 1f, 0.4f) : Gear.QualityColor(g.Quality)));
-                if (!g.IsEmpty)
-                {
-                    int attune = Gear.AttuneCost(g, floorDepth);
-                    GUI.enabled = attune > 0 && progress.Embers.Value >= attune;
-                    if (GUI.Button(new Rect(x + pw - 216, cy, 200, 26), attune > 0 ? "Attune  (" + attune + " embers)" : "Attuned")) progress.ReforgeRpc((byte)gslot, 1);
-                    GUI.enabled = true;
-                }
-                cy += 34;
-            }
-            cy += 12;
             GUI.Label(new Rect(x + 16, cy, pw - 32, 20), "SCRAP  -  melt pack gear down for embers", UiSkin.Derive(small, ember, fontStyle: FontStyle.Bold));
             cy += 26;
             if (progress.BagCount == 0) GUI.Label(new Rect(x + 16, cy + 4, pw - 32, 20), "Nothing in your pack. Gear you pick up goes there (I to look).", small);
@@ -3182,15 +3117,13 @@ namespace Deepbound.UI
             }
         }
 
-        private int runeSocketPick = -1;
-        private Vector2 runeScroll, ysScroll;
+        private Vector2 ysScroll;
         private int ysTab;
 
         private void DrawRunewright(float w, float h)
         {
             if (!runeOpen) return;
             var id = progress.ClassId.Value;
-            int level = progress.WeaponLevel.Value;
             float pw = Mathf.Min(1060f, w - 60f), ph = Mathf.Min(680f, h - 120f);
             float x = w / 2f - pw / 2f, y = h / 2f - ph / 2f - 20f;
             var blue = new Color(0.45f, 0.85f, 1f);
@@ -3205,23 +3138,17 @@ namespace Deepbound.UI
             if (GUI.Button(new Rect(x + pw - 540, y + 14, 180, 28), "Buy a Sigil")) { runeOpen = false; shopOpen = true; shopVendor = Shop.Vendor.Runewright; }
 
             var sig = LootInfo.SigilColor;
-            string hover = null;
             {
-                float tabW = (pw - 40f - 16f) / 3f, tabY = y + 52f;
-                for (int t = 0; t < 3; t++)
+                float tabW = (pw - 40f - 8f) / 2f, tabY = y + 52f;
+                for (int t = 0; t < 2; t++)
                 {
                     var tr = new Rect(x + 20 + t * (tabW + 8f), tabY, tabW, 34f);
                     bool sel = ysTab == t;
-                    string name; bool ready = false;
-                    if (t < 2)
-                    {
-                        var sl = t == 0 ? AbilitySlot.Q : AbilitySlot.E;
-                        int rk = progress.Rank(sl);
-                        ready = rk < AbilityRanks.MaxRank && progress.Sigils.Value >= AbilityRanks.SigilCost(rk);
-                        name = Binds.Live(t == 0 ? Bind.AbilityQ : Bind.AbilityE) + "   " + ClassDefinition.AbilityName(id, sl).ToUpperInvariant() + "   " + rk + "/" + AbilityRanks.MaxRank;
-                    }
-                    else name = "WEAPON & RUNES";
-                    var tc = t < 2 ? sig : blue;
+                    var sl = t == 0 ? AbilitySlot.Q : AbilitySlot.E;
+                    int rk = progress.Rank(sl);
+                    bool ready = rk < AbilityRanks.MaxRank && progress.Sigils.Value >= AbilityRanks.SigilCost(rk);
+                    string name = Binds.Live(t == 0 ? Bind.AbilityQ : Bind.AbilityE) + "   " + ClassDefinition.AbilityName(id, sl).ToUpperInvariant() + "   " + rk + "/" + AbilityRanks.MaxRank;
+                    var tc = sig;
                     Rect(tr.x, tr.y, tr.width, tr.height, new Color(tc.r, tc.g, tc.b, sel ? 0.2f : 0.06f));
                     if (sel) Rect(tr.x, tr.yMax - 3, tr.width, 3, tc);
                     GUI.Label(tr, name, UiSkin.Derive(label, sel ? Color.white : new Color(1f, 1f, 1f, 0.6f), fontSize: 15, fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter));
@@ -3229,8 +3156,8 @@ namespace Deepbound.UI
                     if (GUI.Button(tr, GUIContent.none, GUIStyle.none)) { ysTab = t; ysScroll = Vector2.zero; }
                 }
             }
+            if (ysTab > 1) ysTab = 0;
             float top = y + 98f;
-            if (ysTab < 2)
             {
                 var slot = ysTab == 0 ? AbilitySlot.Q : AbilitySlot.E;
                 int rank = progress.Rank(slot);
@@ -3306,91 +3233,8 @@ namespace Deepbound.UI
                         && GUI.Button(new Rect(x + pw - 340, y + ph - 70, 320, 26), "Melt a spare Sigil into " + AbilityRanks.MeltEmbers + " embers")) progress.MeltSigilRpc();
                 }
             }
-            runeHover = hover;
-
-            if (ysTab == 2)
-            {
-            float leftW = Mathf.Round(pw * 0.42f);
-            float lx = x + 20, lw = leftW - 32, ly = top - 6f;
-
-            ly += 6;
-            int sockets = Runes.SocketsAt(level);
-            GUI.Label(new Rect(lx, ly, lw, 20), "YOUR WEAPON  -  sockets open at +1, +3 and +6", UiSkin.Derive(section, Gold));
-            ly += 24;
-            if (runeSocketPick >= sockets) runeSocketPick = -1;
-            for (int sIdx = 0; sIdx < Runes.MaxSockets; sIdx++)
-            {
-                var r = progress.Socketed(sIdx);
-                bool open = sIdx < sockets;
-                var row = new Rect(lx, ly, lw, 46);
-                bool picked = open && runeSocketPick == sIdx;
-                Rect(row.x, row.y, row.width, row.height, new Color(1f, 1f, 1f, picked ? 0.12f : 0.04f));
-                if (picked) Rect(row.x, row.y, 3, row.height, Gold);
-                Rect(row.x + 12, row.y + 10, 12, 12, open ? (r == Rune.None ? new Color(1f, 1f, 1f, 0.25f) : Runes.Color(r)) : new Color(1f, 1f, 1f, 0.06f));
-                GUI.Label(new Rect(row.x + 32, row.y + 4, lw - 44, 20), (sIdx == Runes.MajorSocket ? "MAJOR  " : "") + (open ? (r == Rune.None ? "Empty socket" : Runes.Name(r)) : "Locked  (weapon +" + Runes.SocketLevels[sIdx] + ")"),
-                    UiSkin.Derive(label, open && r != Rune.None ? Runes.Color(r) : new Color(1f, 1f, 1f, 0.55f), fontSize: 14, fontStyle: FontStyle.Bold));
-                string under = !open ? "" : r != Rune.None ? (sIdx == Runes.MajorSocket ? "x2: " : "") + Runes.Describe(r) : picked ? "The next rune you set goes here." : sIdx == Runes.MajorSocket ? "The MAJOR socket: a rune here works twice as hard." : "Click to choose this socket.";
-                var underSt = UiSkin.Derive(body, body.normal.textColor, wrap: false, slot: 130);
-                GUI.Label(new Rect(row.x + 32, row.y + 23, lw - 44, 20), UiSkin.Fit(under, underSt, lw - 44), underSt);
-                if (open && GUI.Button(row, GUIContent.none, GUIStyle.none)) runeSocketPick = picked ? -1 : sIdx;
-                ly += 50;
-            }
-
-            float rx = x + leftW + 8, rw = pw - leftW - 28, ry = top - 6f;
-            Rect(rx - 14, top - 8f, 1, y + ph - 40f - top, new Color(1f, 1f, 1f, 0.08f));
-            GUI.Label(new Rect(rx, ry, rw, 20), "YOUR RUNES  -  SET one in your weapon, or MELD three alike into the next tier (II, III)", UiSkin.Derive(section, blue));
-            ry += 26;
-            var kinds = new System.Collections.Generic.List<Rune>();
-            for (int i = 0; i < progress.RuneBagCount; i++) { var r = progress.RuneInBag(i); if (!kinds.Contains(r)) kinds.Add(r); }
-            kinds.Sort((a, b) => Runes.Kind(a) != Runes.Kind(b) ? Runes.Kind(a).CompareTo(Runes.Kind(b)) : Runes.Tier(b).CompareTo(Runes.Tier(a)));
-            float rowH = 76f;
-            var view = new Rect(rx, ry, rw, y + ph - 46 - ry);
-            if (kinds.Count == 0)
-                GUI.Label(new Rect(rx, ry, rw, 40), "No runes in your bag. Elites and chests drop them; three alike meld into a stronger one.", body);
-            else
-            {
-                var content = new Rect(0, 0, rw - 18, kinds.Count * rowH);
-                runeScroll = GUI.BeginScrollView(view, runeScroll, content);
-                for (int k = 0; k < kinds.Count; k++)
-                {
-                    var r = kinds[k];
-                    int have = progress.RuneCount(r), tier = Runes.Tier(r);
-                    var row = new Rect(0, k * rowH, content.width, rowH - 6);
-                    Rect(row.x, row.y, row.width, row.height, new Color(1f, 1f, 1f, k % 2 == 0 ? 0.05f : 0.03f));
-                    Rect(row.x, row.y, 3, row.height, Runes.Color(r));
-                    float bw = 150f, textW = row.width - bw - 28;
-                    GUI.Label(new Rect(row.x + 14, row.y + 6, textW, 22), Runes.Name(r) + "   x" + have, UiSkin.Derive(label, Runes.Color(r), fontSize: 15, fontStyle: FontStyle.Bold));
-                    var rdSt = UiSkin.Derive(body, body.normal.textColor, wrap: false, slot: 131);
-                    GUI.Label(new Rect(row.x + 14, row.y + 28, textW, 20), UiSkin.Fit(Runes.Describe(r), rdSt, textW), rdSt);
-                    var nextSt = UiSkin.Derive(body, new Color(0.62f, 0.68f, 0.75f), wrap: false, slot: 132);
-                    GUI.Label(new Rect(row.x + 14, row.y + 47, textW, 20), UiSkin.Fit(tier >= Runes.MaxTier ? "As strong as runes get." : "Tier " + (tier == 0 ? "II" : "III") + ": " + Runes.Describe(Runes.Make(r, tier + 1)), nextSt, textW), nextSt);
-                    float bx = row.xMax - bw - 8;
-                    GUI.enabled = sockets > 0;
-                    string setLabel = sockets == 0 ? "No socket yet" : runeSocketPick >= 0 ? "Set in socket " + (runeSocketPick + 1) : "Set";
-                    if (GUI.Button(new Rect(bx, row.y + 6, bw, 28), setLabel)) progress.SocketRuneRpc((byte)r, (sbyte)runeSocketPick);
-                    int cost = Runes.MeldCost(tier);
-                    GUI.enabled = tier < Runes.MaxTier && have >= 3 && progress.Embers.Value >= cost;
-                    string meld = tier >= Runes.MaxTier ? "Top tier" : have < 3 ? "Meld: need 3 (" + have + ")" : "Meld  (" + cost + " embers)";
-                    if (GUI.Button(new Rect(bx, row.y + 38, bw, 28), meld)) progress.MeldRunesRpc((byte)r);
-                    GUI.enabled = true;
-                }
-                GUI.EndScrollView();
-                if (content.height > view.height)
-                    GUI.Label(new Rect(rx, view.yMax + 2, rw, 18), kinds.Count + " kinds of rune  -  scroll for more", UiSkin.Derive(small, blue, fontStyle: FontStyle.Italic, align: TextAnchor.MiddleRight));
-            }
-            }
             GUI.Label(new Rect(x + 20, y + ph - 26, pw - 40, 20), "F or Esc to close", UiSkin.Derive(small, new Color(0.6f, 0.58f, 0.55f)));
-            if (runeHover != null)
-            {
-                var mp = Event.current.mousePosition;
-                var tipSt = UiSkin.Derive(small, small.normal.textColor, fontSize: 13, wrap: true, slot: 133);
-                float th = MeasureHeight(tipSt, runeHover, 320f) + 12;
-                float tx0 = Mathf.Min(mp.x + 14, w - 340), ty0 = Mathf.Min(mp.y + 10, h - th - 6);
-                UiSkin.Panel(new Rect(tx0, ty0, 334, th), 0.98f);
-                GUI.Label(new Rect(tx0 + 7, ty0 + 6, 320, th - 12), runeHover, tipSt);
-            }
         }
-        private string runeHover;
 
         private float[] shopRowH = new float[16];
         private static readonly string[] PracticeNames = { "Marrow", "Warden", "Drowned", "Lich", "Aldous", "King", "Choir", "Cardinal", "Gorr", "Unsung" };
@@ -3408,7 +3252,7 @@ namespace Deepbound.UI
                     Vector3.Distance(player.transform.position, Shop.Position(stall.Value).Value)) return;
                 string who = stall == Shop.Vendor.Shrine ? "Press F for the shrine's offerings (two blessings, relics, holy water, Aldric's prayer)"
                     : stall == Shop.Vendor.Yard ? "Press F to talk to Sergeant Brann (drills: a stat for gold)"
-                    : stall == Shop.Vendor.Runewright ? "Press F to visit Ysolde (runes, melding, sigils, ability ranks)"
+                    : stall == Shop.Vendor.Runewright ? "Press F to visit Ysolde (sigils and ability ranks)"
                     : stall == Shop.Vendor.Carriage ? "Press F to talk to Corwin (maps of the way down, smelling salts)"
                     : DungeonDirector.InLobby ? "Press F to trade with Silas (potions and provisions)" : "Press F to trade with the peddler";
                 PromptLine(w, h, who, stall == Shop.Vendor.Shrine ? 70f : 40f);
@@ -3723,7 +3567,7 @@ namespace Deepbound.UI
             }
 
             var hits = Progression.DamageSheet.For(progress);
-            float pw = 300, rowH = 26, ph = 50 + Stats.Count * rowH + 70 + 88 + 22 + 22 + 22 + 22 + 22;
+            float pw = 300, rowH = 26, ph = 50 + Stats.Count * rowH + 70 + 88 + 22 + 22;
 
             float x = w - pw - 24, y = Mathf.Max(h / 2f - ph / 2f, Mathf.Min(RightColumnTop + 8f, h - ph - 66f));
             Rect(x, y, pw, ph, Panel);
@@ -3735,15 +3579,6 @@ namespace Deepbound.UI
                 var gc = g.IsEmpty ? new Color(1f, 1f, 1f, 0.4f) : Gear.QualityColor(g.Quality);
                 GUI.Label(new Rect(x + 12, gy, 70, 20), slot.ToString().ToUpperInvariant(), small);
                 GUI.Label(new Rect(x + 80, gy, pw - 90, 20), g.IsEmpty ? "-" : Gear.Name(g), UiSkin.Derive(small, gc));
-                gy += 22;
-            }
-            for (int sIdx = 0; sIdx < Runes.MaxSockets; sIdx++)
-            {
-                var r = progress.Socketed(sIdx);
-                bool open = sIdx < Runes.SocketsAt(progress.WeaponLevel.Value);
-                GUI.Label(new Rect(x + 12, gy, 70, 20), "RUNE " + (sIdx + 1), small);
-                GUI.Label(new Rect(x + 80, gy, pw - 90, 20), !open ? "locked" : r == Rune.None ? "-" : Runes.Name(r),
-                    UiSkin.Derive(small, open && r != Rune.None ? Runes.Color(r) : new Color(1f, 1f, 1f, 0.4f)));
                 gy += 22;
             }
 
@@ -3777,11 +3612,9 @@ namespace Deepbound.UI
                 int set = progress.WornSet;
                 if (set >= 0) parts.Add(Progression.PlayerProgress.Sets[set].Name);
                 foreach (StatType st in System.Enum.GetValues(typeof(StatType))) if (progress.Mastered(st) && Progression.PlayerProgress.MasteryText(st) != null) parts.Add(st + " mastery");
-                for (int b = 0; b < Progression.PlayerProgress.BargainCount; b++)
-                    if (progress.HasBargain((Progression.PlayerProgress.Bargain)b)) parts.Add(Progression.PlayerProgress.BargainName((Progression.PlayerProgress.Bargain)b));
                 GUI.Label(new Rect(x + 12, gy, 70, 20), "BUILD", small);
                 var bs = UiSkin.Derive(small, parts.Count > 0 ? new Color(0.6f, 0.85f, 1f) : new Color(1f, 1f, 1f, 0.4f), wrap: false);
-                string text = parts.Count > 0 ? string.Join(", ", parts) : "no set, mastery or bargain yet";
+                string text = parts.Count > 0 ? string.Join(", ", parts) : "no set or mastery yet";
                 GUI.Label(new Rect(x + 80, gy, pw - 90, 20), new GUIContent(UiSkin.Fit(text, bs, pw - 90), text), bs);
                 gy += 22;
             }

@@ -776,7 +776,6 @@ namespace Deepbound.World
             Classes.Combos.ResetRun();
             Loot.Relics.ResetRun();
             Loot.GearEffects.ResetRun();
-            Loot.Runes.ResetRun();
             EndlessCheckAtStart();
 
             if (Player.PlayerLife.All.Count == 1 && !EndlessRun.Value)
@@ -1035,12 +1034,7 @@ namespace Deepbound.World
                 if (o != null && o.TryGetComponent<EnemyBrain>(out var cb) && !(cb is BossBrain) && !(cb is HoarderBrain) && !(cb is WraithBrain) && !(cb is GargoyleBrain) && !(cb is MournerBrain) &&
                     layout.RoomAt(o.transform.position)?.Kind == RoomKind.Combat) candidates.Add(cb);
 
-            for (int c = 0; c < EventChampions && candidates.Count > 0; c++)
-            {
-                int pick = UnityEngine.Random.Range(0, candidates.Count);
-                candidates[pick].ServerMakeChampion();
-                candidates.RemoveAt(pick);
-            }
+            if (candidates.Count > 0) candidates[UnityEngine.Random.Range(0, candidates.Count)].ServerMakeChampion();
 
             if (!TestMode && layout.Depth >= 1)
             {
@@ -1068,7 +1062,7 @@ namespace Deepbound.World
             if (!TestMode && layout.Depth >= 1)
             {
                 var prng = new System.Random(layout.Seed ^ 0x9a7e);
-                int patrols = (prng.NextDouble() < 0.75 ? 1 : 0) + (layout.Depth >= 5 && prng.NextDouble() < 0.5 ? 1 : 0) + EventPatrols;
+                int patrols = (prng.NextDouble() < 0.75 ? 1 : 0) + (layout.Depth >= 5 && prng.NextDouble() < 0.5 ? 1 : 0);
                 for (int i = 0; i < patrols; i++)
                 {
                     var route = PatrolRoute(layout, prng);

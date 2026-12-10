@@ -84,7 +84,6 @@ namespace Deepbound.UI
             if (B("Temper +10")) Run("temper 10");
             if (B("Ranks max")) Run("rank 8");
             if (B("All relics")) Run("relic all");
-            if (B("A rune of each")) Run("rune all");
             if (B("Cleanse")) Run("cleanse");
             if (B(Ultimates.DevInfinite ? "Ult: INFINITE" : "Ult: normal")) Run("ult");
             Head("WORLD");
@@ -139,7 +138,6 @@ namespace Deepbound.UI
             "temper N            weapon to +N (embers and gold supplied)",
             "rank N              Q and E to rank N",
             "relic NAME | all    add a relic (part of its name is enough)",
-            "rune KIND [TIER] | all   add a rune (frost storm hunter holy ember keen farsight; tier 1-3)",
             "cleanse             clear every affliction",
             "ult                 toggle infinite ultimate (refills ~1 s after each cast, works in camp)",
             "kill                kill every enemy on the floor (not bosses: 'kill boss')",
@@ -198,16 +196,6 @@ namespace Deepbound.UI
                     for (int r = 0; r < Relics.Count; r++)
                         if (want == "all" || Relics.Name((Relic)r).ToLowerInvariant().Contains(want)) { if (p.ServerAddRelic((Relic)r)) n++; if (want != "all") break; }
                     Print(n + " relic(s) added");
-                    break;
-                }
-                case "rune":
-                {
-                    string kind = parts.Length > 1 ? parts[1] : "all";
-                    int tier = Mathf.Clamp(N(2, 1), 1, 3) - 1;
-                    int n = 0;
-                    for (int r = 1; r <= Runes.Count; r++)
-                        if (kind == "all" || Runes.Name((Rune)r).ToLowerInvariant().StartsWith(kind)) { p.ServerAddRune(Runes.Make((Rune)r, tier)); n++; }
-                    Print(n + " rune(s) added to the bag");
                     break;
                 }
                 case "ult":

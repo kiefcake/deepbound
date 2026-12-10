@@ -541,16 +541,16 @@ namespace Deepbound.UI
 
             Add(FolkId.Ysolde, "Ysolde, runewright", Lobby.RunewrightSpot + Vector3.up * 2.1f, new[]
             {
-                "Bring me three of a kind and I'll make one worth all three. The stones like a good bargain.",
+                "Every rank is a choice between two words. Choose the one you can live with.",
                 "A Sigil is a promise an ability makes to you. I just help it keep its word.",
-                "Runes don't wear out. People do. Mind which one you look after.",
+                "Sigils don't wear out. People do. Mind which ability you look after.",
                 "The stones hum louder when someone comes back from below. They're humming now.",
-                "Set a rune crooked and it sings off key for the rest of the run. I set them straight.",
+                "Carve a mark crooked and it sings off key for the rest of the run. I carve them straight.",
             }, () =>
             {
                 var me = Me;
                 if (me != null && me.Grudge(FolkId.Ysolde) > 0) return "The stones are still angry with you. Make amends.";
-                if (me != null && me.RuneBagCount >= 3) return "You're carrying runes I could meld, you know. Three alike and I'll make one better.";
+                if (me != null && me.Sigils.Value > 0 && (me.Rank(Classes.AbilitySlot.Q) < Classes.AbilityRanks.MaxRank || me.Rank(Classes.AbilitySlot.E) < Classes.AbilityRanks.MaxRank)) return "That Sigil in your pocket is restless. Bring it to the stones.";
                 return null;
             });
 

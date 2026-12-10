@@ -227,8 +227,6 @@ namespace Deepbound.UI
                 if (prog.EdgeAt(e) != Edge.None) parts.Add(Edges.Name(prog.EdgeAt(e)));
             foreach (var slot in new[] { Loot.GearSlot.Armor, Loot.GearSlot.Charm })
                 if (!prog.Equipped(slot).IsEmpty) parts.Add(Loot.Gear.BaseName(prog.Equipped(slot).Kind));
-            for (int i = 0; i < Loot.Runes.MaxSockets; i++)
-                if (prog.Socketed(i) != Loot.Rune.None) parts.Add(Loot.Runes.Name(prog.Socketed(i)));
             parts.Add("Q" + prog.RankQ.Value + " E" + prog.RankE.Value);
             return string.Join("   ·   ", parts);
         }

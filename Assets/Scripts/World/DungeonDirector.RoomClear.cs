@@ -62,7 +62,7 @@ namespace Deepbound.World
         {
             var at = room.Center + Vector3.up * room.RaisedAt(room.Center);
             int reward = -1;
-            if (Random.value < EventClearChance)
+            if (Random.value < RoomClearRewardChance)
             {
                 reward = Random.Range(0, 3);
                 int tier = Mathf.RoundToInt(Tier(Floor.Value.y));

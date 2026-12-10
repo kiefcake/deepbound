@@ -139,18 +139,7 @@ namespace Deepbound.World
         public void ServerDebugTriggerBreach(int i) { if (i < breaches.Count) breaches[i].Occupied = 999f; }
         public CrackedWall BreachWall(int i) => i < breaches.Count ? breaches[i].Wall : null;
 
-        [SerializeField] private NetworkObject bargainAltarPrefab;
         [SerializeField] private NetworkObject cellarHatchPrefab;
-
-        public BargainAltar SpawnBargain(Vector3 at, Quaternion rot, int offer)
-        {
-            if (bargainAltarPrefab == null) return null;
-            var obj = Instantiate(bargainAltarPrefab, at, rot);
-            var altar = obj.GetComponent<BargainAltar>();
-            altar.Prepare((Progression.PlayerProgress.Bargain)Mathf.Clamp(offer, 0, Progression.PlayerProgress.BargainCount - 1));
-            obj.Spawn(destroyWithScene: true);
-            return altar;
-        }
 
         private void SpawnCellars(DungeonLayout layout)
         {
@@ -228,11 +217,6 @@ namespace Deepbound.World
                         continue;
                     }
 
-                    if (roll < 0.34 && bargainAltarPrefab != null)
-                    {
-                        SpawnBargain(back + outward * 0.1f, Quaternion.LookRotation(-outward), rng.Next(Progression.PlayerProgress.BargainCount));
-                        continue;
-                    }
                     if (chestPrefab != null)
                     {
                         var chest = Spawn(chestPrefab, back - outward * 0.6f, Quaternion.LookRotation(-outward));
@@ -246,7 +230,8 @@ namespace Deepbound.World
                         ServerDropEmbers(plinth, 6 + 2 * tier);
                     }
                     else if (roll < 0.62) ServerOfferRelics(back + outward * 0.5f + Vector3.up * 0.6f, settle: false, face: back - outward);
-                    else ServerDropLoot(plinth, roll < 0.81 ? LootKind.Sigil : LootKind.Rune, (int)Runes.Random(), settle: false);
+                    else if (roll < 0.81) ServerDropLoot(plinth, LootKind.Sigil, 1, settle: false);
+                    else ServerDropEmbers(plinth, 10 + 4 * Mathf.RoundToInt(Tier(layout.Depth)));
                 }
             }
         }
@@ -555,11 +540,11 @@ namespace Deepbound.World
             return best;
         }
 
-        private enum Hoard { Gold, Embers, Rune, Relic, Sigil, Gear, Potions }
+        private enum Hoard { Gold, Embers, Relic, Sigil, Gear, Potions }
 
         private static readonly (Hoard kind, int fromDepth, float weight)[] HoardTable =
         {
-            (Hoard.Gold, 0, 3f), (Hoard.Embers, 0, 2.5f), (Hoard.Potions, 0, 1.5f), (Hoard.Rune, 1, 1.5f),
+            (Hoard.Gold, 0, 3f), (Hoard.Embers, 0, 2.5f), (Hoard.Potions, 0, 1.5f),
             (Hoard.Gear, 2, 1.5f), (Hoard.Relic, 2, 1.2f), (Hoard.Sigil, 3, 1f),
         };
 
@@ -622,9 +607,6 @@ namespace Deepbound.World
                     case Hoard.Potions:
                         ServerDropLoot(at, LootKind.PotionHP, 1 + depth / 4);
                         ServerDropLoot(at + Vector3.right * 0.5f, LootKind.PotionMP, 1);
-                        break;
-                    case Hoard.Rune:
-                        ServerDropLoot(at, LootKind.Rune, (int)Runes.Random());
                         break;
                     case Hoard.Relic:
                         ServerOfferRelics(at);

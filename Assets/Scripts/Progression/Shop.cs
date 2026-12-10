@@ -38,7 +38,7 @@ namespace Deepbound.Progression
         public static string VendorLine(Vendor v) => v == Vendor.Smith ? "\"Embers, plate and a blade's worth of sense. Pay up.\""
             : v == Vendor.Shrine ? "\"Blessed things, for a gift to the shrine. The dead respect a full font.\""
             : v == Vendor.Yard ? "\"Pay up and fall in. Every drill's dearer than the last, because every drill's harder.\""
-            : v == Vendor.Runewright ? "\"Runes, sigils and the stuff that makes them sing. Mind the stones; they bite.\""
+            : v == Vendor.Runewright ? "\"Sigils, and the marks they leave on your hands. Mind the stones; they bite.\""
             : v == Vendor.Carriage ? "\"I've driven folk to the door of every floor. I know a thing or two about the way down.\""
             : World.DungeonDirector.InLobby ? "\"Coin for courage, friend. It all spends the same down there.\"" : "\"Long way down to carry glass. Prices reflect it.\"";
 

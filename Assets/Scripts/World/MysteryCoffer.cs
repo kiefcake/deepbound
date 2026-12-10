@@ -26,7 +26,7 @@ namespace Deepbound.World
         public static string TierPrize(int locks) => locks switch
         {
             0 => "a few embers",
-            1 => "a rune or a piece of gear",
+            1 => "a piece of gear",
             2 => "a Sigil or FINE gear",
             _ => "A RELIC",
         };
@@ -95,8 +95,7 @@ namespace Deepbound.World
                     prize = "a few embers";
                     break;
                 case 1:
-                    if (Random.value < 0.55f) { dir.ServerDropLoot(at, LootKind.Rune, (int)Runes.Random()); prize = "a rune"; }
-                    else { var item = Gear.Roll(depth, Random.value < 0.3f ? 1 : 0); GearDrop.ServerSpawn(item, who.OwnerClientId, at); prize = Gear.Name(item); }
+                    { var item = Gear.Roll(depth, Random.value < 0.3f ? 1 : 0); GearDrop.ServerSpawn(item, who.OwnerClientId, at); prize = Gear.Name(item); }
                     break;
                 case 2:
                     if (Random.value < 0.4f) { dir.ServerDropLoot(at, LootKind.Sigil, 1); prize = "a Sigil"; }

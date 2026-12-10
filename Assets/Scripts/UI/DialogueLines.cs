@@ -14,7 +14,7 @@ namespace Deepbound.UI
             FolkId.Vey => "Let me see the wardrobe.",
             FolkId.Corwin => "About the road down...",
             FolkId.Brann => "I'll take a drill.",
-            FolkId.Ysolde => "Work the runes with me.",
+            FolkId.Ysolde => "Carve your marks with me.",
             FolkId.Marta => "A horn of mead (" + TavernKeep.MeadPrice + " gold).",
             _ => "Trade.",
         };
@@ -196,12 +196,10 @@ namespace Deepbound.UI
                 }
                 case FolkId.Ysolde:
                 {
-                    var runes = new System.Collections.Generic.List<string>();
-                    foreach (var r in new[] { prog.Socket0.Value, prog.Socket1.Value, prog.Socket2.Value })
-                        if (Loot.Runes.Kind((Loot.Rune)r) != Loot.Rune.None) runes.Add(Loot.Runes.Name((Loot.Rune)r));
-                    if (runes.Count == 0) return "*She lays her palm on your blade and the standing stones go quiet.* Empty. No words in it at all. The steel is listening for something - bring me a rune and let it hear.";
-                    if (runes.Count == 1) return "*The nearest stone flickers.* " + runes[0] + ". One word, said over and over. It's a good word. It's lonely.";
-                    return "*The stones hum in turn, one for each.* " + string.Join(", ", runes) + ". They argue, but quietly. That's how you want runes - like old married folk.";
+                    int ranks = prog.RankQ.Value + prog.RankE.Value - 2;
+                    if (ranks <= 0) return "*She lays her palm on your blade and the standing stones go quiet.* Nothing carved in you yet. Bring me a sigil and we will teach your hands a new word.";
+                    if (ranks < 6) return "*The nearest stone flickers.* " + ranks + (ranks == 1 ? " mark" : " marks") + " on you so far. Good ones. Your hands remember them before you do.";
+                    return "*The stones hum in turn.* So many marks the stones grow jealous. Few delvers carry that much of the old tongue.";
                 }
                 case FolkId.Brann:
                 {

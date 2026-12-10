@@ -12,13 +12,11 @@ namespace Deepbound.Loot
         Relic = 10,
         Embers = 11,
         Sigil = 12,
-        Rune = 13,
         RareItem = 14,
         Bone = 15,
         Cloth = 16,
         Iron = 17,
         Heirloom = 18,
-        Ingot = 19,
         Curio = 20,
         Key = 21,
     }
@@ -50,7 +48,6 @@ namespace Deepbound.Loot
             if (kind == LootKind.Gold) return "Gold";
             if (kind == LootKind.Embers) return "Embers";
             if (kind == LootKind.Sigil) return "a Sigil";
-            if (kind == LootKind.Rune) return "a rune";
             if (kind == LootKind.Relic) return "a relic";
             if (kind == LootKind.RareItem) return "a rare draught or tome";
             if (kind == LootKind.PotionHP) return "a Health Potion";
@@ -58,7 +55,6 @@ namespace Deepbound.Loot
             if (kind == LootKind.Cloth) return "cloth";
             if (kind == LootKind.Iron) return "iron scrap";
             if (kind == LootKind.Heirloom) return "an heirloom";
-            if (kind == LootKind.Ingot) return "a Warden's Ingot";
             if (kind == LootKind.Curio) return "a curio";
             if (kind == LootKind.Key) return "a key";
             if (kind == LootKind.PotionMP) return "a " + Player.Flasks.FullName(Player.Flasks.Kind.Mana);

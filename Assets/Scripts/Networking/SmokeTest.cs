@@ -226,13 +226,6 @@ namespace Deepbound.Networking
                     float inc = Classes.PathTriads.Incoming(tp, tp.transform.position + Vector3.forward * 2f);
                     tp.WeaponPath.Value = path0;
 
-                    byte s0 = tp.Socket0.Value, s1 = tp.Socket1.Value;
-                    tp.Socket0.Value = 0; tp.Socket1.Value = (byte)Runes.Make(Rune.Farsight, 0);
-                    float minorRange = tp.RangeMultiplier;
-                    tp.Socket1.Value = 0; tp.Socket0.Value = (byte)Runes.Make(Rune.Farsight, 0);
-                    float majorRange = tp.RangeMultiplier;
-                    tp.Socket0.Value = s0; tp.Socket1.Value = s1;
-
                     int edges0 = tp.EdgeBits.Value, gold0 = tp.Gold.Value;
                     bool respec0 = tp.EdgeRespecced.Value;
                     tp.EdgeBits.Value = (int)Progression.Edge.Momentum;
@@ -244,8 +237,8 @@ namespace Deepbound.Networking
                     tp.EdgeRespecced.Value = respec0;
                     tp.ServerAddGold(gold0 - tp.Gold.Value);
                     Log("path triads", "third paths named " + names + (knight ? ", bulwark shockwave " + bulwark : "") + ", survival incoming x" + inc.ToString("F2")
-                        + "; major socket range +" + ((majorRange - 1f) * 100f).ToString("F0") + "% vs +" + ((minorRange - 1f) * 100f).ToString("F0") + "%; edge ground out " + ground + ", once a run " + onceOnly,
-                        names && bulwark && majorRange > minorRange + 0.1f && ground && onceOnly);
+                        + "; edge ground out " + ground + ", once a run " + onceOnly,
+                        names && bulwark && ground && onceOnly);
                 }
 
                 {
@@ -316,11 +309,6 @@ namespace Deepbound.Networking
                     var grindSt = CampStations.Get(CampStations.Job.Grindstone);
                     wsMotor.Teleport(grindSt.Stand + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(grindSt.Center - grindSt.Stand)));
                     yield return new WaitForSeconds(0.3f);
-                    wsP.ServerEquip(new GearItem(GearId.ThornhideJerkin, 0, 0));
-                    wsP.ServerAddEmbers(100);
-                    wsP.ReforgeRpc((byte)GearSlot.Armor, 0);
-                    yield return new WaitForSeconds(0.3f);
-                    bool refined = wsP.Equipped(GearSlot.Armor).Quality == 1;
                     wsHud.DebugUseStation(CampStations.Job.Grindstone);
                     bool grindTab = wsHud.DebugForgeOpen && wsHud.DebugForgeTab == 1;
                     wsHud.DebugCloseMenus();
@@ -330,8 +318,8 @@ namespace Deepbound.Networking
                     bool farOff = Anvil.Near(Lobby.MerchantSpot + Vector3.right * 2f) == null && Anvil.Near(Lobby.RunewrightSpot) == null;
                     Log("workstations", "aimed right " + aimedRight + "/" + CampStations.All.Length + (wrong.Count > 0 ? " (" + string.Join(", ", wrong) + ")" : "") +
                         ", Hobb's face clear " + faceFree + "; at the forge (" + fromAnvil.ToString("F1") + " m from the anvil) melted " + melted + " (+" + (wsP.Embers.Value - e0) + "), page " + hearthTab +
-                        "; grindstone refined " + refined + ", page " + grindTab + "; anvil page " + anvilTab + "; no smithy far off " + farOff,
-                        aimedRight == CampStations.All.Length && faceFree && fromAnvil > Anvil.UseRange && melted && hearthTab && refined && grindTab && anvilTab && farOff);
+                        "; grindstone page " + grindTab + "; anvil page " + anvilTab + "; no smithy far off " + farOff,
+                        aimedRight == CampStations.All.Length && faceFree && fromAnvil > Anvil.UseRange && melted && hearthTab && grindTab && anvilTab && farOff);
                     wsMotor.Teleport(wsPos0 + Vector3.up * 0.05f, wsRot0);
                     yield return new WaitForSeconds(0.2f);
                 }
@@ -446,6 +434,27 @@ namespace Deepbound.Networking
                 float opener = dBefore - dummy.Current.Value;
                 Log("rogue ambush", "hidden " + wasHidden + " -> " + me.GetComponent<PlayerLife>().Hidden.Value + ", opener stab dealt " + opener.ToString("F0") + " (plain ~13)",
                     wasHidden && !me.GetComponent<PlayerLife>().Hidden.Value && opener > 30f);
+
+                {
+                    dummy.ServerSetFraction(1f);
+                    var faceOn = dummy.transform.position + dummy.transform.forward * 1.3f;
+                    me.GetComponent<FirstPersonMotor>().Teleport(faceOn, Quaternion.LookRotation(-dummy.transform.forward));
+                    yield return new WaitForSeconds(0.3f);
+                    bool frontPlain = !rogue.Exposed(dummy);
+                    float f0 = dummy.Current.Value;
+                    rogue.ServerStab(me.transform.position + Vector3.up * 1.5f, -dummy.transform.forward);
+                    float plainStab = f0 - dummy.Current.Value;
+                    yield return new WaitForSeconds(0.3f);
+                    rogue.ServerStepArrived(dummy, me.transform.position);
+                    bool windowOpen = rogue.Exposed(dummy);
+                    float f1 = dummy.Current.Value;
+                    rogue.ServerStab(me.transform.position + Vector3.up * 1.5f, -dummy.transform.forward);
+                    float windowStab = f1 - dummy.Current.Value;
+                    yield return new WaitForSeconds(RogueKit.AmbushWindow + 0.2f);
+                    bool windowShut = !rogue.Exposed(dummy);
+                    Log("rogue step window", "front plain " + frontPlain + " (" + plainStab.ToString("F0") + "), after a step ambush " + windowOpen + " (" + windowStab.ToString("F0") + "), shut after " + RogueKit.AmbushWindow + " s " + windowShut,
+                        frontPlain && windowOpen && windowShut && windowStab > plainStab * 1.3f);
+                }
 
                 {
                     byte path0 = progressMe.WeaponPath.Value; int lvl0 = progressMe.WeaponLevel.Value;
@@ -1793,7 +1802,7 @@ namespace Deepbound.Networking
                 var chests = FindObjectsByType<Chest>(FindObjectsSortMode.None);
                 int urns = FindObjectsByType<Breakable>(FindObjectsSortMode.None).Count(b => b.Type.Value == Breakable.Kind.Urn);
                 Log("dungeon objects", chests.Length + " chests for " + sideRooms + " side rooms, " + urns + " urns, " +
-                    FindObjectsByType<SpikeTrap>(FindObjectsSortMode.None).Length + " traps", chests.Length == sideRooms + DungeonDirector.Instance.VaultChestCount + layout.Rooms.Sum(r => r.Holes.Count(hh => !hh.Breach && !hh.Lever)) - CacheDraughts(layout) - FindObjectsByType<BargainAltar>(FindObjectsSortMode.None).Length + 2 * layout.Rooms.Count(r => r.Cellar) + layout.Rooms.Count(r => r.Feature == RoomFeature.Belfry && r.FeatureSpots.Count > 0)
+                    FindObjectsByType<SpikeTrap>(FindObjectsSortMode.None).Length + " traps", chests.Length == sideRooms + DungeonDirector.Instance.VaultChestCount + layout.Rooms.Sum(r => r.Holes.Count(hh => !hh.Breach && !hh.Lever)) - CacheDraughts(layout) + 2 * layout.Rooms.Count(r => r.Cellar) + layout.Rooms.Count(r => r.Feature == RoomFeature.Belfry && r.FeatureSpots.Count > 0)
                     + layout.Rooms.Where(r => r.Feature == RoomFeature.Descent && r.FeatureSpots.Count >= 3).Sum(r => DungeonDirector.Act(layout.Depth) >= DungeonDirector.DescentDeepChestAct ? 3 : 2) + layout.Rooms.Count(r => r.AnnexHost != null && r.FeatureSpots.Count > 0) && urns > 0);
                 if (chests.Length > 0)
                 {
@@ -1844,14 +1853,13 @@ namespace Deepbound.Networking
                         bool took = keyPouch.ServerGiveKey(KeyKind.Iron), refusedTwice = !keyPouch.ServerGiveKey(KeyKind.Iron);
                         var before = new System.Collections.Generic.HashSet<LootDrop>(FindObjectsByType<LootDrop>(FindObjectsSortMode.None));
                         keyPouch.CurioSlot.Value = 0;
-                        var coinProg = local.GetComponent<PlayerProgress>();
-                        int ingotsBefore = coinProg.Ingots.Value;
+                        int embersBefore = FindObjectsByType<PlayerProgress>(FindObjectsSortMode.None).Sum(pp => pp.Embers.Value);
                         coffer.UseRpc(local.NetworkObject);
                         yield return new WaitForSeconds(0.4f);
                         var hoard = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Where(d => !before.Contains(d)).ToArray();
-                        bool curioIn = hoard.Any(d => d.Kind.Value == LootKind.Curio) || keyPouch.CurioHeld != Curio.None, ingotIn = hoard.Any(d => d.Kind.Value == LootKind.Ingot) || coinProg.Ingots.Value > ingotsBefore;
-                        Log("locked coffer", "shut without the key " + heldShut + ", carrier dropped it " + keyFound + (finder != null ? " (an ally took it)" : "") + " (carrier " + (carrier == null ? "gone" : "dead " + carrier.IsDead + ", key " + carrier.KeyHeld) + ", key drops " + keyDrops + ")" + ", one of each kind " + (took && refusedTwice) + ", opened " + coffer.Opened.Value + ", key spent " + !keyPouch.HasKey(KeyKind.Iron) + ", curio " + curioIn + ", ingot " + ingotIn,
-                            heldShut && keyFound && took && refusedTwice && coffer.Opened.Value && !keyPouch.HasKey(KeyKind.Iron) && curioIn && ingotIn);
+                        bool curioIn = hoard.Any(d => d.Kind.Value == LootKind.Curio) || keyPouch.CurioHeld != Curio.None, emberIn = hoard.Any(d => d.Kind.Value == LootKind.Embers) || FindObjectsByType<PlayerProgress>(FindObjectsSortMode.None).Sum(pp => pp.Embers.Value) > embersBefore;
+                        Log("locked coffer", "shut without the key " + heldShut + ", carrier dropped it " + keyFound + (finder != null ? " (an ally took it)" : "") + " (carrier " + (carrier == null ? "gone" : "dead " + carrier.IsDead + ", key " + carrier.KeyHeld) + ", key drops " + keyDrops + ")" + ", one of each kind " + (took && refusedTwice) + ", opened " + coffer.Opened.Value + ", key spent " + !keyPouch.HasKey(KeyKind.Iron) + ", curio " + curioIn + ", embers " + emberIn,
+                            heldShut && keyFound && took && refusedTwice && coffer.Opened.Value && !keyPouch.HasKey(KeyKind.Iron) && curioIn && emberIn);
                         foreach (var d in hoard) if (d != null && d.IsSpawned) d.NetworkObject.Despawn();
                         kmotor.Teleport(kHome + Vector3.up * 0.1f, local.transform.rotation);
                         yield return new WaitForSeconds(0.3f);
@@ -2984,61 +2992,6 @@ namespace Deepbound.Networking
                         local.GetComponent<Health>().ServerSetFraction(1f);
 
                         {
-                            var hl = local.GetComponent<Health>();
-                            hl.ServerSetFraction(1f);
-                            float before = hl.Current.Value;
-                            hl.ServerDamage(40f, local.transform.position + Vector3.forward);
-                            float plain = before - hl.Current.Value;
-                            hl.ServerSetFraction(1f);
-                            dd.ServerDebugEvent(FloorEvent.BloodTithe);
-                            hl.ServerDamage(40f, local.transform.position + Vector3.forward);
-                            float tithe = before - hl.Current.Value;
-                            float hurt = hl.Current.Value;
-                            DungeonDirector.ServerOnPlayerKill(hl);
-                            bool mended = hl.Current.Value > hurt;
-                            dd.ServerDebugEvent(FloorEvent.None);
-                            hl.ServerSetFraction(1f);
-
-                            var tideFoe = Health.All.FirstOrDefault(hh => hh != null && hh.Team == Team.Enemies && hh.IsAlive && !hh.TryGetComponent<BossBrain>(out _) && !hh.Chilled.Value);
-                            if (tideFoe != null)
-                            {
-                                dd.ServerDebugEvent(FloorEvent.Embertide);
-                                tideFoe.ServerSetFraction(1f);
-                                tideFoe.ServerDamage(1f, local.transform.position, local.NetworkObjectId);
-                                yield return null;
-                                bool smoulders = tideFoe.Scorched.Value;
-                                dd.ServerDebugEvent(FloorEvent.None);
-                                Log("embertide", "struck foe scorched " + smoulders + ", player damage x" + Health.FloorPlayerDamageScale.ToString("F2") + " after", smoulders && Mathf.Approximately(Health.FloorPlayerDamageScale, 1f));
-                            }
-
-                            {
-                                dd.ServerDebugEvent(FloorEvent.Ascendant);
-                                float ultX = DungeonDirector.EventUltCharge, hurtX = Health.FloorPlayerDamageScale;
-                                dd.ServerDebugEvent(FloorEvent.Restless);
-                                DungeonDirector.ForceRestless = true;
-                                int piles0 = dd.GraveboundPilesMade;
-                                var rest = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 6f, false);
-                                var restH = rest != null ? rest.GetComponent<Health>() : null;
-                                if (restH != null) restH.ServerDamage(restH.Max.Value * 10f, local.transform.position, local.NetworkObjectId);
-                                yield return new WaitForSeconds(0.3f);
-                                int piles1 = dd.GraveboundPilesMade;
-                                DungeonDirector.ForceRestless = false;
-                                dd.ServerDebugEvent(FloorEvent.None);
-                                Log("ascendant and restless", "ascendant ult x" + ultX.ToString("F2") + " hurt x" + hurtX.ToString("F2") + ", restless piles " + piles0 + " -> " + piles1 + ", names '" + DungeonDirector.EventName(FloorEvent.Ascendant) + "' '" + DungeonDirector.EventName(FloorEvent.Restless) + "'",
-                                    Mathf.Approximately(ultX, 1.5f) && Mathf.Approximately(hurtX, 1.1f) && piles1 > piles0 && DungeonDirector.EventName(FloorEvent.Restless).Length > 0);
-                            }
-
-                            {
-                                dd.ServerDebugEvent(FloorEvent.EmberMarch);
-                                var marcher = dd.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 7f, true);
-                                var mb = marcher != null ? marcher.GetComponent<Enemies.EnemyBrain>() : null;
-                                float embX = DungeonDirector.EventEmbers;
-                                bool ember = mb != null && mb.AffixKind == Enemies.EliteAffix.Emberbound;
-                                if (mb != null) mb.GetComponent<Health>().ServerDamage(1e6f, local.transform.position, local.NetworkObjectId);
-                                dd.ServerDebugEvent(FloorEvent.None);
-                                Log("ember march", "elite affix " + (mb != null ? mb.AffixKind.ToString() : "none") + ", embers x" + embX.ToString("F2"), ember && Mathf.Approximately(embX, 1.5f));
-                            }
-
                             {
                                 var cp = local.GetComponent<PlayerProgress>();
                                 bool had = cp.HasRelic(Relic.CinderCrown);
@@ -3083,19 +3036,25 @@ namespace Deepbound.Networking
                                 Log("cinder crown", "patches " + live0 + " -> " + live1 + ", foe in it " + hp0.ToString("F0") + " -> " + hp1.ToString("F0") + ", scorched " + scorched,
                                     live1 > live0 && hp1 < hp0);
                             }
-                            Log("floor event", "blood tithe hit " + plain.ToString("F1") + " -> " + tithe.ToString("F1") + ", kill mends " + mended + ", back to none " + (DungeonDirector.CurrentEvent == FloorEvent.None),
-                                (plain <= 0f || tithe > plain) && mended && DungeonDirector.CurrentEvent == FloorEvent.None);
+                            {
+                                bool named = true;
+                                foreach (FloorEvent fe in System.Enum.GetValues(typeof(FloorEvent)))
+                                    if (fe != FloorEvent.None && (DungeonDirector.EventName(fe).Length == 0 || DungeonDirector.EventText(fe).Length == 0)) named = false;
+                                dd.ServerDebugEvent(FloorEvent.Gilded);
+                                float gildX = DungeonDirector.EventGold;
+                                dd.ServerDebugEvent(FloorEvent.None);
+                                Log("floor event", "five events named " + named + ", gilded gold x" + gildX.ToString("F2") + ", back to none " + (DungeonDirector.CurrentEvent == FloorEvent.None),
+                                    named && System.Enum.GetValues(typeof(FloorEvent)).Length == 6 && Mathf.Approximately(gildX, 1.6f) && DungeonDirector.CurrentEvent == FloorEvent.None);
+                            }
                             {
                                 var spProg = local.GetComponent<PlayerProgress>();
                                 float sp0 = spProg.SpeedMultiplier;
                                 dd.ServerDebugEvent(FloorEvent.Quicksilver);
                                 yield return null;
                                 float sp1 = spProg.SpeedMultiplier;
-                                dd.ServerDebugEvent(FloorEvent.Muster);
-                                int champs = DungeonDirector.EventChampions;
                                 dd.ServerDebugEvent(FloorEvent.None);
-                                Log("new floor events", "quicksilver speed x" + (sp0 > 0f ? (sp1 / sp0).ToString("F2") : "?") + ", muster champions " + champs + ", named " + DungeonDirector.EventName(FloorEvent.Muster),
-                                    (sp0 <= 0f || Mathf.Abs(sp1 / sp0 - 1.15f) < 0.02f) && champs == 3 && DungeonDirector.EventName(FloorEvent.Quicksilver).Length > 0);
+                                Log("new floor events", "quicksilver speed x" + (sp0 > 0f ? (sp1 / sp0).ToString("F2") : "?") + ", named " + DungeonDirector.EventName(FloorEvent.Quicksilver),
+                                    (sp0 <= 0f || Mathf.Abs(sp1 / sp0 - 1.15f) < 0.02f) && DungeonDirector.EventName(FloorEvent.Quicksilver).Length > 0);
                             }
                         }
 
@@ -3619,23 +3578,6 @@ namespace Deepbound.Networking
                                     Log("spike jam", "no tool refused " + noTool + ", a pick jams it " + jammed + ", the bed stays down " + quiet + " (lost " + jamLost.ToString("F0") + ")", noTool && jammed && quiet);
                                 }
 
-                                var bal = dd.SpawnBargain(local.transform.position + local.transform.forward * 2f, Quaternion.identity, 0);
-                                yield return new WaitForSeconds(0.2f);
-                                if (bal != null)
-                                {
-                                    float att0 = jp.AttackMultiplier, max0 = local.GetComponent<Health>().Max.Value;
-                                    bool sealedOk = bal.ServerSeal(jp);
-                                    float att1 = jp.AttackMultiplier, max1 = local.GetComponent<Health>().Max.Value;
-                                    bool once = !bal.ServerSeal(jp);
-                                    jp.Bargains.Value = 0;
-                                    jp.ServerAddBonus(Core.StatType.HP, 0f);
-                                    float max2 = local.GetComponent<Health>().Max.Value;
-                                    local.GetComponent<Health>().ServerSetFraction(1f);
-                                    bal.NetworkObject.Despawn();
-                                    Log("bargain altar", "damage x" + (att1 / att0).ToString("F2") + ", max hp " + max0.ToString("F0") + " -> " + max1.ToString("F0") + " (undone " + max2.ToString("F0") + "), once a run " + once,
-                                        sealedOk && att1 > att0 * 1.1f && max1 < max0 && once && Mathf.Abs(max2 - max0) < 1f);
-                                }
-                                else Log("bargain altar", "no prefab", false);
 
                                 {
                                     bool neverRandom = true;
@@ -3700,46 +3642,6 @@ namespace Deepbound.Networking
                                     relMotor.Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
                                     Log("relic set down", "off the tray " + off + ", tier kept on the floor " + kept + ", not picked straight back " + stays + ", back at tier II " + back,
                                         off && kept && stays && back);
-                                }
-
-                                {
-                                    var gh = local.GetComponent<Health>();
-                                    var gAt = local.transform.position + local.transform.forward * 3f;
-                                    jp.Bargains.Value = 0;
-                                    jp.ServerStrikeBargain(PlayerProgress.Bargain.GravePact);
-                                    float potion = jp.BuildPotionScale;
-                                    gh.ServerSetFraction(0.5f);
-                                    float hp0 = gh.Current.Value;
-                                    var victim = dd.ServerDebugSpawn("skeleton", gAt, false);
-                                    yield return null;
-                                    float mended = 0f;
-                                    if (victim != null)
-                                    {
-                                        victim.NoLoot = true;
-                                        victim.GetComponent<Health>().ServerDamage(1e6f, local.transform.position, local.NetworkObjectId);
-                                        yield return null;
-                                        mended = gh.Current.Value - hp0;
-                                    }
-                                    jp.Bargains.Value = 0;
-                                    jp.ServerStrikeBargain(PlayerProgress.Bargain.ThornCrown);
-                                    var thornFoe = dd.ServerDebugSpawn("skeleton", gAt, false);
-                                    yield return null;
-                                    float back = 0f, foeLost = 0f;
-                                    if (thornFoe != null)
-                                    {
-                                        var th = thornFoe.GetComponent<Health>();
-                                        float f0 = th.Current.Value;
-                                        back = jp.ServerThornCrown(20f, thornFoe.transform.position);
-                                        foeLost = f0 - th.Current.Value;
-                                        if (thornFoe.IsSpawned) thornFoe.NetworkObject.Despawn();
-                                    }
-                                    float regenCut = jp.BuildRegenScale;
-                                    jp.Bargains.Value = 0;
-                                    gh.ServerSetFraction(1f);
-                                    bool clericPact = jp.ClassId.Value == Classes.ClassId.Cleric;
-                                    Log("cursed bargains", "pact: a kill mended " + mended.ToString("F1") + " (of " + gh.Max.Value.ToString("F0") + "), potions x" + potion.ToString("F2")
-                                        + "; crown: sent back " + back.ToString("F0") + ", the foe lost " + foeLost.ToString("F0") + ", regen x" + regenCut.ToString("F2"),
-                                        mended >= gh.Max.Value * PlayerProgress.GravePactHeal * 0.9f && (clericPact ? potion < 1f : potion == 0f) && back > 0f && foeLost > 0f && regenCut < 1f);
                                 }
 
                                 var hatch = FindObjectsByType<CellarHatch>(FindObjectsSortMode.None).FirstOrDefault(c => c.What == CellarHatch.Mode.Hatch);
@@ -4556,22 +4458,6 @@ namespace Deepbound.Networking
                     Log("gear equip", "armor " + Gear.Name(progress.Armor.Value) + ", DEF " + ddef + " -> " + local.GetComponent<Health>().Defense,
                         progress.Armor.Value.Kind == GearId.OssuaryPlate && local.GetComponent<Health>().Defense > ddef);
 
-                    var anvilR = FindObjectsByType<Anvil>(FindObjectsSortMode.None).FirstOrDefault();
-                    if (anvilR != null)
-                    {
-                        var keep = local.transform.position;
-                        motor.Teleport(anvilR.transform.position + anvilR.transform.forward * 1.6f + Vector3.up * 0.1f, local.transform.rotation);
-                        yield return new WaitForSeconds(0.2f);
-                        float defR = local.GetComponent<Health>().Defense;
-                        progress.ServerAddEmbers(Gear.RefineCost(progress.Armor.Value));
-                        progress.ServerAddIngots(Gear.RefineIngots(progress.Armor.Value));
-                        progress.ReforgeRpc(0, 0);
-                        yield return new WaitForSeconds(0.2f);
-                        Log("gear refine", Gear.Name(progress.Armor.Value) + ", DEF " + defR + " -> " + local.GetComponent<Health>().Defense,
-                            progress.Armor.Value.Quality == 2 && local.GetComponent<Health>().Defense > defR);
-                        motor.Teleport(keep, local.transform.rotation);
-                        yield return new WaitForSeconds(0.1f);
-                    }
                     var anvilJ = FindObjectsByType<Anvil>(FindObjectsSortMode.None).FirstOrDefault();
                     var keepJ = local.transform.position;
                     if (anvilJ != null) motor.Teleport(anvilJ.transform.position + anvilJ.transform.forward * 1.6f + Vector3.up * 0.1f, local.transform.rotation);
@@ -5058,26 +4944,6 @@ namespace Deepbound.Networking
                     UI.Binds.ResetAll();
                     Log("key rebinding", "kick K " + movedK + ", swap onto Q " + swapped + ", hint '" + rekeyed + "', reset " + UI.Binds.Label(UI.Bind.Kick) + "/" + UI.Binds.Label(UI.Bind.AbilityQ),
                         movedK && swapped && prose && rekeyed == "K  Blink  ·  Q kick" && !UI.Binds.AnyChanged);
-
-                    int bagBefore = progress.RuneBagCount;
-                    progress.ServerAddRune(Rune.Frost);
-                    yield return new WaitForSeconds(0.1f);
-                    progress.SocketRuneRpc((byte)Rune.Frost);
-                    yield return new WaitForSeconds(0.2f);
-                    Log("rune socket", "socket 1: " + Runes.Name(progress.Socketed(0)) + ", bag " + progress.RuneBagCount,
-                        progress.Socketed(0) == Rune.Frost && progress.RuneBagCount == bagBefore);
-
-                    {
-                        for (int k = 0; k < 3; k++) progress.ServerAddRune(Rune.Ember);
-                        progress.ServerAddEmbers(Runes.MeldCost(0));
-                        yield return new WaitForSeconds(0.1f);
-                        int plain = progress.RuneCount(Rune.Ember), tier2Before = progress.RuneCount(Runes.Make(Rune.Ember, 1));
-                        progress.MeldRunesRpc((byte)Rune.Ember);
-                        yield return new WaitForSeconds(0.2f);
-                        int tier2 = progress.RuneCount(Runes.Make(Rune.Ember, 1));
-                        Log("rune meld", "Ember " + plain + " -> " + progress.RuneCount(Rune.Ember) + ", " + Runes.Name(Runes.Make(Rune.Ember, 1)) + " " + tier2Before + " -> " + tier2,
-                            tier2 == tier2Before + 1 && progress.RuneCount(Rune.Ember) == plain - 3);
-                    }
 
                     float potBefore = progress.Potency(Classes.AbilitySlot.Q);
                     int sigilsBefore = progress.Sigils.Value;
@@ -6107,8 +5973,8 @@ namespace Deepbound.Networking
                     }
                     tp.ServerUpgradeWeapon();
                 }
-                Log("anvil to +10", "level " + tp.WeaponLevel.Value + ", sockets " + Runes.SocketsAt(tp.WeaponLevel.Value) + ", gold spent " + (goldBefore - tp.Gold.Value) + ", attack x" + multBefore.ToString("F2") + " -> x" + tp.AttackMultiplier.ToString("F2"),
-                    tp.WeaponLevel.Value == World.Anvil.MaxLevel && Runes.SocketsAt(tp.WeaponLevel.Value) == 3 && goldBefore - tp.Gold.Value > 0);
+                Log("anvil to +10", "level " + tp.WeaponLevel.Value + ", gold spent " + (goldBefore - tp.Gold.Value) + ", attack x" + multBefore.ToString("F2") + " -> x" + tp.AttackMultiplier.ToString("F2"),
+                    tp.WeaponLevel.Value == World.Anvil.MaxLevel && goldBefore - tp.Gold.Value > 0);
 
                 bool edgesOk = true;
                 for (int s = 0; s < Progression.Edges.Slots; s++)
@@ -8497,9 +8363,6 @@ namespace Deepbound.Networking
                 ap.ServerAddEmbers(60);
                 ap.TemperRpc();
                 ap.TemperRpc();
-                ap.ServerAddRune(Rune.Storm);
-                ap.ServerAddRune(Rune.Holy);
-                ap.ServerAddRune(Rune.Ember);
                 ap.ServerAddSigil();
                 ap.ServerEquip(new GearItem(GearId.ThornhideJerkin, 0, 0));
                 ap.ServerEquip(new GearItem(GearId.LichPhylactery, 3, 0));
@@ -8539,14 +8402,6 @@ namespace Deepbound.Networking
                 var yNear = Lobby.RunewrightSpot + new Vector3(0f, 0.1f, -1.4f);
                 lobbyMotor.Teleport(yNear, Quaternion.LookRotation(Lobby.RunewrightSpot - yNear));
                 yield return new WaitForSeconds(0.3f);
-                ap.ServerAddRune(Rune.Frost);
-                ap.ServerAddRune(Rune.Frost);
-                ap.ServerAddRune(Rune.Frost);
-                ap.SocketRuneRpc((byte)Rune.Storm);
-
-                foreach (var rk in new[] { Rune.Frost, Rune.Storm, Rune.Holy, Rune.Keen, Rune.Farsight })
-                    for (int n = 0; n < 6; n++) ap.ServerAddRune(Runes.Make(rk, n % 3 == 0 ? 1 : 0));
-                ap.ServerAddRune(Runes.Make(Rune.Frost, 2));
                 yield return new WaitForSeconds(0.2f);
                 local.GetComponent<UI.GameHud>().DebugOpenRunewright();
                 yield return null;
@@ -9091,10 +8946,6 @@ namespace Deepbound.Networking
                 motor.Teleport(spot, Quaternion.LookRotation(Flat3(fwd)));
                 yield return new WaitForSeconds(0.3f);
                 var ddS = DungeonDirector.Instance;
-                var altar = ddS.SpawnBargain(spot + Flat3(fwd) * 3f, Quaternion.LookRotation(-Flat3(fwd)), 0);
-                yield return new WaitForSeconds(0.5f);
-                yield return Shot(dir, "1r_bargain_altar");
-                if (altar != null && altar.IsSpawned) altar.NetworkObject.Despawn();
                 var rift = ddS.ServerDebugRift(spot + Flat3(fwd) * 4f + Vector3.up * 1.2f);
                 yield return new WaitForSeconds(0.8f);
                 yield return Shot(dir, "1s_soul_rift");

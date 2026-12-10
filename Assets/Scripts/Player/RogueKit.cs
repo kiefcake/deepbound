@@ -12,13 +12,11 @@ namespace Deepbound.Player
     [RequireComponent(typeof(Health))]
     public class RogueKit : NetworkBehaviour, IClassKit
     {
-        public const float StabInterval = 0.26f, StabRange = 2.2f, StabArc = 75f, StabDamage = 13f, StabEnergy = 6f;
+        public const float StabInterval = 0.26f, StabRange = 2.2f, StabArc = 75f, StabDamage = 13f;
         public const float StabWeight = 0.45f, StabShove = 2.4f;
 
-        public const float BehindRefund = 3f, WindedSlow = 1.8f;
-        private bool winded;
-        public string ResourceHint => winded ? "Winded: attack from behind" : LocalBehind ? "Behind target: stabs are free" : "Frontal stabs cost Energy";
-        public bool ResourceHintTeaches => !winded && !LocalBehind;
+        public string ResourceHint => LocalBehind ? "Ambush: +50% damage" : "Energy fuels thrown knives";
+        public bool ResourceHintTeaches => !LocalBehind;
         public const float FanCooldown = 1.8f, FanEnergy = 30f, FanDamage = 15f, FanSpeed = 30f, FanRange = 14f, FanGravity = 6f;
         public float AttackRange => StabRange * (progress != null ? progress.ReachMultiplier : 1f);
         private float RangeMul => progress != null ? progress.RangeMultiplier : 1f;
@@ -29,7 +27,10 @@ namespace Deepbound.Player
         public const float BossAmbushMultiplier = 1.3f, BossAssassinMultiplier = 1.6f;
         public const float EnergyMax = 100f, EnergyRegen = 22f;
 
-        public const float DashRange = 7f, DashCooldownShare = 0.5f;
+        public const float DashRange = 7f, DashCooldownShare = 0.5f, AmbushWindow = 1.5f, BehindAngle = 110f;
+
+        private ulong ambushTarget;
+        private float ambushUntil;
 
         public const int FlourishEvery = 5, FlourishEveryMastered = 4;
         public const float FlourishDamage = 2.5f, FlourishStun = 0.5f, FlourishGap = 1.2f;
@@ -90,7 +91,7 @@ namespace Deepbound.Player
         public void FillAbilities(List<AbilityView> into)
         {
             float cd = progress.CooldownMultiplier;
-            into.Add(new AbilityView { Key = "LMB", Name = "Daggers", Unaffordable = Energy < StabEnergy });
+            into.Add(new AbilityView { Key = "LMB", Name = "Daggers" });
             into.Add(new AbilityView { Key = "RMB", Name = "Knives", Remaining = fanReadyAt - Time.time, Cooldown = FanCooldown, Unaffordable = Energy < FanEnergy });
             into.Add(new AbilityView { Key = "Q", Name = "Shadowstep", Remaining = stepReadyAt - Time.time, Cooldown = StepCooldown * progress.CooldownFor(AbilitySlot.Q) });
             into.Add(new AbilityView { Key = "E", Name = "Smoke", Remaining = smokeReadyAt - Time.time, Cooldown = SmokeCooldown * progress.CooldownFor(AbilitySlot.E), Active = life.Hidden.Value });
@@ -121,6 +122,7 @@ namespace Deepbound.Player
         public void ServerStepArrived(Health t, Vector3 from)
         {
             if (t == null || !t.IsAlive) return;
+            OpenAmbush(t);
             float att = progress.AttackMultiplier;
             ulong me = NetworkObjectId;
 
@@ -209,22 +211,13 @@ namespace Deepbound.Player
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
 
-            if (Energy <= 0.5f && !winded)
-            {
-                winded = true;
-                Sfx.Play2D(Sound.Heartbeat, 0.6f);
-                UI.GameHud.ShowCombo(player.AimOrigin + player.AimForward * 2.5f, "WINDED", new Color(0.75f, 0.7f, 0.68f));
-            }
-            else if (Energy >= EnergyMax / 3f) winded = false;
             bool fang = progress.HeirloomDrawn;
             if (fang) player.ViewModelCharges(FangHome ? 1f : 0f);
             if (fang && FangHome && UI.Binds.PrimaryHeld && Time.time >= nextStab && Energy >= FangEnergy) ThrowFang();
             else if (UI.Binds.PrimaryHeld && Time.time >= nextStab)
             {
-                if (LocalBehind) Energy = Mathf.Min(EnergyMax, Energy + BehindRefund);
-                else Energy = Mathf.Max(0f, Energy - StabEnergy);
                 side = fang ? -1f : -side;
-                nextStab = Time.time + StabInterval * progress.AttackTimeMultiplier * (winded ? WindedSlow : 1f) * (fang ? FangOneHand : 1f);
+                nextStab = Time.time + StabInterval * progress.AttackTimeMultiplier * (fang ? FangOneHand : 1f);
                 player.ViewModelSwing(0.04f, StabInterval * 0.8f, side);
                 player.MeleeSwing(0.04f, side, StabWeight);
                 Sfx.Play(Sound.Swing, transform.position, 0.4f, 1.5f);
@@ -286,6 +279,7 @@ namespace Deepbound.Player
             var face = best.transform.position - floor.point;
             face.y = 0f;
             motor.Teleport(floor.point + Vector3.up * 0.05f, Quaternion.LookRotation(face));
+            if (!IsServer) OpenAmbush(best);
             StepFxRpc(from, transform.position);
             StepArrivedRpc(best.NetworkObjectId, from);
             return true;
@@ -327,14 +321,26 @@ namespace Deepbound.Player
 
         private bool FacingABack()
         {
-            float reach = Reach * 1.4f;
-            foreach (var h in CombatQuery.Arc(player.AimOrigin, player.AimForward, reach, 30f, Team.Enemies))
-            {
-                if (h == null || !h.IsAlive) continue;
-                var toMe = transform.position - h.transform.position; toMe.y = 0f;
-                return toMe.sqrMagnitude > 0.01f && Vector3.Angle(h.transform.forward, toMe) > 115f;
-            }
+            foreach (var h in CombatQuery.Arc(player.AimOrigin, player.AimForward, Reach * 1.4f, 30f, Team.Enemies))
+                if (h != null && h.IsAlive) return Exposed(h);
             return false;
+        }
+
+        private void OpenAmbush(Health t)
+        {
+            ambushTarget = t.NetworkObjectId;
+            ambushUntil = Time.time + AmbushWindow;
+        }
+
+        public bool Exposed(Health target)
+        {
+            if (target.NetworkObjectId == ambushTarget && Time.time < ambushUntil) return true;
+            var toMe = transform.position - target.transform.position;
+            toMe.y = 0f;
+            if (toMe.sqrMagnitude > 0.01f && Vector3.Angle(target.transform.forward, toMe) > BehindAngle) return true;
+            if (!target.TryGetComponent<Enemies.EnemyBrain>(out var brain)) return false;
+            var gaze = brain.GazeNow.Value;
+            return gaze.Mode == Enemies.GazeMode.Watch && gaze.On != 0 && gaze.On != NetworkObjectId;
         }
 
         public const float FangSpeed = 26f, FangReturnSpeed = 30f, FangRange = 11f, FangDamage = 12f, FangEnergy = 6f, FangOneHand = 1.5f;
@@ -398,9 +404,7 @@ namespace Deepbound.Player
         {
             opener = false;
             float m = progress.AttackMultiplier;
-            var toMe = transform.position - target.transform.position;
-            toMe.y = 0f;
-            bool behind = toMe.sqrMagnitude > 0.01f && Vector3.Angle(target.transform.forward, toMe) > 115f;
+            bool behind = Exposed(target);
             lastHitFromBehind = behind;
 
             bool boss = target.TryGetComponent<Enemies.BossBrain>(out _);

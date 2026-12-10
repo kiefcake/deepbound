@@ -212,7 +212,7 @@ namespace Deepbound.Progression
             int tier = Rank((AbilitySlot)slot) - 1;
             int bit = 1 << (slot * 4 + tier - 1);
             RankChoice.Value = (byte)(optionB ? RankChoice.Value | bit : RankChoice.Value & ~bit);
-            MeldedFxRpc();
+            StonesFxRpc();
             EmpoweredRpc(slot, rank.Value, (byte)tier, optionB);
             return true;
         }
@@ -224,7 +224,14 @@ namespace Deepbound.Progression
             if (!AtRunewright || Sigils.Value < 1 || Rank(AbilitySlot.Q) < AbilityRanks.MaxRank || Rank(AbilitySlot.E) < AbilityRanks.MaxRank) return;
             Sigils.Value--;
             Embers.Value += AbilityRanks.MeltEmbers;
-            MeldedFxRpc();
+            StonesFxRpc();
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void StonesFxRpc()
+        {
+            Art.Sfx.Play(Art.Sound.Relic, World.Lobby.RunewrightSpot + Vector3.up, 0.6f, 1.6f);
+            Art.Vfx.Embers(World.Lobby.RunewrightSpot + new Vector3(0.9f, 1f, 0.25f), 10, new Color(0.45f, 0.85f, 1f), 2f, 0.04f, 0.7f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -493,25 +500,6 @@ namespace Deepbound.Progression
         private void EquippedRpc(GearItem item) =>
             UI.GameHud.Feed(name + " equipped " + Gear.Name(item), Gear.QualityColor(item.Quality));
 
-        [Rpc(SendTo.Server)]
-        public void ReforgeRpc(byte slot, byte mode)
-        {
-            RunLog.Note("action", "Reforge" + " " + slot + " " + mode, this);
-            var anvil = World.Anvil.Near(transform.position);
-            if (anvil == null || slot > 1) return;
-            var item = Equipped((GearSlot)slot);
-            int depth = World.DungeonDirector.GearDepth;
-            int cost = mode == 0 ? Gear.RefineCost(item) : Gear.AttuneCost(item, depth);
-            int ingots = mode == 0 ? Gear.RefineIngots(item) : 0;
-            if (cost <= 0 || Embers.Value < cost || Ingots.Value < ingots) return;
-            Embers.Value -= cost;
-            Ingots.Value -= (byte)ingots;
-            var better = mode == 0 ? new GearItem(item.Kind, item.Quality + 1, item.Depth) : new GearItem(item.Kind, item.Quality, depth);
-            ServerEquip(better);
-
-            anvil.WorkFxRpc(mode == 0 ? World.Anvil.Work.Grindstone : World.Anvil.Work.Hearth, 0.7f);
-        }
-
         public const float MartyrDamage = 0.45f, MartyrHeal = 0.85f, WraithstepSpeed = 1.4f, WraithstepSeconds = 1.5f;
 
         public float WraithstepUntil { get; set; } = -1f;
@@ -591,7 +579,6 @@ namespace Deepbound.Progression
             if (killed)
             {
                 Kills.Value++;
-                World.DungeonDirector.ServerOnPlayerKill(GetComponent<Combat.Health>());
 
                 if (Time.time - lastKillAt > 1.6f) killChain = 0;
                 lastKillAt = Time.time;
@@ -617,99 +604,8 @@ namespace Deepbound.Progression
             ClassId.Value = id;
         }
         private NetworkList<float> bonuses;
-        private NetworkList<byte> runeBag;
-        public readonly NetworkVariable<byte> Socket0 = new NetworkVariable<byte>();
-        public readonly NetworkVariable<byte> Socket1 = new NetworkVariable<byte>();
-
-        public readonly NetworkVariable<byte> Socket2 = new NetworkVariable<byte>();
-
-        public Rune Socketed(int socket) => (Rune)(socket == 0 ? Socket0.Value : socket == 1 ? Socket1.Value : Socket2.Value);
-
-        public bool HasRune(Rune r) => RuneTier(r) >= 0;
-
-        public int RuneTier(Rune kind)
-        {
-            int best = -1;
-            kind = Runes.Kind(kind);
-            for (int s = 0; s < Runes.MaxSockets; s++)
-            {
-                var r = Socketed(s);
-                if (r != Rune.None && Runes.Kind(r) == kind) best = Mathf.Max(best, s == Runes.MajorSocket ? Runes.Tier(r) * 2 + 2 : Runes.Tier(r));
-            }
-            return best;
-        }
-
-        public int RuneCount(Rune r)
-        {
-            int n = 0;
-            foreach (var b in runeBag) if (b == (byte)r) n++;
-            return n;
-        }
-
         public bool AtRunewright => Shop.InReach(Shop.Vendor.Runewright, transform.position, 1f);
 
-        [Rpc(SendTo.Server)]
-        public void MeldRunesRpc(byte rune)
-        {
-            RunLog.Note("action", "MeldRunes" + " " + rune, this);
-            var r = (Rune)rune;
-            int tier = Runes.Tier(r);
-            if (!AtRunewright || r == Rune.None || tier >= Runes.MaxTier || RuneCount(r) < 3) return;
-            int cost = Runes.MeldCost(tier);
-            if (Embers.Value < cost) return;
-            Embers.Value -= cost;
-            for (int k = 0; k < 3; k++) runeBag.RemoveAt(runeBag.IndexOf(rune));
-            var made = Runes.Make(r, tier + 1);
-            runeBag.Add((byte)made);
-            MeldedRpc((byte)made);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void MeldedFxRpc()
-        {
-            Art.Sfx.Play(Art.Sound.Relic, World.Lobby.RunewrightSpot + Vector3.up, 0.6f, 1.6f);
-            Art.Vfx.Embers(World.Lobby.RunewrightSpot + new Vector3(0.9f, 1f, 0.25f), 10, new Color(0.45f, 0.85f, 1f), 2f, 0.04f, 0.7f);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void MeldedRpc(byte made)
-        {
-            var r = (Rune)made;
-            UI.GameHud.Feed(name + " melded three runes into a " + Runes.Name(r), Runes.Color(r));
-            Art.Sfx.Play(Art.Sound.Relic, World.Lobby.RunewrightSpot + Vector3.up, 0.9f, 1.3f);
-            Art.Vfx.Ring(World.Lobby.RunewrightSpot + new Vector3(0.8f, 0.05f, 0.2f), 2.4f, Runes.Color(r), 0.6f);
-            UI.CampChatter.Say(World.FolkId.Ysolde, "Three into one. Feel how heavy it is? That's the good kind of heavy.", 5f);
-        }
-        public int RuneBagCount => runeBag.Count;
-        public Rune RuneInBag(int i) => (Rune)runeBag[i];
-
-        public void ServerAddRune(Rune r)
-        {
-            if (!IsServer || r == Rune.None) return;
-            runeBag.Add((byte)r);
-            RuneFoundRpc((byte)r);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void RuneFoundRpc(byte r) => UI.GameHud.Feed(name + " found " + ("AEIOU".IndexOf(char.ToUpperInvariant(Runes.Name((Rune)r)[0])) >= 0 ? "an " : "a ") + Runes.Name((Rune)r) + "  -  set it at Ysolde's stones", Runes.Color((Rune)r));
-
-        [Rpc(SendTo.Server)]
-        public void SocketRuneRpc(byte rune, sbyte socketIndex = -1)
-        {
-            RunLog.Note("action", "SocketRune" + " " + rune + " " + socketIndex, this);
-            int sockets = Runes.SocketsAt(WeaponLevel.Value);
-            int bagIndex = runeBag.IndexOf(rune);
-            if (!AtRunewright || sockets == 0 || bagIndex < 0) return;
-
-            int target = 0;
-            if (socketIndex >= 0 && socketIndex < sockets) target = socketIndex;
-            else for (int s = 0; s < sockets; s++) if (Socketed(s) == Rune.None) { target = s; break; }
-            var socket = target == 0 ? Socket0 : target == 1 ? Socket1 : Socket2;
-            runeBag.RemoveAt(bagIndex);
-            if (socket.Value != 0) runeBag.Add(socket.Value);
-            socket.Value = rune;
-            MeldedFxRpc();
-        }
         private NetworkList<byte> relics;
 
         private float boneWardReadyAt;
@@ -731,13 +627,12 @@ namespace Deepbound.Progression
 
             bonuses = new NetworkList<float>();
             relics = new NetworkList<byte>();
-            runeBag = new NetworkList<byte>();
             bag = new NetworkList<GearItem>();
         }
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer) { StartCoroutine(AddPrayerLast()); PathTriads.EnsureHook(); EnsureBargainHook(); }
+            if (IsServer) { StartCoroutine(AddPrayerLast()); PathTriads.EnsureHook(); }
             if (IsServer && World.DungeonDirector.Instance != null && World.DungeonDirector.Instance.RunInProgress) LateJoiner.Value = true;
             WeaponLevel.OnValueChanged += (_, __) => StatsChanged?.Invoke();
             bonuses.OnListChanged += _ => StatsChanged?.Invoke();
@@ -758,7 +653,6 @@ namespace Deepbound.Progression
 
             Relics.EnsureServerHooks();
             GearEffects.EnsureServerHooks();
-            Runes.EnsureServerHooks();
             Combos.EnsureServerHooks();
             health.IncomingModifiers.Add(RelicDefense);
             health.IncomingModifiers.Add(GearDefense);
@@ -776,7 +670,7 @@ namespace Deepbound.Progression
             return Mathf.Max(0f, Class.BaseStats[i] + bonus + Gear.StatValue(Armor.Value, stat) + Gear.StatValue(Charm.Value, stat));
         }
 
-        public float RangeMultiplier => 1f + 0.05f * WeaponLevel.Value + (HasRune(Loot.Rune.Farsight) ? 0.25f * Runes.Power(RuneTier(Loot.Rune.Farsight)) : 0f) + (HasRelic(Relic.LongShadow) ? RelicPower(Relic.LongShadow) * 0.15f : 0f);
+        public float RangeMultiplier => 1f + 0.05f * WeaponLevel.Value + (HasRelic(Relic.LongShadow) ? RelicPower(Relic.LongShadow) * 0.15f : 0f);
 
         public float ReachMultiplier => 1f + (RangeMultiplier - 1f) * 0.5f;
 
@@ -816,7 +710,7 @@ namespace Deepbound.Progression
             * BuildSpeedScale;
 
         public float CooldownMultiplier => (1f - CooldownCut)
-            * World.DungeonDirector.OmenCooldown * BuildCooldownScale;
+            * World.DungeonDirector.OmenCooldown;
 
         public const float MaxCooldownCut = 0.8f;
 
@@ -844,7 +738,7 @@ namespace Deepbound.Progression
         }
 
         public float GoldMultiplier => 1f + (HasRelic(Relic.GildedSkull) ? 0.25f + 0.1f * RelicTier(Relic.GildedSkull) : 0f) + (Blessed(Blessing.Fortune) ? 0.5f : 0f)
-            + (HasRelic(Relic.TallymansLedger) ? 0.2f + 0.1f * RelicTier(Relic.TallymansLedger) : 0f) + BuildGoldBonus;
+            + (HasRelic(Relic.TallymansLedger) ? 0.2f + 0.1f * RelicTier(Relic.TallymansLedger) : 0f);
 
         private static Relic IdOf(byte b) => (Relic)(b & 31);
         private static int TierOf(byte b) => (b >> 5) & 3;
@@ -1077,7 +971,6 @@ namespace Deepbound.Progression
             if (HasEdge(Edge.Stalwart)) damage *= Edges.StalwartTaken;
             damage *= BuildIncomingScale * PathTriads.Incoming(this, attackerPosition);
             damage = PathTriads.Absorb(this, damage);
-            ServerThornCrown(damage, attackerPosition);
 
             if (damage > 0f && HasRelic(Relic.IronPsalter) && Vector3.Distance(attackerPosition, transform.position) >= 5f)
             {
@@ -1375,7 +1268,6 @@ namespace Deepbound.Progression
         public void ServerAddEmbers(int amount)
         {
             if (!IsServer) return;
-            if (amount > 0) amount = Mathf.RoundToInt(amount * BuildEmberScale);
             Embers.Value = Mathf.Max(0, Embers.Value + amount);
         }
 
@@ -1462,7 +1354,6 @@ namespace Deepbound.Progression
             if (level == WeaponPaths.MasteryLevel && WeaponPath.Value != 0)
                 UI.GameHud.Feed(WeaponPaths.Name(ClassId.Value, WeaponPath.Value) + " mastery: " + WeaponPaths.Mastery(ClassId.Value, WeaponPath.Value), LootInfo.EmberColor);
             if (Edges.SlotAt(level) >= 0 && IsOwner) UI.GameHud.Feed("An EDGE opens in your " + weapon + " at +" + level + ": forge one of three at the anvil", Edges.Color(Edge.Momentum));
-            if (level == Runes.SocketLevels[2]) UI.GameHud.Feed("A third rune socket opens in the " + weapon, LootInfo.EmberColor);
             if (level == World.Anvil.AscendedLevel) UI.GameHud.Feed(name + "'s " + weapon + " is ASCENDED: +10% damage", new Color(1f, 0.85f, 0.45f));
             if (level == World.Anvil.MasterworkLevel) UI.GameHud.Feed(name + "'s " + weapon + " is a MASTERWORK: +8% critical chance", new Color(1f, 0.92f, 0.7f));
         }
@@ -1775,7 +1666,6 @@ namespace Deepbound.Progression
             WeaponLevel.Value = 0;
             WeaponPath.Value = 0;
             HeirloomState.Value = HeirloomNone;
-            Ingots.Value = 0;
             Gear.ResetLegendaryPity(OwnerClientId);
             EdgeBits.Value = 0;
             EdgeRespecced.Value = false;
@@ -1786,7 +1676,6 @@ namespace Deepbound.Progression
             RankQ.Value = RankE.Value = 1;
             RankChoice.Value = 0;
             Armor.Value = default;
-            runeBag.Clear();
             bag.Clear();
             CatPeed.Value = false;
             CatWhisker.Value = false;
@@ -1798,7 +1687,6 @@ namespace Deepbound.Progression
             ResetBuildRun();
             StockRerolls.Value = 0;
             ShrineRerolls.Value = 0;
-            Socket0.Value = Socket1.Value = Socket2.Value = 0;
             Charm.Value = default;
             health.HealMultiplier = 1f;
             Kills.Value = DamageDealt.Value = GoldEarned.Value = Downs.Value = Revives.Value = CombosTriggered.Value = 0;

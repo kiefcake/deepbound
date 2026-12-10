@@ -837,21 +837,7 @@ namespace Deepbound.Networking
             Progression.Edge.Desperation, Progression.Edge.Stalwart, Progression.Edge.LoneWolf, Progression.Edge.SecondWind,
         };
 
-        private bool GearWorkLeft(out byte slot, out byte mode)
-        {
-            slot = 0; mode = 0;
-            int best = int.MaxValue;
-            for (byte sl = 0; sl < 2; sl++)
-            {
-                var w = prog.Equipped((GearSlot)sl);
-                int refine = Gear.RefineCost(w), attune = Gear.AttuneCost(w, DungeonDirector.GearDepth);
-                if (refine > 0 && refine <= prog.Embers.Value && Gear.RefineIngots(w) <= prog.Ingots.Value && refine < best) { best = refine; slot = sl; mode = 0; }
-                if (attune > 0 && attune <= prog.Embers.Value && attune < best) { best = attune; slot = sl; mode = 1; }
-            }
-            return best < int.MaxValue;
-        }
-
-        private bool AnvilWorkLeft() => prog.CannotTemperReason() == null || prog.CannotHoneReason() == null || prog.OpenEdgeSlot >= 0 || GearWorkLeft(out _, out _);
+        private bool AnvilWorkLeft() => prog.CannotTemperReason() == null || prog.CannotHoneReason() == null || prog.OpenEdgeSlot >= 0;
 
         private IEnumerator AtAnvil()
         {
@@ -900,66 +886,8 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(0.5f);
                 L("tempered to +" + prog.WeaponLevel.Value);
             }
-            for (int i = 0; i < 8 && GearWorkLeft(out byte slot, out byte mode); i++)
-            {
-                int e0 = prog.Embers.Value;
-                var was = prog.Equipped((GearSlot)slot);
-                prog.ReforgeRpc(slot, mode);
-                yield return new WaitForSeconds(0.5f);
-                if (prog.Embers.Value == e0) { L("could not " + (mode == 0 ? "refine " : "attune ") + Gear.Name(was)); break; }
-                L((mode == 0 ? "refined " : "attuned ") + Gear.Name(was) + " (depth " + was.Depth + ") for " + (e0 - prog.Embers.Value) + " embers: now " + Gear.Name(prog.Equipped((GearSlot)slot)) + " depth " + prog.Equipped((GearSlot)slot).Depth);
-            }
         }
 
-        private float RuneWorth(Rune r)
-        {
-            if (r == Rune.None) return 0f;
-            float w;
-            switch (Runes.Kind(r))
-            {
-                case Rune.Keen: w = 1.2f; break;
-                case Rune.Hunter: case Rune.Ember: w = 1.1f; break;
-                case Rune.Holy: w = cls == Classes.ClassId.Cleric ? 1.3f : 0.8f; break;
-                case Rune.Farsight: w = 0.6f; break;
-                default: w = 1f; break;
-            }
-            return w * Runes.Power(Runes.Tier(r));
-        }
-
-        private bool BestSocketing(out Rune rune, out int socket)
-        {
-            rune = Rune.None; socket = -1;
-            int sockets = Runes.SocketsAt(prog.WeaponLevel.Value);
-            float bestGain = 0.001f;
-            for (int i = 0; i < prog.RuneBagCount; i++)
-            {
-                var r = prog.RuneInBag(i);
-                int same = -1, empty = -1, weakest = -1;
-                for (int k = 0; k < sockets; k++)
-                {
-                    var c = prog.Socketed(k);
-                    if (c == Rune.None) { if (empty < 0) empty = k; continue; }
-                    if (Runes.Kind(c) == Runes.Kind(r)) same = k;
-                    if (weakest < 0 || RuneWorth(c) < RuneWorth(prog.Socketed(weakest))) weakest = k;
-                }
-                int to = same >= 0 ? same : empty >= 0 ? empty : weakest;
-                if (to < 0) continue;
-                float gain = RuneWorth(r) - RuneWorth(prog.Socketed(to));
-                if (gain > bestGain) { bestGain = gain; rune = r; socket = to; }
-            }
-            return socket >= 0;
-        }
-
-        private bool MeldReady(out Rune rune)
-        {
-            rune = Rune.None;
-            for (int i = 0; i < prog.RuneBagCount; i++)
-            {
-                var r = prog.RuneInBag(i);
-                if (Runes.Tier(r) < Runes.MaxTier && prog.RuneCount(r) >= 3 && prog.Embers.Value >= Runes.MeldCost(Runes.Tier(r))) { rune = r; return true; }
-            }
-            return false;
-        }
 
         private bool RankWorkLeft(out byte slot)
         {
@@ -975,17 +903,11 @@ namespace Deepbound.Networking
         private IEnumerator AtStones(bool buy)
         {
             bool sigilsForSale = buy && (prog.Rank(Classes.AbilitySlot.Q) < Classes.AbilityRanks.MaxRank || prog.Rank(Classes.AbilitySlot.E) < Classes.AbilityRanks.MaxRank);
-            if (prog.Sigils.Value == 0 && prog.RuneBagCount == 0 && !sigilsForSale) yield break;
+            if (prog.Sigils.Value == 0 && !sigilsForSale) yield break;
             var stones = FolkPlaces.Now(FolkId.Ysolde) + Vector3.forward * 1.6f;
             yield return WalkTo(stones, 1.2f);
             yield return new WaitForSeconds(0.6f);
             L("at Ysolde (" + Vector3.Distance(me.transform.position, stones).ToString("F1") + " m off): sigils " + prog.Sigils.Value + ", Q" + prog.Rank(Classes.AbilitySlot.Q) + " E" + prog.Rank(Classes.AbilitySlot.E) + ", rank work " + RankWorkLeft(out _) + (buy ? ", buying" : ""));
-            for (int i = 0; i < 16 && MeldReady(out var meld); i++)
-            {
-                prog.MeldRunesRpc((byte)meld);
-                yield return new WaitForSeconds(0.4f);
-                L("melded three " + Runes.Name(meld));
-            }
             if (sigilsForSale)
             {
                 var stock = Shop.For(me.OwnerClientId, Shop.Vendor.Runewright);
@@ -1022,12 +944,6 @@ namespace Deepbound.Networking
                 prog.MeltSigilRpc();
                 yield return new WaitForSeconds(0.4f);
                 L("melted a spare Sigil into embers");
-            }
-            for (int i = 0; i < 6 && BestSocketing(out var rune, out int socket); i++)
-            {
-                prog.SocketRuneRpc((byte)rune, (sbyte)socket);
-                yield return new WaitForSeconds(0.4f);
-                L("set a " + Runes.Name(rune) + " in socket " + socket);
             }
         }
 
@@ -1121,17 +1037,15 @@ namespace Deepbound.Networking
 
         private string KitLine()
         {
-            string sockets = string.Join("/", Enumerable.Range(0, Runes.SocketsAt(prog.WeaponLevel.Value)).Select(k => prog.Socketed(k) == Rune.None ? "empty" : Runes.Name(prog.Socketed(k))));
             string relicNames = string.Join(", ", Enumerable.Range(0, prog.RelicCount).Select(prog.RelicLabel));
-            string bagRunes = string.Join(", ", Enumerable.Range(0, prog.RuneBagCount).Select(i => Runes.Name(prog.RuneInBag(i))));
             int drills = 0;
             foreach (StatType st in System.Enum.GetValues(typeof(StatType))) drills += prog.DrillCount(st);
             return cls + " | weapon +" + prog.WeaponLevel.Value + " hones " + prog.Hones.Value + " path " + (prog.WeaponPath.Value == 0 ? "none" : Classes.WeaponPaths.Name(cls, prog.WeaponPath.Value)) + RelicTiers() +
-                " | sockets [" + sockets + "] | armour " + Gear.Name(prog.Equipped(GearSlot.Armor)) + " d" + prog.Equipped(GearSlot.Armor).Depth + " (" + GearScore(prog.Equipped(GearSlot.Armor)).ToString("F1") + ")" +
+                " | armour " + Gear.Name(prog.Equipped(GearSlot.Armor)) + " d" + prog.Equipped(GearSlot.Armor).Depth + " (" + GearScore(prog.Equipped(GearSlot.Armor)).ToString("F1") + ")" +
                 " | charm " + Gear.Name(prog.Equipped(GearSlot.Charm)) + " d" + prog.Equipped(GearSlot.Charm).Depth + " (" + GearScore(prog.Equipped(GearSlot.Charm)).ToString("F1") + ")" +
                 " | Q" + prog.Rank(Classes.AbilitySlot.Q) + " E" + prog.Rank(Classes.AbilitySlot.E) + " | drills " + drills + " | relics " + prog.RelicCount + " [" + relicNames + "]" +
                 " | stats HP " + prog.Value(StatType.HP).ToString("F0") + " ATT " + prog.Value(StatType.ATT).ToString("F0") + " DEF " + prog.Value(StatType.DEF).ToString("F0") + " DEX " + prog.Value(StatType.DEX).ToString("F0") +
-                " | held: gold " + prog.Gold.Value + ", embers " + prog.Embers.Value + ", sigils " + prog.Sigils.Value + ", spare runes [" + bagRunes + "], pack " + prog.BagCount +
+                " | held: gold " + prog.Gold.Value + ", embers " + prog.Embers.Value + ", sigils " + prog.Sigils.Value + ", pack " + prog.BagCount +
                 (flasks != null ? ", pouch H" + flasks.Count(Flasks.Kind.Health) + " M" + flasks.Count(Flasks.Kind.Mana) + " F" + flasks.Count(Flasks.Kind.Frost) + " W" + flasks.Count(Flasks.Kind.Holy) + " rare " + Progression.RareItems.Short(flasks.RareHeld) : "");
         }
 
@@ -1144,10 +1058,7 @@ namespace Deepbound.Networking
             if (prog.CannotTemperReason() == null) left.Add("could still temper at +" + prog.WeaponLevel.Value);
             if (prog.CannotHoneReason() == null) left.Add("could still hone");
             if (prog.OpenEdgeSlot >= 0) left.Add("an edge not chosen");
-            if (GearWorkLeft(out byte sl, out byte mo)) left.Add("could still " + (mo == 0 ? "refine " : "attune ") + Gear.Name(prog.Equipped((GearSlot)sl)) + " with " + prog.Embers.Value + " embers");
             if (RankWorkLeft(out byte rs)) left.Add("Sigils unspent: " + prog.Sigils.Value + " with " + (rs == 0 ? "Q" : "E") + " to rank");
-            if (MeldReady(out var mr)) left.Add("three " + Runes.Name(mr) + " not melded");
-            if (BestSocketing(out var br, out int bs)) left.Add(Runes.Name(br) + " not set in socket " + bs);
             foreach (var w in left) Problem("UNSPENT " + w);
         }
 
@@ -1870,7 +1781,7 @@ namespace Deepbound.Networking
         }
 
         private static bool Usable(Interactable c) => c is Chest || c is HearthBrazier || c is ExpeditionRemains || c is ShaftCat || c is VigilCandle || c is FateWheel || c is BloodAltar
-            || c is BargainAltar || c is Lever || c is SideShrine || c is LorePage || c is PrisonerCage || c is Chandelier || c is CellarHatch
+            || c is Lever || c is SideShrine || c is LorePage || c is PrisonerCage || c is Chandelier || c is CellarHatch
             || c is Fountain || c is StatDraught || c is Triptych;
 
         private Interactable NearestChest(HashSet<ulong> opened)

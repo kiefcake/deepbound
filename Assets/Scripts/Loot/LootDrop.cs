@@ -252,7 +252,7 @@ namespace Deepbound.Loot
         private bool TryApply(PlayerProgress progress)
         {
             if (!ApplyPickup(progress)) return false;
-            if (!crumbled) RunLog.Note("loot", LootInfo.Name(Kind.Value) + (Kind.Value == LootKind.Relic ? " " + Relics.Name(RelicId) : Kind.Value == LootKind.Rune ? " " + Runes.Name((Rune)Amount.Value) : "") + " x" + Amount.Value, routedTo != null ? routedTo : progress);
+            if (!crumbled) RunLog.Note("loot", LootInfo.Name(Kind.Value) + (Kind.Value == LootKind.Relic ? " " + Relics.Name(RelicId) : "") + " x" + Amount.Value, routedTo != null ? routedTo : progress);
             return true;
         }
 
@@ -306,11 +306,6 @@ namespace Deepbound.Loot
                 FairShare(progress, p => p.SigilWealth, p => true).ServerAddSigil();
                 return true;
             }
-            if (kind == LootKind.Rune)
-            {
-                progress.ServerAddRune((Rune)Amount.Value);
-                return true;
-            }
             if (kind == LootKind.RareItem)
             {
                 var pouchR = progress.GetComponent<Flasks>();
@@ -327,12 +322,6 @@ namespace Deepbound.Loot
             {
                 if (!progress.TryGetComponent<Flasks>(out var ring) || !ring.ServerGiveKey((KeyKind)Amount.Value)) return false;
                 World.DungeonDirector.Instance?.ServerFeedAll(progress.name + " takes the " + Curios.KeyName((KeyKind)Amount.Value), Curios.KeyColor((KeyKind)Amount.Value));
-                return true;
-            }
-            if (kind == LootKind.Ingot)
-            {
-                if (progress.Ingots.Value >= PlayerProgress.MaxIngots) return false;
-                progress.ServerAddIngots(1);
                 return true;
             }
             if (kind == LootKind.Heirloom)
@@ -360,8 +349,6 @@ namespace Deepbound.Loot
                 else if (k == LootKind.Embers) UI.GameHud.Pickup("embers", Amount.Value, " embers", LootInfo.EmberColor);
                 else if (k == LootKind.Sigil) UI.GameHud.Pickup("sigil", 1, " Sigil", LootInfo.SigilColor);
                 else if (IsPart(k)) UI.GameHud.Pickup("part" + (int)k, Amount.Value, " " + Crafting.PartName(PartOf(k)), Crafting.PartColor(PartOf(k)));
-                else if (k == LootKind.Rune) UI.GameHud.Pickup("rune" + Amount.Value, 1, " " + Runes.Name((Rune)Amount.Value), Runes.Color((Rune)Amount.Value));
-                else if (k == LootKind.Ingot) UI.GameHud.Pickup("ingot", 1, " Warden's Ingot", PlayerProgress.IngotColor, "Refines Fine gear to Masterwork at the anvil.");
                 else if (k == LootKind.Key) UI.GameHud.Pickup("key" + Amount.Value, 1, " " + Curios.KeyName((KeyKind)Amount.Value), Curios.KeyColor((KeyKind)Amount.Value), "Opens the coffer chained with the same lock on this floor.");
                 else if (k == LootKind.Heirloom && NetworkPlayer.Local.TryGetComponent<PlayerProgress>(out var mine))
                 {
@@ -375,9 +362,9 @@ namespace Deepbound.Loot
             var at = transform.position + Vector3.up * 0.4f;
             if (Kind.Value == LootKind.Gold) Sfx.Play(Sound.Coins, at, 0.6f);
             else if (Kind.Value == LootKind.Embers) Sfx.Play(Sound.Fire, at, 0.45f, 1.6f);
-            else if (Kind.Value == LootKind.Sigil || Kind.Value == LootKind.Rune) Sfx.Play(Sound.Relic, at, 0.8f, 1.3f);
+            else if (Kind.Value == LootKind.Sigil) Sfx.Play(Sound.Relic, at, 0.8f, 1.3f);
             else if (Kind.Value == LootKind.Heirloom) Sfx.Play(Sound.Relic, at, 1f, 0.75f);
-            else if (Kind.Value == LootKind.Ingot || Kind.Value == LootKind.Key) Sfx.Play(Sound.Chain, at, 0.7f, Kind.Value == LootKind.Key ? 1.5f : 0.8f);
+            else if (Kind.Value == LootKind.Key) Sfx.Play(Sound.Chain, at, 0.7f, 1.5f);
             else if (Kind.Value == LootKind.Curio) Sfx.Play(Sound.Relic, at, 0.9f, 1.1f);
             else if (Kind.Value == LootKind.PotionHP || Kind.Value == LootKind.PotionMP) Sfx.Play(Sound.Potion, at, 0.7f, 1.1f);
             else if (IsPart(Kind.Value)) Sfx.Play(Kind.Value == LootKind.Bone ? Sound.Rattle : Kind.Value == LootKind.Iron ? Sound.Chain : Sound.Gear, at, 0.45f, 1.3f);
@@ -461,17 +448,6 @@ namespace Deepbound.Loot
                 return;
             }
 
-            if (Kind.Value == LootKind.Ingot)
-            {
-                var bar = MeshKit.Part(visual, "Bar", MeshKit.Lathe("ingotBar", new[] { new Vector2(0.11f, -0.05f), new Vector2(0.09f, 0.04f), new Vector2(0f, 0.04f) }, 4), Mat.Steel, Vector3.zero, new Vector3(0f, 45f, 0f), new Vector3(1.9f, 1f, 0.9f));
-                ArtLibrary.Tint(bar.GetComponent<Renderer>(), new Color(0.42f, 0.45f, 0.52f));
-                var stamp = MeshKit.Part(visual, "Stamp", MeshKit.Cylinder(0.035f, 0.035f, 0.012f, 8), Mat.Glow, new Vector3(0f, 0.045f, 0f));
-                ArtLibrary.SetGlow(stamp.GetComponent<Renderer>(), PlayerProgress.IngotColor * 1.6f);
-                MeshKit.Part(visual, "Rim", Art.CharacterArt.Ring(0.04f, 0.006f), Mat.Gold, new Vector3(0f, 0.048f, 0f));
-                AddLight(PlayerProgress.IngotColor, 1.8f);
-                return;
-            }
-
             if (Kind.Value == LootKind.Heirloom)
             {
                 var casket = MeshKit.Part(visual, "Casket", MeshKit.Box(new Vector3(0.92f, 0.15f, 0.26f)), Mat.Wood, Vector3.zero);
@@ -484,16 +460,6 @@ namespace Deepbound.Loot
                 ArtLibrary.SetGlow(seam.GetComponent<Renderer>(), Heirlooms.CasketColor * 1.7f);
                 MeshKit.Part(visual, "Clasp", MeshKit.Ball(0.035f, 8, 6), Mat.Gold, new Vector3(0f, 0.07f, 0.14f));
                 AddLight(Heirlooms.CasketColor, 2.6f);
-                return;
-            }
-
-            if (Kind.Value == LootKind.Rune)
-            {
-                var rc = Runes.Color((Rune)Amount.Value);
-                MeshKit.Part(visual, "Stone", MeshKit.Ball(0.12f, 8, 6), Mat.StoneWall, Vector3.zero, Vector3.zero, new Vector3(1f, 0.7f, 1f));
-                var band = MeshKit.Part(visual, "Band", MeshKit.Cylinder(0.125f, 0.125f, 0.03f, 10), Mat.Glow, Vector3.zero);
-                ArtLibrary.SetGlow(band.GetComponent<Renderer>(), rc * 1.8f);
-                AddLight(rc, 2f);
                 return;
             }
 

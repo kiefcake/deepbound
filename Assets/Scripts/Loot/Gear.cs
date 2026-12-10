@@ -174,12 +174,6 @@ namespace Deepbound.Loot
             return string.Join(", ", parts);
         }
 
-        public static int RefineCost(GearItem item) => item.IsEmpty || item.Quality >= 2 ? 0 : 30 + 30 * item.Quality;
-
-        public static int RefineIngots(GearItem item) => !item.IsEmpty && item.Quality == 1 ? 1 : 0;
-
-        public static int AttuneCost(GearItem item, int depth) => item.IsEmpty || depth <= item.Depth ? 0 : 20 * (depth - item.Depth);
-
         public static int ScrapValue(GearItem item) => item.IsEmpty ? 0 : Enemies.Difficulty.Embers(5 + 4 * item.Quality + 3 * item.Depth);
 
         public const int MasterworkDepth = 2, LegendaryPityBosses = 4;
