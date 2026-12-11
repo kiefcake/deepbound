@@ -14,7 +14,7 @@ Edit the paragraph a change touches; git holds the history.
 - Windows build is DirectX 11 only (DX12 drew half-lit on the user's GPU). Player guide: `docs/PLAY_WITH_FRIENDS.txt`.
 
 ## Tests (`Networking/SmokeTest.cs`, `tools/run_tests.py`)
-- `python tools/run_tests.py --build Builds/DeepboundNextN --port 78xx` runs a headless host and client
+- `python tools/run_tests.py --build Builds/DeepboundNext --port 78xx` runs a headless host and client
   (`-smoketest`), prints FAIL lines and "N host + M client checks passed"; a name in `REQUIRED` that never appears is a
   failure. Add every new check there. About 370 checks, ~10 minutes; run it in the background.
 - Tests never write the save (`Cosmetics/Journal/Deeds/Codex.TestMode`, `NetworkLauncher.TestRun`). `DungeonDirector.TestMode`

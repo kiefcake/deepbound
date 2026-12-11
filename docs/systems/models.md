@@ -108,7 +108,7 @@ Wardrobe: a TRINKETS tab; tabs wrap to two rows past six; the preview turns to s
 
 ## Gallery (`-galpart o`)
 
-Windowed, for when the user is not playing: `cd Builds/DeepboundNext3 && ./Deepbound.exe -gallery "<ABS Windows dir>" -galpart o -port 7820 -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -retrosize 0 -logFile "<dir>\gallery.log"`, output in `Builds/gallery_models`.
+Windowed, for when the user is not playing: `cd Builds/DeepboundNext && ./Deepbound.exe -gallery "<ABS Windows dir>" -galpart o -port 7820 -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -retrosize 0 -logFile "<dir>\gallery.log"`, output in `Builds/gallery_models`.
 
 `SmokeTest.ModelLineup` builds a stage at (5000, -4000, 0) on a dark cloth disc (radius 9) with a 30 deg FOV camera and stage lamps; `Frame(bounds, name, yaw, pitch)` fits the eight bound corners with a 1.08 margin. Shots: `o_piece<kit><i>_<slug>_a` (yaw 215, pitch 18) / `_b` (145, 30); `o_pet<NN>_<slug>_a` (215, 16) / `_side` (270, 6); `o_foe_<Kind>_act<0-4>_front` (200, 8) / `_bust` (195, 4, top 54% of the bounds) / `_back` (30, 10); `o_trinket<NN>_<slug>_close` / `_body`. Contact sheets need a short PIL script (none in the repo).
 

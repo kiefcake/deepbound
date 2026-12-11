@@ -16,8 +16,8 @@ game is too over complex"): deepen what exists before adding anything new.
    the body or the world, not floating words); every action has feedback and every punishment has counterplay; short,
    professional player text; a `UI/Tips` entry only for a control, a status done to you, or a rule that kills without a
    tell; numbers live in one place.
-4. **Batch, then prove**: group several changes per build. A smoke check for each new behaviour; build to a fresh
-   `Builds/DeepboundNextN`; `run_tests.py` with no repeated failure; screenshots or galleries only while the game is
+4. **Batch, then prove**: group several changes per build. A smoke check for each new behaviour; build into the one
+   `Builds/DeepboundNext` folder (overwritten); `run_tests.py` with no repeated failure; screenshots or galleries only while the game is
    closed, and look at them.
 5. **Record**: update the paragraph of the area file that describes the system (current state, not a diary), commit
    by path with the attribution line.
