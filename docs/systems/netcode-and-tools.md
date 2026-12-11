@@ -43,7 +43,8 @@ Edit the paragraph a change touches; git holds the history.
   2026-11-26: skewed data).
 - NAVCHECK: `-autoplay <dir> -navcheck [-navvert] [-navquick] [-floorseed N]` builds every floor (3 seeds, or 1
   quick) and checks that every room, niche, deck, pit floor and annex is reachable from the start room after clearing
-  carving breakables; it explains each cut (way ends at, colliders, navmesh strips) and, windowed, shoots it.
+  carving breakables; it explains each cut (way ends at, colliders, navmesh strips, and for a niche every mesh piece
+  inside its mouth with its size) and, windowed, shoots it.
 
 ## Shots and galleries (windowed, only while the user is not playing)
 `-shots <ABS dir>` (title, menus, floors, enemies, HUD), `-gallery -galpart <letters>` (a: abilities, b: relics and

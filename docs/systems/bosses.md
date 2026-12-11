@@ -32,7 +32,8 @@ master (`bossPrefabs[act]`). Floor 10 is the Unsung.
 Acts 0-3, 60% of floors: a plain combat room that seals on whoever walks in when the sleeping keeper wakes (within
 7.5 m); the gates lift once all inside are down or the keeper dies (chest, deed). Keepers: MOTHER MARROW (cocoon while
 knitters live), the LANTERN FISHER (lure, bite, surface, reel), the TWICE-CROWNED (king and shadow; only the crowned
-one can be hurt, the crown leaps every 4.5-6.5 s; Exchange, Twin Charge), MOTHER VEYLE (mirror copies that backlash,
+one can be hurt, the crown leaps every 4.5-6.5 s; the crown is matte gold with lit tines, a turning halo of motes and
+its own light so it reads across the arena; Exchange, Twin Charge), MOTHER VEYLE (mirror copies that backlash,
 Penance beam, Confession ring). Heal pylons feed only the arena guardian, never a lair keeper.
 
 ## Shared boss machinery (`Enemies/BossBrain.cs` and partials)
@@ -61,5 +62,3 @@ Penance beam, Confession ring). Heal pylons feed only the arena guardian, never 
 `-bosstest <dir>` (windowed) drops the host into each arena and walks every gate; smoke checks "boss stagger", "boss
 swing locked", "boss hunts", "shared doom", "arena shifts", "lair keepers", "boss chain and crush".
 
-## Open
-Players and bots hit the uncrowned twin of the Twice-Crowned: the crown needs to read better from the floor.

@@ -412,7 +412,7 @@ namespace Deepbound.UI
             Add(FolkId.Silas, "Silas Crane, merchant", Lobby.MerchantSpot + Vector3.up * 2.1f, new[]
             {
                 "Health potions are red because of what is in them. Do not ask what is in them.",
-                "Mana potions are blue for the same reason. Different thing. Also do not ask.",
+                "Frost flasks are blue for the same reason. Different thing. Also do not ask.",
                 "I have sold to every delver who ever went down that shaft. Repeat customers are rarer.",
                 "Gold from below spends the same up here. It just smells of graves. Most gold does.",
                 "Holy Water? See the priest. I sell things that work on the living.",

@@ -154,20 +154,41 @@ namespace Deepbound.Enemies
             for (int i = 0; i <= 10; i++) Vfx.Smoke(Vector3.Lerp(from, to, i / 10f), 1, 0.4f, 0.8f);
         }
 
-        private Transform crown;
+        private Transform crown, halo;
+        private Light crownLight;
         private void UpdateCrown()
         {
             if (Rig == null || Rig.Head == null) return;
-            if (crown == null)
-            {
-                crown = MeshKit.Pivot(Rig.Head, "LairCrown", new Vector3(0f, 0.3f, 0f));
-                MeshKit.Part(crown, "Band", MeshKit.Cylinder(0.17f, 0.18f, 0.08f, 10), Mat.Gold, Vector3.zero);
-                for (int i = 0; i < 5; i++)
-                    MeshKit.Part(crown, "Point", MeshKit.Cylinder(0.035f, 0f, 0.14f, 4), Mat.Gold, Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward * 0.16f + Vector3.up * 0.1f);
-                GlowPart(MeshKit.Part(crown, "Gem", MeshKit.Ball(0.03f, 6, 4), Mat.Glow, new Vector3(0f, 0.04f, 0.17f)), CrownGold * 1.6f);
-            }
+            if (crown == null) BuildCrown();
             bool wear = Crowned.Value && !IsDead;
             if (crown.gameObject.activeSelf != wear) crown.gameObject.SetActive(wear);
+            if (!wear) return;
+            halo.localRotation = Quaternion.Euler(0f, Time.time * 40f, 0f);
+            crownLight.intensity = 2.6f + Mathf.Sin(Time.time * 3f) * 0.5f;
+        }
+
+        private void BuildCrown()
+        {
+            crown = MeshKit.Pivot(Rig.Head, "LairCrown", new Vector3(0f, 0.3f, 0f));
+            TintPart(MeshKit.Part(crown, "Band", MeshKit.Cylinder(0.22f, 0.23f, 0.1f, 12), Mat.Marble, Vector3.zero), CrownGold);
+            for (int i = 0; i < 5; i++)
+            {
+                var dir = Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward;
+                TintPart(MeshKit.Part(crown, "Point", MeshKit.Cylinder(0.05f, 0f, 0.24f, 4), Mat.Marble, dir * 0.2f + Vector3.up * 0.1f), CrownGold);
+                GlowPart(MeshKit.Part(crown, "Tip", MeshKit.Ball(0.035f, 6, 4), Mat.Glow, dir * 0.2f + Vector3.up * 0.36f), CrownGold * 2f);
+            }
+            GlowPart(MeshKit.Part(crown, "Gem", MeshKit.Ball(0.05f, 8, 6), Mat.Glow, new Vector3(0f, 0.05f, 0.23f)), CrownGold * 2.2f);
+            halo = MeshKit.Pivot(crown, "Halo", new Vector3(0f, 0.62f, 0f));
+            for (int i = 0; i < 12; i++)
+                GlowPart(MeshKit.Part(halo, "Mote", MeshKit.Ball(0.04f, 6, 4), Mat.Glow, Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * 0.42f), CrownGold * 1.8f);
+            var lamp = new GameObject("CrownLight");
+            lamp.transform.SetParent(crown, false);
+            lamp.transform.localPosition = Vector3.up * 0.5f;
+            crownLight = lamp.AddComponent<Light>();
+            crownLight.type = LightType.Point;
+            crownLight.color = CrownGold;
+            crownLight.range = 7f;
+            crownLight.shadows = LightShadows.None;
         }
 
         protected override void OnRoleChanged()
@@ -175,7 +196,7 @@ namespace Deepbound.Enemies
             if (Rig == null || Role.Value != 1) return;
 
             foreach (var r in Rig.GetComponentsInChildren<Renderer>())
-                if (r.sharedMaterial != null && !r.sharedMaterial.name.Contains("Glow")) ArtLibrary.Tint(r, new Color(0.12f, 0.1f, 0.18f));
+                if (r.sharedMaterial != null && !r.sharedMaterial.name.Contains("Glow") && (crown == null || !r.transform.IsChildOf(crown))) ArtLibrary.Tint(r, new Color(0.12f, 0.1f, 0.18f));
             Rig.GlowColor = new Color(0.6f, 0.4f, 1f);
         }
 

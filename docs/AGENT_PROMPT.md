@@ -32,12 +32,12 @@ game is too over complex"): deepen what exists before adding anything new.
 - Be honest in reports: say what was not tested or not seen.
 
 ## Backlog (top first)
-1. **Dungeon flow**: the route to Marrowgut's lair was cut on some seeds (bot findings: StoneWall); hanging cloth that
-   blocks movement; check every lair and annex with `-navcheck`.
+1. **Dungeon flow**: run `-navcheck` (3 seeds) after every layout or dressing change and fix what it names; a fresh
+   bot run would refresh `docs/BOT_FINDINGS.md` (its CURRENT list predates the 2026-12-06/10 route fixes).
 2. **Combat feel**: hit weight per class (camera kick, flash, sound), enemy hit reactions, readable wind-ups on every
    enemy attack.
 3. **Enemies and bosses**: distinct silhouettes for variants (models, not recolours), more boss phases where a fight
-   is short, the Twice-Crowned crown readability (players and bots hit the uncrowned twin).
+   is short.
 4. **Classes**: depth inside each kit (paths and ranks that change how an attack plays); a new class only on request
    (see `docs/CLASS_IDEAS.md`).
 5. Open items in `docs/CAMP_AUDIT.md` and `docs/BOT_FINDINGS.md`.

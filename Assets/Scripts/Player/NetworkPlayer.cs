@@ -649,8 +649,18 @@ namespace Deepbound.Player
             swingKickWeight = weight;
         }
 
+        private float lastMeleeConfirm = -10f;
+        public const float RangedKillKick = 0.5f, RangedHeavyKick = 0.3f;
+
+        public void ConfirmLanded(bool kill, bool heavy)
+        {
+            if (Time.time - lastMeleeConfirm < 0.2f || !(kill || heavy)) return;
+            ConfirmHit(kill ? RangedKillKick : RangedHeavyKick);
+        }
+
         public void ConfirmMelee(float weight)
         {
+            lastMeleeConfirm = Time.time;
             ConfirmHit(weight);
             viewAnim?.HitPause(0.045f + 0.035f * Mathf.Clamp01(weight) + MeleeHitStop * weight);
             swingPitchVel -= ImpactJolt * weight;

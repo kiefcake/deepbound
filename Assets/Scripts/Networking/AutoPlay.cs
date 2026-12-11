@@ -261,6 +261,26 @@ namespace Deepbound.Networking
                                     strip.Append(k == 0f ? '|' : !onK ? '.' : okK ? '#' : 'o');
                                 }
                                 L("   niche strip room " + room.Id + " (room > wall face | > niche): " + strip);
+                                var outN = DungeonLayout.Room.HoleOutward(hole);
+                                var mouthBox = new Bounds(room.HoleFace(hole) - outN * 0.4f + Vector3.up * 1f, new Vector3(Mathf.Abs(outN.z) * WallHole.Width + Mathf.Abs(outN.x) * 1.2f, 1.8f, Mathf.Abs(outN.x) * WallHole.Width + Mathf.Abs(outN.z) * 1.2f));
+                                foreach (var mc in Physics.OverlapBox(mouthBox.center, mouthBox.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore).OfType<MeshCollider>())
+                                {
+                                    var mesh = mc.sharedMesh;
+                                    if (mesh == null || !mesh.isReadable) continue;
+                                    var verts = mesh.vertices; var tris = mesh.triangles;
+                                    var hitBox = new Bounds(); int count = 0; var pieces = new List<Bounds>();
+                                    for (int ti = 0; ti < tris.Length; ti += 3)
+                                    {
+                                        var tb = new Bounds(mc.transform.TransformPoint(verts[tris[ti]]), Vector3.zero);
+                                        tb.Encapsulate(mc.transform.TransformPoint(verts[tris[ti + 1]]));
+                                        tb.Encapsulate(mc.transform.TransformPoint(verts[tris[ti + 2]]));
+                                        if (!tb.Intersects(mouthBox) || tb.size.x > mouthBox.size.x || tb.size.z > mouthBox.size.z) continue;
+                                        if (count++ == 0) hitBox = tb; else hitBox.Encapsulate(tb);
+                                        int ci = pieces.FindIndex(pb => { var g = pb; g.Expand(0.02f); return g.Intersects(tb); });
+                                        if (ci < 0) pieces.Add(tb); else { var pb = pieces[ci]; pb.Encapsulate(tb); pieces[ci] = pb; }
+                                    }
+                                    if (count > 0) L("   niche mouth mesh " + mc.name + ": " + count + " triangles, " + hitBox.min.ToString("F2") + ".." + hitBox.max.ToString("F2") + " pieces " + string.Join(" | ", pieces.Select(pb => pb.center.ToString("F2") + " size " + pb.size.ToString("F2"))));
+                                }
                                 lost.Add((hole.Breach ? "breach" : "secret") + " niche off " + room.Feature + " room " + room.Id + " (" + (on ? path.status.ToString() : "no navmesh inside") + ", way ends " + endN.ToString("F1") + ", niche " + inNiche.ToString("F1") + ", near the opening: " + string.Join(", ", Physics.OverlapSphere(room.HoleFace(hole) + Vector3.up, 2.2f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(6)) + ")");
                             }
                         }

@@ -98,9 +98,12 @@ namespace Deepbound.World
                 bool alongX = side == 0 || side == 2;
                 float len = alongX ? room.Size.x : room.Size.y, half = (alongX ? room.Size.y : room.Size.x) / 2f;
                 var tangent = alongX ? Vector3.right : Vector3.forward;
+                var hole = room.HoleOn(side);
                 for (float t = -len / 2f + 0.8f; t < len / 2f - 0.8f; t += 0.9f + R() * 1.6f)
                 {
                     if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth / 2f + 0.6f) continue;
+                    if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width / 2f + 0.6f) continue;
+                    if (room.Openings.Exists(o => o.Side == side && Mathf.Abs(t - o.Along) < DungeonLayout.CorridorWidth / 2f + 0.6f)) continue;
                     var wall = room.Center + outward * (half - 0.04f) + tangent * t;
                     float stain = 1.2f + R() * 2.2f;
                     b.AddBox(wall + Vector3.up * (room.Height - stain / 2f - 0.2f), alongX ? new Vector3(0.3f + R() * 0.5f, stain, 0.02f) : new Vector3(0.02f, stain, 0.3f + R() * 0.5f), Mat.Rubble, WetStain);

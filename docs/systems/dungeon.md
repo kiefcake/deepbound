@@ -18,6 +18,8 @@ the history.
   dressing (`DungeonBuilder.<Kit>.cs`, `KitParts`): Ossuary charnel and bone arches, Drowned sea-stone vaults and tide
   lines, Throne royal court, Hell basalt and lava seeps, Cathedral rib vaults and lancets, Abyss voidstone, rifts and
   drifting shards. `DungeonBuilder.Life.cs` adds act pieces, cobwebs, critters and moods.
+- Wall dressing must leave doors, wall holes (`room.HoleOn(side)`, one per room) and openings clear: anything within
+  agent height carves the navmesh, so even 15 cm barnacles across a niche mouth cut it off.
 - Start room: waystone, peddler, light shafts. Spawn points keep off doorways (`DoorClear` 4.5). `DropSpots.Stand`
   keeps spawned things in their room, reachable and off walls.
 
@@ -83,5 +85,4 @@ layout", "verticality", "rubble placement", "molten floors"), traps, water ("wat
 explains a cut route. Galleries `-galpart v/w/u/x/m/z` show rooms, kits and hazards.
 
 ## Open
-- On seed 2097670140 floor 4, a breach niche off a flooded Great Hall is a separate navmesh island.
-- Hanging cloth can block movement (bot findings).
+- Seed 2097670140 floor 5: two grid points of a Ruin room are boxed in by rubble (a corner enemies cannot path into).

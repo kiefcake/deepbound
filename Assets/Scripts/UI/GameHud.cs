@@ -1807,6 +1807,7 @@ namespace Deepbound.UI
         {
             hitMarkAt = Time.time;
             hitMarkHeavy = heavy;
+            Player.NetworkPlayer.Local?.ConfirmLanded(kill, heavy);
             if (kill)
             {
                 killMarkAt = Time.time;
@@ -2718,7 +2719,7 @@ namespace Deepbound.UI
         {
             ("WASD", "Move"), ("Shift", "Sprint"), ("Space", "Jump; into a ledge to climb"),
             ("F", "Use or trade; hold to revive, tap to drag"), ("Ctrl", "Dodge; slide while sprinting"), ("V", "Kick"),
-            ("R", "Ultimate, once charged"), ("1 / 2", "Drink Health / Mana"), ("3 / 4", "Throw Frost / Holy Water"),
+            ("R", "Ultimate, once charged"), ("1", "Drink a Health potion"), ("2 / 3", "Throw Frost / Holy Water"),
             ("Tab / I", "Stats / inventory"), ("G", "Give to the ally you face"), ("Z", "Throw tool"),
             ("H", "Wave; hold for emotes"), ("M", "Map"), ("Esc", "Free the mouse"),
         };
