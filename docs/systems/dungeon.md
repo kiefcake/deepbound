@@ -25,7 +25,8 @@ the history.
 
 ## Rooms and features (`DungeonLayout`, `DungeonBuilder.Features.cs`, `DungeonDirector.Encounters.cs`)
 - Every combat room has a feature: Great Hall, Chasm (pit with a two-flight stair), Crypt (coffins wake in waves),
-  Gallery (balconies, archers up top), Sunken Court, Cistern, Pendulums, Ritual (braziers ward the room), Library,
+  Gallery (balconies reached by end stairs, or by stairs straight out from the balcony's front where a door splits the
+  wall into short runs; archers up top), Sunken Court, Cistern, Pendulums, Ritual (braziers ward the room), Library,
   Pyre, Gauntlet, Terrace/Ziggurat, Lightless (carry the hand torch), Mezzanine, Belfry, Undercroft, Ruin, Rampart,
   Sinkhole (crumbling tiles), Descent (battle pit with chests at the bottom), Lavafield (molten floors), Stairwell (to
   the under-level). Plain rooms get a centrepiece (hearth to light, fallen bell, columns, statue, well; themed ones on

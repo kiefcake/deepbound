@@ -461,6 +461,7 @@ namespace Deepbound.Networking
                             var deep = host.Center + outward * (half - 3f) + across * o.Along + Vector3.up * (o.Y + 0.3f);
                             var tunnel = new Vector3(annex.Passage.center.x, annex.Center.y + 0.3f, annex.Passage.center.y);
                             string verdict = Reach(annex.Center + Vector3.up * 0.3f);
+                            if (host.Balconies.Count > 0) undercroftShots.Add(("nav_annex_" + annex.Id + "_" + layout.Seed, host.Center - outward * (half * 0.4f) + Vector3.up * 0.1f, mouth));
                             if (verdict.EndsWith("reached")) continue;
                             L("   annex " + annex.Id + " off " + host.Feature + " room " + host.Id + " side " + side + " level " + o.Y.ToString("F1") + " (decks " + host.Decks.Count + ", raised " + host.Raised.Count + ", balconies " + host.Balconies.Count + "): host level 3 m in " + Reach(deep)
                                 + " | mouth " + Reach(mouth) + " | passage " + Reach(tunnel) + " | annex " + verdict + " | near the mouth: " + string.Join(", ", Physics.OverlapSphere(mouth + Vector3.up * 0.7f, 1f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(6)));

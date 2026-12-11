@@ -215,7 +215,7 @@ namespace Deepbound.World
         {
             var c = room.Center;
             float h = DungeonLayout.BalconyHeight, deep = DungeonLayout.BalconyDepth;
-            const float maxRamp = 6.5f, minRamp = 4.6f, rampW = 2.2f, landing = 2.2f;
+            const float maxRamp = 6.5f, minRamp = 4.6f, rampW = 2.2f, landing = 2.2f, frontRamp = 5.2f;
             foreach (int side in room.Balconies)
             {
                 var d = DungeonLayout.Dir[side];
@@ -272,10 +272,20 @@ namespace Deepbound.World
 
                     float railEnd = stairsAtEnd ? stairTop : s1;
                     var railLine = wallLine - outward * (deep - 0.08f);
-                    if (railEnd - s0 > 0.5f)
+                    if (stairsAtEnd) Rail(s0, railEnd);
+                    else
                     {
-                        dressing.AddBox(railLine + along * ((s0 + railEnd) / 2f) + Vector3.up * (h + 0.5f), alongX ? new Vector3(railEnd - s0, 0.08f, 0.12f) : new Vector3(0.12f, 0.08f, railEnd - s0), Mat.Wood);
-                        for (float t = s0 + 0.3f; t < railEnd; t += 1.1f)
+                        var front = wallLine - outward * deep + along * mid;
+                        Ramp(front - outward * frontRamp, front + Vector3.up * h, rampW, b, dressing);
+                        Rail(s0, mid - rampW / 2f - 0.15f);
+                        Rail(mid + rampW / 2f + 0.15f, s1);
+                    }
+
+                    void Rail(float r0, float r1)
+                    {
+                        if (r1 - r0 <= 0.5f) return;
+                        dressing.AddBox(railLine + along * ((r0 + r1) / 2f) + Vector3.up * (h + 0.5f), alongX ? new Vector3(r1 - r0, 0.08f, 0.12f) : new Vector3(0.12f, 0.08f, r1 - r0), Mat.Wood);
+                        for (float t = r0 + 0.3f; t < r1; t += 1.1f)
                             dressing.AddBox(railLine + along * t + Vector3.up * (h + 0.25f), new Vector3(0.08f, 0.5f, 0.08f), Mat.Wood);
                     }
 
