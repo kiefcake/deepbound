@@ -46,6 +46,7 @@ namespace Deepbound.Enemies
         public Health Health => health;
 
         protected int scaledPlayers = 1, scaledDepth;
+        protected bool scaledOnce;
 
         public enum Stance : byte { Normal = 0, Transition = 1, Invulnerable = 2, Survival = 3, Armored = 4 }
 
@@ -163,8 +164,10 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void RoarRpc() => Sfx.Play(Sound.Roar, transform.position + Vector3.up * 2f, 1f, Rig != null ? Mathf.Clamp(1.1f - 0.12f * Rig.transform.lossyScale.y, 0.6f, 1f) : 0.8f);
 
-        protected void Transition(string phase, string taunt, float seconds = 2.2f, System.Action then = null)
+        protected void Transition(string phase, string taunt, float seconds = 2.2f, System.Action then = null, RigAction pose = RigAction.Cast)
         {
+            AbortCombo();
+            StopPatterns();
             if (IsServer) RoarRpc();
             SetStance(Stance.Transition, phase, null, seconds);
             stanceThen = then;
@@ -173,14 +176,74 @@ namespace Deepbound.Enemies
             CancelTelegraphRpc();
 
             if (IsServer) OnBroken();
-            PlayActionRpc(RigAction.Cast, seconds);
+            PlayActionRpc(pose, seconds);
             Taunt(taunt);
+        }
+
+        public readonly NetworkVariable<byte> Form = new NetworkVariable<byte>();
+        public const float FormPushRadius = 6f, FormPushSpeed = 8f;
+        private float formAt = -1f;
+        private byte pendingForm;
+
+        protected virtual void ApplyForm(HumanoidRig rig, byte form) { }
+
+        protected void ChangeForm(string phase, string taunt, byte form, float seconds = 2.6f, System.Action then = null)
+        {
+            AbortCombo();
+            StopPatterns();
+            if (IsServer) RoarRpc();
+            SetStance(Stance.Transition, phase, null, seconds);
+            stanceThen = then;
+            castUntil = Time.time + seconds;
+            busyUntil = castUntil;
+            CancelTelegraphRpc();
+            if (IsServer) OnBroken();
+            PlayHeldRpc(RigAction.Transform, seconds, 0.55f, 0f);
+            Taunt(taunt);
+            pendingForm = form;
+            formAt = Time.time + 0.6f * seconds;
+        }
+
+        private void TickForm()
+        {
+            if (formAt < 0f || Time.time < formAt) return;
+            formAt = -1f;
+            Form.Value = pendingForm;
+            RebuildKit(pendingForm);
+            FormBurstRpc(transform.position);
+            foreach (var p in Standing())
+            {
+                var away = p.transform.position - transform.position;
+                away.y = 0f;
+                if (away.magnitude > FormPushRadius) continue;
+                KnockPlayer(p.Health, (away.sqrMagnitude > 0.01f ? away.normalized : transform.forward) * FormPushSpeed);
+            }
+        }
+
+        private void OnFormChanged(byte was, byte now)
+        {
+            if (Rig != null) ApplyForm(Rig, now);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void FormBurstRpc(Vector3 at)
+        {
+            var c = Rig != null ? Rig.GlowColor : new Color(1f, 0.5f, 0.25f);
+            var feet = Vfx.Floor(at) + Vector3.up * 0.05f;
+            float height = health != null ? health.CenterHeight * 2f : 3f;
+            Vfx.Ring(feet, FormPushRadius, c, 0.6f);
+            Vfx.Flash(at + Vector3.up * height * 0.6f, c, 6f, 14f, 0.5f);
+            Vfx.Embers(at + Vector3.up * height * 0.6f, 28, c, 6f, 0.08f, 1f);
+            Sfx.Play(Sound.Roar, at + Vector3.up * height * 0.7f, 1f, 0.6f);
+            var local = NetworkPlayer.Local;
+            if (local != null && Vector3.Distance(local.transform.position, at) < 20f) local.AddShake(0.45f);
         }
 
         internal void SyncScaledPlayers(int players) => scaledPlayers = Mathf.Max(1, players);
 
         protected void InvulnerableWhile(string phase, string taunt, string hint, List<EnemyBrain> guards, float maxSeconds, System.Action then = null)
         {
+            AbortCombo();
             wards = guards ?? new List<EnemyBrain>();
             stanceDone = () => wards.Count == 0;
             stanceThen = then;
@@ -191,6 +254,8 @@ namespace Deepbound.Enemies
 
         protected void Survive(string phase, string taunt, string hint, float seconds, System.Action then = null)
         {
+            AbortCombo();
+            StopPatterns();
             stanceThen = then;
             SetStance(Stance.Survival, phase, hint, seconds);
             castUntil = Time.time + seconds;
@@ -296,6 +361,7 @@ namespace Deepbound.Enemies
             if (!IsServer || IsDead || Immune || Dormant || Broken.Value || InEntrance) return;
             amount /= 1f + 0.4f * Breaks;
             amount /= Mathf.Lerp(1f, 1.8f, (StandingParty - 1) / 3f);
+            if (Punished) amount *= PunishStagger;
             lastStaggerAt = Time.time;
             float v = Stagger.Value + amount;
             if (v >= 1f) ServerBreak();
@@ -309,6 +375,7 @@ namespace Deepbound.Enemies
             Broken.Value = true;
             brokenUntil = Time.time + BreakSeconds;
             heldUntil = Mathf.Max(heldUntil, brokenUntil);
+            AbortCombo();
             StopPatterns();
             if (attacking) CancelConeRpc();
             CancelWindup();
@@ -345,8 +412,95 @@ namespace Deepbound.Enemies
             Vfx.Ring(Vfx.Floor(transform.position) + Vector3.up * 0.05f, 4.5f, gold, 0.6f);
             Vfx.Flash(transform.position + Vector3.up * 2f, gold, 6f, 9f, 0.4f);
             Vfx.Embers(transform.position + Vector3.up * 2f, 24, gold, 5f, 0.06f, 0.9f);
-            if (Rig != null) Rig.Flinch(transform.position + transform.forward * 2f, 1.4f);
+            Rig?.Play(RigAction.Kneel, 0.6f, 0.5f, BreakSeconds - 0.6f);
         }
+
+        public readonly NetworkVariable<double> PunishUntil = new NetworkVariable<double>();
+        public const float PunishTaken = 1.25f, PunishStagger = 1.5f;
+        public int PunishesOpened { get; private set; }
+        public bool Punished => IsSpawned && NetworkManager.ServerTime.Time < PunishUntil.Value;
+        private RigAction punishPose = RigAction.Kneel;
+
+        protected void OpenPunish(float seconds, RigAction pose = RigAction.Kneel)
+        {
+            if (!IsServer || seconds <= 0f) return;
+            punishPose = pose;
+            PunishUntil.Value = NetworkManager.ServerTime.Time + seconds;
+            castUntil = Time.time + seconds;
+            busyUntil = Mathf.Max(busyUntil, castUntil);
+            PunishesOpened++;
+            PlayHeldRpc(pose, 0.6f, 0.5f, Mathf.Max(0f, seconds - 0.6f));
+            PunishFxRpc(transform.position);
+        }
+
+        protected void ShortenPunish(float secondsFromNow)
+        {
+            if (!IsServer || !Punished) return;
+            secondsFromNow = Mathf.Max(0f, secondsFromNow);
+            PunishUntil.Value = System.Math.Min(PunishUntil.Value, NetworkManager.ServerTime.Time + secondsFromNow);
+            castUntil = Mathf.Min(castUntil, Time.time + secondsFromNow);
+            busyUntil = Mathf.Min(busyUntil, Time.time + secondsFromNow);
+            PlayHeldRpc(punishPose, 0.6f, 0.5f, Mathf.Max(0f, secondsFromNow - 0.6f));
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PunishFxRpc(Vector3 at)
+        {
+            float height = health != null ? health.CenterHeight * 2f : 3f;
+            Vfx.Embers(at + Vector3.up * height * 0.5f, 10, new Color(1f, 0.6f, 0.3f), 2f, 0.06f, 0.7f);
+            Sfx.Play(Sound.Gear, at + Vector3.up * height * 0.5f, 0.45f, 0.8f);
+            Sfx.Play(Sound.Growl, at + Vector3.up * height * 0.6f, 0.4f, 0.5f);
+        }
+
+        public readonly NetworkVariable<bool> WeakOpen = new NetworkVariable<bool>(true);
+        protected virtual bool WeakPointStartsOpen => true;
+        private float weakCloseAt = -1f;
+
+        protected void ExposeWeakPoint(float seconds)
+        {
+            if (!IsServer) return;
+            WeakOpen.Value = true;
+            weakCloseAt = Time.time + seconds;
+        }
+
+        private void TickWeakPoint()
+        {
+            if (weakCloseAt < 0f || Time.time < weakCloseAt) return;
+            weakCloseAt = -1f;
+            WeakOpen.Value = WeakPointStartsOpen;
+        }
+
+        public int ArenaShiftsCast { get; private set; }
+
+        protected void ArenaShiftNow(int stage)
+        {
+            var director = World.DungeonDirector.Instance;
+            if (!IsServer || director == null || !director.CastArenaShift(World.DungeonDirector.FloorShift, stage)) return;
+            director.ServerShiftCast();
+            ArenaShiftsCast++;
+        }
+
+        protected void HoldArenaShifts(float seconds)
+        {
+            if (IsServer && World.DungeonDirector.Instance != null) World.DungeonDirector.Instance.ServerHoldShifts(seconds);
+        }
+
+        public const float OffscreenAngle = 50f, OffscreenExtra = 0.25f;
+
+        protected float OffscreenGrace(Vector3 origin, Health target)
+        {
+            if (target == null) return 0f;
+            var to = origin - target.transform.position;
+            to.y = 0f;
+            var facing = target.transform.forward;
+            facing.y = 0f;
+            if (to.sqrMagnitude < 0.01f || facing.sqrMagnitude < 0.01f || Vector3.Angle(facing, to) <= OffscreenAngle) return 0f;
+            OffscreenCueRpc(origin);
+            return OffscreenExtra;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void OffscreenCueRpc(Vector3 at) => Sfx.Play(Sound.Whisper, at + Vector3.up * 1.5f, 1f, 0.7f);
 
         protected override LootTable Loot => LootTable.SkeletonKing;
 
@@ -367,6 +521,7 @@ namespace Deepbound.Enemies
             if (IsServer)
             {
                 health.IncomingModifiers.Add((dmg, from) => Broken.Value && dmg < KillDamage ? dmg * BreakTaken : dmg);
+                health.IncomingModifiers.Add((dmg, from) => dmg < KillDamage && Punished ? dmg * PunishTaken : dmg);
                 health.IncomingModifiers.Add((dmg, from) => dmg < KillDamage ? dmg * LoneCatchUp : dmg);
 
                 health.IncomingModifiers.Insert(0, (dmg, from) =>
@@ -379,11 +534,16 @@ namespace Deepbound.Enemies
                     }
                     return 0f;
                 });
+                WeakOpen.Value = WeakPointStartsOpen;
+                RebuildKit(Form.Value);
             }
+            Form.OnValueChanged += OnFormChanged;
+            if (Rig != null) ApplyForm(Rig, Form.Value);
         }
 
         public override void OnNetworkDespawn()
         {
+            Form.OnValueChanged -= OnFormChanged;
             if (Active == this) { Active = null; if (!ClaimsActiveOnSpawn) ClaimActive(null); }
             base.OnNetworkDespawn();
         }
@@ -392,6 +552,7 @@ namespace Deepbound.Enemies
         {
             scaledPlayers = players;
             scaledDepth = depth;
+            scaledOnce = true;
             ServerScale(players, depth);
 
             signatureScale = Difficulty.Level.Damage * Difficulty.DepthDamage(depth) / Difficulty.DepthDamage(Mathf.Min(depth, HomeDepthCap));
@@ -402,9 +563,11 @@ namespace Deepbound.Enemies
 
         protected float Signature(float baseHit) => baseHit * signatureScale;
 
+        protected float Hit(float mult) => damage * mult;
+
         protected bool Casting => Time.time < castUntil;
 
-        public const float FurySeconds = 210f;
+        protected virtual float FuryAfter => 210f;
         private float fightStartedAt = -1f;
         private bool furious;
 
@@ -412,7 +575,7 @@ namespace Deepbound.Enemies
         {
             if (Dormant || furious) return;
             if (fightStartedAt < 0f) { fightStartedAt = Time.time; return; }
-            if (Time.time - fightStartedAt < FurySeconds) return;
+            if (Time.time - fightStartedAt < FuryAfter) return;
             furious = true;
             damage *= 1.4f;
             signatureScale *= 1.4f;
@@ -443,11 +606,12 @@ namespace Deepbound.Enemies
             if (nextShockwave < 0f) nextShockwave = Time.time + Mathf.Min(6f, ShockwaveCooldown * 0.6f);
             if (Time.time < nextShockwave) return false;
             nextShockwave = Time.time + ShockwaveCooldown;
-            shockwaveAt = Time.time + 1.1f;
+            float tell = Tell(1.1f);
+            shockwaveAt = Time.time + tell;
             castUntil = shockwaveAt + 0.3f;
             busyUntil = castUntil;
-            PlayActionRpc(RigAction.Slam, 1.3f);
-            CircleTelegraphRpc(transform.position, 2.5f, 1.1f, false);
+            PlayActionRpc(RigAction.Slam, tell + 0.2f);
+            CircleTelegraphRpc(transform.position, 2.5f, tell, false);
             return true;
         }
 
@@ -497,14 +661,14 @@ namespace Deepbound.Enemies
 
         public bool Dormant { get; set; }
 
-        protected override bool CanDash => base.CanDash && !Dormant && !Immune && !InEntrance && Hunts;
+        protected override bool CanDash => base.CanDash && !Dormant && !Immune && !InEntrance && AutoDash;
 
         protected override bool IsBoss => true;
         protected override bool Heavy => true;
 
         protected override void Update()
         {
-            if (IsServer && !IsDead) { TickShockwaves(); TickFury(); TickPatterns(); TickDoom(); if (!IsStunned && !InEntrance) TickQuickShots(); }
+            if (IsServer && !IsDead && !IsStunned && !InEntrance) TickQuickShots();
             if (IsServer && !IsDead && Dormant)
             {
                 if (agent.enabled && agent.isOnNavMesh) agent.isStopped = true;
@@ -522,6 +686,15 @@ namespace Deepbound.Enemies
         {
             if (IsServer && !IsDead && IsSpawned)
             {
+                TickShockwaves();
+                TickFury();
+                TickPatterns();
+                TickDoom();
+                TickWalls();
+                TickLattices();
+                TickDecree();
+                TickForm();
+                TickWeakPoint();
                 TickPhases();
                 TickStagger();
 
@@ -549,54 +722,180 @@ namespace Deepbound.Enemies
             public System.Func<float, Vector3> Origin;
             public System.Action<Health> OnHit;
             public float Duration = 6f;
-            internal float Started, NextAt, NextAimed, Angle;
+
+            public float Arc = 360f;
+            public System.Func<Vector3> AimAt;
+            public float TurnRate;
+            public float GapWidth, GapAngle, GapSpin;
+            public bool GapAimed;
+            public int Burst;
+            public float BurstRest;
+            public int ArmsEnd;
+            public float IntervalEnd;
+            public float[] SpeedCycle;
+            public float WarnSeconds, StartDelay, StepEvery;
+            public float HitGrace = 0.5f;
+            public bool Persistent;
+            public System.Func<bool> Alive;
+
+            internal float Started, NextAt, NextAimed, Angle, AimYaw, GapBase, LastVolley;
+            internal int Volleys, Steps;
             internal byte Id;
         }
 
-        public const float PatternDamageScale = 1.5f;
+        public const float PatternDamageScale = 1.5f, MinPatternInterval = 0.1f, PatternWarnRadius = 8f;
+        public const int MaxPatterns = 4;
         private byte nextPatternId;
 
         private readonly List<Pattern> patterns = new List<Pattern>();
+        private readonly Dictionary<(int, ulong), float> graceHits = new Dictionary<(int, ulong), float>();
+        private static readonly List<float> ringAngles = new List<float>();
+
+        public int PatternsStarted { get; private set; }
+        public int PatternsRunning => patterns.Count;
 
         protected Pattern StartPattern(Pattern p)
         {
-            p.Started = Time.time;
-            p.NextAt = Time.time;
-            p.NextAimed = Time.time + (p.AimedEvery > 0f ? p.AimedEvery * 0.6f : float.MaxValue);
-            p.Angle = Random.Range(0f, 360f);
+            if (patterns.Count >= MaxPatterns)
+            {
+                int evict = patterns.FindIndex(x => !x.Persistent);
+                patterns.RemoveAt(evict >= 0 ? evict : 0);
+            }
             p.Origin ??= _ => transform.position + Vector3.up * 1.3f;
+            p.Interval = Mathf.Max(MinPatternInterval, p.Interval);
+            if (p.IntervalEnd > 0f) p.IntervalEnd = Mathf.Max(MinPatternInterval, p.IntervalEnd);
+            float warn = p.WarnSeconds > 0f ? Tell(p.WarnSeconds) : 0f;
+            float delay = warn + (p.StartDelay > 0f ? Tell(p.StartDelay) : 0f);
+            p.Started = Time.time + delay;
+            p.NextAt = p.Started;
+            p.LastVolley = p.Started;
+            p.NextAimed = p.Started + (p.AimedEvery > 0f ? p.AimedEvery * 0.6f : float.MaxValue);
+            var origin = p.Origin(0f);
+            p.Angle = p.Arc < 360f || p.AimAt != null ? 0f : Random.Range(0f, 360f);
+            p.AimYaw = AimYaw(p, origin);
+            p.GapBase = p.GapAimed && target != null ? YawOf(target.transform.position - origin) : p.GapAngle;
             p.Damage *= PatternDamageScale;
             p.Id = nextPatternId++;
             patterns.Add(p);
+            PatternsStarted++;
+            if (warn > 0f) PatternWarnRpc(origin, Quaternion.Euler(0f, p.GapBase, 0f) * Vector3.forward, p.GapWidth, warn);
             return p;
         }
 
-        protected void StopPatterns() => patterns.Clear();
+        protected void StopPattern(Pattern p) => patterns.Remove(p);
+
+        protected void StopPatterns(bool includePersistent = false) => patterns.RemoveAll(p => includePersistent || !p.Persistent);
+
+        protected void HushPatterns(float from, float until)
+        {
+            foreach (var p in patterns)
+            {
+                if (p.NextAt >= from && p.NextAt <= until) p.NextAt = until + 0.01f;
+                if (p.NextAimed >= from && p.NextAimed <= until) p.NextAimed = until + 0.01f;
+            }
+        }
+
         protected bool PatternRunning => patterns.Count > 0;
 
         protected System.Func<float, Vector3> Orbit(float radius, float degPerSec, float phase = 0f, float height = 1.3f) =>
             t => transform.position + Quaternion.Euler(0f, phase + t * degPerSec, 0f) * Vector3.forward * radius + Vector3.up * height;
 
+        protected static float YawOf(Vector3 dir) => Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+
+        private float AimYaw(Pattern p, Vector3 origin)
+        {
+            if (p.AimAt != null)
+            {
+                var to = p.AimAt() - origin;
+                to.y = 0f;
+                if (to.sqrMagnitude > 0.01f) return YawOf(to);
+            }
+            return YawOf(transform.forward);
+        }
+
+        public static void RingAngles(float baseYaw, float arc, int arms, float gapCentre, float gapWidth, List<float> into)
+        {
+            into.Clear();
+            for (int a = 0; a < arms; a++)
+            {
+                float yaw = arc >= 360f ? baseYaw + a * 360f / arms : baseYaw - arc / 2f + (arms <= 1 ? arc / 2f : a * arc / (arms - 1));
+                if (gapWidth > 0f && Mathf.Abs(Mathf.DeltaAngle(yaw, gapCentre)) <= gapWidth / 2f) continue;
+                into.Add(yaw);
+            }
+        }
+
+        private bool PausesPattern(Pattern p) => p.Persistent && (Broken.Value || CurrentStance == Stance.Transition || CurrentStance == Stance.Survival);
+
+        private bool Graced(int id, Health h, float grace)
+        {
+            var key = (id, h.NetworkObjectId);
+            if (graceHits.TryGetValue(key, out float at) && Time.time - at < grace) return false;
+            graceHits[key] = Time.time;
+            return true;
+        }
+
+        private void PatternHit(Pattern p, Health h, Vector3 origin)
+        {
+            if (h == null || !Graced(p.Id, h, p.HitGrace)) return;
+            if (p.Damage > 0f)
+            {
+                h.ServerDamage(p.Damage, origin, NetworkObjectId);
+                Sfx.Play(Sound.Hit, h.Center, 0.6f, 1.3f);
+            }
+            p.OnHit?.Invoke(h);
+        }
+
         private void TickPatterns()
         {
             for (int i = patterns.Count - 1; i >= 0; i--)
             {
+                if (i >= patterns.Count) continue;
                 var p = patterns[i];
                 float t = Time.time - p.Started;
-                if (t >= p.Duration) { patterns.RemoveAt(i); continue; }
+                if (t >= p.Duration || (p.Alive != null && !p.Alive())) { patterns.Remove(p); continue; }
+                float u = p.Duration > 0f ? Mathf.Clamp01(t / p.Duration) : 0f;
+                float interval = p.IntervalEnd > 0f ? Mathf.Lerp(p.Interval, p.IntervalEnd, u) : p.Interval;
+                if (PausesPattern(p))
+                {
+                    p.Started += Time.deltaTime;
+                    p.NextAt = Mathf.Max(p.NextAt, Time.time + interval);
+                    if (p.AimedEvery > 0f) p.NextAimed = Mathf.Max(p.NextAimed, Time.time + p.AimedEvery);
+                    continue;
+                }
+                if (t < 0f) continue;
+                int arms = Mathf.Max(1, p.ArmsEnd > 0 ? Mathf.RoundToInt(Mathf.Lerp(p.Arms, p.ArmsEnd, u)) : p.Arms);
                 int guard = 0;
                 while (Time.time >= p.NextAt && guard++ < 3)
                 {
-                    p.NextAt += p.Interval;
+                    p.NextAt += interval;
+                    p.Volleys++;
+                    if (p.Burst > 0 && p.Volleys % p.Burst == 0) p.NextAt += p.BurstRest;
                     bool flipped = p.FlipEvery > 0f && ((int)(t / p.FlipEvery)) % 2 == 1;
-                    p.Angle += (flipped ? -p.Spin : p.Spin) + (p.Wobble > 0f ? Mathf.Sin(t * 2.4f) * p.Wobble : 0f);
-                    var origin = p.Origin(t);
-                    for (int a = 0; a < p.Arms; a++)
+                    float spin = flipped ? -p.Spin : p.Spin;
+                    if (p.StepEvery > 0f)
                     {
-                        var dir = Quaternion.Euler(0f, p.Angle + a * 360f / p.Arms, 0f) * Vector3.forward;
-                        Arrows.ServerFire(origin, dir, p.OnHit != null ? 0f : p.Damage, Team.Players, NetworkObjectId, p.Speed, p.OnHit, false, p.Range);
+                        int steps = Mathf.FloorToInt(t / p.StepEvery);
+                        for (; p.Steps < steps; p.Steps++) p.Angle += spin;
                     }
-                    PatternVolleyRpc(origin, p.Angle, (byte)p.Arms, p.Speed, (byte)p.Kind, p.Range, p.Id);
+                    else p.Angle += spin;
+                    if (p.Wobble > 0f) p.Angle += Mathf.Sin(t * 2.4f) * p.Wobble;
+                    var origin = p.Origin(t);
+                    bool aimed = p.Arc < 360f || p.AimAt != null;
+                    if (aimed)
+                    {
+                        float want = AimYaw(p, origin);
+                        p.AimYaw = p.TurnRate > 0f ? Mathf.MoveTowardsAngle(p.AimYaw, want, p.TurnRate * Mathf.Max(0f, Time.time - p.LastVolley)) : want;
+                    }
+                    p.LastVolley = Time.time;
+                    float baseYaw = (aimed ? p.AimYaw : 0f) + p.Angle;
+                    float speed = p.SpeedCycle != null && p.SpeedCycle.Length > 0 ? p.SpeedCycle[(p.Volleys - 1) % p.SpeedCycle.Length] : p.Speed;
+                    float gapCentre = p.GapBase + p.GapSpin * t;
+                    RingAngles(baseYaw, p.Arc, arms, gapCentre, p.GapWidth, ringAngles);
+                    var pattern = p;
+                    System.Action<Health> hit = h => PatternHit(pattern, h, origin);
+                    foreach (float yaw in ringAngles)
+                        Arrows.ServerFire(origin, Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, p.Damage, Team.Players, NetworkObjectId, speed, hit, false, p.Range);
+                    PatternVolleyRpc(origin, baseYaw, p.Arc, (byte)arms, speed, (byte)p.Kind, p.Range, p.Id, gapCentre, p.GapWidth);
                 }
                 if (Time.time >= p.NextAimed)
                 {
@@ -615,11 +914,22 @@ namespace Deepbound.Enemies
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void PatternVolleyRpc(Vector3 origin, float angle, byte arms, float speed, byte kind, float range, byte id)
+        private void PatternVolleyRpc(Vector3 origin, float baseYaw, float arc, byte arms, float speed, byte kind, float range, byte id, float gapCentre, float gapWidth)
         {
-            PatternEmitter.Volley(this, id, origin, angle, arms, Arrows.HostileColor((ProjectileKind)kind));
-            for (int a = 0; a < arms; a++)
-                Arrows.SpawnVisual(origin, Quaternion.Euler(0f, angle + a * 360f / arms, 0f) * Vector3.forward, (ProjectileKind)kind, speed, range);
+            PatternEmitter.Volley(this, id, origin, baseYaw, arms, Arrows.HostileColor((ProjectileKind)kind));
+            RingAngles(baseYaw, arc, arms, gapCentre, gapWidth, ringAngles);
+            foreach (float yaw in ringAngles)
+                Arrows.SpawnVisual(origin, Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, (ProjectileKind)kind, speed, range);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PatternWarnRpc(Vector3 origin, Vector3 gapDir, float gapWidth, float seconds)
+        {
+            var c = Rig != null ? Rig.GlowColor : new Color(1f, 0.5f, 0.25f);
+            Vfx.Flash(origin, c, 3f, 5f, Mathf.Min(0.6f, seconds));
+            Vfx.Embers(origin, 10, c, 1.5f, 0.06f, seconds);
+            Gather(seconds, 0.8f);
+            if (gapWidth > 0f) Telegraph.ShowSafeCone(Vfx.Floor(origin), gapDir, gapWidth, PatternWarnRadius, seconds, null);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -635,7 +945,7 @@ namespace Deepbound.Enemies
 
         private void TickQuickShots()
         {
-            if (QuickKind == null || scaledDepth < 2 || Dormant || Immune || target == null || Casting || attacking) { farSince = -1f; return; }
+            if (QuickKind == null || scaledDepth < 2 || Dormant || Immune || target == null || Casting || attacking || Punished || ComboRunning) { farSince = -1f; return; }
             if (FlatDistance(target.transform.position) < attackRange + 5f) { farSince = -1f; return; }
             if (farSince < 0f) farSince = Time.time;
             if (Time.time - farSince < 1.4f || Time.time < nextQuick) return;
@@ -669,6 +979,7 @@ namespace Deepbound.Enemies
 
         protected override void BeginAttack()
         {
+            if (TryMeleeCombo(target != null ? FlatDistance(target.transform.position) : 0f)) return;
             base.BeginAttack();
             if (attacking && Rig != null)
 
@@ -722,9 +1033,12 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void CancelConeRpc() { if (Rig != null) Telegraph.Cancel(Rig); }
 
+        protected override bool ChooseSpecialAttack(float distanceToTarget) => TryRangedCombo(distanceToTarget);
+
         public override void ServerStun(float seconds)
         {
             if (IsDead || !IsSpawned) return;
+            AbortCombo();
             ServerAddStagger(StaggerStun * Mathf.Clamp(seconds, 0.5f, 2f));
             if (attacking) CancelConeRpc();
             base.ServerStun(seconds);
@@ -745,23 +1059,39 @@ namespace Deepbound.Enemies
 
         protected List<EnemyBrain> Summon(int count, float radius, float castTime = 1.6f) => SummonOf(minionPrefab, count, radius, castTime);
 
-        protected List<EnemyBrain> SummonOf(NetworkObject prefab, int count, float radius, float castTime = 1.6f)
+        protected List<EnemyBrain> SummonOf(NetworkObject prefab, int count, float radius, float castTime = 1.6f, bool exact = false)
+        {
+            if (!exact) count = Difficulty.SummonCount(count, StandingParty);
+            var spots = new Vector3[Mathf.Max(0, count)];
+            for (int i = 0; i < spots.Length; i++)
+            {
+                float a = i * Mathf.PI * 2f / spots.Length;
+                spots[i] = World.DropSpots.Stand(transform.position, transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius, 0.3f, 1f);
+            }
+            return Raise(prefab, spots, castTime);
+        }
+
+        protected List<EnemyBrain> SummonAt(NetworkObject prefab, Vector3[] spots, float castTime)
+        {
+            var snapped = new Vector3[spots.Length];
+            for (int i = 0; i < spots.Length; i++)
+                snapped[i] = UnityEngine.AI.NavMesh.SamplePosition(spots[i], out var hit, 3f, UnityEngine.AI.NavMesh.AllAreas) ? hit.position : spots[i];
+            return Raise(prefab, snapped, castTime);
+        }
+
+        private List<EnemyBrain> Raise(NetworkObject prefab, Vector3[] spots, float castTime)
         {
             var raised = new List<EnemyBrain>();
-            var minionPrefab = prefab;
             castUntil = Time.time + castTime;
             busyUntil = castUntil;
             PlayActionRpc(RigAction.Summon, castTime);
             SummonFxRpc();
-
-            if (minionPrefab == null) return raised;
-            count = Difficulty.SummonCount(count, StandingParty);
-            for (int i = 0; i < count; i++)
+            if (prefab == null) return raised;
+            foreach (var pos in spots)
             {
-                float a = i * Mathf.PI * 2f / count;
-                var pos = World.DropSpots.Stand(transform.position, transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius, 0.3f, 1f);
-
-                var minion = World.DungeonDirector.ServerSpawnEntering(minionPrefab, pos, Quaternion.LookRotation(transform.position - pos), 0f, 0.6f);
+                var face = transform.position - pos;
+                face.y = 0f;
+                var minion = World.DungeonDirector.ServerSpawnEntering(prefab, pos, face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : transform.rotation, 0f, 0.6f);
                 var brain = minion.GetComponent<EnemyBrain>();
                 brain.NoLoot = true;
                 brain.ServerScale(scaledPlayers, scaledDepth);
@@ -782,6 +1112,19 @@ namespace Deepbound.Enemies
             Telegraph.Show(center, radius, duration, keyed ? this : null);
             Gather(duration, 1f);
         }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        protected void RingTelegraphRpc(Vector3 c, float inner, float outer, float duration, bool keyed)
+        {
+            Telegraph.ShowRing(c, inner, outer, duration, keyed ? this : null);
+            Gather(duration, 1f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        protected void SafeCircleRpc(Vector3 c, float r, float duration) => Telegraph.ShowSafe(c, r, duration, null);
+
+        [Rpc(SendTo.ClientsAndHost)]
+        protected void SafeConeRpc(Vector3 apex, Vector3 dir, float angle, float radius, float duration) => Telegraph.ShowSafeCone(apex, dir, angle, radius, duration, null);
 
         [Rpc(SendTo.ClientsAndHost)]
         protected void TintedCircleRpc(Vector3 center, float radius, float duration, Color tint)
@@ -888,6 +1231,32 @@ namespace Deepbound.Enemies
                 Player.NetworkPlayer.Local?.AddShake(0.35f);
         }
 
+        protected int LaneHit(Vector3 from, Vector3 to, float width, float dmg, HashSet<PlayerLife> struck = null)
+        {
+            int n = 0;
+            foreach (var p in PlayerLife.All)
+            {
+                if (p == null || !p.Targetable || !Reaches(p) || (struck != null && struck.Contains(p))) continue;
+                if (!p.Health.SegmentTouchesBody(from, to, width)) continue;
+                p.Health.ServerDamage(dmg, from, NetworkObjectId);
+                struck?.Add(p);
+                n++;
+            }
+            return n;
+        }
+
+        protected IEnumerable<PlayerLife> Standing()
+        {
+            foreach (var p in PlayerLife.All) if (p != null && p.Targetable) yield return p;
+        }
+
+        protected PlayerLife NearestStanding(Vector3 from)
+        {
+            PlayerLife best = null; float bd = float.MaxValue;
+            foreach (var p in Standing()) { float d = Vector3.Distance(p.transform.position, from); if (d < bd) { bd = d; best = p; } }
+            return best;
+        }
+
         protected int StandingParty
         {
             get { int n = 0; foreach (var p in PlayerLife.All) if (p != null && p.Targetable) n++; return Mathf.Max(1, n); }
@@ -909,6 +1278,7 @@ namespace Deepbound.Enemies
         protected float Cadence => StandingParty <= 1 ? 0.8f : 1f;
 
         protected virtual bool Hunts => true;
+        protected virtual bool LanceFans => true;
         protected virtual bool Dooms => true;
         protected virtual float HuntDamageScale => 1f;
         protected virtual bool Reaches(PlayerLife p) => p != null;
@@ -931,11 +1301,16 @@ namespace Deepbound.Enemies
 
         private void TickHunt()
         {
-            if (!Hunts || scaledDepth < 1 || Dormant || Immune || CurrentStance == Stance.Transition) return;
+            if (!Hunts || scaledDepth < 1 || Dormant || Immune || CurrentStance == Stance.Transition || Punished) return;
             if (nextHunt < 0f) { nextHunt = Time.time + 7f; return; }
             if (Time.time < nextHunt) return;
             nextHunt = Time.time + Mathf.Lerp(15f, 8.5f, Difficulty.Lead(scaledDepth)) * Cadence;
-            ServerHuntNow();
+            if (LanceFans) ServerHuntNow();
+            else
+            {
+                HuntsThrown++;
+                StartCoroutine(HuntingStrikes());
+            }
         }
 
         public void ServerHuntNow()

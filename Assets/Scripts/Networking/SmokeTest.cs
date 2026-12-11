@@ -1015,8 +1015,9 @@ namespace Deepbound.Networking
                 if (gateBoss != null && gateBoss is GravewardenBrain)
                 {
                     var bh = gateBoss.Health;
+                    float g0 = gateBoss.Gates[0];
                     gateBoss.Dormant = false;
-                    bh.ServerSetFraction(0.56f);
+                    bh.ServerSetFraction(g0 + 0.06f);
                     yield return null;
                     bh.ServerDamage(bh.Max.Value * 0.3f, gateBoss.transform.position + gateBoss.transform.forward * -3f);
                     float atGate = bh.Fraction;
@@ -1026,7 +1027,7 @@ namespace Deepbound.Networking
                     bh.ServerDamage(200f, gateBoss.transform.position + gateBoss.transform.forward * -3f);
                     bool held = Mathf.Approximately(before, bh.Current.Value);
                     Log("boss phase gate", "hp stopped at " + (atGate * 100f).ToString("F1") + "%, stance " + gateBoss.CurrentStance + " (" + gateBoss.PhaseName.Value + "), immune hit held " + held,
-                        Mathf.Abs(atGate - 0.5f) < 0.01f && immune && held);
+                        Mathf.Abs(atGate - g0) < 0.01f && immune && held);
                     gateBoss.ServerDebugResetPhases();
                     bh.ServerSetFraction(1f);
                     gateBoss.Dormant = true;
@@ -2549,7 +2550,7 @@ namespace Deepbound.Networking
 
                         var aiHome = local.transform.position;
                         var aiFacing = local.transform.rotation;
-                        var arena = DungeonDirector.Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && !r.Under && r.Feature == RoomFeature.None).OrderByDescending(r => r.Size.x * r.Size.y).FirstOrDefault()
+                        var arena = DungeonDirector.Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && !r.Under && r.Feature == RoomFeature.None && Mathf.Abs(Art.Vfx.Floor(r.Center + Vector3.up * 3f).y) < 0.5f).OrderByDescending(r => r.Size.x * r.Size.y).FirstOrDefault()
                             ?? DungeonDirector.Layout.Rooms.Where(r => !r.Under).OrderByDescending(r => r.Size.x * r.Size.y).First();
                         foreach (var e in EnemyBrain.All.ToArray()) if (e != null && !e.IsDead && !(e is BossBrain) && DungeonDirector.Layout.RoomAt(e.transform.position, 2f) == arena) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
                         var lane = arena.Size.x >= arena.Size.y ? Vector3.right : Vector3.forward;

@@ -442,14 +442,17 @@ namespace Deepbound.Enemies
             if (VoicePitch > 0f) Sfx.Play(Sound.Roar, transform.position + Vector3.up * 1.6f, 0.9f, VoicePitch);
             Vfx.Ring(transform.position + Vector3.up * 0.05f, 2f, new Color(1f, 0.25f, 0.15f), 0.5f);
         }
+
+        protected float PacePhase = 1f;
+
         protected float Pace
         {
             get
             {
                 float lap = Elite.Value ? World.DungeonDirector.LapElitePace : 1f;
-                if (!Frenzied) return (Enraged ? EnragePace : 1f) * World.DungeonDirector.OmenPace * lap * (ChampionTrait == ChampionTraits.Patient ? 1.3f : 1f);
+                if (!Frenzied) return (Enraged ? EnragePace : 1f) * World.DungeonDirector.OmenPace * lap * (ChampionTrait == ChampionTraits.Patient ? 1.3f : 1f) * PacePhase;
                 if (!frenzyAnnounced && IsServer) { frenzyAnnounced = true; FrenzyRpc(); }
-                return FrenzyPace * World.DungeonDirector.OmenPace * lap;
+                return FrenzyPace * World.DungeonDirector.OmenPace * lap * PacePhase;
             }
         }
 
@@ -752,6 +755,11 @@ namespace Deepbound.Enemies
             if (Time.time < enteringUntil || Time.time < stunnedUntil)
             {
                 agent.isStopped = true;
+                return;
+            }
+            if (Time.time < anchoredUntil)
+            {
+                TickAnchor();
                 return;
             }
 
@@ -1351,6 +1359,40 @@ namespace Deepbound.Enemies
             return d.magnitude;
         }
 
+        private Vector3 anchorAt;
+        private float anchoredUntil;
+        private bool anchorAttacks;
+
+        public void ServerAnchor(Vector3 at, float seconds, bool canAttack)
+        {
+            if (!IsServer || IsDead) return;
+            anchorAt = at;
+            anchoredUntil = Time.time + seconds;
+            anchorAttacks = canAttack;
+        }
+
+        public void ServerReleaseAnchor() => anchoredUntil = 0f;
+
+        private void TickAnchor()
+        {
+            agent.isStopped = true;
+            var to = anchorAt - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.0025f) agent.Move(Vector3.ClampMagnitude(to, moveSpeed * Time.deltaTime));
+            if (!PlayerLife.CanTarget(target)) target = PickTarget();
+            if (attacking)
+            {
+                if (LocksSwing) transform.rotation = Quaternion.LookRotation(strikeDir);
+                else FaceTarget(0.35f);
+                if (Time.time < strikeAt) return;
+                attacking = false;
+                Strike();
+                return;
+            }
+            FaceTarget(0.2f);
+            if (anchorAttacks && target != null && Time.time >= busyUntil && FlatDistance(target.transform.position) <= attackRange) BeginAttack();
+        }
+
         protected void CancelWindup()
         {
             attacking = false;
@@ -1661,6 +1703,21 @@ namespace Deepbound.Enemies
         }
 
         [Rpc(SendTo.ClientsAndHost)]
+        protected void PlayHeldRpc(RigAction kind, float duration, float holdAt, float holdFor)
+        {
+            Rig?.Play(kind, duration, holdAt, holdFor);
+            if (kind == RigAction.Windup || kind == RigAction.WindHeavy || kind == RigAction.WindSweep) WindVoice();
+        }
+
+        private void WindVoice()
+        {
+            float voice = VoicePitch;
+            if (voice > 0f && (Random.value < 0.35f || Elite.Value)) Sfx.Play(Sound.MonsterAttack, transform.position + Vector3.up * 1.4f, 0.7f, voice);
+            else if (voice > 0f) Sfx.Play(Sound.Growl, transform.position + Vector3.up * 1.4f, 0.35f, voice * 1.1f);
+            else Sfx.Play(Sound.Rattle, transform.position + Vector3.up * 1.2f, 0.4f, 1.3f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
         protected void PlayActionRpc(RigAction action, float duration)
         {
             Rig?.Play(action, duration);
@@ -1672,9 +1729,7 @@ namespace Deepbound.Enemies
                 case RigAction.WindHeavy:
                 case RigAction.WindSweep:
                 case RigAction.Windup:
-                    if (voice > 0f && (Random.value < 0.35f || Elite.Value)) Sfx.Play(Sound.MonsterAttack, transform.position + Vector3.up * 1.4f, 0.7f, voice);
-                    else if (voice > 0f) Sfx.Play(Sound.Growl, transform.position + Vector3.up * 1.4f, 0.35f, voice * 1.1f);
-                    else Sfx.Play(Sound.Rattle, transform.position + Vector3.up * 1.2f, 0.4f, 1.3f);
+                    WindVoice();
                     break;
                 case RigAction.Death:
                     Sfx.Play(Sound.BoneBreak, transform.position + Vector3.up);

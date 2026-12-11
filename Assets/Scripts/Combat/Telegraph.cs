@@ -8,7 +8,7 @@ namespace Deepbound.Combat
     {
         private static readonly Dictionary<Object, Telegraph> BySource = new Dictionary<Object, Telegraph>();
 
-        private enum Shape { Circle, Line, Cone }
+        private enum Shape { Circle, Line, Cone, Donut }
 
         private Transform fill, sweep;
         private Renderer rim, zone;
@@ -16,14 +16,23 @@ namespace Deepbound.Combat
         private float start, duration, radius;
         private Object source;
         private Shape shape;
-        private float lineLength, lineWidth;
+        private float lineLength, lineWidth, inner;
         private Color color;
+        private bool safe;
+        private Renderer fillRenderer;
+        private Mesh donutFill;
+        private Vector3[] donutVerts;
+        private float zoneAlpha, fillAlpha;
 
         public static readonly Color Friendly = new Color(0.25f, 0.6f, 1f, 0.24f);
         public static readonly Color Harm = new Color(1f, 0.15f, 0.05f, 0.24f);
         public static readonly Color Frost = new Color(0.45f, 0.8f, 1f, 0.24f);
         public static readonly Color Poison = new Color(0.45f, 0.95f, 0.2f, 0.24f);
         public static readonly Color Madness = new Color(0.8f, 0.3f, 1f, 0.24f);
+        public static readonly Color Safe = new Color(1f, 0.85f, 0.4f, 0.25f);
+
+        public const float SafeFade = 0.35f;
+        private const int DonutSegments = 48;
 
         public const float Glow = 0.5f;
 
@@ -83,10 +92,16 @@ namespace Deepbound.Combat
             return m;
         }
 
-        public static void Show(Vector3 center, float radius, float duration, Object source, Color? tint = null, bool keep = false)
+        public static void Show(Vector3 center, float radius, float duration, Object source, Color? tint = null, bool keep = false) =>
+            BuildCircle(center, radius, duration, source, tint ?? Harm, keep, false);
+
+        public static void ShowSafe(Vector3 center, float radius, float duration, Object source) =>
+            BuildCircle(center, radius, duration, source, Safe, true, true);
+
+        private static void BuildCircle(Vector3 center, float radius, float duration, Object source, Color tint, bool keep, bool safe)
         {
             Cancel(source);
-            var t = Make("Telegraph", center, Quaternion.identity, duration, source, tint ?? Harm, keep);
+            var t = Make("Telegraph", center, Quaternion.identity, duration, source, tint, keep, safe);
             t.shape = Shape.Circle;
             t.radius = radius;
             t.zone = MeshKit.Part(t.transform, "Zone", Disc, Mat.Telegraph, Vector3.zero, Vector3.zero, new Vector3(radius, 1f, radius)).GetComponent<Renderer>();
@@ -99,12 +114,37 @@ namespace Deepbound.Combat
             t.Finish();
         }
 
+        public static void ShowRing(Vector3 center, float inner, float outer, float duration, Object source, Color? tint = null, bool keep = false)
+        {
+            Cancel(source);
+            outer = Mathf.Max(0.2f, outer);
+            inner = Mathf.Clamp(inner, 0f, outer - 0.1f);
+            var t = Make("RingTelegraph", center, Quaternion.identity, duration, source, tint ?? Harm, keep, false);
+            t.shape = Shape.Donut;
+            t.radius = outer;
+            t.inner = inner;
+            t.zone = MeshKit.Part(t.transform, "Zone", Annulus(inner / outer), Mat.Telegraph, Vector3.zero, Vector3.zero, new Vector3(outer, 1f, outer)).GetComponent<Renderer>();
+            var edge = MeshKit.Part(t.transform, "Edge", Ring, Mat.Glow, Vector3.zero, Vector3.zero, new Vector3(outer, 1f, outer)).GetComponent<Renderer>();
+            var innerEdge = MeshKit.Part(t.transform, "InnerEdge", Ring, Mat.Glow, Vector3.up * 0.002f, Vector3.zero, new Vector3(Mathf.Max(0.05f, inner), 1f, Mathf.Max(0.05f, inner))).GetComponent<Renderer>();
+            t.rims = new[] { edge, innerEdge };
+            t.donutVerts = new Vector3[(DonutSegments + 1) * 2];
+            t.donutFill = new Mesh { name = "telegraphDonutFill" };
+            t.donutFill.MarkDynamic();
+            t.donutFill.SetVertices(t.donutVerts);
+            t.donutFill.SetTriangles(AnnulusTriangles(), 0);
+            t.donutFill.normals = Ups(t.donutVerts.Length);
+            var fill = MeshKit.Part(t.transform, "Fill", t.donutFill, Mat.Telegraph, Vector3.up * 0.01f, Vector3.zero, Vector3.one);
+            t.fill = fill.transform;
+            t.sweep = MeshKit.Part(t.transform, "Sweep", Ring, Mat.Glow, Vector3.up * 0.015f, Vector3.zero, Vector3.zero).transform;
+            t.Finish();
+        }
+
         public static void ShowLine(Vector3 origin, Vector3 direction, float length, float width, float duration, Object source, Color? tint = null, bool keep = false)
         {
             Cancel(source);
             direction.y = 0f;
             direction.Normalize();
-            var t = Make("LineTelegraph", origin, Quaternion.LookRotation(direction), duration, source, tint ?? Harm, keep);
+            var t = Make("LineTelegraph", origin, Quaternion.LookRotation(direction), duration, source, tint ?? Harm, keep, false);
             t.shape = Shape.Line;
             t.lineLength = length;
             t.lineWidth = width;
@@ -125,12 +165,18 @@ namespace Deepbound.Combat
             t.Finish();
         }
 
-        public static void ShowCone(Vector3 apex, Vector3 direction, float angle, float radius, float duration, Object source, Color? tint = null, bool keep = false)
+        public static void ShowCone(Vector3 apex, Vector3 direction, float angle, float radius, float duration, Object source, Color? tint = null, bool keep = false) =>
+            BuildCone(apex, direction, angle, radius, duration, source, tint ?? Harm, keep, false);
+
+        public static void ShowSafeCone(Vector3 apex, Vector3 dir, float angle, float radius, float duration, Object source) =>
+            BuildCone(apex, dir, angle, radius, duration, source, Safe, true, true);
+
+        private static void BuildCone(Vector3 apex, Vector3 direction, float angle, float radius, float duration, Object source, Color tint, bool keep, bool safe)
         {
             Cancel(source);
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.001f) direction = Vector3.forward;
-            var t = Make("ConeTelegraph", apex, Quaternion.LookRotation(direction.normalized), duration, source, tint ?? Harm, keep);
+            var t = Make("ConeTelegraph", apex, Quaternion.LookRotation(direction.normalized), duration, source, tint, keep, safe);
             t.shape = Shape.Cone;
             t.radius = radius;
             var fan = Fan(angle);
@@ -157,6 +203,7 @@ namespace Deepbound.Combat
         public static Color Accessible(Color c)
         {
             if (!ForceColorBlind && !UI.Settings.ColorBlind) return c;
+            if (c.r == Safe.r && c.g == Safe.g && c.b == Safe.b) return new Color(0.75f, 0.9f, 1f, c.a);
             Color.RGBToHSV(c, out float h, out float s, out float v);
             if (s < 0.35f) return c;
             if (h < 0.06f || h > 0.94f) return new Color(0.95f, 0.2f, 0.8f, c.a);
@@ -164,7 +211,7 @@ namespace Deepbound.Combat
             return c;
         }
 
-        private static Telegraph Make(string name, Vector3 at, Quaternion rot, float duration, Object source, Color tint, bool keep)
+        private static Telegraph Make(string name, Vector3 at, Quaternion rot, float duration, Object source, Color tint, bool keep, bool safe)
         {
             if (!keep) tint = new Color(Harm.r, Harm.g, Harm.b, tint.a);
             tint = Accessible(tint);
@@ -176,6 +223,7 @@ namespace Deepbound.Combat
             t.duration = Mathf.Max(0.05f, duration);
             t.source = source;
             t.color = tint;
+            t.safe = safe;
             return t;
         }
 
@@ -250,11 +298,14 @@ namespace Deepbound.Combat
         private void Finish()
         {
             SampleField();
-            if (field != null) foreach (var r in GetComponentsInChildren<Renderer>()) Conform(r);
+            fillRenderer = fill.GetComponent<Renderer>();
+            if (field != null) foreach (var r in GetComponentsInChildren<Renderer>()) if (shape != Shape.Donut || r != fillRenderer) Conform(r);
 
             float big = Mathf.Lerp(1f, 0.6f, Mathf.InverseLerp(4f, 12f, radius));
-            if (zone != null) ArtLibrary.Tint(zone, new Color(color.r, color.g, color.b, color.a * 0.5f * big));
-            ArtLibrary.Tint(fill.GetComponent<Renderer>(), new Color(color.r, color.g, color.b, Mathf.Min(0.42f, color.a * 1.35f) * big));
+            zoneAlpha = color.a * 0.5f * big;
+            fillAlpha = Mathf.Min(0.42f, color.a * 1.35f) * big;
+            if (zone != null) ArtLibrary.Tint(zone, new Color(color.r, color.g, color.b, zoneAlpha));
+            ArtLibrary.Tint(fillRenderer, new Color(color.r, color.g, color.b, fillAlpha));
             ArtLibrary.SetGlow(sweep.GetComponent<Renderer>(), Rgb * 3.2f * Glow);
             foreach (var r in GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (source != null) BySource[source] = this;
@@ -272,10 +323,28 @@ namespace Deepbound.Combat
         private void Update()
         {
             float k = Mathf.Clamp01((Time.time - start) / duration);
+            if (safe && k >= 1f)
+            {
+                FadeOut();
+                return;
+            }
 
             float f = Mathf.Lerp(k, k * k, 0.35f);
             switch (shape)
             {
+                case Shape.Donut:
+                    float reach = Mathf.Lerp(inner, radius, f);
+                    for (int i = 0; i <= DonutSegments; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / DonutSegments;
+                        var d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                        donutVerts[i * 2] = d * inner;
+                        donutVerts[i * 2 + 1] = d * reach;
+                    }
+                    donutFill.SetVertices(donutVerts);
+                    donutFill.RecalculateBounds();
+                    sweep.localScale = new Vector3(reach, 1f, reach);
+                    break;
                 case Shape.Line:
                     fill.localScale = new Vector3(lineWidth, 1f, lineLength * f);
                     fill.localPosition = new Vector3(0f, 0.01f, lineLength * f / 2f);
@@ -289,7 +358,7 @@ namespace Deepbound.Combat
 
             float rate = Mathf.Lerp(3f, 16f, k);
             float pulse = 0.6f + 0.4f * Mathf.Sin((Time.time - start) * rate);
-            var c = k > 0.82f && Mathf.Repeat((Time.time - start) * 14f, 1f) < 0.5f ? Color.Lerp(Rgb, Color.white, 0.6f) : Rgb;
+            var c = !safe && k > 0.82f && Mathf.Repeat((Time.time - start) * 14f, 1f) < 0.5f ? Color.Lerp(Rgb, Color.white, 0.6f) : Rgb;
             var glow = c * (2.2f + 1.6f * pulse) * Glow * (0.85f + 0.3f * k);
             if (rim != null) ArtLibrary.SetGlow(rim, glow);
             if (rims != null) foreach (var r in rims) ArtLibrary.SetGlow(r, glow);
@@ -303,11 +372,38 @@ namespace Deepbound.Combat
             }
         }
 
+        private void FadeOut()
+        {
+            float fade = 1f - (Time.time - start - duration) / SafeFade;
+            if (fade <= 0f)
+            {
+                if (source != null && BySource.TryGetValue(source, out var me) && me == this) BySource.Remove(source);
+                Destroy(gameObject);
+                enabled = false;
+                return;
+            }
+            if (zone != null) ArtLibrary.Tint(zone, new Color(color.r, color.g, color.b, zoneAlpha * fade));
+            ArtLibrary.Tint(fillRenderer, new Color(color.r, color.g, color.b, fillAlpha * fade));
+            var glow = Rgb * 2.6f * Glow * fade;
+            if (rim != null) ArtLibrary.SetGlow(rim, glow);
+            if (rims != null) foreach (var r in rims) ArtLibrary.SetGlow(r, glow);
+            ArtLibrary.SetGlow(sweep.GetComponent<Renderer>(), glow);
+        }
+
+        private void OnDestroy()
+        {
+            if (donutFill != null) Destroy(donutFill);
+        }
+
         private void Land()
         {
             var p = transform.position;
             switch (shape)
             {
+                case Shape.Donut:
+                    Vfx.Ring(p, radius, Rgb * 0.7f, 0.3f);
+                    Vfx.Ring(p, Mathf.Max(0.3f, inner), Rgb * 0.5f, 0.25f);
+                    break;
                 case Shape.Circle:
                     Vfx.Ring(p, radius, Rgb * 0.7f, 0.3f);
                     Vfx.Flash(p + Vector3.up * 0.3f, Rgb, 3f * Glow, Mathf.Min(9f, radius * 1.4f), 0.15f);
@@ -321,7 +417,48 @@ namespace Deepbound.Combat
             }
         }
 
-        private static readonly Dictionary<int, Mesh> fans = new Dictionary<int, Mesh>(), arcs = new Dictionary<int, Mesh>();
+        private static readonly Dictionary<int, Mesh> fans = new Dictionary<int, Mesh>(), arcs = new Dictionary<int, Mesh>(), annuli = new Dictionary<int, Mesh>();
+        private static int[] annulusTris;
+
+        private static Vector3[] Ups(int n)
+        {
+            var normals = new Vector3[n];
+            for (int i = 0; i < n; i++) normals[i] = Vector3.up;
+            return normals;
+        }
+
+        private static int[] AnnulusTriangles()
+        {
+            if (annulusTris != null) return annulusTris;
+            var tris = new List<int>();
+            for (int i = 1; i <= DonutSegments; i++)
+            {
+                int b = i * 2;
+                tris.AddRange(new[] { b - 2, b - 1, b, b - 1, b + 1, b });
+            }
+            return annulusTris = tris.ToArray();
+        }
+
+        private static Mesh Annulus(float ratio)
+        {
+            int key = Mathf.RoundToInt(ratio * 100f);
+            if (annuli.TryGetValue(key, out var m) && m != null) return m;
+            var verts = new Vector3[(DonutSegments + 1) * 2];
+            for (int i = 0; i <= DonutSegments; i++)
+            {
+                float a = i * Mathf.PI * 2f / DonutSegments;
+                var d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                verts[i * 2] = d * (key / 100f);
+                verts[i * 2 + 1] = d;
+            }
+            m = new Mesh { name = "telegraphAnnulus" + key };
+            m.SetVertices(verts);
+            m.SetTriangles(AnnulusTriangles(), 0);
+            m.normals = Ups(verts.Length);
+            m.RecalculateBounds();
+            annuli[key] = m;
+            return m;
+        }
 
         private static Mesh Fan(float angle)
         {

@@ -11,6 +11,8 @@ namespace Deepbound.Combat
         private struct Cache { public Transform Head; public WeakPoint[] Weak; public bool Boss; public Vector3 HeadLocal; public float HeadRadius; }
         private static readonly Dictionary<Health, Cache> cache = new Dictionary<Health, Cache>();
 
+        public static void Forget(Health h) => cache.Remove(h);
+
         private static Cache For(Health h)
         {
             if (cache.TryGetValue(h, out var c) && (c.Head != null || c.Weak.Length > 0)) return c;
@@ -56,7 +58,7 @@ namespace Deepbound.Combat
             if (target.Team != Team.Enemies) return false;
             var c = For(target);
             foreach (var w in c.Weak)
-                if (w != null && w.gameObject.activeInHierarchy && DistanceToSegment(w.transform.position, from, to) <= w.WorldRadius + pad) return true;
+                if (w != null && w.gameObject.activeInHierarchy && w.Open && DistanceToSegment(w.transform.position, from, to) <= w.WorldRadius + pad) return true;
             if (c.Head == null) return false;
             HeadSphere(c, out var hc, out float hr);
             return DistanceToSegment(hc, from, to) <= hr + pad;
@@ -78,7 +80,7 @@ namespace Deepbound.Combat
             const float slack = 0.12f;
             foreach (var w in c.Weak)
             {
-                if (w == null || !w.gameObject.activeInHierarchy) continue;
+                if (w == null || !w.gameObject.activeInHierarchy || !w.Open) continue;
                 if (DistanceToSegment(w.transform.position, from, to) <= w.WorldRadius + slack) { point = w.transform.position; return HitZone.Weak; }
             }
             if (c.Head != null)

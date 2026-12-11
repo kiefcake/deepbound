@@ -55,7 +55,8 @@ namespace Deepbound.Enemies
 
         public void ServerEngage(int inside, int depth)
         {
-            ServerScaleBoss(Mathf.Max(1, inside), depth);
+            if (!scaledOnce) ServerScaleBoss(Mathf.Max(1, inside), depth);
+            else ServerRescaleParty(Mathf.Max(1, inside));
             Dormant = false;
             Engaged.Value = true;
             ClaimActive(this);
@@ -72,6 +73,19 @@ namespace Deepbound.Enemies
             p.x = Mathf.Clamp(p.x, RoomCenter.x - hx, RoomCenter.x + hx);
             p.z = Mathf.Clamp(p.z, RoomCenter.z - hz, RoomCenter.z + hz);
             return p;
+        }
+
+        protected override void Update()
+        {
+            if (HeldByStun()) return;
+            base.Update();
+        }
+
+        protected override bool ArenaBounds(out Vector3 centre, out Vector2 size)
+        {
+            centre = RoomCenter;
+            size = RoomSize;
+            return true;
         }
 
         protected override void LateUpdate()
@@ -142,32 +156,6 @@ namespace Deepbound.Enemies
             float r = Mathf.Max(1f, RoomRadius - margin);
             var p = RoomCenter + new Vector3(Random.Range(-r, r), 0f, Random.Range(-r, r));
             return UnityEngine.AI.NavMesh.SamplePosition(p, out var h, 3f, UnityEngine.AI.NavMesh.AllAreas) ? h.position : RoomCenter;
-        }
-
-        protected int LaneHit(Vector3 from, Vector3 to, float width, float dmg, HashSet<PlayerLife> struck = null)
-        {
-            int n = 0;
-            foreach (var p in PlayerLife.All)
-            {
-                if (p == null || !p.Targetable || !Reaches(p) || (struck != null && struck.Contains(p))) continue;
-                if (!p.Health.SegmentTouchesBody(from, to, width)) continue;
-                p.Health.ServerDamage(dmg, from, NetworkObjectId);
-                struck?.Add(p);
-                n++;
-            }
-            return n;
-        }
-
-        protected IEnumerable<PlayerLife> Standing()
-        {
-            foreach (var p in PlayerLife.All) if (p != null && p.Targetable) yield return p;
-        }
-
-        protected PlayerLife NearestStanding(Vector3 from)
-        {
-            PlayerLife best = null; float bd = float.MaxValue;
-            foreach (var p in Standing()) { float d = Vector3.Distance(p.transform.position, from); if (d < bd) { bd = d; best = p; } }
-            return best;
         }
 
         public void Warp(Vector3 to)

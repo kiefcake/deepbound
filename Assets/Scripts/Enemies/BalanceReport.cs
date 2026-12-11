@@ -108,6 +108,16 @@ namespace Deepbound.Enemies
             return row;
         }
 
+        public const float MaxBossHitShare = 0.45f;
+
+        public static float BossHitShare(float baseDamage, int depth, float hitMult)
+        {
+            var kit = Loadout.For(depth);
+            float hit = baseDamage * hitMult * Difficulty.Damage(1) * Difficulty.DepthDamage(depth);
+            float taken = Mathf.Max(hit - kit.Def * Combat.Health.DefenseWeight, hit * Combat.Health.MinDamageFraction);
+            return taken / Mathf.Max(1f, kit.Hp);
+        }
+
         public static string Format(List<Row> rows)
         {
             var sb = new StringBuilder();

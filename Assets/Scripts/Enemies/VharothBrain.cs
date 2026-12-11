@@ -69,6 +69,7 @@ namespace Deepbound.Enemies
             stageEnds = Time.time + StageSeconds[(int)s] * pace / Cadence;
             StagesEntered++;
             StageFxRpc((byte)s, transform.position);
+            if (s == Stage.Kindling) Transition("Kindling", "Up, my bellows. Breathe!", 1.4f, () => imps.AddRange(Summon(1 + scaledPlayers, 4f, 0.8f)));
 
             StopPatterns();
             for (int w = 0; w < 4; w++)
@@ -83,7 +84,6 @@ namespace Deepbound.Enemies
                     nextVolley = Time.time + 1.5f;
                     break;
                 case Stage.Kindling:
-                    Transition("Kindling", "Up, my bellows. Breathe!", 1.4f, () => imps.AddRange(Summon(1 + scaledPlayers, 4f, 0.8f)));
                     nextRing = Time.time + 2.5f;
                     break;
                 case Stage.Ember:

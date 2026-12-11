@@ -159,9 +159,9 @@ namespace Deepbound.Art
                     1.6f, size * 0.6f, size * 1.8f, new Color(0.12f, 0.1f, 0.09f, 0.55f), Random.Range(-30f, 30f), 1f);
         }
 
-        public static void IceSpikes(Vector3 at, float radius, int count = 14)
+        public static void IceSpikes(Vector3 at, float radius, int count = 14, Color? tint = null)
         {
-            var ice = new Color(0.5f, 0.85f, 1f);
+            var ice = tint ?? new Color(0.5f, 0.85f, 1f);
             for (int i = 0; i < count; i++)
             {
                 float a = i * Mathf.PI * 2f / count + Random.Range(-0.15f, 0.15f);

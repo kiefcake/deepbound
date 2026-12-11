@@ -206,82 +206,27 @@ namespace Deepbound.Enemies
             if (local != null && Vector3.Distance(local.transform.position, at) < 10f) local.AddShake(0.5f);
         }
 
-        private float nextDecree = -1f, decreeAt = -1f;
-        private int decreeKind;
-        public const float DecreeWarning = 2.6f, DecreeEvery = 15f, StillSpeed = 1.5f;
-
-        public int DecreesFallen { get; private set; }
-        public int LastDecreeStruck { get; private set; }
+        private float nextDecree = -1f;
+        private Decree nextDecreeKind = Decree.BeStill;
+        public const float DecreeEvery = 15f, DecreeRadius = 9f;
 
         private void TickDecree()
         {
-            if (decreeAt > 0f)
-            {
-                if (Time.time < decreeAt) return;
-                decreeAt = -1f;
-                int struck = 0;
-                var eye = transform.position + Vector3.up * 2.6f;
-                foreach (var p in Player.PlayerLife.All)
-                {
-                    if (p == null || !p.Targetable) continue;
-                    var v = p.ServerVelocity;
-                    v.y = 0f;
-                    bool guilty = decreeKind == 0 ? v.magnitude > StillSpeed : CombatQuery.ClearLine(eye, p.Health);
-                    if (!guilty) continue;
-                    struck++;
-                    p.Health.ServerDamage(damage * 2f, eye, NetworkObjectId);
-                    DecreeStrikeRpc(p.transform.position);
-                }
-                DecreesFallen++;
-                LastDecreeStruck = struck;
-                DecreeFallsRpc((byte)decreeKind, struck);
-                decreeKind = 1 - decreeKind;
-                return;
-            }
-            if (nextDecree < 0f || Time.time < nextDecree || Immune || slamming) return;
-            BeginDecree(decreeKind);
+            if (nextDecree < 0f || Time.time < nextDecree || Immune || slamming || DecreePending) return;
+            BeginDecree(nextDecreeKind);
         }
 
-        private void BeginDecree(int kind)
+        private void BeginDecree(Decree kind)
         {
-            decreeKind = kind;
             nextDecree = Time.time + DecreeEvery / Cadence;
-            float tell = Tell(DecreeWarning);
-            decreeAt = Time.time + tell;
-            castUntil = Time.time + 0.9f;
-            busyUntil = Mathf.Max(busyUntil, castUntil);
-            PlayActionRpc(RigAction.Cast, 0.9f);
-            DecreeRpc((byte)kind, tell);
-            Taunt(kind == 0 ? "KNEEL. Not one step in my presence." : "BEGONE from my sight!");
+            nextDecreeKind = kind == Decree.BeStill ? Decree.Begone : Decree.BeStill;
+            CastDecree(kind, DecreeRadius);
         }
 
-        public void ServerDebugDecree(int kind) { decreeAt = -1f; BeginDecree(kind); }
-
-        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
-        private void DecreeRpc(byte kind, float seconds)
+        public void ServerDebugDecree(int kind)
         {
-            var c = new Color(0.55f, 0.75f, 1f);
-            if (kind == 0) UI.GameHud.ShowTitleCard("DECREE: BE STILL", "Stop moving before the crown falls", c);
-            else UI.GameHud.ShowTitleCard("DECREE: BEGONE", "Get out of his sight: behind a pillar", c);
-            Sfx.Play(Sound.Toll, transform.position + Vector3.up * 3f, 1f, 0.75f);
-            Vfx.Ring(Vfx.Floor(transform.position) + Vector3.up * 0.05f, 9f, c, seconds);
-            Gather(seconds, 0.6f);
-        }
-
-        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
-        private void DecreeStrikeRpc(Vector3 at)
-        {
-            var c = new Color(0.55f, 0.75f, 1f);
-            Vfx.Flash(at + Vector3.up * 2f, c, 6f, 6f, 0.3f);
-            for (int i = 0; i < 4; i++) Vfx.Fireball(at + Vector3.up * (0.4f + i * 0.8f), 0.8f - i * 0.12f, c);
-            Sfx.Play(Sound.Slam, at, 0.9f, 0.9f);
-        }
-
-        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
-        private void DecreeFallsRpc(byte kind, int struck)
-        {
-            var c = new Color(0.55f, 0.75f, 1f);
-            UI.GameHud.ShowCombo(transform.position + Vector3.up * 4.6f, struck == 0 ? "THE DECREE IS OBEYED" : "DISOBEYED x" + struck, c);
+            CancelDecree();
+            BeginDecree((Decree)kind);
         }
 
         [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
@@ -289,7 +234,7 @@ namespace Deepbound.Enemies
 
         protected override void OnBroken()
         {
-            if (decreeAt > 0f) { decreeAt = -1f; decreeKind = 1 - decreeKind; }
+            CancelDecree();
             if (!slamming) return;
             slamming = false;
             CancelTelegraphRpc();

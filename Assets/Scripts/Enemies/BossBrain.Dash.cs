@@ -14,12 +14,19 @@ namespace Deepbound.Enemies
         public DashStyle DashKind => Dash;
 
         public const float ShieldStopStagger = 0.3f, BlinkNovaDelay = 0.55f, BlinkNovaRadius = 3.4f, LeapRadius = 3.2f, LeapAir = 0.75f;
-        public const float HugRange = 3.8f, HugSeconds = 2.2f, RepulseRadius = 5.2f, RepulseTell = 1.5f, RepulseCooldown = 11f, CrushShare = 0.5f;
+        public const float HugRange = 3.8f, RepulseRadius = 5.2f, RepulseTell = 1.5f, RepulseCooldown = 11f, CrushShare = 0.5f;
         public const float ReachRange = 12f, ReachTell = 1.25f, ReachWidth = 1.5f, ReachShare = 0.12f, ReachCooldownEarly = 13f, ReachCooldownLate = 18f, ReachFirst = 9f;
         public static readonly Color CrushTint = new Color(1f, 0.12f, 0.04f, 0.6f);
 
         protected virtual bool Crushes => true;
         protected virtual bool Pulls => true;
+        protected virtual bool AutoDash => Hunts;
+        protected virtual float HugLimit => 2.2f;
+
+        public const float ScriptedDashGap = 0.5f, LeapHeight = 3.2f, LeapPunishShake = 14f;
+        private bool scriptedDash;
+        private int scriptedToken;
+        private readonly System.Collections.Generic.HashSet<Health> scriptedHit = new System.Collections.Generic.HashSet<Health>();
 
         private float reachReadyAt = -1f, reachAt = -1f, reachLength;
         private ulong reachTarget;
@@ -36,7 +43,7 @@ namespace Deepbound.Enemies
         public int ShieldStops { get; private set; }
         public int Repulses { get; private set; }
 
-        public bool Dashing => dashPhase != DashPhase.None;
+        public bool Dashing => dashPhase != DashPhase.None || scriptedDash;
 
         public override bool ServerBossDash()
         {
@@ -64,7 +71,7 @@ namespace Deepbound.Enemies
                     var behind = target.transform.position - target.transform.forward * 2.2f;
                     if (NavMesh.SamplePosition(behind, out var bh, 2.5f, NavMesh.AllAreas)) behind = bh.position;
                     dashTo = behind;
-                    tell = Tell(0.65f);
+                    tell = Tell(0.65f) + OffscreenGrace(dashTo, target);
                     CircleTelegraphRpc(dashTo, BlinkNovaRadius, tell + BlinkNovaDelay, false);
                     BlinkTellRpc(transform.position, dashTo, tell);
                     break;
@@ -87,7 +94,7 @@ namespace Deepbound.Enemies
             dashPhase = DashPhase.Tell;
             dashPhaseAt = Time.time + tell;
             busyUntil = Time.time + tell + 2.2f;
-            PlayActionRpc(RigAction.Windup, tell);
+            PlayActionRpc(Dash == DashStyle.Leap ? RigAction.Leap : RigAction.Windup, tell);
             BossDashRoarRpc(transform.position, (byte)Dash);
             return true;
         }
@@ -143,7 +150,7 @@ namespace Deepbound.Enemies
                         var away = v.transform.position - dashTo; away.y = 0f;
                         if (v.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(away.normalized * 8f + Vector3.up * 3f);
                     }
-                    LeapLandRpc(dashTo);
+                    LeapLandRpc(dashTo, LeapRadius);
                     EndDash();
                 }
                 return;
@@ -194,7 +201,7 @@ namespace Deepbound.Enemies
 
         private void TickRepulse()
         {
-            if (!Crushes || Dormant || Immune || InEntrance || IsStunned) { hugSince = -1f; return; }
+            if (Dormant || Immune || InEntrance || IsStunned) { hugSince = -1f; return; }
             if (repulseAt > 0f)
             {
                 if (Time.time < repulseAt) return;
@@ -209,12 +216,13 @@ namespace Deepbound.Enemies
                 RepulseFxRpc(transform.position);
                 return;
             }
+            if (!Crushes || Punished || ComboRunning) { hugSince = -1f; return; }
             bool hugged = false;
             foreach (var p in PlayerLife.All)
                 if (p != null && !p.Downed.Value && FlatDistance(p.transform.position) < HugRange) { hugged = true; break; }
             if (!hugged) { hugSince = -1f; return; }
             if (hugSince < 0f) hugSince = Time.time;
-            if (Time.time - hugSince < HugSeconds || Time.time < repulseReadyAt || Dashing || Casting) return;
+            if (Time.time - hugSince < HugLimit || Time.time < repulseReadyAt || Dashing || Casting) return;
             ServerRepulse();
         }
 
@@ -231,8 +239,7 @@ namespace Deepbound.Enemies
 
         private void TickReach()
         {
-            if (!Pulls || Dormant || Immune || InEntrance || IsStunned || scaledDepth < 0) { reachAt = -1f; return; }
-            if (reachReadyAt < 0f) { reachReadyAt = Time.time + ReachFirst; return; }
+            if (Dormant || Immune || InEntrance || IsStunned || scaledDepth < 0) { reachAt = -1f; return; }
             if (reachAt > 0f)
             {
                 if (Time.time < reachAt) return;
@@ -240,6 +247,8 @@ namespace Deepbound.Enemies
                 ResolveReach();
                 return;
             }
+            if (!Pulls || Punished || ComboRunning) return;
+            if (reachReadyAt < 0f) { reachReadyAt = Time.time + ReachFirst; return; }
             if (Time.time < reachReadyAt || Dashing || Casting || repulseAt > 0f) return;
             PlayerLife far = null;
             float best = ReachRange;
@@ -349,11 +358,152 @@ namespace Deepbound.Enemies
             if (left <= 0.05f) Rig.transform.localPosition = Vector3.zero;
         }
 
+        protected bool DashTo(Vector3 to, float speed, float tell, float width, float dmg, RigAction pose = RigAction.Charge, float hop = 0f, System.Action then = null)
+        {
+            if (!IsServer || Dashing || IsDead || speed <= 0f || !agent.enabled || !agent.isOnNavMesh) return false;
+            var from = transform.position;
+            var dir = to - from;
+            dir.y = 0f;
+            float dist = dir.magnitude;
+            if (dist < 0.5f) return false;
+            dir /= dist;
+            float wait = Tell(tell) + OffscreenGrace(from, target);
+            float run = dist / speed;
+            scriptedDash = true;
+            attacking = false;
+            agent.isStopped = true;
+            transform.rotation = Quaternion.LookRotation(dir);
+            castUntil = Time.time + wait + run;
+            busyUntil = Mathf.Max(busyUntil, castUntil + ScriptedDashGap);
+            FreeLineTelegraphRpc(from, dir, dist + 1f, width, wait);
+            PlayHeldRpc(pose, wait, 0.5f, run);
+            StartCoroutine(RunDash(++scriptedToken, dir, dist, speed, wait, width, Hit(dmg), hop, then));
+            return true;
+        }
+
+        private System.Collections.IEnumerator RunDash(int token, Vector3 dir, float dist, float speed, float wait, float width, float dmg, float hop, System.Action then)
+        {
+            float go = Time.time + wait;
+            while (Time.time < go)
+            {
+                yield return null;
+                if (!ScriptedLive(token)) { EndScripted(token); yield break; }
+            }
+            if (hop > 0f) RootArcRpc(dist / speed, hop);
+            scriptedHit.Clear();
+            float travelled = 0f;
+            while (travelled < dist)
+            {
+                float step = Mathf.Min(speed * Time.deltaTime, dist - travelled);
+                var before = transform.position;
+                agent.Move(dir * step);
+                float moved = Vector3.Distance(before, transform.position);
+                travelled += moved;
+                foreach (var victim in CombatQuery.Circle(transform.position + Vector3.up * 0.9f, width * 0.5f + 0.4f, Team.Players))
+                {
+                    if (!scriptedHit.Add(victim)) continue;
+                    victim.ServerDamage(dmg, transform.position - dir, NetworkObjectId);
+                    if (victim.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(dir * 7f + Vector3.up * 2.5f);
+                }
+                if (moved < step * 0.3f) break;
+                yield return null;
+                if (!ScriptedLive(token)) { EndScripted(token); yield break; }
+            }
+            EndScripted(token);
+            then?.Invoke();
+        }
+
+        protected bool LeapSlam(Vector3 at, float tell, float air, float radius, float dmg, float punish, System.Action then = null)
+        {
+            if (!IsServer || Dashing || IsDead || !agent.enabled || !agent.isOnNavMesh) return false;
+            if (NavMesh.SamplePosition(at, out var hit, 3f, NavMesh.AllAreas)) at = hit.position;
+            float wait = Tell(tell);
+            air = Mathf.Max(0.1f, air);
+            scriptedDash = true;
+            attacking = false;
+            agent.isStopped = true;
+            var face = at - transform.position;
+            face.y = 0f;
+            if (face.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(face);
+            castUntil = Time.time + wait + air;
+            busyUntil = Mathf.Max(busyUntil, castUntil + ScriptedDashGap);
+            CircleTelegraphRpc(at, radius, wait + air, false);
+            PlayActionRpc(RigAction.JumpSlam, wait + air + 0.3f);
+            StartCoroutine(RunLeap(++scriptedToken, at, wait, air, radius, Hit(dmg), punish, then));
+            return true;
+        }
+
+        private System.Collections.IEnumerator RunLeap(int token, Vector3 at, float wait, float air, float radius, float dmg, float punish, System.Action then)
+        {
+            float go = Time.time + wait;
+            while (Time.time < go)
+            {
+                yield return null;
+                if (!ScriptedLive(token)) { EndScripted(token); yield break; }
+            }
+            var from = transform.position;
+            RootArcRpc(air, LeapHeight);
+            float start = Time.time;
+            while (true)
+            {
+                float k = Mathf.Clamp01((Time.time - start) / air);
+                agent.Warp(Vector3.Lerp(from, at, k));
+                if (k >= 1f) break;
+                yield return null;
+                if (IsDead || !IsSpawned) { EndScripted(token); yield break; }
+            }
+            foreach (var v in CombatQuery.Circle(at + Vector3.up * 0.9f, radius, Team.Players))
+            {
+                v.ServerDamage(dmg, at, NetworkObjectId);
+                var away = v.transform.position - at;
+                away.y = 0f;
+                if (v.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc((away.sqrMagnitude > 0.01f ? away.normalized : transform.forward) * 8f + Vector3.up * 3f);
+            }
+            ImpactFxRpc(at, LeapPunishShake);
+            LeapLandRpc(at, radius);
+            if (token != scriptedToken) yield break;
+            EndScripted(token);
+            OpenPunish(punish);
+            then?.Invoke();
+        }
+
+        private bool ScriptedLive(int token) => token == scriptedToken && IsSpawned && !IsDead && !IsStunned;
+
+        private void AbortScripted()
+        {
+            if (!scriptedDash) return;
+            EndScripted(scriptedToken);
+            scriptedToken++;
+        }
+
+        private void EndScripted(int token)
+        {
+            if (token != scriptedToken || !scriptedDash) return;
+            scriptedDash = false;
+            castUntil = Mathf.Min(castUntil, Time.time);
+            busyUntil = Mathf.Min(busyUntil, Time.time + ScriptedDashGap);
+            if (agent != null && agent.enabled && agent.isOnNavMesh) agent.isStopped = false;
+        }
+
         [Rpc(SendTo.ClientsAndHost)]
-        private void LeapLandRpc(Vector3 at)
+        private void RootArcRpc(float seconds, float height) => StartCoroutine(RootArc(seconds, height));
+
+        private System.Collections.IEnumerator RootArc(float seconds, float height)
+        {
+            float start = Time.time;
+            while (Rig != null && Time.time - start < seconds)
+            {
+                Rig.transform.localPosition = Vector3.up * Mathf.Sin(Mathf.Clamp01((Time.time - start) / seconds) * Mathf.PI) * height;
+                yield return null;
+            }
+            if (Rig != null) Rig.transform.localPosition = Vector3.zero;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void LeapLandRpc(Vector3 at, float radius)
         {
             if (Rig != null) Rig.transform.localPosition = Vector3.zero;
-            Vfx.Ring(at + Vector3.up * 0.05f, LeapRadius, new Color(1f, 0.85f, 0.5f), 0.5f);
+            Vfx.Ring(at + Vector3.up * 0.05f, radius, new Color(1f, 0.85f, 0.5f), 0.5f);
             Vfx.Smoke(at, 6, 1f, 1f);
             FxSprite.Scorch(at + Vector3.up * 0.02f, 1.8f);
             Sfx.Play(Sound.Slam, at, 1f, 0.75f);

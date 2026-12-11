@@ -168,15 +168,54 @@ namespace Deepbound.World
             masonry.Clear();
         }
 
-        public Breakable ServerDebugMasonry(Vector3 at)
+        public Breakable ServerDebugMasonry(Vector3 at) => ServerSpawnMasonry(at, Quaternion.identity);
+
+        public Breakable ServerSpawnMasonry(Vector3 at, Quaternion rot)
         {
             if (!IsServer || breakablePrefab == null) return null;
-            var obj = Instantiate(breakablePrefab, at, Quaternion.identity);
+            var obj = Instantiate(breakablePrefab, at, rot);
             var piece = obj.GetComponent<Breakable>();
             piece.Type.Value = Breakable.Kind.Masonry;
             obj.Spawn(destroyWithScene: true);
             masonry.Add(piece);
             return piece;
+        }
+
+        public void ServerHoldShifts(float seconds) => nextShiftAt = Mathf.Max(nextShiftAt < 0f ? Time.time + ShiftFirst : nextShiftAt, Time.time + seconds);
+
+        public void ServerShiftCast() => nextShiftAt = Time.time + ShiftEvery;
+
+        public bool CastVoidfallToward(Vector3 at, int cells, float warn)
+        {
+            var room = Layout?.BossRoom;
+            if (!IsServer || room == null || cells <= 0) return false;
+            var grid = GridOf(room);
+            if (voidEligibleRoom != room.Id) { voidEligible = VoidEligible(room, grid); voidEligibleRoom = room.Id; }
+            ulong taken = ArenaVoid.Value | ArenaCrack.Value;
+            int eligible = 0, gone = 0;
+            for (int i = 0; i < grid.Count; i++)
+            {
+                if ((voidEligible & (1UL << i)) == 0) continue;
+                eligible++;
+                if ((taken & (1UL << i)) != 0) gone++;
+            }
+            int budget = Mathf.Min(cells, Mathf.FloorToInt(eligible * VoidMaxShare) - gone);
+            if (budget <= 0) return false;
+            var bossAt = boss != null ? boss.transform.position : Vector3.one * 1e5f;
+            var free = new List<int>();
+            for (int i = 0; i < grid.Count; i++)
+                if ((voidEligible & (1UL << i)) != 0 && (taken & (1UL << i)) == 0 && grid.RectDistance(i, bossAt) > 1.5f) free.Add(i);
+            if (free.Count == 0) return false;
+            free.Sort((a, b) =>
+            {
+                int ring = grid.Ring(a).CompareTo(grid.Ring(b));
+                return ring != 0 ? ring : grid.RectDistance(a, at).CompareTo(grid.RectDistance(b, at));
+            });
+            ulong picked = 0;
+            for (int k = 0; k < free.Count && k < budget; k++) picked |= 1UL << free[k];
+            ArenaCrack.Value |= picked;
+            shiftZones.Add(new ShiftZone { Kind = ArenaShift.Voidfall, Cells = picked, ArmAt = Time.time + warn, Until = Time.time + warn });
+            return true;
         }
 
         private void TickArenaShift()
@@ -685,11 +724,7 @@ namespace Deepbound.World
                 }
                 if (!clear) continue;
                 masonryPending.RemoveAt(i);
-                var obj = Instantiate(breakablePrefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                var piece = obj.GetComponent<Breakable>();
-                piece.Type.Value = Breakable.Kind.Masonry;
-                obj.Spawn(destroyWithScene: true);
-                masonry.Add(piece);
+                ServerSpawnMasonry(at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             }
         }
 
