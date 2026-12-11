@@ -1413,10 +1413,11 @@ namespace Deepbound.Networking
                 if (target == null && boss != null && !boss.IsDead) { target = boss.GetComponent<Health>(); dist = Vector3.Distance(target.transform.position, me.transform.position); }
                 stuckTarget = target;
 
-                if (target != dmgTarget) { dmgTarget = target; dmgHp = target != null ? target.Current.Value : 0f; dmgSince = Time.time; }
+                var tracked = target != null && target.TryGetComponent<LairBrain>(out var echo) && echo.IsEcho && echo.MasterHealth != null ? echo.MasterHealth : target;
+                if (target != dmgTarget) { dmgTarget = target; dmgHp = tracked != null ? tracked.Current.Value : 0f; dmgSince = Time.time; }
                 else if (target != null)
                 {
-                    if (target.Current.Value < dmgHp - 0.5f) { dmgHp = target.Current.Value; dmgSince = Time.time; }
+                    if (tracked.Current.Value < dmgHp - 0.5f) { dmgHp = tracked.Current.Value; dmgSince = Time.time; }
                     else if (Time.time - dmgSince > 20f && (boss == null || target != boss.GetComponent<Health>()))
                     {
                         Problem("no damage on " + Health.NameOf(target.NetworkObjectId) + " in 20 s at " + Fmt(target.transform.position) + " from " + Fmt(me.transform.position) + " (" + dist.ToString("F1") + " m, line " + (CombatQuery.ClearLine(me.transform.position + Vector3.up * 1.6f, target) ? "clear" : "blocked") + ") | " + WhyStuck(target.transform.position));
@@ -1781,6 +1782,7 @@ namespace Deepbound.Networking
                 float rank = b is NecromancerBrain && d < 16f ? d * 0.3f : d;
 
                 if (b is BossBrain bb && bb.Immune) rank += 40f;
+                if (b is TwiceCrownedBrain tc && tc.Engaged.Value && !tc.Crowned.Value) rank += 40f;
                 if (rank >= dist) continue;
                 if (d > 6f && !Reachable(h.transform.position, path)) continue;
                 best = h; dist = rank;

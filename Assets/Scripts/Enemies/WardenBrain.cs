@@ -43,8 +43,8 @@ namespace Deepbound.Enemies
         public override string DisplayName => Names[Mathf.Clamp(act, 0, 4)];
         public override string Epithet => Promoted ? PromotedEpithets[act] : WardenTitles[Mathf.Clamp(act, 0, 4)];
 
-        public bool Promoted => act == 2 || act == 3;
-        private static readonly string[] PromotedEpithets = { "", "", "The King's Shield, Who Never Knelt", "Master of the Black Choir" };
+        public bool Promoted => act >= 2;
+        private static readonly string[] PromotedEpithets = { "", "", "The King's Shield, Who Never Knelt", "Master of the Black Choir", "Warden of the Last Stair, Who Ate the Dead" };
 
         private bool fury;
         private float FuryPace => fury ? 0.6f : 1f;
@@ -261,6 +261,11 @@ namespace Deepbound.Enemies
                     var choir = SummonOf(guardPrefab != null ? guardPrefab : minionPrefab, 2 + scaledPlayers, 5f, 1.2f);
                     InvulnerableWhile("The Second Choir", "Sing for me. Sing!", "His choir wards him", choir, 24f, () => Taunt("Alone, then. A solo."));
                     break;
+                case 4 when index == 1:
+
+                    Survive("Rot Bloom", "Swell... and burst...", "The rot erupts where you stand: keep moving, and fight away from the pools it leaves", BloomWaves * BloomGap + BloomTell, () => Summon(scaledPlayers, 4f, 0.8f));
+                    StartCoroutine(RotBloom());
+                    break;
                 case 3:
 
                     Survive("Requiem", "Hear how it ends.", "The rings close in: slip through the gaps", 9f, EnterFury);
@@ -276,6 +281,43 @@ namespace Deepbound.Enemies
                     string[] furyTaunts = { "BONES! MORE BONES!", "Down. Into. The. DARK.", "", "", "Rot... with... me..." };
                     Transition("Fury", furyTaunts[Mathf.Clamp(act, 0, 4)], 1.5f, () => { Summon(1 + scaledPlayers, 4f, 0.8f); EnterFury(); });
                     break;
+            }
+        }
+
+        private const int BloomWaves = 4;
+        private const float BloomGap = 1.7f, BloomTell = 1.2f, BloomRadius = 2.6f;
+        public int BloomEruptions { get; private set; }
+
+        public void ServerDebugBloom() => StartCoroutine(RotBloom());
+
+        private System.Collections.IEnumerator RotBloom()
+        {
+            for (int w = 0; w < BloomWaves && !IsDead; w++)
+            {
+                var spots = new List<Vector3>();
+                foreach (var p in PlayerLife.All)
+                {
+                    if (p == null || !p.Targetable) continue;
+                    var at = PredictedFeet(p, BloomTell);
+                    spots.Add(at);
+                    TintedCircleRpc(at, BloomRadius, BloomTell, Telegraph.Poison);
+                }
+                PlayActionRpc(RigAction.Cast, 0.6f);
+                yield return new WaitForSeconds(BloomTell);
+                foreach (var at in spots)
+                {
+                    if (IsDead) yield break;
+                    foreach (var v in CombatQuery.Circle(at, BloomRadius, Team.Players))
+                    {
+                        v.ServerDamage(damage * 0.7f, at + Vector3.up, NetworkObjectId);
+                        if (v.TryGetComponent<PlayerDebuffs>(out var d)) d.ServerPoison(3f, 3f + 1.5f * scaledDepth);
+                        KnockPlayer(v, Vector3.up * 5f);
+                    }
+                    SlamFxRpc(at, BloomRadius, 4);
+                    AddRot(at);
+                    BloomEruptions++;
+                }
+                yield return new WaitForSeconds(BloomGap - BloomTell);
             }
         }
 

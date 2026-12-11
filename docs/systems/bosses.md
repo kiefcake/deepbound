@@ -24,7 +24,10 @@ master (`bossPrefabs[act]`). Floor 10 is the Unsung.
   Final Hymn.
 - The Unsung: Dirge rings, Grasping Dark, Seal Wardens (Mourners), The Silence, ECHOES of the four masters, The Last
   Morning with the ECLIPSE (stand in a Pool of Dawn). Each missing Seal (champions of acts 0-3) adds 15% health.
-- Wardens have a gate at 50% and a second move below half; promoted Wardens have three gates and named movements.
+- Wardens have a second move below half. Marrowgut and the Drowned Knight have two gates (66%, 33%); Sir Aldous Vane,
+  the Choirmaster and Gorr are promoted: three gates (75%, 45%, 20%) with named movements. Gorr's are Rot Rising
+  (spit spiral), Rot Bloom (four waves of eruptions telegraphed at every player's feet, each leaving a rot pool) and
+  Fury.
 - Vharoth guards the CINDER PIT (an optional negative-seed floor reached by an Ember Rift on floors 5-8; lava pools;
   imps, ember race, seeker mines, Furnace Heart).
 

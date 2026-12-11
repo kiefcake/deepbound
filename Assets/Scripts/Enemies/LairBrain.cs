@@ -31,6 +31,7 @@ namespace Deepbound.Enemies
         protected float RoomRadius => Mathf.Max(4f, Mathf.Min(RoomSize.x, RoomSize.y) / 2f - 2f);
 
         protected LairBrain Master;
+        public Health MasterHealth => Master != null ? Master.Health : null;
 
         public static readonly List<string> EchoHits = new List<string>();
 

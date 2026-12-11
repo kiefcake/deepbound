@@ -11534,6 +11534,15 @@ namespace Deepbound.Networking
                     yield return Shot(dir, "boss" + (depth + 1) + "_second");
                     bool ok = warden.Act == 2 ? began : warden.SecondMoves > before && (warden.Act != 4 || warden.RotPools > 0);
                     Log("warden second", warden.DisplayName + ": began " + began + ", moves " + (warden.SecondMoves - before) + (warden.Act == 4 ? ", rot pools " + warden.RotPools : ""), ok);
+                    if (warden.Act == 4)
+                    {
+                        warden.ServerDebugBloom();
+                        yield return new WaitForSeconds(1.6f);
+                        FaceBoss(local, boss);
+                        yield return Shot(dir, "boss" + (depth + 1) + "_bloom");
+                        for (int k = 0; k < 40; k++) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                        Log("gorr rot bloom", "eruptions " + warden.BloomEruptions + ", rot pools " + warden.RotPools, warden.BloomEruptions >= 4 && warden.RotPools > 0);
+                    }
                 }
 
                 if (boss is CardinalBrain cardinal)

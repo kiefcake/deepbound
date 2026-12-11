@@ -34,10 +34,10 @@ game is too over complex"): deepen what exists before adding anything new.
 ## Backlog (top first)
 1. **Dungeon flow**: run `-navcheck` (3 seeds) after every layout or dressing change and fix what it names; a fresh
    bot run would refresh `docs/BOT_FINDINGS.md` (its CURRENT list predates the 2026-12-06/10 route fixes).
-2. **Combat feel**: hit weight per class (camera kick, flash, sound), enemy hit reactions, readable wind-ups on every
-   enemy attack.
-3. **Enemies and bosses**: distinct silhouettes for variants (models, not recolours), more boss phases where a fight
-   is short.
+2. **Combat feel**: every enemy attack already runs through the shared wind-up (pose, glow ramp, tremble, voice)
+   and every hit flinches the rig; what is left is per-class hit weight tuned by feel in play.
+3. **Enemies and bosses**: distinct silhouettes for variants (models, not recolours). Shortest late fights in the
+   2026-12-06 bot run: Choirmaster 70 s, Pale Cardinal 73 s, the Unsung 99 s (Gorr was 54 s before Rot Bloom).
 4. **Classes**: depth inside each kit (paths and ranks that change how an attack plays); a new class only on request
    (see `docs/CLASS_IDEAS.md`).
 5. Open items in `docs/CAMP_AUDIT.md` and `docs/BOT_FINDINGS.md`.
