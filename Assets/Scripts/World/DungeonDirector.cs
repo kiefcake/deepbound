@@ -1197,11 +1197,10 @@ namespace Deepbound.World
             if (boss is VharothBrain)
                 boss.SetMinionPrefab(ghoulPrefab != null ? ghoulPrefab : skeletonPrefab);
             else if (boss is WardenBrain)
-                boss.SetMinionPrefab(act == 1 && frostWightPrefab != null ? frostWightPrefab : act == 2 && shieldbearerPrefab != null ? shieldbearerPrefab
+                boss.SetMinionPrefab(act == 1 && lampreyPrefab != null ? lampreyPrefab : act == 2 && shieldbearerPrefab != null ? shieldbearerPrefab
                     : act == 3 && wraithPrefab != null ? wraithPrefab : act == 4 && plaguebearerPrefab != null ? plaguebearerPrefab : skeletonPrefab);
             else
-                boss.SetMinionPrefab(boss is TideLichBrain && archerPrefab != null ? archerPrefab
-                    : (boss is CardinalBrain || boss is UnsungBrain) && wraithPrefab != null ? wraithPrefab : skeletonPrefab);
+                boss.SetMinionPrefab(skeletonPrefab);
             boss.SetGuardPrefab(boss is UnsungBrain && mournerPrefab != null ? mournerPrefab
                 : boss is WardenBrain wb && wb.Act == 3 && acolytePrefab != null ? acolytePrefab : shieldbearerPrefab);
             boss.ServerScaleBoss(players, layout.Depth);

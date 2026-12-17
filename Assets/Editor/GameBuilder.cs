@@ -522,24 +522,24 @@ namespace Deepbound.EditorTools
                     break;
                 case EnemyType.Gravewarden:
                     Kind(Art.CharacterArt.SkeletonKind.Gravewarden);
-                    Set("maxHealth", 1700f); Set("damage", 26f); Set("defense", 4f); Set("moveSpeed", 2.9f);
+                    Set("maxHealth", 1900f); Set("damage", 26f); Set("defense", 4f); Set("moveSpeed", 2.9f);
                     Set("attackRange", 3.6f); Set("recovery", 1.2f); Set("aggroRange", 20f); Set("leashRange", 60f);
                     break;
                 case EnemyType.TideLich:
 
                     Kind(Art.CharacterArt.SkeletonKind.Lich);
-                    Set("maxHealth", 2600f); Set("damage", 18f); Set("defense", 2f); Set("moveSpeed", 3.4f);
+                    Set("maxHealth", 2400f); Set("damage", 18f); Set("defense", 2f); Set("moveSpeed", 3.4f);
                     Set("attackRange", 2.8f); Set("recovery", 1.0f); Set("aggroRange", 22f); Set("leashRange", 60f);
                     break;
                 case EnemyType.Unsung:
 
                     Kind(Art.CharacterArt.SkeletonKind.Unsung);
-                    Set("maxHealth", 4150f); Set("damage", 34f); Set("defense", 7f); Set("moveSpeed", 1.7f);
+                    Set("maxHealth", 6000f); Set("damage", 34f); Set("defense", 7f); Set("moveSpeed", 1.7f);
                     Set("attackRange", 3.6f); Set("windup", 1.0f); Set("recovery", 1.2f); Set("aggroRange", 26f); Set("leashRange", 70f);
                     break;
                 case EnemyType.Cardinal:
                     Kind(Art.CharacterArt.SkeletonKind.Cardinal);
-                    Set("maxHealth", 3700f); Set("damage", 32f); Set("defense", 6f); Set("moveSpeed", 2.9f);
+                    Set("maxHealth", 5200f); Set("damage", 32f); Set("defense", 6f); Set("moveSpeed", 2.9f);
                     Set("attackRange", 3.4f); Set("recovery", 1.1f); Set("aggroRange", 22f); Set("leashRange", 60f);
                     break;
                 case EnemyType.RimeMagus:
@@ -572,18 +572,18 @@ namespace Deepbound.EditorTools
                     break;
                 case EnemyType.TwiceCrowned:
                     Kind(Art.CharacterArt.SkeletonKind.King);
-                    Set("maxHealth", 1700f); Set("damage", 27f); Set("defense", 5f); Set("moveSpeed", 3.0f);
+                    Set("maxHealth", 1500f); Set("damage", 27f); Set("defense", 5f); Set("moveSpeed", 3.0f);
                     Set("attackRange", 3f); Set("recovery", 1.1f); Set("aggroRange", 22f); Set("leashRange", 40f);
                     break;
                 case EnemyType.Vharoth:
 
                     Kind(Art.CharacterArt.SkeletonKind.Gargoyle);
-                    Set("maxHealth", 3600f); Set("damage", 31f); Set("defense", 5f); Set("moveSpeed", 3.0f);
+                    Set("maxHealth", 4000f); Set("damage", 31f); Set("defense", 5f); Set("moveSpeed", 3.0f);
                     Set("attackRange", 3.4f); Set("recovery", 1.1f); Set("aggroRange", 22f); Set("leashRange", 60f);
                     break;
                 case EnemyType.MirrorNun:
                     Kind(Art.CharacterArt.SkeletonKind.ChoirAcolyte);
-                    Set("maxHealth", 1900f); Set("damage", 29f); Set("defense", 4f); Set("moveSpeed", 2.8f);
+                    Set("maxHealth", 2000f); Set("damage", 29f); Set("defense", 4f); Set("moveSpeed", 2.8f);
                     Set("attackRange", 2.8f); Set("recovery", 1.1f); Set("aggroRange", 22f); Set("leashRange", 40f);
                     break;
                 case EnemyType.Bellringer:
@@ -653,14 +653,14 @@ namespace Deepbound.EditorTools
                     so.FindProperty("act").intValue = act;
                     Kind(WardenKinds[act]);
 
-                    float[] hp = { 1250f, 2000f, 3000f, 3500f, 3500f }, dmg = { 25f, 28f, 30f, 32f, 34f }, def = { 4f, 4f, 6f, 5f, 6f }, spd = { 2.6f, 3.0f, 2.7f, 2.9f, 2.4f };
+                    float[] hp = { 1400f, 2100f, 2800f, 4700f, 5000f }, dmg = { 25f, 28f, 30f, 32f, 34f }, def = { 4f, 4f, 6f, 5f, 6f }, spd = { 2.6f, 3.0f, 2.7f, 2.9f, 2.4f };
                     Set("maxHealth", hp[act]); Set("damage", dmg[act]); Set("defense", def[act]); Set("moveSpeed", spd[act]);
                     Set("attackRange", 3.3f); Set("recovery", 1.2f); Set("aggroRange", 20f); Set("leashRange", 60f);
                     break;
                 }
                 case EnemyType.HollowKing:
                     Kind(Art.CharacterArt.SkeletonKind.King);
-                    Set("maxHealth", 3080f); Set("damage", 30f); Set("defense", 6f); Set("moveSpeed", 3.1f);
+                    Set("maxHealth", 3700f); Set("damage", 30f); Set("defense", 6f); Set("moveSpeed", 3.1f);
                     Set("attackRange", 3.5f); Set("recovery", 1.1f); Set("aggroRange", 20f); Set("leashRange", 60f);
                     break;
             }

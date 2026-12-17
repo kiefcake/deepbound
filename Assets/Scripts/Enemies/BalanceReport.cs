@@ -59,8 +59,7 @@ namespace Deepbound.Enemies
                 if (b == null) continue;
                 for (int depth = 0; depth <= World.DungeonDirector.FinalDepth; depth++)
                 {
-                    int bossFloor = b is GravewardenBrain ? 1 : b is TideLichBrain ? 3 : b is HollowKingBrain ? 5 : b is CardinalBrain ? 7 : b is UnsungBrain ? World.DungeonDirector.FinalDepth
-                        : b is WardenBrain w ? w.Act * 2 : -1;
+                    int bossFloor = BossFloor(b);
                     if (bossFloor >= 0 && depth != bossFloor) continue;
 
                     if (bossFloor < 0 && depth % 2 == 1) continue;
@@ -106,6 +105,56 @@ namespace Deepbound.Enemies
             else if (row.SwingsToKill < minSwings) row.Flag = "FRAGILE";
             if (b.BaseDamage > 0f && row.HitsToDown < (boss ? 3f : 4f)) row.Flag = (row.Flag != null ? row.Flag + "+" : "") + "BRUTAL";
             return row;
+        }
+
+        private static int BossFloor(EnemyBrain b) => b switch
+        {
+            GravewardenBrain => 1,
+            TideLichBrain => 3,
+            HollowKingBrain => 5,
+            CardinalBrain => 7,
+            UnsungBrain => World.DungeonDirector.FinalDepth,
+            WardenBrain w => w.Act * 2,
+            _ => -1,
+        };
+
+        private static int DeepestFloor(EnemyBrain b) => b switch
+        {
+            MotherMarrowBrain => 1,
+            LanternFisherBrain => 3,
+            TwiceCrownedBrain => 5,
+            MirrorNunBrain or VharothBrain => 7,
+            _ => BossFloor(b),
+        };
+
+        private static readonly float[] WardenHeaviest = { 1.6f, 1.4f, 1.2f, 1.3f, 1.5f };
+
+        public static float HeaviestHit(EnemyBrain b) => b switch
+        {
+            WardenBrain w => WardenHeaviest[Mathf.Clamp(w.Act, 0, WardenHeaviest.Length - 1)],
+            GravewardenBrain => GravewardenBrain.ChargeHit,
+            TideLichBrain => 1.1f,
+            HollowKingBrain => HollowKingBrain.SlamHit,
+            CardinalBrain => CardinalBrain.DescentHit,
+            UnsungBrain => UnsungBrain.EclipseHit,
+            MotherMarrowBrain => 1.1f,
+            LanternFisherBrain => 1.4f,
+            TwiceCrownedBrain => 1.3f,
+            MirrorNunBrain => MirrorNunBrain.BeamHit,
+            VharothBrain => VharothBrain.SkidHit,
+            _ => 0f,
+        };
+
+        public static List<(string Name, int Depth, float Share)> HitShares(IEnumerable<EnemyBrain> prefabs)
+        {
+            var shares = new List<(string, int, float)>();
+            foreach (var b in prefabs)
+            {
+                if (!(b is BossBrain)) continue;
+                int depth = DeepestFloor(b);
+                if (depth >= 0) shares.Add((b.name, depth, BossHitShare(b.BaseDamage, depth, HeaviestHit(b))));
+            }
+            return shares;
         }
 
         public const float MaxBossHitShare = 0.45f;

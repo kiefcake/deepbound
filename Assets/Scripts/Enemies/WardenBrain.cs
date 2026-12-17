@@ -1,7 +1,5 @@
-using System.Collections.Generic;
 using Deepbound.Art;
 using Deepbound.Combat;
-using Deepbound.Player;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -31,11 +29,7 @@ namespace Deepbound.Enemies
         public bool Promoted => act >= 2;
         public int SecondMoves { get; private set; }
 
-        private bool fury;
-        private bool forceSecond;
         private float nextSpecial;
-        private float FuryPace => fury ? 0.6f : 1f;
-        private bool Second => forceSecond || (health != null && health.Fraction < 0.5f);
         private const float StunCap = 0.8f;
 
         public override string Hint => act switch { 0 => MarrowHint, 1 => DrownedHint, 2 => AldousHint, 3 => ChoirHint, _ => GorrHint };
@@ -64,11 +58,7 @@ namespace Deepbound.Enemies
             _ => GorrSpecial(distanceToTarget),
         };
 
-        public bool ServerDebugSecond()
-        {
-            forceSecond = true;
-            return act switch { 0 => MarrowDebugSecond(), 1 => DrownedDebugSecond(), 2 => AldousDebugSecond(), 3 => ChoirDebugSecond(), _ => GorrDebugSecond() };
-        }
+        public bool ServerDebugSecond() => act switch { 0 => MarrowDebugSecond(), 1 => DrownedDebugSecond(), 2 => AldousDebugSecond(), 3 => ChoirDebugSecond(), _ => GorrDebugSecond() };
 
         public override void OnNetworkSpawn()
         {
@@ -184,25 +174,9 @@ namespace Deepbound.Enemies
 
         private void WardenSwing()
         {
-            windup = fury ? 0.6f : health.Fraction < 0.5f ? 0.75f : 0.9f;
+            windup = health.Fraction < 0.5f ? 0.75f : 0.9f;
             attackArc = 150f;
             base.BeginAttack();
-        }
-
-        private void EnterFury()
-        {
-            fury = true;
-            ServerEnrage(9999f);
-            nextSpecial = Time.time + 1.5f;
-        }
-
-        private void FuryTransition(string taunt) => Transition("Fury", taunt, 1.5f, () => { Summon(1 + scaledPlayers, 4f, 0.8f); EnterFury(); });
-
-        private void KnockFromBody(Health victim)
-        {
-            var away = victim.transform.position - transform.position;
-            away.y = 0f;
-            KnockPlayer(victim, away.normalized * 11f + Vector3.up * 5f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -212,70 +186,6 @@ namespace Deepbound.Enemies
         private void TintedKeyedCircleRpc(Vector3 at, float radius, float seconds, Color tint) { Telegraph.Show(at, radius, seconds, this, tint); Gather(seconds, 1f); }
 
         public const float VolleyTell = 0.95f, VolleySpread = 9f, VolleyLaneWidth = 1.1f;
-        private float volleyAt = -1f, volleySpeed, volleyRange;
-        private ProjectileKind volleyKind;
-        private bool volleyCurse;
-        private Vector3 volleyOrigin;
-        private readonly List<Vector3> volleyLanes = new List<Vector3>();
-
-        private bool HoldForVolley()
-        {
-            if (volleyAt <= 0f) return false;
-            agent.isStopped = true;
-            if (Time.time >= volleyAt) ReleaseVolley();
-            return true;
-        }
-
-        private void BeginVolley(ProjectileKind kind, int count, float speed, float range, bool curse)
-        {
-            if (target == null) return;
-            float tell = Tell(VolleyTell);
-            volleyKind = kind; volleySpeed = speed; volleyRange = range; volleyCurse = curse;
-            var flat = target.transform.position - transform.position;
-            flat.y = 0f;
-            if (flat.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(flat);
-            volleyOrigin = transform.position + Vector3.up * 2.4f + transform.forward * 0.8f;
-            var at = AimDir(volleyOrigin, speed);
-            volleyLanes.Clear();
-            var ground = new Vector3(volleyOrigin.x, transform.position.y + 0.05f, volleyOrigin.z);
-            for (int i = 0; i < count; i++)
-            {
-                var dir = Quaternion.AngleAxis((i - (count - 1) / 2f) * VolleySpread, Vector3.up) * at;
-                volleyLanes.Add(dir);
-                var lane = new Vector3(dir.x, 0f, dir.z).normalized;
-                FreeLineTelegraphRpc(ground, lane, Mathf.Min(range * 1.6f, LanceReach(ground, lane)), VolleyLaneWidth, tell);
-            }
-            volleyAt = Time.time + tell;
-            busyUntil = volleyAt + 0.9f;
-            PlayActionRpc(RigAction.Hurl, tell + 0.3f);
-            GatherRpc(tell, 0.7f);
-        }
-
-        private void ReleaseVolley()
-        {
-            volleyAt = -1f;
-            Volley(volleyKind, volleySpeed, volleyRange);
-            if (volleyCurse && target != null && target.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerCurse(8f, NetworkObjectId);
-        }
-
-        private void Volley(ProjectileKind kind, float speed, float range)
-        {
-            var origin = volleyOrigin;
-            PlayActionRpc(RigAction.Hurl, 0.6f);
-            busyUntil = Time.time + 0.9f;
-            foreach (var dir in volleyLanes)
-            {
-                if (kind == ProjectileKind.Spit)
-                    Arrows.ServerFire(origin, dir, damage * 0.5f, Team.Players, NetworkObjectId, speed, hit =>
-                    {
-                        hit.ServerDamage(damage * 0.5f, transform.position, NetworkObjectId);
-                        if (hit.TryGetComponent<PlayerDebuffs>(out var d)) d.ServerPoison(4f, 3f + 1.5f * scaledDepth);
-                    }, false, range * 1.6f);
-                else
-                    Arrows.ServerFire(origin, dir, damage * 0.6f, Team.Players, NetworkObjectId, speed, null, false, range * 1.6f);
-                VolleyFxRpc(origin, dir, (byte)kind, speed, range * 1.6f);
-            }
-        }
 
         [Rpc(SendTo.ClientsAndHost)]
         private void VolleyFxRpc(Vector3 origin, Vector3 dir, byte kind, float speed, float range) =>

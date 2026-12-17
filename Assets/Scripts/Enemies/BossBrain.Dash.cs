@@ -94,7 +94,7 @@ namespace Deepbound.Enemies
             dashPhase = DashPhase.Tell;
             dashPhaseAt = Time.time + tell;
             busyUntil = Time.time + tell + 2.2f;
-            PlayActionRpc(Dash == DashStyle.Leap ? RigAction.Leap : RigAction.Windup, tell);
+            PlayActionRpc(Dash == DashStyle.Leap ? RigAction.Leap : Dash == DashStyle.Blink ? RigAction.Vanish : RigAction.Windup, tell);
             BossDashRoarRpc(transform.position, (byte)Dash);
             return true;
         }
@@ -117,6 +117,7 @@ namespace Deepbound.Enemies
                     face.y = 0f;
                     if (face.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(face);
                     BlinkArriveRpc(dashTo);
+                    PlayActionRpc(RigAction.HopBack, BlinkNovaDelay);
                     dashPhaseAt = Time.time + BlinkNovaDelay;
                 }
                 return;
@@ -126,7 +127,7 @@ namespace Deepbound.Enemies
                 if (Time.time < dashPhaseAt) return;
                 foreach (var v in CombatQuery.Circle(transform.position + Vector3.up * 0.9f, BlinkNovaRadius, Team.Players))
                 {
-                    v.ServerDamage(Signature(damage * 1.1f), transform.position, NetworkObjectId);
+                    v.ServerDamage(Hit(1.1f), transform.position, NetworkObjectId);
                     v.GetComponent<PlayerDebuffs>()?.ServerFrostbite(2.5f);
                 }
                 NovaFxRpc(transform.position);
@@ -146,7 +147,7 @@ namespace Deepbound.Enemies
                     if (Rig != null) Rig.transform.localPosition = Vector3.zero;
                     foreach (var v in CombatQuery.Circle(dashTo + Vector3.up * 0.9f, LeapRadius, Team.Players))
                     {
-                        v.ServerDamage(Signature(damage * 1.5f), dashTo, NetworkObjectId);
+                        v.ServerDamage(Hit(1.5f), dashTo, NetworkObjectId);
                         var away = v.transform.position - dashTo; away.y = 0f;
                         if (v.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(away.normalized * 8f + Vector3.up * 3f);
                     }

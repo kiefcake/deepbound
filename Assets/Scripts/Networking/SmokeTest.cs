@@ -869,6 +869,9 @@ namespace Deepbound.Networking
                 var rows = BalanceReport.Compute(DungeonDirector.Instance.AllEnemyPrefabs());
                 Debug.Log(BalanceReport.Format(rows));
                 Log("balance report", rows.Count + " rows, " + rows.Count(r => r.Flag != null) + " flagged", rows.Count > 0);
+                var shares = BalanceReport.HitShares(DungeonDirector.Instance.AllEnemyPrefabs());
+                Log("boss one-hit cap", string.Join(", ", shares.Select(h => h.Name + " F" + (h.Depth + 1) + " " + (h.Share * 100f).ToString("F0") + "%")),
+                    shares.Count > 0 && shares.All(h => h.Share <= BalanceReport.MaxBossHitShare));
             }
             Log("dungeon", layout != null ? layout.Rooms.Count + " rooms, depth " + layout.Depth : "missing", layout != null);
 
@@ -3240,7 +3243,16 @@ namespace Deepbound.Networking
                                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
                                 mm.Health.ServerDamage(mm.Health.Max.Value * 0.35f, mm.transform.position + Vector3.forward, local.NetworkObjectId);
                                 for (float t = 0f; t < 2.5f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
-                                bool cocoon = mm.CurrentStance == BossBrain.Stance.Invulnerable, bar = BossBrain.Active == mm;
+                                bool cocoon = mm.CurrentStance == BossBrain.Stance.Invulnerable, bar = BossBrain.Active == mm, threads = mm.ThreadsLive == 2;
+                                foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
+                                    if (!(e is BossBrain) && !e.IsDead && Vector3.Distance(e.transform.position, lc) < 14f) e.GetComponent<Health>().ServerDamage(BossBrain.KillDamage, e.transform.position, local.NetworkObjectId);
+                                for (float t = 0f; t < 3f && mm.CurrentStance != BossBrain.Stance.Normal; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                bool unwound = mm.CurrentStance == BossBrain.Stance.Normal, cut = mm.ThreadsLive == 0;
+                                for (float t = 0f; t < 1.5f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                int mc0 = mm.ComboStrings;
+                                for (float t = 0f; t < 8f && mm.ComboStrings == mc0; t += 0.25f) { mm.ServerDebugCombo(0); hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                bool needled = mm.ComboStrings > mc0, fanned = mm.ServerDebugFan() && mm.NeedleFans > 0;
+                                Log("mother marrow threads", "cocoon " + cocoon + ", threads " + threads + ", unwound " + unwound + ", cut " + cut + ", combo " + needled + ", fan " + fanned, cocoon && threads && unwound && cut && needled && fanned);
                                 mm.Health.ServerDamage(BossBrain.KillDamage, mm.transform.position, local.NetworkObjectId);
                                 yield return new WaitForSeconds(1f);
                                 bool barBack = BossBrain.Active != mm;
@@ -3256,11 +3268,20 @@ namespace Deepbound.Networking
                                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
                                 bool sunk = lf.Submerged.Value;
                                 float fhp0 = lf.Health.Current.Value;
-                                lf.Health.ServerDamage(300f, lf.transform.position + Vector3.forward, local.NetworkObjectId);
+                                lf.Health.ServerDamage(300f, lf.LurePos.Value, local.NetworkObjectId);
                                 bool immune = lf.Health.Current.Value >= fhp0 - 0.5f;
+                                for (int k = 0; k < 2 && lf.Submerged.Value; k++) { yield return new WaitForSeconds(0.2f); lf.Health.ServerDamage(50f, lf.LurePos.Value, local.NetworkObjectId); }
+                                int strikes = lf.LureStrikes;
+                                for (float t = 0f; t < 1.5f && lf.Submerged.Value; t += 0.1f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                                Log("lantern fisher flushed", "strikes " + strikes + ", submerged " + lf.Submerged.Value + ", flushed " + lf.LuresFlushed + ", breaches " + lf.BreachLunges,
+                                    strikes >= 3 && !lf.Submerged.Value && lf.LuresFlushed >= 1 && lf.BreachLunges >= 1);
                                 for (float t = 0f; t < 10f && lf.LoopsDone == 0; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
                                 lwhy += ", fisher sunk " + sunk + " immune " + immune + " surfaced " + (lf.LoopsDone > 0);
                                 lok &= sunk && immune && lf.LoopsDone > 0;
+                                lf.ServerStun(3f);
+                                lf.Health.ServerSetFraction(0.24f);
+                                for (float t = 0f; t < 15f && !(lf.Form.Value == 1 && lf.Submerged.Value && lf.LuresLive == 2); t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                Log("lantern fisher lights out", "form " + lf.Form.Value + ", submerged " + lf.Submerged.Value + ", lures " + lf.LuresLive, lf.Form.Value == 1 && lf.Submerged.Value && lf.LuresLive == 2);
                                 lf.Health.ServerDamage(BossBrain.KillDamage, lf.transform.position, local.NetworkObjectId);
                                 yield return new WaitForSeconds(0.6f);
                             }
@@ -3299,6 +3320,14 @@ namespace Deepbound.Networking
                                 lwhy += ", pylon fed keeper " + fed + " hp " + tcHurt.ToString("F0") + "->" + tc.Health.Current.Value.ToString("F0");
                                 lok &= unhealed;
                                 for (float t = 0f; t < 9f && tc.Passes == 0; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                int rings0 = tc.RingsFired, cues0 = tc.CrownCues, passes0 = tc.Passes;
+                                tc.ServerDebugPass();
+                                yield return new WaitForSeconds(0.3f);
+                                bool cued = tc.CrownCues > cues0 && tc.Passes == passes0;
+                                for (float t = 0f; t < 2f && tc.RingsFired == rings0; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                bool ringed = tc.RingsFired > rings0 && Mathf.Approximately(tc.LastGapWidth, TwiceCrownedBrain.CoronationGap);
+                                lwhy += ", crown cued " + cued + " ring " + ringed;
+                                lok &= cued && ringed;
                                 tc.Health.ServerDamage(BossBrain.KillDamage, tc.transform.position, local.NetworkObjectId);
                                 yield return new WaitForSeconds(1f);
                                 bool shadowGone = shadow == null || !shadow.IsSpawned;
@@ -3307,6 +3336,27 @@ namespace Deepbound.Networking
                             }
                             else { lok = false; lwhy += ", no twins"; }
 
+                            var one = dd.ServerDebugSpawnLair(2, lc, lsize) as TwiceCrownedBrain;
+                            if (one != null)
+                            {
+                                for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                one.Health.ServerSetFraction(0.65f);
+                                for (float t = 0f; t < 2f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                one.Health.ServerSetFraction(0.32f);
+                                for (float t = 0f; t < 8f && one.Form.Value != 1; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                for (float t = 0f; t < 3f && one.Immune; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                bool shadowLeft = false;
+                                foreach (var t2 in FindObjectsByType<TwiceCrownedBrain>(FindObjectsSortMode.None)) shadowLeft |= t2 != one && t2.Role.Value == 1 && t2.IsSpawned;
+                                float ohp = one.Health.Current.Value;
+                                one.Health.ServerDamage(one.Health.Max.Value * 0.03f, one.transform.position + one.transform.forward, local.NetworkObjectId);
+                                bool bleeds = one.Health.Current.Value < ohp - 0.5f;
+                                Log("twice-crowned as one", "form " + one.Form.Value + ", shadow left " + shadowLeft + ", echoes " + one.EchoCount + ", crowned " + one.Crowned.Value + ", bleeds " + bleeds,
+                                    !shadowLeft && one.EchoCount == 0 && one.Form.Value == 1 && one.Crowned.Value && bleeds);
+                                one.Health.ServerDamage(BossBrain.KillDamage, one.transform.position, local.NetworkObjectId);
+                                yield return new WaitForSeconds(1f);
+                            }
+                            else Log("twice-crowned as one", "no keeper", false);
+
                             LairBrain.EchoHits.Clear();
                             var mn = dd.ServerDebugSpawnLair(3, lc, lsize) as MirrorNunBrain;
                             if (mn != null)
@@ -3314,11 +3364,25 @@ namespace Deepbound.Networking
                                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
                                 var glass = new System.Collections.Generic.List<MirrorNunBrain>();
                                 foreach (var m2 in FindObjectsByType<MirrorNunBrain>(FindObjectsSortMode.None)) if (m2.Role.Value == 2 && m2.IsSpawned) glass.Add(m2);
-                                int copies = glass.Count;
+                                int copies = glass.Count, bt0 = mn.BacklashTells;
                                 if (glass.Count > 0) glass[0].Health.ServerDamage(50f, glass[0].transform.position + Vector3.forward, local.NetworkObjectId);
+                                bool tellFirst = mn.BacklashTells == bt0 + 1;
                                 yield return new WaitForSeconds(0.5f);
-                                lwhy += ", nun copies " + copies + " shattered " + mn.Shattered + " by [" + string.Join("; ", LairBrain.EchoHits) + "]";
-                                lok &= copies >= 3 && mn.Shattered == 1;
+                                lwhy += ", nun copies " + copies + " shattered " + mn.Shattered + " tell first " + tellFirst + " by [" + string.Join("; ", LairBrain.EchoHits) + "]";
+                                lok &= copies >= 3 && mn.Shattered == 1 && tellFirst;
+                                bool prayed = mn.ServerDebugPenance();
+                                for (float t = 0f; t < 2f && !(mn.CurrentStage == MirrorNunBrain.Stage.Penance && mn.StageSettled); t += 0.1f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                                int nw0 = mn.WallsFired;
+                                float nh0 = mn.Health.Current.Value;
+                                mn.Health.ServerDamage(40f, mn.transform.position + mn.transform.forward * 2f, local.NetworkObjectId);
+                                bool open = mn.Health.Current.Value < nh0 && !mn.Immune;
+                                for (float t = 0f; t < 4f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                int paneWalls = mn.WallsFired - nw0;
+                                mn.Health.ServerSetFraction(0.24f);
+                                for (float t = 0f; t < 10f && !(mn.Form.Value == MirrorNunBrain.ShatteredForm && mn.CurrentStage == MirrorNunBrain.Stage.Penance && mn.StageSettled); t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                                bool broken = mn.Form.Value == MirrorNunBrain.ShatteredForm && mn.CurrentStage == MirrorNunBrain.Stage.Penance && mn.EchoCount == 0 && mn.ShardOrbits >= 1;
+                                Log("mirror nun shattered", "backlash told first " + tellFirst + ", penance " + prayed + " open " + open + ", walls " + paneWalls + ", form " + mn.Form.Value + " stage " + mn.CurrentStage + " echoes " + mn.EchoCount + " shard orbits " + mn.ShardOrbits,
+                                    tellFirst && prayed && open && paneWalls >= 2 && broken);
                                 mn.Health.ServerDamage(BossBrain.KillDamage, mn.transform.position, local.NetworkObjectId);
                                 yield return new WaitForSeconds(1f);
                             }
@@ -6506,6 +6570,23 @@ namespace Deepbound.Networking
                     for (float t = 0f; t < 4f && vh.SeekersBurst == 0; t += 0.25f) { yield return new WaitForSeconds(0.25f); }
                     burst = vh.SeekersBurst;
                     stages = vh.StagesEntered;
+
+                    vh.ServerDebugStage(1);
+                    int vr0 = vh.RingsFired;
+                    for (float t = 0f; t < 5f && vh.RingsFired == vr0; t += 0.25f) { hpP.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                    var ringA = new System.Collections.Generic.List<float>();
+                    var ringB = new System.Collections.Generic.List<float>();
+                    BossBrain.RingAngles(0f, 360f, VharothBrain.KindleBolts, vh.LastRingGap, VharothBrain.KindleGap, ringA);
+                    BossBrain.RingAngles(0f, 360f, VharothBrain.KindleBolts, vh.LastRingGap, VharothBrain.KindleGap, ringB);
+                    bool gapClear = ringA.Count > 0 && ringA.Count < VharothBrain.KindleBolts && ringA.All(a => Mathf.Abs(Mathf.DeltaAngle(a, vh.LastRingGap)) >= VharothBrain.KindleGap * 0.5f - 0.01f);
+                    Log("vharoth kindling", "rings " + (vh.RingsFired - vr0) + ", kindle rings " + vh.KindleRings + ", stage " + vh.CurrentStage + ", gap " + vh.LastRingGap.ToString("F1") + " / " + vh.LastKindleGap.ToString("F1") + ", bolts " + ringA.Count + " clear " + gapClear,
+                        vh.RingsFired > vr0 && vh.KindleRings >= 1 && vh.CurrentStage == VharothBrain.Stage.Kindling && Mathf.Abs(Mathf.DeltaAngle(vh.LastRingGap, vh.LastKindleGap)) < 0.01f && gapClear && ringA.SequenceEqual(ringB));
+                    vh.Health.ServerSetFraction(0.64f);
+                    for (float t = 0f; t < 3.5f; t += 0.25f) { hpP.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                    bool roared = vh.Form.Value == 1 && vh.StageCount == 5;
+                    vh.ServerDebugBellows();
+                    for (float t = 0f; t < 1.5f; t += 0.25f) { hpP.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
+                    Log("vharoth bellows", "form " + vh.Form.Value + ", stages " + vh.StageCount + ", breaths " + vh.BellowsBreaths + ", patterns " + vh.PatternsRunning, roared && vh.BellowsBreaths >= 1 && vh.PatternsRunning >= 1);
                     vh.Health.ServerDamage(BossBrain.KillDamage, vh.transform.position, local.NetworkObjectId);
                 }
                 hpP.ServerSetFraction(1f);
@@ -11524,6 +11605,12 @@ namespace Deepbound.Networking
                     bool seen = CombatQuery.ClearLine(king.transform.position + Vector3.up * 2.6f, local.GetComponent<Health>());
                     Log("king decrees", "fallen " + king.DecreesFallen + ", still struck " + stillStruck + ", begone struck " + king.LastDecreeStruck + " (in sight " + seen + ")",
                         king.DecreesFallen >= 2 && stillStruck == 0 && (!seen || king.LastDecreeStruck == 1));
+                    for (float t = 0f; t < 3f && (king.IsStunned || king.Immune); t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    int v0 = king.KingVolleys, b0 = king.HushBreaches, fallen0 = king.DecreesFallen;
+                    bool hushed = king.ServerDebugHush();
+                    for (float t = 0f; t < HollowKingBrain.DecreeWarning + 0.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("king hush", "began " + hushed + ", volleys " + (king.KingVolleys - v0) + ", in the hush " + (king.HushBreaches - b0) + ", decrees fell " + (king.DecreesFallen - fallen0),
+                        hushed && king.HushBreaches == b0 && king.KingVolleys > v0 && king.DecreesFallen > fallen0);
                 }
 
                 if (boss is WardenBrain warden)
@@ -11543,6 +11630,64 @@ namespace Deepbound.Networking
                         yield return Shot(dir, "boss" + (depth + 1) + "_bloom");
                         for (int k = 0; k < 40; k++) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
                         Log("gorr rot bloom", "eruptions " + warden.BloomEruptions + ", rot pools " + warden.RotPools, warden.BloomEruptions >= 4 && warden.RotPools > 0);
+                        int flops = warden.BellyFlops, voids = warden.FlopVoidfalls, shifts = warden.ArenaShiftsCast;
+                        bool flopped = warden.ServerDebugFlop();
+                        for (float t = 0f; t < 3f && !warden.Punished; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        bool openIn = warden.Punished && warden.WeakOpen.Value;
+                        for (float t = 0f; t < 3f && warden.Punished; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        for (float t = 0f; t < 1.5f && (warden.Punished || warden.WeakOpen.Value); t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        bool closedAfter = !warden.Punished && !warden.WeakOpen.Value;
+                        for (float t = 0f; t < 1.2f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        Log("gorr belly", "began " + flopped + ", flops " + (warden.BellyFlops - flops) + ", open in window " + openIn + ", closed after " + closedAfter + ", voidfalls " + (warden.FlopVoidfalls - voids),
+                            flopped && warden.BellyFlops > flops && openIn && closedAfter && (warden.FlopVoidfalls > voids || warden.ArenaShiftsCast > shifts));
+                    }
+                    if (warden.Act == 0)
+                    {
+                        int c0 = warden.ComboStrings, p0 = warden.PunishesOpened;
+                        for (int i = 0; i < 6 && warden.ServerDebugCombo(i); i++)
+                            for (float t = 0f; t < 4f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        Log("boss combos Marrowgut", "strings " + (warden.ComboStrings - c0) + ", punishes " + (warden.PunishesOpened - p0) + ", shard scatters " + warden.ShardScatters + ", heel stomps " + warden.HeelStomps,
+                            warden.ComboStrings - c0 >= 3 && warden.PunishesOpened > p0 && warden.ShardScatters >= 1 && warden.HeelStomps >= 1);
+                        int wf = warden.WallsFired;
+                        warden.ServerDebugWall();
+                        for (float t = 0f; t < 1.5f && warden.WallsFired == wf; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        Log("marrowgut wall", "walls " + (warden.WallsFired - wf), warden.WallsFired > wf);
+                    }
+                    if (warden.Act == 1)
+                    {
+                        motor.Teleport(at, Quaternion.LookRotation(boss.transform.position - at));
+                        for (float t = 0f; t < 3f && warden.Dashing; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        int a0 = warden.Anchors;
+                        var from = warden.transform.position;
+                        bool cast = warden.ServerDebugAnchor();
+                        float moved = 0f;
+                        for (float t = 0f; t < 3f; t += 0.1f) { moved = Mathf.Max(moved, Vector3.Distance(Flat3(warden.transform.position), Flat3(from))); hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        Log("drowned anchor", "cast " + cast + ", anchors " + (warden.Anchors - a0) + ", reeled " + moved.ToString("F1") + " m", cast && warden.Anchors > a0 && moved > 4f);
+                        for (float t = 0f; t < 2f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        int td0 = warden.TideDonuts;
+                        warden.ServerDebugBlackTide(true);
+                        for (float t = 0f; t < 3.5f && warden.TideDonuts == td0; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        Log("drowned tide", "tides " + warden.BlackTides + ", donuts " + (warden.TideDonuts - td0), warden.BlackTides >= 1 && warden.TideDonuts > td0);
+                        int r0 = warden.PatternsStarted;
+                        warden.ServerDebugRiptide();
+                        for (float t = 0f; t < 1.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        Log("drowned riptide", "patterns " + (warden.PatternsStarted - r0) + ", bursts " + warden.RiptideBursts, warden.PatternsStarted > r0 && warden.RiptideBursts >= 1);
+                        int s0 = warden.ArenaShiftsCast;
+                        bool surged = warden.ServerDebugSurge();
+                        Log("drowned surge", "cast " + surged + ", shifts " + (warden.ArenaShiftsCast - s0) + ", surges " + warden.DrownedSurges, warden.ArenaShiftsCast > s0 && warden.DrownedSurges >= 1);
+                    }
+                    if (warden.Act == 2)
+                    {
+                        for (float t = 0f; t < 3f && (warden.Dashing || warden.Punished); t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        warden.ServerDebugGuard(hp);
+                        for (int k = 0; k < 4; k++) boss.Health.ServerDamage(10f, warden.transform.position + warden.transform.forward * 2f, local.NetworkObjectId);
+                        for (float t = 0f; t < 2.5f; t += 0.1f) { boss.Health.ServerSetFraction(1f); hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        Log("aldous guard counter", "counters " + warden.GuardCounters, warden.GuardCounters >= 1);
+                        for (float t = 0f; t < 1.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                        warden.ServerDebugGuard(hp);
+                        for (int k = 0; k < 3; k++) boss.Health.Tag("Kick").ServerDamage(10f, warden.transform.position + warden.transform.forward * 2f, local.NetworkObjectId);
+                        Log("aldous guard break", "punished " + warden.Punished + ", breaks " + warden.GuardBreaks, warden.Punished && warden.GuardBreaks >= 1);
+                        for (float t = 0f; t < 3f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
                     }
                 }
 
@@ -11554,6 +11699,84 @@ namespace Deepbound.Networking
                     yield return Shot(dir, "boss" + (depth + 1) + "_brand");
                     for (float t = 0f; t < CardinalBrain.BrandSeconds + 1.5f && cardinal.BrandsBurst == 0; t += 0.2f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
                     Log("cardinal brand", "branded " + branded + ", burst " + cardinal.BrandsBurst + ", allies caught " + cardinal.LastBrandCaught, branded && cardinal.BrandsBurst == 1);
+                    int pillars0 = cardinal.PillarsResolved;
+                    int empty = cardinal.ServerDebugLattice(), cells = cardinal.LastLatticeCells;
+                    for (float t = 0f; t < CardinalBrain.LatticeCast + CardinalBrain.LatticeTell + 0.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("cardinal lattice", "cells " + cells + ", empty " + empty + ", pillars " + (cardinal.PillarsResolved - pillars0),
+                        empty >= 1 && empty <= Mathf.CeilToInt(cells * 0.25f) && cardinal.PillarsResolved - pillars0 == cells - empty);
+                    int rows0 = cardinal.RowsFallen;
+                    bool marched = cardinal.ServerDebugProcession();
+                    for (float t = 0f; t < CardinalBrain.RowsMax * CardinalBrain.RowEvery + CardinalBrain.RowTell + 0.6f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("cardinal procession", "began " + marched + ", rows " + cardinal.LastProcessionRows + ", fallen " + (cardinal.RowsFallen - rows0),
+                        marched && cardinal.LastProcessionRows >= 1 && cardinal.RowsFallen - rows0 == cardinal.LastProcessionRows);
+                    int tolls0 = cardinal.TollsRung;
+                    bool pealed = cardinal.ServerDebugPeal();
+                    for (float t = 0f; t < CardinalBrain.PealTell + 2f * CardinalBrain.PealGap + 0.6f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("cardinal peal", "began " + pealed + ", tolls " + (cardinal.TollsRung - tolls0), pealed && cardinal.TollsRung - tolls0 >= CardinalBrain.PealTolls);
+                    int waves0 = cardinal.RoseWaves;
+                    cardinal.ServerDebugRose();
+                    for (float t = 0f; t < 5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("cardinal rose", "waves " + (cardinal.RoseWaves - waves0), cardinal.RoseWaves - waves0 >= 2);
+                    int descents0 = cardinal.HolyDescents, punish0 = cardinal.PunishesOpened;
+                    bool descended = cardinal.ServerDebugDescent();
+                    for (float t = 0f; t < 3f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("cardinal descent", "began " + descended + ", descents " + (cardinal.HolyDescents - descents0) + ", punishes " + (cardinal.PunishesOpened - punish0),
+                        descended && cardinal.HolyDescents == descents0 + 1 && cardinal.PunishesOpened > punish0);
+                }
+                if (boss is GravewardenBrain gw)
+                {
+                    FaceBoss(local, boss);
+                    int c0 = gw.ShieldCharges;
+                    bool charged = gw.ServerDebugCharge();
+                    yield return null;
+                    bool charging = gw.Charging;
+                    for (float t = 0f; t < 3.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("gravewarden charge", "began " + charged + ", charging " + charging + ", charges " + (gw.ShieldCharges - c0) + ", still charging " + gw.Charging, charged && charging && gw.ShieldCharges == c0 + 1 && !gw.Charging);
+                    int r0 = gw.RendFans;
+                    bool rent = gw.ServerDebugRend();
+                    for (float t = 0f; t < 2.2f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("gravewarden rend", "began " + rent + ", fans " + (gw.RendFans - r0), rent && gw.RendFans == r0 + 2);
+                    for (float t = 0f; t < 1f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    int d0 = gw.DoorCrosses, p0 = gw.PatternsStarted;
+                    gw.ServerDebugDoorCross();
+                    yield return null;
+                    Log("gravewarden door cross", "crosses " + (gw.DoorCrosses - d0) + ", patterns " + (gw.PatternsStarted - p0) + " running " + gw.PatternsRunning, gw.DoorCrosses == d0 + 1 && gw.PatternsStarted > p0 && gw.PatternsRunning >= 1);
+                    for (float t = 0f; t < GravewardenBrain.CrossDuration + 1f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    int e0 = gw.Exhales;
+                    p0 = gw.PatternsStarted;
+                    gw.ServerDebugExhale();
+                    yield return null;
+                    Log("gravewarden exhale", "exhales " + (gw.Exhales - e0) + ", patterns " + (gw.PatternsStarted - p0) + ", punished " + gw.Punished, gw.Exhales == e0 + 1 && gw.PatternsStarted >= p0 + 2 && gw.Punished);
+                    for (float t = 0f; t < 4f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                }
+                if (boss is TideLichBrain lich)
+                {
+                    int fans0 = lich.TidalFanBursts;
+                    lich.ServerDebugTidalFan();
+                    for (float t = 0f; t < 1.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("tide lich fan", "bursts " + (lich.TidalFanBursts - fans0), lich.TidalFanBursts > fans0);
+                    int m0 = lich.Maelstroms, p0 = lich.PatternsStarted;
+                    lich.ServerDebugMaelstrom();
+                    for (float t = 0f; t < 1f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("tide lich maelstrom", "maelstroms " + (lich.Maelstroms - m0) + ", patterns " + (lich.PatternsStarted - p0), lich.Maelstroms == m0 + 1 && lich.PatternsStarted > p0);
+                    for (float t = 0f; t < 6f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    int s0 = lich.ArenaShiftsCast, f0 = lich.FloodsRisen;
+                    lich.ServerDebugFloods();
+                    for (float t = 0f; t < 11.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("tide lich floods", "shifts " + (lich.ArenaShiftsCast - s0) + ", floods " + (lich.FloodsRisen - f0), lich.ArenaShiftsCast - s0 >= 2 && lich.FloodsRisen - f0 >= 4);
+                    for (float t = 0f; t < 3f && lich.Immune; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    int e0 = lich.Ebbs;
+                    for (float t = 0f; t < 6f && lich.Ebbs == e0; t += 0.1f)
+                    {
+                        motor.Teleport(boss.transform.position + boss.transform.forward * 1.5f, local.transform.rotation);
+                        hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f);
+                    }
+                    if (lich.Ebbs == e0) lich.ServerDebugEbb();
+                    for (float t = 0f; t < 1f && !lich.Punished; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                    Log("tide lich ebb", "ebbs " + (lich.Ebbs - e0) + ", punished " + lich.Punished, lich.Ebbs > e0 && lich.Punished);
+                    motor.Teleport(at, Quaternion.LookRotation(boss.transform.position - at));
+                    bool tide = lich.ServerDebugLastTide();
+                    Log("tide lich last tide", "began " + tide + ", whirls " + lich.LastTideWhirls, tide && lich.LastTide && lich.LastTideWhirls >= 1);
                 }
                 if (boss is UnsungBrain unsung)
                 {
@@ -11569,7 +11792,7 @@ namespace Deepbound.Networking
 
                     unsung.ServerDebugEclipse();
                     for (float t = 0f; t < 2f && unsung.DawnPools.Count == 0; t += 0.1f) yield return new WaitForSeconds(0.1f);
-                    int fallen = unsung.EclipsesFallen;
+                    int fallen = unsung.EclipsesFallen, dirges0 = unsung.DirgeRings;
                     if (unsung.DawnPools.Count > 0) motor.Teleport(unsung.DawnPools[0] + Vector3.up * 0.1f, local.transform.rotation);
                     yield return new WaitForSeconds(1f);
                     yield return Shot(dir, "boss" + (depth + 1) + "_dawn");
@@ -11578,6 +11801,16 @@ namespace Deepbound.Networking
                     for (float t = 0f; t < UnsungBrain.EclipseWarning + 1f && unsung.EclipsesFallen == fallen; t += 0.1f) yield return new WaitForSeconds(0.1f);
                     float safeLoss = before - hp.Current.Value;
                     Log("unsung eclipse", "pools " + unsung.DawnPools.Count + ", fell " + (unsung.EclipsesFallen > fallen) + ", lost in the light " + safeLoss.ToString("F0"), unsung.DawnPools.Count >= 2 && unsung.EclipsesFallen > fallen);
+                    float gapErr = 180f;
+                    if (unsung.DawnPools.Count > 0)
+                    {
+                        var pool = unsung.DawnPools[0];
+                        foreach (var dp in unsung.DawnPools) if ((dp - local.transform.position).sqrMagnitude < (pool - local.transform.position).sqrMagnitude) pool = dp;
+                        var toPool = pool - unsung.LastDirgeOrigin;
+                        toPool.y = 0f;
+                        gapErr = Mathf.Abs(Mathf.DeltaAngle(unsung.LastRingGap, Mathf.Atan2(toPool.x, toPool.z) * Mathf.Rad2Deg));
+                    }
+                    Log("unsung dawn gap", "rings " + (unsung.DirgeRings - dirges0) + ", gap error " + gapErr.ToString("F1"), unsung.DirgeRings > dirges0 && gapErr <= 10f);
                     motor.Teleport(at, Quaternion.LookRotation(boss.transform.position - at));
                 }
 
@@ -11596,11 +11829,14 @@ namespace Deepbound.Networking
                     yield return new WaitForSeconds(0.9f);
                     FaceBoss(local, boss);
                     yield return Shot(dir, "boss" + (depth + 1) + "_phase" + (g + 1));
+                    string phaseName = boss.PhaseName.Value.ToString();
                     if (stance == BossBrain.Stance.Transition)
                     {
                         for (float t = 0f; t < 5f && boss.Immune; t += 0.2f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
-
                         stance = boss.CurrentStance;
+                        int wantForm = FormAfter(phaseName);
+                        if (wantForm > 0) Log("boss form " + phaseName, "form " + boss.Form.Value, boss.Form.Value == wantForm);
+                        yield return PhaseChecks(boss, phaseName, local, motor, at);
                     }
                     if (stance == BossBrain.Stance.Invulnerable)
                     {
@@ -11620,6 +11856,8 @@ namespace Deepbound.Networking
                         yield return Shot(dir, "boss" + (depth + 1) + "_phase" + (g + 1) + "_survive");
                         for (float t = 0f; t < 16f && boss.Immune; t += 0.2f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
                         Log("boss survival " + boss.DisplayName, "ended, immune after: " + boss.Immune, !boss.Immune);
+                        if (boss is HollowKingBrain audience && phaseName == "Audience")
+                            Log("king audience", "decrees " + audience.DecreesCast + ", cover " + audience.CoverStanding + ", crowns " + audience.CrownsOfBlades, audience.DecreesCast >= 3 && audience.CoverStanding == 3 && audience.CrownsOfBlades >= 1);
                     }
                     for (float t = 0f; t < 4f && boss.Immune; t += 0.2f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
                 }
@@ -11627,6 +11865,78 @@ namespace Deepbound.Networking
 
             Debug.Log("[Smoke] boss test done");
             Application.Quit(0);
+        }
+
+        private static int FormAfter(string phase) => phase switch
+        {
+            "The Last Morning" => 2,
+            "Marrow Unbound" or "Last Stand" or "Drowned in Full" or "The Tide Turns" or "Banner of the Throne" or "The Last Crown" or "Crescendo" or "Last Rites" or "The Belly Opens" or "Echoes" => 1,
+            _ => 0,
+        };
+
+        private static IEnumerator PhaseChecks(BossBrain boss, string phase, NetworkPlayer local, FirstPersonMotor motor, Vector3 at)
+        {
+            var hp = local.GetComponent<Health>();
+            if (boss is GravewardenBrain gw && phase == "Last Stand")
+            {
+                Log("gravewarden shield thrown", "form " + gw.Form.Value + ", thrown " + gw.ShieldThrown + ", guard " + gw.GuardUp.Value, gw.Form.Value == 1 && gw.ShieldThrown && !gw.GuardUp.Value);
+                var rushFrom = boss.transform.position + Flat3(boss.transform.forward).normalized * 8f;
+                if (UnityEngine.AI.NavMesh.SamplePosition(rushFrom, out var rh, 3f, UnityEngine.AI.NavMesh.AllAreas)) rushFrom = rh.position;
+                motor.Teleport(rushFrom + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(boss.transform.position - rushFrom)));
+                yield return new WaitForSeconds(0.2f);
+                int g0 = gw.GraveRushes, p0 = gw.PunishesOpened;
+                bool rushed = gw.ServerDebugRush();
+                bool counted = gw.GraveRushes == g0 + 1;
+                for (float t = 0f; t < 2.5f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                Log("gravewarden rush", "began " + rushed + ", counted " + counted + ", punishes " + (gw.PunishesOpened - p0), rushed && counted && gw.PunishesOpened > p0);
+                motor.Teleport(at, Quaternion.LookRotation(boss.transform.position - at));
+            }
+            if (boss is CardinalBrain cardinal && phase == "Last Rites")
+                Log("cardinal last rites", "form " + cardinal.Form.Value + ", shifts " + cardinal.ArenaShiftsCast, cardinal.Form.Value == 1 && cardinal.ArenaShiftsCast >= 1);
+            if (boss is HollowKingBrain king && phase == "The Last Crown")
+            {
+                bool crowned = king.Form.Value == 1 && king.PatternsRunning >= 1;
+                for (float t = 0f; t < 2f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                Log("king last crown", "form " + king.Form.Value + ", patterns " + king.PatternsRunning + ", halo arms " + king.HaloArms, crowned && king.HaloArms >= 3);
+            }
+            if (boss is WardenBrain aldous && aldous.Act == 2 && phase == "Phalanx")
+            {
+                for (float t = 0f; t < 4f && aldous.RoyalLances == 0; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                Log("aldous phalanx", "royal lances " + aldous.RoyalLances + ", immune " + aldous.Immune, aldous.RoyalLances >= 1 && !aldous.Immune);
+            }
+            if (boss is WardenBrain marrow && marrow.Act == 0 && phase == "Marrow Unbound")
+            {
+                int hw = marrow.HammerWaves;
+                marrow.ServerDebugShards();
+                Log("marrowgut hammer wave", "waves " + (marrow.HammerWaves - hw), marrow.HammerWaves > hw);
+                var far = boss.transform.position + Flat3(local.transform.position - boss.transform.position).normalized * 10f;
+                if (UnityEngine.AI.NavMesh.SamplePosition(far, out var fh, 3f, UnityEngine.AI.NavMesh.AllAreas)) far = fh.position;
+                motor.Teleport(far + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(boss.transform.position - far)));
+                int d0 = marrow.ColossusDrops;
+                marrow.ServerDebugDrop();
+                for (float t = 0f; t < 2.2f; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                Log("marrowgut drop", "drops " + (marrow.ColossusDrops - d0), marrow.ColossusDrops > d0);
+                motor.Teleport(at, Quaternion.LookRotation(boss.transform.position - at));
+            }
+            if (boss is WardenBrain choir && choir.Act == 3 && phase == "The Second Choir")
+            {
+                for (float t = 0f; t < WardenBrain.ChoirSecondCast + 3f && (choir.ChoirVoices == 0 || choir.PatternsRunning < choir.ChoirVoices); t += 0.2f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                int voices = choir.ChoirVoices, running = choir.PatternsRunning;
+                choir.ServerDebugChoirVoice();
+                yield return new WaitForSeconds(0.4f);
+                Log("choir voices", "voices " + voices + ", patterns " + running + " -> " + choir.PatternsRunning, voices >= 3 && running >= 3 && choir.PatternsRunning == running - 1 && choir.ChoirVoices == voices - 1);
+                int landed = choir.ChoirHymnsLanded;
+                choir.ServerDebugSecond();
+                for (float t = 0f; t < 6f && choir.ChoirHymnsLanded == landed; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                Log("choir beat", "beat " + choir.ChoirBeat.ToString("F2") + ", error " + choir.ChoirLastBeatError.ToString("F3"), choir.ChoirHymnsLanded > landed && choir.ChoirLastBeatError >= 0f && choir.ChoirLastBeatError <= 0.05f);
+            }
+            if (boss is WardenBrain solo && solo.Act == 3 && phase == "Crescendo")
+            {
+                Log("choir crescendo", "form " + solo.Form.Value + ", voices " + solo.ChoirVoices, solo.Form.Value == 1 && solo.ChoirVoices == 0);
+                int rings = solo.ChoirRequiemRings;
+                for (float t = 0f; t < 4f && solo.ChoirRequiemRings == rings; t += 0.1f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                Log("choir requiem", "rings " + (solo.ChoirRequiemRings - rings), solo.ChoirRequiemRings > rings);
+            }
         }
 
         private static void FaceBoss(NetworkPlayer local, BossBrain boss)

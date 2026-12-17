@@ -29,7 +29,7 @@ namespace Deepbound.Enemies
             public RigAction RecoverPose;
         }
 
-        public const float ComboGap = 0.12f, ComboLunge = 0.15f, ComboTrack = 0.4f, ComboHoldAt = 0.85f, FastWindup = 0.45f, FastArc = 140f;
+        public const float ApexPose = 0.6f, ApexLand = 0.15f, ComboGap = 0.12f, ComboLunge = 0.15f, ComboTrack = 0.4f, ComboHoldAt = 0.85f, FastWindup = 0.45f, FastArc = 140f;
         public const float PokeChance = 0.3f, PokeAt = 0.4f;
         public const int PokeDepth = 4;
 
@@ -225,7 +225,9 @@ namespace Deepbound.Enemies
             busyUntil = float.PositiveInfinity;
             if (agent.enabled && agent.isOnNavMesh) agent.isStopped = true;
             ComboTelegraph(st, total);
-            if (st.Wind == st.Hit) PlayHeldRpc(st.Hit, 0.35f, 0.08f, total);
+            bool apex = st.Wind == st.Hit && !Mathf.Approximately(st.HoldAt, ComboHoldAt);
+            if (apex) PlayHeldRpc(st.Hit, ApexPose, st.HoldAt, Mathf.Max(0f, total - ApexPose * (st.HoldAt + ApexLand)));
+            else if (st.Wind == st.Hit) PlayHeldRpc(st.Hit, 0.35f, 0.08f, total);
             else PlayHeldRpc(st.Wind, windup, st.HoldAt, st.Hold);
             float release = Time.time + total;
             if (st.Track && !opener)
@@ -247,7 +249,7 @@ namespace Deepbound.Enemies
             attacking = false;
             var origin = transform.position;
             var dir = strikeDir;
-            PlayActionRpc(st.Hit, 0.35f);
+            if (!apex) PlayActionRpc(st.Hit, 0.35f);
             ResolveStep(st, origin, dir);
             st.OnRelease?.Invoke(origin, dir);
             if (st.Lunge > 0f)

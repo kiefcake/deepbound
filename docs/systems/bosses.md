@@ -4,64 +4,156 @@ Current state of guardians, Wardens, lairs, arenas, phases and telegraphs. Edit 
 holds the history.
 
 ## Who ends each floor
-Ten floors in five acts. The first floor of an act ends at its WARDEN (`Enemies/WardenBrain`), the second at the act's
-master (`bossPrefabs[act]`). Floor 10 is the Unsung.
+Ten floors in five acts. The first floor of an act ends at its WARDEN (`Enemies/WardenBrain` plus one partial per act),
+the second at the act's master (`bossPrefabs[act]`). Floor 10 is the Unsung.
 
-| Act | Warden (floor) | Master (floor) |
-|---|---|---|
-| 0 The Ossuary | Marrowgut (1) | Gravewarden (2) |
-| 1 The Drowned Vaults | the Drowned Knight (3) | Tide Lich (4) |
-| 2 The Hollow Throne | Sir Aldous Vane, promoted (5) | Hollow King (6) |
-| 3 The Black Cathedral | the Choirmaster, promoted (7) | Pale Cardinal (8) |
-| 4 The Abyss | Gorr (9) | The Unsung (10) |
+| Act | Warden (floor) | Master (floor) | Lair keeper |
+|---|---|---|---|
+| 0 The Ossuary | Marrowgut (1) | Gravewarden (2) | Mother Marrow |
+| 1 The Drowned Vaults | the Drowned Knight (3) | Tide Lich (4) | the Lantern Fisher |
+| 2 The Hollow Throne | Sir Aldous Vane, promoted (5) | Hollow King (6) | the Twice-Crowned |
+| 3 The Black Cathedral | the Choirmaster, promoted (7) | Pale Cardinal (8) | Mother Veyle |
+| 4 The Abyss | Gorr, promoted (9) | The Unsung (10) | none |
 
-- Gravewarden: shield (frontal x0.25, an opening after each Mace Sweep), charge into walls (a Knight's raised shield
-  stops it), Shield Quake, Grave Rend, Last Stand.
-- Tide Lich: volleys, frost pools, blink, Tidal Surge, Maelstrom, survival spiral.
-- Hollow King: cleave, slam, Royal Guard, Crown's Judgement (shared slam), Crown of Blades, DECREES (BE STILL /
-  BEGONE).
-- Pale Cardinal: Toll of the Bell shockwave, Judgement pillars, wraith choirs, Excommunication brand, Last Rites,
-  Final Hymn.
-- The Unsung: Dirge rings, Grasping Dark, Seal Wardens (Mourners), The Silence, ECHOES of the four masters, The Last
-  Morning with the ECLIPSE (stand in a Pool of Dawn). Each missing Seal (champions of acts 0-3) adds 15% health.
-- Wardens have a second move below half. Marrowgut and the Drowned Knight have two gates (66%, 33%); Sir Aldous Vane,
-  the Choirmaster and Gorr are promoted: three gates (75%, 45%, 20%) with named movements. Gorr's are Rot Rising
-  (spit spiral), Rot Bloom (four waves of eruptions telegraphed at every player's feet, each leaving a rot pool) and
-  Fury.
-- Vharoth guards the CINDER PIT (an optional negative-seed floor reached by an Ember Rift on floors 5-8; lava pools;
-  imps, ember race, seeker mines, Furnace Heart).
+Vharoth guards the optional CINDER PIT.
+
+## The ramp
+Each fight adds one idea to the last and the solo target time climbs about 20 s per floor. Health (GameBuilder):
+Marrowgut 1400, Mother Marrow 800, Gravewarden 1900, Drowned Knight 2100, Lantern Fisher 1300, Tide Lich 2400,
+Aldous 2800, Twice-Crowned 1500, Hollow King 3700, Vharoth 4000, Choirmaster 4700, Mother Veyle 2000, Cardinal 5200,
+Gorr 5000, Unsung 6000 (+15% per missing Seal).
+
+| Boss | Solo target | Gates | Teaches |
+|---|---|---|---|
+| Marrowgut | 70-90 s | 66% Ossuary Avalanche, 33% Marrow Unbound (form) | one delayed swing, a Kneel punish, a lob, a gold wall gap, one ring jump |
+| Mother Marrow | 50-65 s | 70% Cocoon, 40% Tangle, 15% Unknit (form) | ankle threads to jump, knitters that anchor them, a grab |
+| Gravewarden | 100-130 s | 70% The Door Knocks Back, 40% Last Stand (form), 15% The Grave Breathes | a guard you walk around, baiting a charge into a wall, a staggered double fan, a rotating cross |
+| Drowned Knight | 120-150 s | 70% High Tide, 40% Drowned in Full (form), 15% Down Into the Dark | long reach, a self-reel gap closer, a distance mixup, a moving ring gap, an in-then-out donut |
+| Lantern Fisher | 80-100 s | 60% The Black Water, 25% Lights Out (form) | an ambush loop: flush the lure, dodge the Breach, break the reel; a decoy lure late |
+| Tide Lich | 140-170 s | 70% The Tide Turns (form), 40% The Drowning Deep (survive 11 s), 15% Last Tide | a rooted caster behind a current, concentric flood bands |
+| Aldous | 160-190 s | 75% Phalanx, 45% Banner of the Throne (form), 20% Last of the King's Guard | a posture guard you break, a counter for mashing, a formation you flank |
+| Twice-Crowned | 100-130 s | 66% The Exchange, 33% As One (form) | a duo where the safe lane leads to the next crowned body |
+| Hollow King | 180-220 s | 75% Audience (survive 12 s), 50% Crown's Judgement, 25% The Last Crown (form) | rule-based decrees, a travelling sweep, a bullet halo |
+| Vharoth | 200-240 s | 66% The Bellows Roar (form, fifth stage), 33% The Furnace Heart (survive 9 s) | a stage cycle that grows, a stream you outrun, a burning skid lane |
+| Choirmaster | 190-230 s | 75% The Choir Sings (survive 9 s), 45% The Second Choir, 20% Crescendo (form) | tempo: everything lands on an audible beat; acolytes are emitters you silence |
+| Mother Veyle | 120-160 s | 50% Five Panes, 25% Shattered Glass (form) | find the true body, crossing corridor walls, a confession duel |
+| Pale Cardinal | 210-250 s | 70% Excommunication, 40% Last Rites (form), 12% Final Hymn (survive 10 s) | room-filling light: lattice, marching rows, a triple bell, a rose window |
+| Gorr | 220-260 s | 75% Rot Rising, 45% Rot Bloom (survive 8 s), 20% The Belly Opens (form) | body-mass melee, a breakable grab, a belly flop that speeds the void |
+| The Unsung | 240-300 s | 80% Seal Wardens, 60% Echoes (form), 40% The Silence (survive 12 s), 20% The Last Morning (form 2) | a medley of the masters' signatures and an eclipse finale |
+
+## The fights
+- **Marrowgut** (`WardenBrain.Marrowgut`): two-hit strings, the Grave Hammer holds 0.55 s at its apex, the Heel Stomp
+  holds its raised leg, a fist stuck in the floor opens a Kneel. Bone walls rise from his feet in bursts of three with a
+  gold gap that narrows 4.0 to 3.2 m. Marrow Unbound adds a third hit, the hammer shockwave ring and the Colossus Drop
+  leap on far targets.
+- **Gravewarden**: shield up in front (x0.55 taken solo from the front, a 1.4 s opening after each mace ender). The
+  guard is a wall you walk around. Shield Charge at range: a wall stops it and dazes him, a Knight's raised shield
+  stops it too. Grave Rend: two staggered fans, the second offset to a random side. The Door Cross is a rotating
+  four-arm stream that knocks 36-45 degrees each beat. Last Stand throws the shield (it lands as real cover), he takes a
+  flail with a five-hit string whose three spins drift toward you, and the Grave Rush (6-12 m) ends in a Kneel. The
+  Grave Breathes: a rooted Exhale (punishable) with two orbiting soul streams.
+- **Drowned Knight** (`WardenBrain.Drowned`): anchor sweep to 5.6 m from mid range; the second step forks on your
+  distance. The Anchor reels him across the room. Riptide rings have a gap that moves around him. Black Tide hits the
+  inner circle then the outer donut. He starts the Surge arena wave himself. His add is a lamprey.
+- **Tide Lich**: keeps about 6 m. Tidal fans, frost pools, the Maelstrom current that drags you while he channels
+  rooted. Hug him and he Ebbs away: the hop ends in a punish that waits up to 3 s for you. The Tide Turns is a form
+  change; The Drowning Deep raises concentric flood bands with dry rings between them, crossed by Surge walls. Last
+  Tide adds whirlpools.
+- **Aldous** (`WardenBrain.Aldous`): a posture guard (front x0.6, x0.4 deeper in the fight) that drops while he attacks
+  or recovers. Mash into it and he counters; kicks and heavy hits break it into a Punish. Thrust strings hold the third
+  thrust. Phalanx: royal lances and a formation whose front takes x0.2 while a guard stands, so flank it. Banner of
+  the Throne changes form; Charge of the Guard is three re-aimed lunges.
+- **Hollow King**: decrees from the first phase. BE STILL silences his own emitters 1 s before the toll, so freezing
+  is always fair; BEGONE is broken by line of sight (cover stands in the arena). Royal Slam (held), the Kingsweep that
+  travels the room, Crown of Blades. Audience survives with tolls and a blade spiral that flips on the toll. Crown's
+  Judgement is the shared slam. The Last Crown is a bullet halo; the Crown Rend ender fires a gapped ring aimed at you.
+  The Hush opens his volleys only while he speaks no decree.
+- **Choirmaster** (`WardenBrain.Choir`): every attack resolves on an audible beat that quickens per phase; below a
+  0.45 s beat the strings fall to half time. The Downbeat is his shockwave. The Choir Sings is a survival; in The
+  Second Choir living acolytes are bullet emitters you silence while fighting him. Crescendo folds in the Requiem:
+  rings close inward with one advancing gap.
+- **Pale Cardinal**: Sermon kit (Crozier Rite, Censer Lash), the Judgement Lattice (gold empty cells are safe), the
+  Peal (three bell rings 0.85 s apart, jump each), a leap that ends in a Kneel. Excommunication adds the brand and the
+  Procession (pillar rows marching with a shifting 4 m gap). Last Rites grows light wings, casts a fissure shift and
+  swaps the leap for Holy Descent. Final Hymn survives with the Rose Window: alternating 45-degree wedges.
+- **Gorr** (`WardenBrain.Gorr`): grab and devour (allies or your own hits break it), a delayed Heel Crush, a bile-spray
+  ender, adds that rot where they die, a weaving retch of fast and slow bolts. Rot Bloom erupts four waves at every
+  player's feet. The belly weak point is open only in punish windows. The Belly Opens: the Belly Flop leap opens the
+  belly on landing and speeds the void collapse on that side.
+- **The Unsung**: the Dirge ring always leaves one gap; Grasping Dark; Seal Wardens (Mourners) ward it. Echoes sings
+  back paired masters' signatures (lattice then decree, door lane then blink nova). The Silence survives 12 s. The Last
+  Morning runs the Eclipse to the end: stand in a Pool of Dawn, and the Dirge gap points to the nearest pool.
+- **Vharoth** (`VharothBrain`): cycles brute, kindling, ember and seeker stages; each gate adds a stage. Kindling fires
+  24-bolt rings with a gap; the flame stream turns slowly enough to outrun at a sprint; the Skid is a burning lane.
+  The Bellows Roar adds the bellows breath; The Furnace Heart is a slowly turning six-spoke survival.
 
 ## Lairs (`World/DungeonDirector.Lair.cs`, `Enemies/LairBrain.cs`)
 Acts 0-3, 60% of floors: a plain combat room that seals on whoever walks in when the sleeping keeper wakes (within
-7.5 m); the gates lift once all inside are down or the keeper dies (chest, deed). Keepers: MOTHER MARROW (cocoon while
-knitters live), the LANTERN FISHER (lure, bite, surface, reel), the TWICE-CROWNED (king and shadow; only the crowned
-one can be hurt, the crown leaps every 4.5-6.5 s; the crown is matte gold with lit tines, a turning halo of motes and
-its own light so it reads across the arena; Exchange, Twin Charge), MOTHER VEYLE (mirror copies that backlash,
-Penance beam, Confession ring). Heal pylons feed only the arena guardian, never a lair keeper.
+7.5 m); the gates lift once all inside are down or the keeper dies (chest, deed). Lair keepers scale once (no double
+scaling). Heal pylons feed only the arena guardian, never a lair keeper.
+- MOTHER MARROW: ankle threads sweep from wall spools (jump them; 1 s thread immunity after a hit), anchored by
+  knitters; the Cocoon wards her while knitters live; Knit You grabs; Tangle fights inside a moving pattern; Unknit
+  sends needle fans.
+- THE LANTERN FISHER: the lure hunts for 5 s (4.5 s deep); three hits on it flush her into an early Breach lane. Bite
+  pairs hold the second bite (a retch if you back off); break the reel for a Break. Lights Out adds a decoy lure with no
+  wake and no ink rings.
+- THE TWICE-CROWNED: king and shadow; only the crowned one can be hurt. A 0.9 s crown cue shows on the receiving body,
+  then the Coronation Ring's gap points at it. The unseen body never starts a string off-screen. Exchange and Twin
+  Charge; at 33% they merge As One.
+- MOTHER VEYLE: mirror copies (the true body has a shadow and a glint); hitting a copy cracks for 0.45 s, then
+  backlashes. Penance prays rooted and can be hit. Five Panes sends crossing wall pairs whose gaps meet at a confession
+  point; Shattered Glass orbits shards in a gold confession ring.
 
 ## Shared boss machinery (`Enemies/BossBrain.cs` and partials)
 - Bosses sleep and take no damage until the whole standing party is inside; the arena seals on `AllStandingInside`;
   an intro card names the boss, epithet and hint.
-- PHASES: `PhaseGates` (HP fractions) clamp damage at the next gate until the phase begins; stances Transition,
-  InvulnerableWhile(wards), Survive(seconds), Armored. Hits of `KillDamage` 1e5+ skip everything (tests).
-- TELEGRAPHS (`Combat/Telegraph`): circles, lanes and cones with a fill, a sweep edge and a landing flash; enemy ones
-  are always red. `Difficulty.Tell(depth)` shortens tells with depth. Every telegraph has a body cue (`Art/BossWindup`
-  Gather) and a sound. Boss swings lock their direction at the start of the wind-up (dodgeable up close).
-- HUNTS from depth 1: predicted-feet circles and lance fans; quick shots at kiting parties; DASHES (charge, shield
-  charge, blink, leap) at far targets; REPULSE if hugged for 3 s; shockwaves you must jump.
+- PHASES: `PhaseGates` clamp damage at the next gate until the phase begins. Stances: Transition (immune, a line and a
+  pose), ChangeForm (a transformation: new kit, new geometry on the body, the form flips 60% through), Survive(seconds),
+  InvulnerableWhile(wards), Armored. Any transition cancels the running combo, non-persistent patterns and telegraphs.
+  Hits of `KillDamage` 1e5+ skip everything (tests).
+- COMBOS (`BossBrain.Combo`): each boss has a kit of strings picked by range and weight. Every step locks its aim at
+  the start of the wind-up. A DELAYED SWING holds at its raised apex (the rig trembles, a creak loops, a swing sound
+  plays 0.15 s before release). A string can fork on distance (`Far`). After a string the boss RECOVERS in a pose:
+  Kneel, Plant or Recover. Only Kneel is always safe to punish; from Aldous on, a standing Recover may cancel into a
+  quick poke.
+- PUNISH WINDOWS (`OpenPunish`): rooted, punishable time after leaps, charges into walls, Ebbs, Exhales and enders.
+- PATTERNS: bullet emitters (arms, spin, speed, orbit origins) with a warning; persistent patterns pause while the boss
+  is Broken or transitioning.
+- TELEGRAPHS (`Combat/Telegraph`): circles, lanes, cones and donuts with a fill, a sweep edge and a landing flash;
+  enemy ones are always red, safe spaces gold. `Difficulty.Tell(depth)` shortens tells from x1.0 to x0.72 at depth 8.
+  Every telegraph has a body cue and a sound.
+- DASHES: charge, shield charge, Blink (vanish, arrive, a nova after a hop back) and Leap (a landing ring, Hit x1.5).
+  HUNTS from depth 1 for bosses that use them; REPULSE if hugged for 3 s; shockwaves you must jump.
 - STAGGER: weak points, stuns, kicks and bashes fill a meter; full = BROKEN for 3.5 s (x1.5 taken, patterns cut).
+  Boss stuns are capped short (0.5 s) and cancel a charging wind-up, a rend or a maelstrom.
 - SHARED DOOM (party of 2+): a ring under one player; its damage is split among everyone inside.
-- CRUSHING BLOW skips block and shields; CHAIN drags a player to the boss. `LoneCatchUp` keeps a lone survivor's fight
-  fair.
-- ARENA SHIFTS (`DungeonDirector.ArenaShift.cs`): the arena itself changes by act every ~24 s, escalating at 66% and
-  33%: Graves (Ossuary), Surge wave with one gap (Drowned), falling Masonry that leaves cover (Throne), lava
-  Fissures (Pit), hunting Searchlights (Cathedral), Voidfall cells (Abyss).
+- `LoneCatchUp` keeps a lone survivor's fight fair.
+- ARENA SHIFTS (`DungeonDirector.ArenaShift.cs`): every ~24 s, escalating at 66% and 33%: Graves (Ossuary), Surge wave
+  with one gap (Drowned), Masonry that leaves cover (Throne), lava Fissures (floors 6 and 8 and the Pit), Searchlights
+  (Cathedral), Voidfall cells (Abyss). Some bosses cast a shift as an attack.
 - Boss arenas have layouts (Colonnade, Dais, Ruins) and quirks (heal pylons, ballistas, chandelier, sanctum).
 - Death: a column of light, torches gutter, "<NAME> FALLS"; the GRAVE LIFT cage then carries the party to camp.
 - BOSS PRACTICE: from Corwin's carriage panel (host, camp, no run), any beaten guardian at 60% health and damage, no
   loot.
 
-## Tests
-`-bosstest <dir>` (windowed) drops the host into each arena and walks every gate; smoke checks "boss stagger", "boss
-swing locked", "boss hunts", "shared doom", "arena shifts", "lair keepers", "boss chain and crush".
+## Fairness rules
+- No hit lands without a red shape and a sound; every safe space is gold and reachable in the tell.
+- No single boss hit takes more than 45% of an expected Knight's health on the deepest floor it appears on
+  (`BalanceReport.HitShares`, smoke check "boss one-hit cap").
+- A guard is either a wall you go around (Gravewarden) or a posture you break (Aldous, which drops while he attacks or
+  recovers); never both, and never a stall.
+- Every rotating ring or row leaves a gap; a gap that moves moves at walking pace.
+- Off-screen bodies (the Twice-Crowned shadow, Veyle's copies) never start a string unseen.
 
+## Tests
+Smoke (`-smoketest`, in `tools/run_tests.py` REQUIRED): "boss phase gate", "boss dash", "boss repulse", "boss chain
+and crush", "boss swing locked", "boss hunts", "boss stagger", "shared doom", "arena shifts", "boss one-hit cap",
+"lair keepers", "mother marrow threads", "lantern fisher flushed", "lantern fisher lights out", "twice-crowned as one",
+"mirror nun shattered", "cinder pit", "vharoth kindling", "vharoth bellows".
+
+`-bosstest <dir>` (windowed) drops the host into each arena, runs each boss's signature checks (Gravewarden charge,
+rend, door cross, exhale; Cardinal brand, lattice, procession, peal, rose, descent; Marrowgut combos and wall; Drowned
+anchor, tide, riptide, surge; Aldous guard counter and break; Gorr belly; Tide Lich fan, maelstrom, floods, ebb, last
+tide; Hollow King decrees and hush; Unsung eclipse and dawn gap), then walks every gate and checks the form after each
+transformation and the phase signature (Last Stand shield and rush, Last Rites, Phalanx, The Second Choir voices and
+beat, Crescendo, The Last Crown halo, Marrow Unbound hammer wave and drop, Audience decrees).
