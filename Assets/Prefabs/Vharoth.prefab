@@ -183,7 +183,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Deepbound.Enemies.VharothBrain
   ShowTopMostFoldoutHeaderGroup: 1
-  maxHealth: 3600
+  maxHealth: 4000
   damage: 31
   defense: 5
   moveSpeed: 3

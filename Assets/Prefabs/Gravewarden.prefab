@@ -183,7 +183,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Deepbound.Enemies.GravewardenBrain
   ShowTopMostFoldoutHeaderGroup: 1
-  maxHealth: 1700
+  maxHealth: 1900
   damage: 26
   defense: 4
   moveSpeed: 2.9
@@ -198,11 +198,7 @@ MonoBehaviour:
   minionPrefab: {fileID: 0}
   chargeWindup: 1.3
   chargeSpeed: 17
-  chargeDamage: 40
   chargeCooldown: 10
   chargeMaxLength: 20
   dazeSeconds: 2.8
   frontalDamageTaken: 0.25
-  frontalDamageTakenSolo: 0.55
-  openingSeconds: 1.2
-  dazedDamageTaken: 1.5
