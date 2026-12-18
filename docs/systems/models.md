@@ -60,9 +60,9 @@ The roster is set at 15 by the user. Cut and gone (enum values and builders dele
 
 **Perks** (`PetPerks`): each new pet has its own text ("Bites enemies attacking you", "Lights hearths; provides light", "Chests may yield an extra potion", "Removes poison every 10 s"); the effect runs through `PetPerks.Family`: Whelp = Bone Hound, Homunculus = Candle Imp, Skull Crab = Mimic Pup, Void Jelly = Plague Toad.
 
-## Trinkets (24)
+## Trinkets (27)
 
-`Cosmetics.Kind.Trinket` (appended); `Cosmetics.Trinkets` is append only, at most 31. `NetworkPlayer.TrinketCos` -> `BuildBody(..., trinket)` -> `Art/TrinketArt.Dress` (`Count` 24): `Measure` reads the torso's direct children for the chest front and waist; pivots Belt/Back/Shoulder/Chest hang under "Trinket"; the lantern and bell swing on `RegaliaSwing`. `Art/Dressing` holds the shared part helpers (Wear, Glow, Rod, Strap, Chain, Link, Candle, Ring, Cone, Range; colours Wax, Fire).
+`Cosmetics.Kind.Trinket` (appended); `Cosmetics.Trinkets` is append only, at most 31. `NetworkPlayer.TrinketCos` -> `BuildBody(..., trinket)` -> `Art/TrinketArt.Dress` (`Count` 27): `Measure` reads the torso's direct children for the chest front and waist; pivots Belt/Back/Shoulder/Chest hang under "Trinket"; the lantern and bell swing on `RegaliaSwing`. `Art/Dressing` holds the shared part helpers (Wear, Glow, Rod, Strap, Chain, Link, Candle, Ring, Cone, Range; colours Wax, Fire).
 
 | Slot (`SlotOf`) | Trinkets |
 |---|---|
@@ -70,6 +70,7 @@ The roster is set at 15 by the user. Cut and gone (enum values and builders dele
 | Back 13-18 | Order Pennon, Lantern Pole, Bone Totem, Scroll Case, Gravedigger's Spade, Shrine Bell |
 | Shoulder 19-20 | Ossuary Epaulette, Shoulder Shrine |
 | Chest 21-24 | Raven Charm, Abyssal Eye, Sunburst Medallion, Fang Necklace |
+| Merch 25-27 (`MerchSlots`) | Tallyman Doll (Belt), Tally Sticks (Back), Ledger Lantern (Chest): sold at the Tally Goods stall |
 
 Wardrobe: a TRINKETS tab; tabs wrap to two rows past six; the preview turns to show the trinket's side. Fixed after the first render: brighter keys on a bigger ring; the ledger 1.3x at the hip with red covers; the rosary a U of 15 beads with teeth on every other bead and a cross; the spade's blade on the end of its haft.
 

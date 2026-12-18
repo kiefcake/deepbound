@@ -148,7 +148,7 @@ namespace Deepbound.Classes
 
             if (target.Blighted.Value && attacker.HasRelic(Loot.Relic.PlagueCenser) && attacker.TryGetComponent<Health>(out var censerHp) && censerHp.IsAlive && censerHp.Fraction < 1f)
             {
-                censerHp.ServerHeal(censerHp.Max.Value * 0.006f * attacker.RelicPower(Loot.Relic.PlagueCenser));
+                censerHp.HealedBy(attacker.NetworkObjectId).ServerHeal(censerHp.Max.Value * 0.006f * attacker.RelicPower(Loot.Relic.PlagueCenser));
                 attacker.ServerRelicFired(Loot.Relic.PlagueCenser);
             }
             float purge = PurgeFor(attacker.ClassId.Value, target);

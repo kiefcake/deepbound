@@ -35,6 +35,8 @@ namespace Deepbound.Enemies
         public override string Hint => "Obey the decree.";
         protected override byte EntranceStyle => 3;
         protected override float[] PhaseGates => ReignGates;
+        private static readonly BossTactics HollowKingTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 12f, Role = RoleKind.Intercept, RoleName = "TITHES", RoleEvery = 28f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Cursed, AilmentSeconds = 4f, Gimmick = GimmickKind.TileSequence, GimmickName = "THE THRONE FLOOR", GimmickGate = 1, GimmickEvery = 32f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Sundered, Tint = new Color(1f, 0.8f, 0.3f) };
+        protected override BossTactics Tactics => HollowKingTactics;
         protected override ProjectileKind? QuickKind => null;
         protected override bool Hunts => false;
         protected override bool LanceFans => false;

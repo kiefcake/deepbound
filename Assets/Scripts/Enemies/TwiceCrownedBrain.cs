@@ -18,6 +18,8 @@ namespace Deepbound.Enemies
         protected override float VisualScale => 1.5f;
         private static readonly float[] TwinGates = { 0.66f, 0.33f };
         protected override float[] PhaseGates => IsEcho ? System.Array.Empty<float>() : TwinGates;
+        private static readonly BossTactics TwiceCrownedTactics = new BossTactics { Move = MoveStyle.Blink, MoveEvery = 12f, Role = RoleKind.Soak, RoleName = "SPLIT COURT", RoleEvery = 24f, RoleHit = 1f, RoleCount = 2, RoleAilment = Deepbound.Player.Ailment.Cursed, AilmentSeconds = 4f, Tint = new Color(1f, 0.85f, 0.4f) };
+        protected override BossTactics Tactics => IsEcho ? default : TwiceCrownedTactics;
         protected override Color ShockwaveColor => new Color(1f, 0.82f, 0.4f);
         protected override bool Hunts => false;
         protected override bool Dooms => false;

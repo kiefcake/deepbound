@@ -62,6 +62,17 @@ namespace Deepbound.Loot
                 m *= 1f + 0.25f * p.RelicPower(Relic.WintersTooth) + (Relics.Has(p, Relics.Synergy.DeepWinter) ? 0.25f : 0f);
                 p.ServerRelicFired(Relic.WintersTooth);
             }
+            if (p.HasRelic(Relic.HoundsCollar) && target.Fraction > Relics.HoundAbove)
+            {
+                m *= 1f + Relics.HoundDamage * p.RelicPower(Relic.HoundsCollar);
+                p.ServerRelicFired(Relic.HoundsCollar);
+            }
+            if (p.HasRelic(Relic.DuelistsRibbon) && Isolated(target))
+            {
+                m *= 1f + Relics.DuelistDamage * p.RelicPower(Relic.DuelistsRibbon);
+                p.ServerRelicFired(Relic.DuelistsRibbon);
+            }
+            if (p.HasRelic(Relic.MisersTooth)) m *= 1f + MiserBonus(p);
             m *= Player.Ultimates.OutgoingMultiplier(p);
             if (p.TryGetComponent<Player.Emotes>(out var em) && em.Brothers) m *= 1.1f;
             if (Player.Teamwork.InLastStand(p.GetComponent<Player.PlayerLife>())) m *= Player.Teamwork.LastStandDamage;
@@ -96,6 +107,15 @@ namespace Deepbound.Loot
             return m;
         }
 
+        public static float MiserBonus(PlayerProgress p) => Mathf.Min(Relics.MiserMax, p.Gold.Value / Relics.MiserPerGold * 0.01f) * p.RelicPower(Relic.MisersTooth);
+
+        public static bool Isolated(Health target)
+        {
+            foreach (var h in Health.All)
+                if (h != null && h != target && h.Team == Team.Enemies && h.IsAlive && (h.transform.position - target.transform.position).sqrMagnitude < Relics.DuelistGap * Relics.DuelistGap) return false;
+            return true;
+        }
+
         public static float CritChance(PlayerProgress p) => 0.05f + p.BuildCritBonus + p.Value(Core.StatType.DEX) / 650f
             + (p.WeaponLevel.Value >= World.Anvil.MasterworkLevel ? World.Anvil.MasterworkCrit : 0f)
             + 0.1f * p.RelicPower(Relic.WhettedFang) + 0.05f * p.RelicPower(Relic.FrostCharm);
@@ -123,7 +143,7 @@ namespace Deepbound.Loot
                         b = 0;
                         foreach (var pl in Player.PlayerLife.All)
                             if (pl != null && !pl.Downed.Value && (pl.transform.position - p.transform.position).sqrMagnitude < 64f)
-                                pl.Health.ServerHeal(pl.Health.Max.Value * 0.05f);
+                                pl.Health.HealedBy(p.NetworkObjectId).ServerHeal(pl.Health.Max.Value * 0.05f);
                         p.BatonFxRpc();
                     }
                     batonHits[attackerId] = b;
@@ -138,9 +158,9 @@ namespace Deepbound.Loot
                 return;
             }
             if (p.HasEdge(Edge.Momentum)) p.ServerMomentumUntil = Time.time + Edges.MomentumSeconds;
-            if (p.HasEdge(Edge.Lifeblood)) p.GetComponent<Health>().ServerHeal(p.GetComponent<Health>().Max.Value * Edges.LifebloodHeal);
+            if (p.HasEdge(Edge.Lifeblood)) p.GetComponent<Health>().HealedBy(p.NetworkObjectId).ServerHeal(p.GetComponent<Health>().Max.Value * Edges.LifebloodHeal);
             if (p.Wears(GearId.CrackedHourglass)) p.ShaveCooldownsRpc(1f);
-            if (p.Wears(GearId.Bloodstone)) p.GetComponent<Health>().ServerHeal(p.GetComponent<Health>().Max.Value * 0.04f);
+            if (p.Wears(GearId.Bloodstone)) p.GetComponent<Health>().HealedBy(p.NetworkObjectId).ServerHeal(p.GetComponent<Health>().Max.Value * 0.04f);
             if (p.Wears(GearId.CardinalVestments)) p.ServerJudgement(target.transform.position);
 
             if (p.Wears(GearId.MarrowgutsRib) && !boneBursting)

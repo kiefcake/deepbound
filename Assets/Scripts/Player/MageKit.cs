@@ -73,9 +73,11 @@ namespace Deepbound.Player
         public void RestoreResource(float fraction) => Mana = Mathf.Min(ResourceMax, Mana + ResourceMax * fraction);
         public void ShaveCooldowns(float seconds) { waveReadyAt -= seconds; meteorReadyAt -= seconds; }
 
+        private string PrimaryName => progress.HeirloomDrawn ? "Ember Orrery" : progress.OnPath(1) ? "Flame Stream" : progress.OnPath(2) ? "Chain Lightning" : "Firebolt";
+
         public void FillAbilities(List<AbilityView> into)
         {
-            into.Add(new AbilityView { Key = "LMB", Name = "Firebolt", Unaffordable = Mana < FireboltMana });
+            into.Add(new AbilityView { Key = "LMB", Name = PrimaryName, Unaffordable = Mana < FireboltMana });
             into.Add(new AbilityView { Key = "RMB", Name = "Frostbolt", Unaffordable = Mana < FrostboltMana, Remaining = frostReadyAt - Time.time, Cooldown = FrostboltCooldown * progress.AttackTimeMultiplier });
             into.Add(new AbilityView { Key = "Q", Name = "Tidal Wave", Remaining = waveReadyAt - Time.time, Cooldown = WaveCooldown * progress.CooldownFor(AbilitySlot.Q), Unaffordable = Mana < WaveMana });
             into.Add(new AbilityView { Key = "E", Name = "Meteor", Remaining = meteorReadyAt - Time.time, Cooldown = MeteorCooldown * progress.CooldownFor(AbilitySlot.E), Unaffordable = Mana < MeteorMana });
@@ -205,20 +207,16 @@ namespace Deepbound.Player
             float att = progress.AttackMultiplier;
             ulong me = NetworkObjectId;
             float range = FireboltRange * RangeMul;
-            Health first = null;
-            float bestAngle = StormAim;
-            foreach (var h in Health.All)
-            {
-                if (h == null || h.Team != Team.Enemies || !h.IsAlive) continue;
-                var to = h.Center - origin;
-                if (to.magnitude > range) continue;
-                float a = Vector3.Angle(direction, to);
-                if (a < bestAngle && CombatQuery.ClearLine(origin, h)) { bestAngle = a; first = h; }
-            }
+            StormCastFxRpc(origin, direction);
+            var first = StormTarget(origin, direction, range, Team.Enemies);
+            bool ray = Physics.Raycast(origin, direction, out var wall, range, ~0, QueryTriggerInteraction.Ignore);
+            var struckProp = ray ? wall.collider.GetComponentInParent<Health>() : null;
+            if (struckProp != null && (!struckProp.IsAlive || !CombatQuery.Matches(struckProp, Team.Enemies))) struckProp = null;
+            if (struckProp != null && (first == null || wall.distance < Vector3.Distance(origin, first.Center))) first = struckProp;
+            if (first == null) first = StormTarget(origin, direction, range, Team.Props);
             if (first == null)
             {
-                var end = Physics.Raycast(origin, direction, out var wall, range, ~0, QueryTriggerInteraction.Ignore) ? wall.point : origin + direction * range;
-                progress.AbilityLinkRpc(origin, end, PlayerProgress.FxKind.Storm);
+                progress.AbilityLinkRpc(origin, ray ? wall.point : origin + direction * range, PlayerProgress.FxKind.Storm);
                 return;
             }
             bool master = progress.Mastered(2);
@@ -230,13 +228,47 @@ namespace Deepbound.Player
                 struck.Add(target);
                 bool shatter = target.ServerConsumeChill();
                 if (shatter) Combos.Popup(target, ComboKind.Shatter, progress);
-                target.Tag(i == 0 ? "Lightning" : "Fork").ServerDamage(FireboltDamage * att * (i == 0 ? StormShare : ForkShare) * (shatter ? Shatter : 1f), transform.position, me);
+                (i == 0 ? target : target.Ticking()).Tag(i == 0 ? "Lightning" : "Fork").ServerDamage(FireboltDamage * att * (i == 0 ? StormShare : ForkShare) * (shatter ? Shatter : 1f), transform.position, me);
                 if (master) AbilityKit.Stun(target, 0.15f);
                 progress.AbilityLinkRpc(from, target.Center, PlayerProgress.FxKind.Storm);
                 from = target.Center;
                 target = AbilityKit.Nearest(target.transform.position, ForkRange, struck);
             }
-            ImpactFxRpc(first.Center, true, false);
+            StormImpactFxRpc(first.Center);
+        }
+
+        public static readonly Color StormColor = new Color(0.7f, 0.85f, 1f);
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void StormCastFxRpc(Vector3 origin, Vector3 direction)
+        {
+            AbilityFx.Muzzle(player.FxHand, direction, StormColor, player.FxHandScale + 0.2f);
+            Sfx.Play(Sound.Shatter, origin, 0.35f, 2f);
+            if (!IsOwner) player.Rig?.Play(RigAction.Thrust, 0.3f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void StormImpactFxRpc(Vector3 at)
+        {
+            Vfx.Flash(at, StormColor, 3f, 4f, 0.12f);
+            Vfx.Embers(at, 10, StormColor, 6f, 0.04f, 0.35f);
+            FxSprite.Scorch(at, 0.35f);
+            if (IsOwner) player.ConfirmHit(0.6f);
+        }
+
+        private static Health StormTarget(Vector3 origin, Vector3 direction, float range, Team team)
+        {
+            Health best = null;
+            float bestAngle = StormAim;
+            foreach (var h in Health.All)
+            {
+                if (h == null || h.Team != team || !h.IsAlive) continue;
+                var to = h.Center - origin;
+                if (to.magnitude > range) continue;
+                float a = Vector3.Angle(direction, to);
+                if (a < bestAngle && CombatQuery.ClearLine(origin, h)) { bestAngle = a; best = h; }
+            }
+            return best;
         }
 
         [Rpc(SendTo.Server)]
@@ -547,7 +579,7 @@ namespace Deepbound.Player
                     Health first = null;
                     foreach (var ally in CombatQuery.Circle(at, MeteorRadius + 1f, Team.Players))
                     {
-                        ally.ServerHeal(ally.Max.Value * 0.15f);
+                        ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * 0.15f);
                         if (first == null) first = ally;
                     }
                     if (first != null) Combos.Popup(first, ComboKind.Hallowed, progress);

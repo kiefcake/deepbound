@@ -9,7 +9,7 @@ credited here anyway, with thanks.
 | Pack | Author | Source | Licence | Used for |
 |---|---|---|---|---|
 | RPG Audio | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 | coins, purchases, creaks, book and page sounds, chest latches, cloth and belt (gear), doors |
-| Impact Sounds | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 | hits, blocks, shield bashes, bone breaks, slams, hurt thuds, stone footsteps, grass footsteps at camp |
+| Impact Sounds | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 | hits, blocks, shield bashes, bone breaks, slams, hurt thuds, stone footsteps, grass footsteps at camp, the heavy down thud (`Thud`) |
 | Casino Audio | Kenney (kenney.nl) | https://kenney.nl/assets/casino-audio | CC0 | cards, chips and dice at Deadman's Hand and the dice table |
 | Interface Sounds | Kenney (kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 | menus and stalls opening and closing, buying errors |
 | 80 CC0 creature SFX #2 | rubberduck | https://opengameart.org/content/80-cc0-creture-sfx-2 | CC0 | growls, roars, death cries and attack snarls for ghouls, brutes, gargoyles, mimics, plaguebearers, frost wights, entlings, hoarders; boss roars |
@@ -23,7 +23,7 @@ Added 2026-11-01, when the last synthesised sounds were replaced ("no more coded
 |---|---|---|---|---|
 | Bones Rattle | congusbongus | https://opengameart.org/content/bones-rattle | CC0 | skeletons rattling (`Rattle`) |
 | Bones 2 | AntumDeluge | https://opengameart.org/content/bones-2 | CC0 | a rattle variant (`Rattle`) |
-| Male Grunt/Yelling Sounds | HaelDB | https://opengameart.org/content/male-gruntyelling-sounds | CC0 (dual OGA-BY 3.0 / CC0; used under CC0) | war cries (`WarCry`) |
+| Male Grunt/Yelling Sounds | HaelDB | https://opengameart.org/content/male-gruntyelling-sounds | CC0 (dual OGA-BY 3.0 / CC0; used under CC0) | war cries (`WarCry`), the downed grunt (`Grunt`) |
 | Cure Magic | Someoneman | https://opengameart.org/content/cure-magic | CC0 | revives (`Revive`) |
 | Fantasy Accessory SFX Library | Vehicle | https://opengameart.org/content/fantasy-accessory-sfx-library | CC0 | vials and bottles uncorked (`Potion`, `Drink`), the slot machine's ratchet (`SlotSpin`) |
 | Spinning glass potions (bottle.wav) | KillGorack | https://opengameart.org/node/183337 | CC0 | a potion variant (`Potion`) |

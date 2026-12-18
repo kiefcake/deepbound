@@ -401,14 +401,37 @@ namespace Deepbound.World
                 ArtLibrary.SetGlow(eye.GetComponent<Renderer>(), LanternGreen * 3f);
                 eye.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            var hat = MeshKit.Part(head, "Hat", MeshKit.Cylinder(0.15f, 0.165f, 0.42f, 12), Mat.Cloth, new Vector3(0f, 0.34f, -0.01f), new Vector3(-6f, 0f, 0f));
-            ArtLibrary.Tint(hat.GetComponent<Renderer>(), coat * 0.8f);
-            var brim = MeshKit.Part(head, "Brim", MeshKit.Cylinder(0.29f, 0.29f, 0.02f, 16), Mat.Cloth, new Vector3(0f, 0.34f, -0.01f), new Vector3(-6f, 0f, 0f));
-            ArtLibrary.Tint(brim.GetComponent<Renderer>(), coat * 0.8f);
-            var band = MeshKit.Part(head, "Band", MeshKit.Cylinder(0.157f, 0.158f, 0.06f, 12), Mat.Cloth, new Vector3(0f, 0.37f, -0.013f), new Vector3(-6f, 0f, 0f));
-            ArtLibrary.Tint(band.GetComponent<Renderer>(), trim);
+            var linen = new Color(0.5f, 0.44f, 0.34f);
+            var turban = MeshKit.Part(head, "Turban", MeshKit.Lathe("tallyTurban", new[]
+            {
+                new Vector2(0.15f, 0f), new Vector2(0.185f, 0.05f), new Vector2(0.195f, 0.12f), new Vector2(0.17f, 0.19f), new Vector2(0.1f, 0.24f), new Vector2(0.04f, 0.255f), new Vector2(0f, 0.26f),
+            }, 14), Mat.Cloth, new Vector3(0f, 0.27f, -0.01f), new Vector3(-6f, 0f, 0f));
+            ArtLibrary.Tint(turban.GetComponent<Renderer>(), linen);
+            for (int w = 0; w < 3; w++)
+            {
+                var wrap = MeshKit.Part(head, "Wrap", MeshKit.Cylinder(0.19f - w * 0.012f, 0.185f - w * 0.012f, 0.045f, 14), Mat.Cloth,
+                    new Vector3(0f, 0.3f + w * 0.055f, -0.01f), new Vector3(-6f + (w - 1) * 9f, w * 40f, (w - 1) * -7f));
+                ArtLibrary.Tint(wrap.GetComponent<Renderer>(), w == 1 ? trim : linen * 0.86f);
+            }
+            MeshKit.Part(head, "Jewel", MeshKit.Ball(0.026f, 8, 6), Mat.Gold, new Vector3(0f, 0.37f, 0.185f));
+            var jewelEye = MeshKit.Part(head, "JewelEye", MeshKit.Ball(0.014f, 6, 4), Mat.Glow, new Vector3(0f, 0.37f, 0.207f));
+            ArtLibrary.SetGlow(jewelEye.GetComponent<Renderer>(), LanternGreen * 1.6f);
+            var plume = MeshKit.Part(head, "Plume", MeshKit.Cylinder(0.018f, 0.004f, 0.18f, 5), Mat.Cloth, new Vector3(0f, 0.39f, 0.18f), new Vector3(-18f, 0f, 0f));
+            ArtLibrary.Tint(plume.GetComponent<Renderer>(), trim);
 
-            MeshKit.Part(head, "Card", MeshKit.Box(new Vector3(0.07f, 0.1f, 0.005f)), Mat.Cloth, new Vector3(0.1f, 0.45f, 0.08f), new Vector3(-6f, 30f, 8f));
+            var whisker = new Color(0.6f, 0.58f, 0.52f);
+            var beard = MeshKit.Part(jaw, "Beard", MeshKit.Lathe("tallyBeard", new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.085f, 0.01f), new Vector2(0.08f, 0.1f), new Vector2(0.055f, 0.21f), new Vector2(0.02f, 0.3f), new Vector2(0f, 0.32f),
+            }, 9), Mat.Cloth, new Vector3(0f, -0.03f, 0.09f), new Vector3(170f, 0f, 0f), new Vector3(1f, 1f, 0.65f));
+            ArtLibrary.Tint(beard.GetComponent<Renderer>(), whisker);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var tash = MeshKit.Part(head, "Moustache", MeshKit.Cylinder(0.018f, 0.006f, 0.12f, 5), Mat.Cloth, new Vector3(side * 0.02f, 0.165f, 0.13f), new Vector3(0f, 0f, side * -115f));
+                ArtLibrary.Tint(tash.GetComponent<Renderer>(), whisker);
+            }
+
+            MeshKit.Part(head, "Card", MeshKit.Box(new Vector3(0.07f, 0.1f, 0.005f)), Mat.Cloth, new Vector3(0.13f, 0.4f, 0.1f), new Vector3(-6f, 30f, 8f));
 
             armR = MeshKit.Pivot(vis, "ArmR", new Vector3(0.3f, 2.24f, 0f));
             var sleeveR = MeshKit.Part(armR, "Sleeve", MeshKit.Cylinder(0.06f, 0.075f, 0.9f, 7), Mat.Cloth, new Vector3(0f, -0.9f, 0f));

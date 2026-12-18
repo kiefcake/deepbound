@@ -56,6 +56,8 @@ namespace Deepbound.Enemies
         public override string Hint => "The shield lowers after the mace.";
 
         protected override float[] PhaseGates => GravewardenGates;
+        private static readonly BossTactics GravewardenTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 11f, Role = RoleKind.Intercept, RoleName = "SOUL LANTERNS", RoleGate = 1, RoleEvery = 26f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Rotting, AilmentSeconds = 6f, Gimmick = GimmickKind.ClosingWalls, GimmickName = "THE CRYPT CLOSES", GimmickGate = 2, GimmickEvery = 34f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Bleeding, Tint = new Color(0.6f, 0.85f, 0.75f) };
+        protected override BossTactics Tactics => GravewardenTactics;
 
         public int ShieldCharges { get; private set; }
         public int WallDazes { get; private set; }

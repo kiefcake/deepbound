@@ -41,6 +41,13 @@ namespace Deepbound.Loot
         ConvergentStar = 27,
         PlagueCenser = 28,
         CinderCrown = 29,
+
+        DuelistsRibbon = 30,
+        HoundsCollar = 31,
+        BlackCandle = 32,
+        SaintsVial = 33,
+        Stormglass = 34,
+        MisersTooth = 35,
     }
 
     public static class Relics
@@ -48,6 +55,14 @@ namespace Deepbound.Loot
         public static readonly int Count = System.Enum.GetValues(typeof(Relic)).Length;
 
         public const int MaxCarried = 8, MaxTier = 2;
+        public const float DropRate = 0.75f;
+
+        public static Relic IdOf(int packed) => (Relic)((packed & 31) | ((packed >> 2) & 32));
+        public static int TierOf(int packed) => (packed >> 5) & 3;
+        public static byte Pack(Relic r, int tier) => (byte)(((int)r & 31) | (((int)r & 32) << 2) | (Mathf.Clamp(tier, 0, MaxTier) << 5));
+
+        public const float DuelistDamage = 0.25f, DuelistGap = 5f, HoundDamage = 0.35f, HoundAbove = 0.8f, CandleShave = 0.6f, VialShield = 0.15f, VialSeconds = 6f,
+            StormglassDamage = 18f, StormglassRadius = 3f, MiserPerGold = 40f, MiserMax = 0.2f;
         public static float Power(int tier) => 1f + TierStep * Mathf.Clamp(tier, 0, MaxTier);
 
         public const float TierStep = 0.35f;
@@ -92,6 +107,12 @@ namespace Deepbound.Loot
                 case Relic.ConvergentStar: return "Convergent Star";
                 case Relic.PlagueCenser: return "Plague Censer";
                 case Relic.CinderCrown: return "Cinder Crown";
+                case Relic.DuelistsRibbon: return "Duelist's Ribbon";
+                case Relic.HoundsCollar: return "Hound's Collar";
+                case Relic.BlackCandle: return "Black Candle";
+                case Relic.SaintsVial: return "Saint's Vial";
+                case Relic.Stormglass: return "Stormglass";
+                case Relic.MisersTooth: return "Miser's Tooth";
                 default: return r.ToString();
             }
         }
@@ -130,6 +151,12 @@ namespace Deepbound.Loot
                 case Relic.ConvergentStar: return "Convergences you take part in have a 50% larger radius and stun 50% longer.";
                 case Relic.PlagueCenser: return "Your hits on Blighted enemies restore 0.6% of your health.";
                 case Relic.CinderCrown: return "Enemies you kill leave a burning patch for 4 s that scorches and damages enemies inside it.";
+                case Relic.DuelistsRibbon: return "+25% damage to an enemy with no other enemy within 5 m of it.";
+                case Relic.HoundsCollar: return "+35% damage to enemies above 80% health.";
+                case Relic.BlackCandle: return "Each kill takes 0.6 s off your ability cooldowns.";
+                case Relic.SaintsVial: return "Health Potions also shield you for 15% of your max health for 6 s.";
+                case Relic.Stormglass: return "Dodging releases a shock that damages enemies within 3 m.";
+                case Relic.MisersTooth: return "+1% damage for every 40 gold you carry (up to +20%).";
                 default: return "";
             }
         }
@@ -168,6 +195,12 @@ namespace Deepbound.Loot
                 case Relic.ConvergentStar: return new Color(1f, 0.95f, 0.75f);
                 case Relic.PlagueCenser: return new Color(0.55f, 0.85f, 0.3f);
                 case Relic.CinderCrown: return new Color(1f, 0.5f, 0.18f);
+                case Relic.DuelistsRibbon: return new Color(0.9f, 0.2f, 0.35f);
+                case Relic.HoundsCollar: return new Color(0.7f, 0.5f, 0.3f);
+                case Relic.BlackCandle: return new Color(0.45f, 0.35f, 0.75f);
+                case Relic.SaintsVial: return new Color(0.95f, 0.95f, 0.8f);
+                case Relic.Stormglass: return new Color(0.4f, 0.85f, 1f);
+                case Relic.MisersTooth: return new Color(0.95f, 0.75f, 0.25f);
                 default: return Color.white;
             }
         }
@@ -265,7 +298,7 @@ namespace Deepbound.Loot
 
             if (p.HasRelic(Relic.VampiricFang) && obj.TryGetComponent<Health>(out var fangHp) && fangHp.Fraction < 1f)
             {
-                fangHp.ServerHeal(dealt * (Has(p, Synergy.Bloodbound) ? 0.12f : 0.06f) * p.RelicPower(Relic.VampiricFang));
+                fangHp.HealedBy(attackerId).ServerHeal(dealt * (Has(p, Synergy.Bloodbound) ? 0.12f : 0.06f) * p.RelicPower(Relic.VampiricFang));
                 p.ServerRelicFired(Relic.VampiricFang);
             }
 
@@ -281,6 +314,12 @@ namespace Deepbound.Loot
                     p.ServerRelicFired(Relic.WraithChain);
                 }
                 finally { resolvingProc = false; }
+            }
+
+            if (!target.IsAlive && p.HasRelic(Relic.BlackCandle))
+            {
+                p.ShaveCooldownsRpc(CandleShave * p.RelicPower(Relic.BlackCandle));
+                p.ServerRelicFired(Relic.BlackCandle);
             }
 
             if (!tick && p.HasRelic(Relic.ThunderSigil) && (!LastLightning.TryGetValue(attackerId, out var lastBolt) || Time.time - lastBolt >= LightningGap))

@@ -12,7 +12,9 @@ namespace Deepbound.World
         private bool wasOpen;
         private const float Reach = 3.8f;
 
-        public static void Build(Transform parent, Vector3 center, Vector3 tangent, Vector3 inward, float width, float height)
+        public const float Clearance = 0.01f, Standoff = 0.14f;
+
+        public static void Build(Transform parent, Vector3 center, Vector3 tangent, Vector3 inward, float opening, float height)
         {
             var root = new GameObject("Door").transform;
             root.SetParent(parent, false);
@@ -21,18 +23,32 @@ namespace Deepbound.World
             d.inward = inward;
             d.closedL = tangent;
             d.closedR = -tangent;
-            d.left = Leaf(root, center - tangent * width / 2f, tangent, width / 2f, height, true);
-            d.right = Leaf(root, center + tangent * width / 2f, -tangent, width / 2f, height, false);
+            float half = opening / 2f - Clearance;
+            float leafH = height - Clearance * 2f;
+            d.left = Leaf(root, center - tangent * half, tangent, half - Clearance / 2f, leafH, true);
+            d.right = Leaf(root, center + tangent * half, -tangent, half - Clearance / 2f, leafH, false);
+            Frame(root, center, tangent, inward, opening, height);
         }
 
-        private static Transform Leaf(Transform root, Vector3 hinge, Vector3 across, float w, float h, bool left)
+        private static void Frame(Transform root, Vector3 center, Vector3 tangent, Vector3 inward, float opening, float height)
+        {
+            const float depth = 0.12f, stile = 0.1f;
+            var frame = new GameObject("Frame").transform;
+            frame.SetParent(root, true);
+            frame.SetPositionAndRotation(center - inward * (Standoff - depth / 2f + 0.02f), Quaternion.LookRotation(inward));
+            foreach (float s in new[] { -1f, 1f })
+                MeshKit.Part(frame, "Stile", MeshKit.Box(new Vector3(stile, height, depth)), Mat.Wood, new Vector3(s * (opening / 2f + stile / 2f - Clearance * 2f), height / 2f, 0f));
+            MeshKit.Part(frame, "Head", MeshKit.Box(new Vector3(opening + stile * 2f, stile, depth)), Mat.Wood, new Vector3(0f, height - stile / 2f + Clearance * 2f, 0f));
+            MeshKit.MergeParts(frame);
+        }
+
+        private static Transform Leaf(Transform root, Vector3 hinge, Vector3 across, float leafW, float h, bool left)
         {
             var pivot = new GameObject(left ? "LeafL" : "LeafR").transform;
             pivot.SetParent(root, true);
             pivot.position = hinge;
             pivot.rotation = Quaternion.LookRotation(across);
-            float leafW = w - 0.04f;
-            MeshKit.Part(pivot, "Planks", MeshKit.Box(new Vector3(0.07f, h - 0.1f, leafW)), Mat.Wood, new Vector3(0f, (h - 0.1f) / 2f, leafW / 2f));
+            MeshKit.Part(pivot, "Planks", MeshKit.Box(new Vector3(0.07f, h, leafW)), Mat.Wood, new Vector3(0f, h / 2f, leafW / 2f));
             foreach (float y in new[] { 0.45f, h * 0.5f, h - 0.6f })
                 MeshKit.Part(pivot, "Strap", MeshKit.Box(new Vector3(0.09f, 0.08f, leafW * 0.9f)), Mat.Steel, new Vector3(0f, y, leafW * 0.47f));
             MeshKit.Part(pivot, "Ring", MeshKit.Cylinder(0.07f, 0.07f, 0.02f, 10), Mat.Steel, new Vector3(0.06f, h * 0.48f, leafW - 0.22f), new Vector3(0f, 0f, 90f), new Vector3(1f, 1f, 0.35f));

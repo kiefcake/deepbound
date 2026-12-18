@@ -45,6 +45,12 @@ namespace Deepbound.Art
                 case Relic.ConvergentStar: ConvergentStar(root, c); break;
                 case Relic.PlagueCenser: PlagueCenser(root, c); break;
                 case Relic.CinderCrown: CinderCrown(root, c); break;
+                case Relic.DuelistsRibbon: DuelistsRibbon(root, c); break;
+                case Relic.HoundsCollar: HoundsCollar(root, c); break;
+                case Relic.BlackCandle: BlackCandle(root, c); break;
+                case Relic.SaintsVial: SaintsVial(root, c); break;
+                case Relic.Stormglass: Stormglass(root, c); break;
+                case Relic.MisersTooth: MisersTooth(root, c); break;
                 default: FrostShard(root, c); break;
             }
             MeshKit.MergeParts(root);
@@ -532,6 +538,82 @@ namespace Deepbound.Art
                 Lit(crown, "Crack" + i, MeshKit.Box(new Vector3(0.004f, 0.03f, 0.003f)), c * 1.5f, dir * 0.075f + Vector3.up * 0.022f, Quaternion.LookRotation(dir).eulerAngles + new Vector3(0f, 0f, i * 23f - 50f));
             }
             Lit(crown, "Heart", MeshKit.Ball(0.012f, 6, 4), c * 1.6f, new Vector3(0f, 0.022f, 0.076f));
+        }
+
+        private static void DuelistsRibbon(Transform root, Color c)
+        {
+            var blade = MeshKit.Pivot(root, "Rapier", new Vector3(0f, -0.02f, 0f), new Vector3(0f, 0f, 20f));
+            Solid(blade, "Blade", MeshKit.Cylinder(0.006f, 0.002f, 0.22f, 4), Mat.Steel, new Color(0.85f, 0.85f, 0.9f), new Vector3(0f, 0.02f, 0f));
+            Solid(blade, "Cup", MeshKit.Ball(0.03f, 10, 6), Mat.Gold, Gilt, Vector3.zero, Vector3.zero, new Vector3(1f, 0.45f, 1f));
+            Solid(blade, "Grip", MeshKit.Cylinder(0.009f, 0.009f, 0.06f, 6), Mat.Leather, Ebony * 1.6f, new Vector3(0f, -0.065f, 0f));
+            Solid(blade, "Pommel", MeshKit.Ball(0.012f, 6, 4), Mat.Gold, Gilt, new Vector3(0f, -0.1f, 0f));
+            for (int i = 0; i < 4; i++)
+            {
+                float y = 0.06f - i * 0.03f;
+                Solid(root, "Ribbon" + i, MeshKit.Box(new Vector3(0.05f, 0.026f, 0.004f)), Mat.Cloth, c, new Vector3(0.035f + 0.012f * Mathf.Sin(i * 1.7f), y, 0.01f), new Vector3(0f, 25f * Mathf.Sin(i * 1.3f), -30f + i * 12f));
+            }
+            Lit(root, "Knot", MeshKit.Ball(0.011f, 6, 4), c * 1.4f, new Vector3(0.01f, 0.085f, 0.012f));
+        }
+
+        private static void HoundsCollar(Transform root, Color c)
+        {
+            var collar = MeshKit.Pivot(root, "Collar", Vector3.zero, new Vector3(70f, 0f, 0f));
+            Solid(collar, "Band", Ring(0.075f, 0.014f), Mat.Leather, c * 0.8f, Vector3.zero, Vector3.zero, new Vector3(1f, 1f, 1.8f));
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * 45f * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Solid(collar, "Stud" + i, MeshKit.Cylinder(0.01f, 0f, 0.025f, 4), Mat.Steel, Iron * 1.6f, dir * 0.088f, Quaternion.FromToRotation(Vector3.up, dir).eulerAngles);
+            }
+            Solid(collar, "Buckle", MeshKit.Box(new Vector3(0.03f, 0.03f, 0.008f)), Mat.Gold, Brass, new Vector3(0f, 0f, -0.08f));
+            Solid(root, "Tag", MeshKit.Cylinder(0.022f, 0.022f, 0.005f, 10), Mat.Gold, Brass, new Vector3(0f, -0.1f, 0.03f), new Vector3(90f, 0f, 0f));
+            Lit(root, "Mark", MeshKit.Box(new Vector3(0.012f, 0.012f, 0.003f)), Blood * 1.4f, new Vector3(0f, -0.1f, 0.034f), new Vector3(0f, 0f, 45f));
+        }
+
+        private static void BlackCandle(Transform root, Color c)
+        {
+            var wax = new Color(0.1f, 0.08f, 0.1f);
+            Solid(root, "Dish", MeshKit.Cylinder(0.06f, 0.05f, 0.015f, 14), Mat.Steel, Iron, new Vector3(0f, -0.1f, 0f));
+            Solid(root, "Wax", MeshKit.Cylinder(0.028f, 0.025f, 0.14f, 10), Mat.Dark, wax, new Vector3(0f, -0.02f, 0f));
+            for (int i = 0; i < 3; i++)
+                Solid(root, "Drip" + i, MeshKit.Ball(0.01f, 6, 4), Mat.Dark, wax * 1.2f, new Vector3(Mathf.Cos(i * 2.1f) * 0.027f, 0.02f - i * 0.03f, Mathf.Sin(i * 2.1f) * 0.027f), Vector3.zero, new Vector3(1f, 2.2f, 1f));
+            Solid(root, "Wick", MeshKit.Box(new Vector3(0.004f, 0.02f, 0.004f)), Mat.Dark, Ebony, new Vector3(0f, 0.06f, 0f));
+            Lit(root, "Flame", Flame, c * 1.8f, new Vector3(0f, 0.09f, 0f), Vector3.zero, new Vector3(1.2f, 1.4f, 1.2f));
+            Solid(root, "Handle", Ring(0.022f, 0.005f), Mat.Steel, Iron, new Vector3(0.065f, -0.095f, 0f), new Vector3(0f, 0f, 90f));
+        }
+
+        private static void SaintsVial(Transform root, Color c)
+        {
+            Lit(root, "Water", MeshKit.Ball(0.04f, 10, 8), c * 1.1f, new Vector3(0f, -0.05f, 0f), Vector3.zero, new Vector3(1f, 1.1f, 1f));
+            Solid(root, "Glass", MeshKit.Lathe("saintVial", new[] { new Vector2(0f, -0.1f), new Vector2(0.045f, -0.08f), new Vector2(0.05f, -0.04f), new Vector2(0.02f, 0.02f), new Vector2(0.014f, 0.07f), new Vector2(0.018f, 0.075f) }, 12), Mat.Marble, new Color(0.85f, 0.9f, 0.95f), Vector3.zero, Vector3.zero, new Vector3(1.03f, 1f, 1.03f));
+            Solid(root, "Cork", MeshKit.Cylinder(0.014f, 0.017f, 0.025f, 8), Mat.Wood, new Color(0.6f, 0.45f, 0.3f), new Vector3(0f, 0.085f, 0f));
+            Solid(root, "Cross", MeshKit.Box(new Vector3(0.006f, 0.04f, 0.004f)), Mat.Gold, Gilt, new Vector3(0f, -0.04f, 0.052f));
+            Solid(root, "CrossBar", MeshKit.Box(new Vector3(0.026f, 0.006f, 0.004f)), Mat.Gold, Gilt, new Vector3(0f, -0.03f, 0.052f));
+            Solid(root, "Cord", Ring(0.018f, 0.004f), Mat.Cloth, Parchment, new Vector3(0f, 0.06f, 0f), new Vector3(90f, 0f, 0f));
+        }
+
+        private static void Stormglass(Transform root, Color c)
+        {
+            Solid(root, "Base", MeshKit.Cylinder(0.05f, 0.045f, 0.025f, 12), Mat.Wood, Ebony * 2f, new Vector3(0f, -0.11f, 0f));
+            Solid(root, "Cap", MeshKit.Cylinder(0.035f, 0.04f, 0.02f, 12), Mat.Gold, Brass, new Vector3(0f, 0.1f, 0f));
+            Solid(root, "Tube", MeshKit.Cylinder(0.035f, 0.035f, 0.19f, 12), Mat.Marble, new Color(0.75f, 0.85f, 0.95f), new Vector3(0f, -0.005f, 0f));
+            for (int i = 0; i < 4; i++)
+            {
+                float y = -0.08f + i * 0.045f;
+                Lit(root, "Bolt" + i, MeshKit.Box(new Vector3(0.006f, 0.04f, 0.004f)), c * (1.2f + 0.2f * i), new Vector3(0.008f * (i % 2 == 0 ? 1f : -1f), y, 0.038f), new Vector3(0f, 0f, i % 2 == 0 ? 30f : -30f));
+            }
+            foreach (float side in new[] { -1f, 1f })
+                Solid(root, "Post" + side, MeshKit.Cylinder(0.005f, 0.005f, 0.2f, 4), Mat.Gold, Brass, new Vector3(side * 0.045f, -0.005f, 0f));
+        }
+
+        private static void MisersTooth(Transform root, Color c)
+        {
+            var tooth = MeshKit.Pivot(root, "Tooth", new Vector3(0f, 0.03f, 0f), new Vector3(180f, 0f, 8f));
+            Fang(tooth, new[] { 0.05f, 0.045f, 0.035f }, new[] { 0.024f, 0.02f, 0.012f }, 8f, Ivory, new Vector3(1f, 1f, 0.8f));
+            Solid(root, "Cap", MeshKit.Ball(0.026f, 10, 6), Mat.Gold, Gilt, new Vector3(0f, 0.035f, 0f), Vector3.zero, new Vector3(1f, 0.6f, 0.85f));
+            Solid(root, "Loop", Ring(0.014f, 0.004f), Mat.Gold, Gilt, new Vector3(0f, 0.065f, 0f));
+            for (int i = 0; i < 3; i++)
+                Lit(root, "Coin" + i, MeshKit.Cylinder(0.018f, 0.018f, 0.004f, 10), c * 1.1f, new Vector3(-0.05f + i * 0.012f, -0.1f + i * 0.006f, 0.02f), new Vector3(80f, 0f, i * 20f));
         }
     }
 }

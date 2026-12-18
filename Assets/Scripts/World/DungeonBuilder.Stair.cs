@@ -142,6 +142,7 @@ namespace Deepbound.World
         private static void DressUnder(DungeonLayout.Room room, MeshKit.Batcher dressing, Transform lights, System.Random rng)
         {
             var c = room.Center;
+            if (room.Under) UnderRunes(room, rng);
             float hx = room.Size.x / 2f - 1f, hz = room.Size.y / 2f - 1f;
             for (int i = 0; i < 6; i++)
             {

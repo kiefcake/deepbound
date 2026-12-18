@@ -205,6 +205,8 @@ namespace Deepbound.UI
                 case FolkId.Marta:
                     var keep = TavernKeep.Instance;
                     if (keep == null) { line = "The bar's shut, love."; break; }
+                    var drink = player.GetComponent<Player.PlayerDebuffs>();
+                    if (keep.IsCutOff(progress) || (drink != null && drink.Drunk >= Player.PlayerDebuffs.DrunkMax)) { keep.UseRpc(player.NetworkObject); line = "No more for you tonight, love. Water's free."; break; }
                     if (progress.Gold.Value < TavernKeep.MeadPrice) { line = "Mead's " + TavernKeep.MeadPrice + " gold, love. Come back with coin."; break; }
                     keep.UseRpc(player.NetworkObject);
                     line = "*Marta fills a horn and slides it over.* Mind the foam.";

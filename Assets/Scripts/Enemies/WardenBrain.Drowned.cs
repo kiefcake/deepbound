@@ -11,6 +11,8 @@ namespace Deepbound.Enemies
 {
     public partial class WardenBrain
     {
+        private static readonly BossTactics DrownedTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 10f, Role = RoleKind.Soak, RoleName = "UNDERTOW", RoleEvery = 24f, RoleHit = 1f, RoleCount = 1, RoleAilment = Deepbound.Player.Ailment.Drenched, AilmentSeconds = 6f, Gimmick = GimmickKind.Lanes, GimmickName = "TIDE LANES", GimmickGate = 1, GimmickEvery = 30f, GimmickHit = 0.9f, GimmickAilment = Deepbound.Player.Ailment.Drenched, Tint = new Color(0.35f, 0.65f, 0.95f) };
+
         private const string DrownedHint = "Stay close and the anchor flies past.";
         private const float DrownedScale = 1.9f;
         private static readonly float[] DrownedGates = { 0.7f, 0.4f, 0.15f };

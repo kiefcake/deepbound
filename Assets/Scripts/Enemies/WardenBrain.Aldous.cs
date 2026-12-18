@@ -10,6 +10,8 @@ namespace Deepbound.Enemies
 {
     public partial class WardenBrain
     {
+        private static readonly BossTactics AldousTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 8f, Role = RoleKind.Soak, RoleName = "HOLD THE LINE", RoleEvery = 24f, RoleHit = 1f, RoleCount = 1, RoleAilment = Deepbound.Player.Ailment.Sundered, AilmentSeconds = 8f, Gimmick = GimmickKind.Quadrants, GimmickName = "THE KING'S COURT", GimmickGate = 1, GimmickEvery = 32f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Bleeding, Tint = new Color(1f, 0.8f, 0.35f) };
+
         private const string AldousHint = "Kicks break a raised guard.";
         private const string AldousSecondHint = "The lances pass between the shields. Flank the line.";
         private const float AldousScale = 2.1f;

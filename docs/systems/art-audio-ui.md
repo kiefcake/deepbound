@@ -29,6 +29,12 @@ Every sound is a CC0 recording (no synthesised effects); a sound with no clip wa
 voices (48), per-voice low-pass for distance and walls, a reverb zone that follows the camera through corridor,
 chamber, hall and nave spaces (Options "Room echo"). Music by act, boss layers and a final boss track. The tavern
 band's tunes are original music synthesised in `Art/TavernMusic`. Proximity voice chat with a mic light in parties.
+Combat hits are layered by `Art/Impacts`: every peer hears what was struck (bone rattle, armour clang, stone slam,
+slime, spirit whisper or flesh thud, by the enemy's skeleton kind, throttled per target), and the attacker hears
+their own weapon (blade, blunt, pierce or spell; heirlooms count) with a heavier layer on big hits. Crits add a
+shatter for everyone. A player going down is a pained grunt and a heavy thud (`Sound.Grunt`, `Sound.Thud`, cut
+from the existing CC0 war-cry and impact sets). Picked-up loot and gear fly into the picker and shrink
+(`Art/PickupVanish`) instead of vanishing.
 
 ## HUD (`UI/GameHud*`, `UiSkin`, `UiScale`, `Minimap`)
 - All IMGUI is laid out in virtual pixels (1080 lines = 1:1, never under 720). Layout reads `UiScale.W/H`; world
@@ -42,9 +48,17 @@ band's tunes are original music synthesised in `Art/TavernMusic`. Proximity voic
 - Tips: only `Tips.Essential` (controls and lethal or unreadable rules) unless Options "Explain every mechanic".
 - Menus: title (splash, staged buttons, credits from `Resources/Credits.txt` made by `tools/make_credits.py`),
   pause (Guide with bestiary sketches, options, invite friends, run logs), loading screens with lore lines, the
-  floor report and the Tab sheet (stats, damage, this run).
+  floor report and the Tab sheet (stats, damage, healing done, this run). Healing is credited to the healer through
+`Health.HealedBy(id).ServerHeal`; the run summary has a FIELD SURGEON line.
+- Large map (M): hold Alt to free the mouse and drag to draw; strokes go to the whole party in your slot colour
+  (`PlayerPings.MapInk`: 24 strokes each, 64 points a stroke, oldest dropped), right-click or Backspace clears
+  yours, and they clear on every floor rebuild.
+- The inventory relic grid shrinks its tiles (46 down to 26 px, gem icon swapped for a colour bar) so every held
+  relic shows, in parties too. A full pack opens a PACK FULL picker on pickup (choose the item to leave on the
+  ground, or cancel); a new heirloom arrives stowed with a NEW WEAPON card until you wield it.
 - Options: GAME / DISPLAY / AUDIO tabs (resolution, window mode, frame limit, interface size, minimap, crosshair,
-  invert look, head bob, retro, brightness, volumes, room echo, rebinding). Pads drive menus through `UI/PadCursor`.
+  invert look, head bob, retro, brightness, volumes, room echo, rebinding). Field of view defaults to 86 (60-110);
+a saved value equal to the old 78 default moves to 86, a custom one is kept. Pads drive menus through `UI/PadCursor`.
 
 ## Shots
 A visual change is not done until it has been seen in a render (see `netcode-and-tools.md` for the shot and gallery

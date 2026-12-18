@@ -10,6 +10,8 @@ namespace Deepbound.Enemies
 {
     public partial class WardenBrain
     {
+        private static readonly BossTactics ChoirTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 10f, Role = RoleKind.Soak, RoleName = "UNISON", RoleEvery = 22f, RoleHit = 1f, RoleCount = 1, RoleAilment = Deepbound.Player.Ailment.Dazed, AilmentSeconds = 2f, Gimmick = GimmickKind.TileSequence, GimmickName = "THE HYMN FLOOR", GimmickGate = 1, GimmickEvery = 30f, GimmickHit = 0.9f, GimmickAilment = Deepbound.Player.Ailment.Confused, Tint = new Color(0.75f, 0.6f, 1f) };
+
         private const string ChoirHint = "Strike between the beats.";
         private const string ChoirSecondHint = "The rings close in. Step into each new gap.";
         private const float ChoirScale = 1.95f;

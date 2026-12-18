@@ -56,6 +56,41 @@ namespace Deepbound.Enemies
             LastRingGap = gapCentre;
         }
 
+        protected void FireGappedRing(Vector3 at, int count, float speed, float dmg, ProjectileKind kind, float[] gaps, float gapWidth, float range = 30f)
+        {
+            if (!IsServer || count <= 0 || gaps == null || gaps.Length == 0) return;
+            float baseYaw = Random.Range(0f, 360f / count);
+            float scaled = dmg * PatternDamageScale;
+            var hit = VolleyHit(scaled, at);
+            GappedAngles(baseYaw, count, gaps, gapWidth, volleyAngles);
+            foreach (float yaw in volleyAngles)
+                Arrows.ServerFire(at, Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, scaled, Team.Players, NetworkObjectId, speed, hit, false, range);
+            GappedRpc(at, baseYaw, (byte)Mathf.Min(count, 255), speed, (byte)kind, range, gaps, gapWidth);
+            RingsFired++;
+            LastRingGap = gaps[0];
+        }
+
+        public static void GappedAngles(float baseYaw, int count, float[] gaps, float gapWidth, List<float> into)
+        {
+            into.Clear();
+            for (int a = 0; a < count; a++)
+            {
+                float yaw = baseYaw + a * 360f / count;
+                bool open = false;
+                foreach (float g in gaps) if (Mathf.Abs(Mathf.DeltaAngle(yaw, g)) <= gapWidth / 2f) { open = true; break; }
+                if (!open) into.Add(yaw);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void GappedRpc(Vector3 at, float baseYaw, byte count, float speed, byte kind, float range, float[] gaps, float gapWidth)
+        {
+            GappedAngles(baseYaw, count, gaps, gapWidth, volleyAngles);
+            foreach (float yaw in volleyAngles)
+                Arrows.SpawnVisual(at, Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, (ProjectileKind)kind, speed, range);
+            Sfx.Play(Sound.Whisper, at, 0.6f, 1.2f);
+        }
+
         protected void FireFan(Vector3 at, Vector3 dir, int count, float spread, float speed, float dmg, ProjectileKind kind, float range = 26f)
         {
             if (!IsServer || count <= 0) return;

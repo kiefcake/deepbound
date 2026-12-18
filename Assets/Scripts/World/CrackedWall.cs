@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Deepbound.Art;
 using Deepbound.Combat;
 using Deepbound.Player;
@@ -14,10 +15,14 @@ namespace Deepbound.World
         public readonly NetworkVariable<bool> Breach = new NetworkVariable<bool>();
         public readonly NetworkVariable<Color> StoneTint = new NetworkVariable<Color>(Color.white);
 
+        public const float SecretHealth = 60f, Bashed = 2f, JoltSeconds = 0.18f;
+
         private Health health;
         private bool broken, triggered;
         private Transform visual;
-        private float rumbleUntil, nextDraught;
+        private readonly List<Transform> loose = new List<Transform>();
+        private readonly List<Transform> cracks = new List<Transform>();
+        private float rumbleUntil, joltUntil, nextDraught;
 
         public bool Triggered => triggered;
 
@@ -28,8 +33,13 @@ namespace Deepbound.World
             BuildVisual();
             nextDraught = Time.time + UnityEngine.Random.Range(2f, 6f);
             if (!IsServer) return;
-            health.ServerSetMax(Breach.Value ? 1e6f : 60f, refill: true);
+            health.ServerSetMax(Breach.Value ? 1e6f : SecretHealth, refill: true);
             if (Breach.Value) health.IncomingModifiers.Add((d, from) => 0f);
+            else
+            {
+                health.IncomingModifiers.Add((d, from) => Health.InTagName == "Kick" || Health.InTagName == "Blast" ? d * Bashed : d);
+                health.DamagedServer += (lost, by) => { if (health.IsAlive) HitRpc(health.Fraction); };
+            }
             health.Died += _ => ServerCrumble();
         }
 
@@ -70,6 +80,20 @@ namespace Deepbound.World
         }
 
         [Rpc(SendTo.ClientsAndHost)]
+        private void HitRpc(float left)
+        {
+            var mid = transform.position + Vector3.up * 1.3f - transform.forward * 0.05f;
+            Sfx.Play(Sound.Slam, mid, 0.55f, 1.25f + 0.35f * (1f - left));
+            Sfx.Play(Sound.BoneBreak, mid, 0.35f, 1.4f);
+            BoneBurst.Spawn(mid, 0.45f, false, Mat.Rubble);
+            Vfx.Smoke(mid, 2, 0.45f, 1.2f);
+            joltUntil = Time.time + JoltSeconds;
+            for (int i = 0; i < loose.Count; i++) loose[i].gameObject.SetActive(left > (i + 1f) / (loose.Count + 1f));
+            float widen = 1f + 2.5f * (1f - left);
+            foreach (var c in cracks) c.localScale = new Vector3(widen, 1f, 1f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
         private void CrumbleFxRpc(bool breach)
         {
             var mid = transform.position + Vector3.up * 1.3f;
@@ -92,6 +116,7 @@ namespace Deepbound.World
                 if (UnityEngine.Random.value < 0.15f)
                     BoneBurst.Spawn(transform.position + Vector3.up * UnityEngine.Random.Range(0.5f, 2.6f) + transform.right * UnityEngine.Random.Range(-1f, 1f), 0.3f, false, Mat.Rubble);
             }
+            else if (Time.time < joltUntil) visual.localPosition = new Vector3(UnityEngine.Random.Range(-0.03f, 0.03f), 0f, 0.05f * (joltUntil - Time.time) / JoltSeconds);
             else visual.localPosition = Vector3.zero;
 
             if (!Breach.Value && Time.time >= nextDraught)
@@ -125,12 +150,13 @@ namespace Deepbound.World
                 var a = new Vector3(x, y, -0.02f); var b2 = new Vector3(nx, ny, -0.02f);
                 var seg = MeshKit.Part(visual, "Crack" + i, MeshKit.Box(new Vector3(0.035f, Vector3.Distance(a, b2), 0.02f)), Mat.Dark, (a + b2) / 2f);
                 seg.transform.localRotation = Quaternion.FromToRotation(Vector3.up, b2 - a);
+                cracks.Add(seg.transform);
                 x = nx; y = ny;
             }
             for (int i = 0; i < 3; i++)
             {
                 var p = new Vector3(((float)rng.NextDouble() - 0.5f) * (w - 0.6f), 0.4f + (float)rng.NextDouble() * (h - 0.8f), -0.06f);
-                MeshKit.Part(visual, "Loose" + i, MeshKit.Box(new Vector3(0.45f, 0.22f, 0.14f)), Mat.StoneWall, p, new Vector3(0f, 0f, (float)rng.NextDouble() * 10f - 5f));
+                loose.Add(MeshKit.Part(visual, "Loose" + i, MeshKit.Box(new Vector3(0.45f, 0.22f, 0.14f)), Mat.StoneWall, p, new Vector3(0f, 0f, (float)rng.NextDouble() * 10f - 5f)).transform);
             }
             MeshKit.Part(visual, "Rubble", MeshKit.Box(new Vector3(w * 0.8f, 0.12f, 0.3f)), Mat.Rubble, new Vector3(0f, 0.06f, -0.15f));
         }

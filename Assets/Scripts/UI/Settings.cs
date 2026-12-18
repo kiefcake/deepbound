@@ -5,7 +5,7 @@ namespace Deepbound.UI
 {
     public static class Settings
     {
-        private const string SensKey = "deepbound.sensitivity", VolumeKey = "deepbound.volume", FovKey = "deepbound.fov";
+        private const string SensKey = "deepbound.sensitivity", VolumeKey = "deepbound.volume", FovKey = "deepbound.fov2", OldFovKey = "deepbound.fov";
         public const string FullscreenKey = "deepbound.fullscreen";
 
         private static float? sensitivity, volume, fov;
@@ -24,8 +24,16 @@ namespace Deepbound.UI
 
         public static float FieldOfView
         {
-            get => fov ??= Load(FovKey, 78f);
-            set { fov = Mathf.Clamp(value, 60f, 100f); Save(FovKey, fov.Value); }
+            get => fov ??= Load(FovKey, MigratedFov());
+            set { fov = Mathf.Clamp(value, FovMin, FovMax); Save(FovKey, fov.Value); }
+        }
+
+        public const float DefaultFov = 86f, OldDefaultFov = 78f, FovMin = 60f, FovMax = 110f;
+
+        private static float MigratedFov()
+        {
+            float old = Load(OldFovKey, OldDefaultFov);
+            return Mathf.Approximately(old, OldDefaultFov) ? DefaultFov : Mathf.Clamp(old, FovMin, FovMax);
         }
 
         private const string ShakeKey = "deepbound.shake", NumbersKey = "deepbound.numbers", FlashKey = "deepbound.reduceflash",

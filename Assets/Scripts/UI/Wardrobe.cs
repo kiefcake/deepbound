@@ -312,7 +312,7 @@ namespace Deepbound.UI
                 bool own = Cosmetics.Owns(tab, i);
                 if (tab == Cosmetics.Kind.Regalia && i > 0 && items[i].ForClass != progress.ClassId.Value) continue;
                 if (filter == 1 && !own) continue;
-                if (filter == 2 && (own || items[i].NeedsFeat.HasValue || !Cosmetics.Unlocked(tab, i) || Cosmetics.Renown < items[i].Cost)) continue;
+                if (filter == 2 && (own || items[i].NeedsFeat.HasValue || items[i].Merch || !Cosmetics.Unlocked(tab, i) || Cosmetics.Renown < items[i].Cost)) continue;
                 shown.Add(i);
             }
             var view = new Rect(panel.x + 16, top + 48, pw - 32, panel.yMax - top - 90);
@@ -390,7 +390,7 @@ namespace Deepbound.UI
                 GUI.Label(new Rect(row.x + 58, row.y + 4, 260, 22), item.Name, UiSkin.Derive(UiSkin.Body, UiSkin.Body.normal.textColor, fontStyle: FontStyle.Bold));
                 bool owns = Cosmetics.Owns(tab, i), unlocked = Cosmetics.Unlocked(tab, i);
                 string sub = i == 0 ? (tab == Cosmetics.Kind.Cloak ? "Each class's own colours" : tab == Cosmetics.Kind.Heraldry ? "Your party colour" : tab == Cosmetics.Kind.Pattern ? "No pattern" : tab == Cosmetics.Kind.Pet ? "No companion" : tab == Cosmetics.Kind.Trinket ? "No trinket" : "Nothing about you") : owns ? (item.NeedsFeat is Progression.Feats.Feat earnedBy ? Progression.Feats.Describe(earnedBy) : Cosmetics.AllFree ? "Free" : "Owned")
-                    : !unlocked ? (tab == Cosmetics.Kind.Regalia ? "Finish a full descent as a " + Classes.ClassDefinition.For(item.ForClass ?? Classes.ClassId.Knight).Name + " to unlock" : "Fell " + BossName(item.NeedsBoss) + " to unlock") : tab == Cosmetics.Kind.Regalia ? "Unlocked"  : item.Cost + " Renown";
+                    : item.Merch ? "Sold at the Tally Goods stall, " + item.Gold + " gold" : !unlocked ? (tab == Cosmetics.Kind.Regalia ? "Finish a full descent as a " + Classes.ClassDefinition.For(item.ForClass ?? Classes.ClassId.Knight).Name + " to unlock" : "Fell " + BossName(item.NeedsBoss) + " to unlock") : tab == Cosmetics.Kind.Regalia ? "Unlocked"  : item.Cost + " Renown";
                 if (tab == Cosmetics.Kind.Pet && i > 0) sub = Player.PetPerks.Short((Player.PetCompanion.Kind)i) + "   ·   " + sub;
                 GUI.Label(new Rect(row.x + 58, row.y + 22, row.width - 58 - 124, 18), sub, UiSkin.Derive(UiSkin.Small, !unlocked ? new Color(0.7f, 0.45f, 0.4f) : UiSkin.Small.normal.textColor));
 
@@ -400,7 +400,7 @@ namespace Deepbound.UI
                 {
                     if (GUI.Button(button, "Wear", UiSkin.Button)) Wear(tab, i);
                 }
-                else if (unlocked)
+                else if (unlocked && !item.Merch)
                 {
                     GUI.enabled = Cosmetics.Renown >= item.Cost;
                     if (GUI.Button(button, "Buy", UiSkin.Button) && Cosmetics.Buy(tab, i))

@@ -10,6 +10,8 @@ namespace Deepbound.Enemies
 {
     public partial class WardenBrain
     {
+        private static readonly BossTactics GorrTactics = new BossTactics { Move = MoveStyle.Leap, MoveEvery = 15f, Role = RoleKind.Soak, RoleName = "BILE GLOBE", RoleEvery = 24f, RoleHit = 1.1f, RoleCount = 1, RoleAilment = Deepbound.Player.Ailment.Rotting, AilmentSeconds = 8f, Gimmick = GimmickKind.Lanes, GimmickName = "PERISTALSIS", GimmickGate = 1, GimmickEvery = 30f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Rotting, Tint = new Color(0.5f, 0.6f, 0.2f) };
+
         private const string GorrHint = "His belly opens when he falls.";
         private const string GorrSecondHint = "His servants leave rot where they fall. Kill them away from the fight.";
         private const float GorrScale = 1.5f;

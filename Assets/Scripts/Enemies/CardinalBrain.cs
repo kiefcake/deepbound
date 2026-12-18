@@ -18,6 +18,8 @@ namespace Deepbound.Enemies
         protected override byte EntranceStyle => 4;
         protected override DashStyle Dash => DashStyle.Leap;
         protected override float[] PhaseGates => CardinalGates;
+        private static readonly BossTactics CardinalTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 10f, Role = RoleKind.Intercept, RoleName = "PENITENT CANDLES", RoleEvery = 26f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Scorched, AilmentSeconds = 5f, Gimmick = GimmickKind.ClosingWalls, GimmickName = "THE NAVE NARROWS", GimmickGate = 1, GimmickEvery = 34f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Scorched, Tint = new Color(1f, 0.65f, 0.3f) };
+        protected override BossTactics Tactics => CardinalTactics;
         protected override ProjectileKind? QuickKind => ProjectileKind.Smite;
         protected override Color ShockwaveColor => Gold;
         protected override bool Hunts => false;

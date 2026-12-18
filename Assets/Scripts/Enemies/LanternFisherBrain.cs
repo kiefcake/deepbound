@@ -16,6 +16,8 @@ namespace Deepbound.Enemies
         protected override float VisualScale => 1.7f;
         private static readonly float[] FisherGates = { 0.6f, 0.25f };
         protected override float[] PhaseGates => FisherGates;
+        private static readonly BossTactics LanternFisherTactics = new BossTactics { Move = MoveStyle.Blink, MoveEvery = 12f, Role = RoleKind.Spread, RoleName = "INK BLOTS", RoleEvery = 22f, RoleRadius = 2.8f, RoleHit = 0.7f, RoleAilment = Deepbound.Player.Ailment.Drenched, AilmentSeconds = 5f, PoolSeconds = 7f, Tint = new Color(0.25f, 0.3f, 0.55f) };
+        protected override BossTactics Tactics => LanternFisherTactics;
         protected override bool Hunts => false;
         protected override bool Dooms => false;
         protected override bool Crushes => false;

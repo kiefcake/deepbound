@@ -15,7 +15,7 @@ namespace Deepbound.Progression
     public static class Edges
     {
         public const int Count = 12, Slots = 3, OfferSize = 3;
-        public const float BastionHP = 60f, IronhideDEF = 8f, RetributionShare = 0.3f, RetributionReach = 4f, LifebloodHeal = 0.03f;
+        public const float BastionHealth = 0.1f, IronhideDefense = 0.15f, RetributionShare = 0.3f, RetributionReach = 4f, LifebloodHeal = 0.03f;
 
         public static bool IsBlade(Edge e) => e == Edge.Momentum || e == Edge.Cleaver || e == Edge.LoneWolf || e == Edge.Opportunist || e == Edge.Desperation;
         public static bool IsGuard(Edge e) => e == Edge.Stalwart || e == Edge.SecondWind || e == Edge.Bastion || e == Edge.Ironhide || e == Edge.Retribution || e == Edge.Lifeblood;
@@ -65,8 +65,8 @@ namespace Deepbound.Progression
                 case Edge.Quickening: return "Your abilities recharge 10% faster.";
                 case Edge.Desperation: return "+1% damage for every 3% of health you are missing (up to +25%).";
                 case Edge.SecondWind: return "Health Potions mend 50% more.";
-                case Edge.Bastion: return "+" + BastionHP + " max HP for the run.";
-                case Edge.Ironhide: return "+" + IronhideDEF + " DEF for the run.";
+                case Edge.Bastion: return "+" + Mathf.RoundToInt(BastionHealth * 100f) + "% max health for the run.";
+                case Edge.Ironhide: return "+" + Mathf.RoundToInt(IronhideDefense * 100f) + "% DEF for the run.";
                 case Edge.Retribution: return "The dead that strike you up close take " + Mathf.RoundToInt(RetributionShare * 100f) + "% of the blow back.";
                 case Edge.Lifeblood: return "Each kill mends " + Mathf.RoundToInt(LifebloodHeal * 100f) + "% of your max health.";
                 default: return "";

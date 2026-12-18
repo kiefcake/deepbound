@@ -658,7 +658,7 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject shrinePrefab;
         [SerializeField] private NetworkObject rangeTargetPrefab;
         [SerializeField] private NetworkObject folkPrefab;
-        [SerializeField] private NetworkObject tavernKeepPrefab, tavernBandPrefab;
+        [SerializeField] private NetworkObject tavernKeepPrefab, tavernBandPrefab, tallyStallPrefab;
 
         public PokerDiceTable ServerDebugSpawnPoker(Vector3 at)
         {
@@ -693,6 +693,7 @@ namespace Deepbound.World
             Put(omenStonePrefab, Lobby.OmenSpot, Vector3.left);
             Put(tavernKeepPrefab, Lobby.TavernKeepSpot, Vector3.right);
             Put(tavernBandPrefab, Lobby.TavernBandSpot, Vector3.forward);
+            Put(tallyStallPrefab, Lobby.TallyStallSpot, Lobby.TallyStallFacing);
 
             if (breakablePrefab != null)
                 foreach (var (kind, at) in Lobby.CampBreakables)
@@ -735,6 +736,7 @@ namespace Deepbound.World
                     var t = obj.GetComponent<RangeTarget>();
                     t.Phase.Value = i * 2.1f;
                     t.Speed.Value = 0.6f + i * 0.35f;
+                    t.Home.Value = Lobby.TargetSpots[i];
                     obj.Spawn(destroyWithScene: true);
                     spawned.Add(obj);
                 }
@@ -897,6 +899,7 @@ namespace Deepbound.World
         {
             if (floor.y == int.MinValue || floor == builtFloor) return;
             builtFloor = floor;
+            floorBuiltAt = Time.time;
             Art.TheSilence.Cancel();
 
             if (built != null) Destroy(built);
@@ -1636,6 +1639,7 @@ namespace Deepbound.World
                         if (!Practice.Value) Player.Teamwork.ServerFloorHonours();
 
                         ExitFinal.Value = Floor.Value.y >= FinalDepth && !EndlessRun.Value;
+                        if (ExitFinal.Value) ServerSpawnThroneSeat();
                         EnterPhase(RunPhase.FloorCleared, 0f);
                         phaseTimer = double.MaxValue;
                         PhaseEndsAt.Value = 0;
@@ -1680,6 +1684,15 @@ namespace Deepbound.World
         }
 
         private bool ascending;
+
+        [SerializeField] private NetworkObject throneSeatPrefab;
+
+        public ThroneSeat ServerSpawnThroneSeat()
+        {
+            if (!IsServer || throneSeatPrefab == null || Layout?.BossRoom == null) return null;
+            var pose = DungeonBuilder.ThronePose(Layout.BossRoom);
+            return Spawn(throneSeatPrefab, pose.position, pose.rotation).GetComponent<ThroneSeat>();
+        }
 
         private void ServerEndTheSummons()
         {

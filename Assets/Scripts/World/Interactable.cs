@@ -40,11 +40,12 @@ namespace Deepbound.World
 
         public static Interactable Nearest(Vector3 eye, Vector3 forward, PlayerProgress who)
         {
-            Interactable best = null;
+            Interactable best = null, held = null;
             float bestScore = float.MaxValue;
             foreach (var i in All)
             {
                 if (i == null || i.Prompt(who) == null) continue;
+                if (who != null && i is Carryable c && c.Carrier.Value == who.NetworkObjectId) held = i;
                 var to = i.transform.position + Vector3.up * 0.6f - eye;
                 float d = to.magnitude;
                 if (d > i.Range + 0.8f) continue;
@@ -54,7 +55,7 @@ namespace Deepbound.World
                 float score = d + angle * AngleWeight;
                 if (score < bestScore) { bestScore = score; best = i; }
             }
-            return best;
+            return best != null ? best : held;
         }
     }
 }

@@ -195,3 +195,5 @@ MonoBehaviour:
   folkPrefab: {fileID: 8301879967795500839, guid: b5c095c80c6f1b944aad6f48148a9df9, type: 3}
   tavernKeepPrefab: {fileID: 2628904879674819746, guid: 8aa4fe5e64fa2f748be8b28ca3d4b4bc, type: 3}
   tavernBandPrefab: {fileID: 2207371130258201031, guid: f3e532959a9ff2b4b9b8cee523d2339f, type: 3}
+  tallyStallPrefab: {fileID: 1224022404973940790, guid: fe8bf07b0933508478b4aae045d47e16, type: 3}
+  throneSeatPrefab: {fileID: 3825924391046295712, guid: 1777b5e9dd933db48b503f16b68099c1, type: 3}

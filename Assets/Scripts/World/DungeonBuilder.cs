@@ -24,6 +24,7 @@ namespace Deepbound.World
             liftRoom = layout.BossRoom;
             liftHole = liftRoom != null ? layout.LiftSpot : Vector3.zero;
             Furnished.Clear();
+            UnderRuneRooms = 0;
             var root = new GameObject("Dungeon (seed " + layout.Seed + ", depth " + layout.Depth + ")");
             ThemeSpots.Clear();
             WallPieceSpots.Clear();
@@ -267,8 +268,8 @@ namespace Deepbound.World
             if (doorParent == null || room.Kind == RoomKind.Boss || room.Feature == RoomFeature.Vault || theme.Hell || theme.Kit == ThemeKit.Abyss) return;
             var inward = -new Vector3(dir.x, 0f, dir.y);
             var tangent = alongX ? Vector3.right : Vector3.forward;
-            var center = wallCenter + inward * (WallThickness / 2f + 0.14f);
-            SwingDoor.Build(doorParent, center, tangent, inward, DungeonLayout.CorridorWidth - 0.1f, DungeonLayout.CorridorHeight - 0.06f);
+            var center = wallCenter + inward * (WallThickness / 2f + SwingDoor.Standoff);
+            SwingDoor.Build(doorParent, center, tangent, inward, DungeonLayout.CorridorWidth, DungeonLayout.CorridorHeight);
         }
 
         private static void BuildWall(DungeonLayout.Room room, int side, MeshKit.Batcher b)
@@ -916,6 +917,16 @@ namespace Deepbound.World
             }
         }
 
+        public static Pose ThronePose(DungeonLayout.Room room)
+        {
+            int entry = 0;
+            for (int s = 0; s < 4; s++) if (room.Doors[s]) entry = s;
+            var back = -new Vector3(DungeonLayout.Dir[entry].x, 0f, DungeonLayout.Dir[entry].y);
+            var at = room.Center + back * (room.Size.y / 2f - 2.5f);
+            at.y = room.RaisedAt(at);
+            return new Pose(at, Quaternion.LookRotation(-back));
+        }
+
         private static void DressBossRoom(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
         {
             var c = room.Center;
@@ -954,12 +965,9 @@ namespace Deepbound.World
                     break;
             }
 
-            int entry = 0;
-            for (int s = 0; s < 4; s++) if (room.Doors[s]) entry = s;
-            var back = -new Vector3(DungeonLayout.Dir[entry].x, 0f, DungeonLayout.Dir[entry].y);
-            var throneAt = c + back * (room.Size.y / 2f - 2.5f);
-            throneAt.y = room.RaisedAt(throneAt);
-            Props.Throne(b, throneAt, Quaternion.LookRotation(-back));
+            var throne = ThronePose(room);
+            var back = throne.rotation * Vector3.back;
+            Props.Throne(b, throne.position, throne.rotation);
 
             if (Themed) ThemedArena(room, b, lights, back, rng);
             var cold = theme.Kit switch

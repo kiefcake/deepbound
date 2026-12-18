@@ -39,7 +39,7 @@ namespace Deepbound.Progression
         public bool ServerGiveHeirloom()
         {
             if (!IsServer || HasHeirloom || !Heirlooms.Has(ClassId.Value)) return false;
-            HeirloomState.Value = HeirloomDrawnState;
+            HeirloomState.Value = HeirloomStowed;
             return true;
         }
     }

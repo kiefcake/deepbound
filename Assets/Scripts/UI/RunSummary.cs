@@ -195,6 +195,7 @@ namespace Deepbound.UI
                 ("CHASM ENTHUSIAST", p => p.AbyssKicks.Value),
                 ("GUARDIAN ANGEL", p => p.Revives.Value),
                 ("BONEBREAKER", p => p.DamageDealt.Value),
+                ("FIELD SURGEON", p => p.HealingDone.Value),
                 ("MAESTRO OF COMBOS", p => p.CombosTriggered.Value),
                 ("LUCKY DEVIL", p => p.Crits.Value),
                 ("PINCUSHION", p => p.DamageTaken.Value),

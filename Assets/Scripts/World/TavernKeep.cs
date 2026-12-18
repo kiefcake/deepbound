@@ -16,25 +16,52 @@ namespace Deepbound.World
         public Vector3 MartaAt => transform.position - transform.forward * 0.9f;
         private float busyUntil;
 
+        public readonly NetworkVariable<byte> CutOff = new NetworkVariable<byte>();
+
+        private static byte Bit(PlayerProgress who) => (byte)(1 << (int)(who.OwnerClientId % 8));
+        public bool IsCutOff(PlayerProgress who) => (CutOff.Value & Bit(who)) != 0;
+
         public override float Range => 2.6f;
 
         public override string Prompt(PlayerProgress who)
         {
             var d = who.GetComponent<PlayerDebuffs>();
             int level = d != null ? d.Drunk : 0;
+            if (IsCutOff(who)) return "Marta has cut you off until your next visit";
             if (who.Gold.Value < MeadPrice) return "Marta: \"Mead's " + MeadPrice + " gold, love. Come back with coin.\"";
-            return level >= PlayerDebuffs.DrunkMax ? "Another mead (" + MeadPrice + " gold)  -  you are already Sloshed: it only keeps you there"
-                : "Buy a horn of mead  (" + MeadPrice + " gold)  -  " + PlayerDebuffs.DrunkName(level + 1) + ": +" + Mathf.RoundToInt(PlayerDebuffs.DrunkCourage * 100f * (level + 1)) + "% damage, and a wobble";
+            return "Buy a horn of mead  (" + MeadPrice + " gold)  -  " + PlayerDebuffs.DrunkName(level + 1) + ": +" + Mathf.RoundToInt(PlayerDebuffs.DrunkCourage * 100f * (level + 1)) + "% damage, and a wobble";
         }
 
         protected override void ServerUse(PlayerProgress who)
         {
-            if (Time.time < busyUntil || !who.ServerSpendGold(MeadPrice)) return;
+            if (Time.time < busyUntil) return;
             busyUntil = Time.time + 0.6f;
             var d = who.GetComponent<PlayerDebuffs>();
             if (d == null) return;
+            if (IsCutOff(who) || d.Drunk >= PlayerDebuffs.DrunkMax)
+            {
+                CutOff.Value |= Bit(who);
+                RefuseRpc();
+                return;
+            }
+            if (!who.ServerSpendGold(MeadPrice)) return;
             d.ServerDrink();
+            if (d.Drunk >= PlayerDebuffs.DrunkMax) CutOff.Value |= Bit(who);
             DrinkFxRpc(who.NetworkObject, d.Drunk);
+        }
+
+        private static readonly string[] Refusals =
+        {
+            "That's your lot, love. Water's free.",
+            "No. Sit down before you fall down.",
+            "Not another drop. Come back when you can see straight.",
+        };
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void RefuseRpc()
+        {
+            Sfx.Play(Sound.Block, transform.position + Vector3.up, 0.35f, 1.4f);
+            UI.CampChatter.Say(FolkId.Marta, Refusals[Random.Range(0, Refusals.Length)], 3.5f);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]

@@ -60,7 +60,7 @@ namespace Deepbound.UI
                     if (it is PokerDiceTable) Offer("poker", "SKULL POKER: dice against other players. Sit (F), ante, hold and reroll once, then check, bet, call or fold. The best hand wins the pot.");
                     if (it is SlotMachine || it is BlackjackTable) Offer("gamble2", "THE TENT: the Bone Reels pay out on three of a kind. At Deadman's Hand, beat the skeleton dealer to 21.");
                     if (it is TavernKeep || it is TavernBand) Offer("tavern", "THE GUTTED LANTERN: talk to Marta (F) for mead. Each drink makes you braver in combat but less steady on your feet. F at the stage requests a song.");
-                    if (it is WellFishing) Offer("fishing", "THE WELL: press F to cast, wait for the float to dip, then press F quickly to reel in.");
+                    if (it is WellFishing) Offer("fishing", "THE WELL: press F to cast and F again when the float plunges. Then hold F to reel, easing off when the fish pulls so the line stays in the green.");
                     if (it is ArmWrestle) Offer("wrestle", "ARM WRESTLING: hold SPACE to strain against Big Gorm; it drains your grip. Rest while he leans, brace when he gathers (!), and push when he tires.");
                     if (it is BellFrame) Offer("bells", "THE BELLS: take a rope (F) and ask Aldric for a peal. Ring 1-4 as each strike reaches the line. A clean peal blesses everyone who rang for the next floor.");
                     if (it is KnifeBoard) Offer("knives", "THE KNIFE BOARD: press F at the line, then F again to throw when the mark is on the bull. Three knives per round; Brann pays once per visit for 24 or more.");

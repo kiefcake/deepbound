@@ -70,7 +70,12 @@ namespace Deepbound.Loot
 
         public static readonly List<LootDrop> All = new List<LootDrop>();
 
-        public override void OnNetworkDespawn() => All.Remove(this);
+        public override void OnNetworkDespawn()
+        {
+            All.Remove(this);
+            PickupVanish.Play(visual);
+            visual = null;
+        }
 
         public override void OnDestroy()
         {
@@ -81,12 +86,12 @@ namespace Deepbound.Loot
         public readonly NetworkVariable<LootKind> Kind = new NetworkVariable<LootKind>();
         public readonly NetworkVariable<int> Amount = new NetworkVariable<int>(1);
 
-        private Transform visual;
+        private Transform visual, glint;
         private float phase;
         private float pickupAllowedAt, bornAt;
 
-        public Relic RelicId => (Relic)(Amount.Value & 31);
-        public int RelicTier => (Amount.Value >> 5) & 3;
+        public Relic RelicId => Relics.IdOf(Amount.Value);
+        public int RelicTier => Relics.TierOf(Amount.Value);
 
         public ulong SetDownBy = ulong.MaxValue;
         private bool setterLeft;
@@ -166,6 +171,7 @@ namespace Deepbound.Loot
                 phase += Time.deltaTime;
                 visual.localPosition = new Vector3(0f, 0.35f + Mathf.Sin(phase * 2.2f) * 0.07f + Buoyancy(), 0f);
                 visual.localRotation = Quaternion.Euler(0f, phase * 70f, 0f);
+                if (glint != null) TickGlint(glint, phase, NetworkObjectId * 1.7f);
 
                 float age = Time.time - bornAt;
                 if (age < HopSeconds)
@@ -355,6 +361,7 @@ namespace Deepbound.Loot
                     var cls = mine.ClassId.Value;
                     UI.GameHud.ShowTitleCard("HEIRLOOM", Heirlooms.Name(cls), Heirlooms.Glow(cls));
                     UI.GameHud.Pickup("heirloom", 1, " " + Heirlooms.Name(cls), Heirlooms.Glow(cls), Heirlooms.Describe(cls) + " " + UI.Binds.Live(UI.Bind.Heirloom) + " draws or stows it.");
+                    UI.GameHud.OfferWield(Heirlooms.Name(cls), Classes.ClassDefinition.WeaponName(cls), Heirlooms.Glow(cls));
                 }
                 else if (k == LootKind.Relic) UI.GameHud.Pickup("relic" + Amount.Value, 1, " " + Relics.Name(RelicId) + (RelicTier > 0 ? " " + (RelicTier == 1 ? "II" : "III") : ""), Relics.GemColor(RelicId), Relics.Describe(RelicId));
             }
@@ -385,12 +392,8 @@ namespace Deepbound.Loot
 
             if (Kind.Value == LootKind.Gold)
             {
-                int coins = Mathf.Clamp(Amount.Value / 3, 2, 8);
-                for (int i = 0; i < coins; i++)
-                {
-                    var off = new Vector3(Mathf.Sin(i * 2.4f) * 0.08f, -0.25f + i * 0.025f, Mathf.Cos(i * 2.4f) * 0.08f);
-                    MeshKit.Part(visual, "Coin" + i, MeshKit.Cylinder(0.07f, 0.07f, 0.02f, 10), Mat.Gold, off, new Vector3(0f, i * 37f, i % 2 == 0 ? 6f : -4f));
-                }
+                BuildCoinPile(visual, Amount.Value);
+                glint = BuildGlint(visual, new Vector3(0.03f, -0.17f, 0.02f));
                 AddLight(new Color(1f, 0.75f, 0.3f), 1.2f);
                 return;
             }
@@ -511,6 +514,56 @@ namespace Deepbound.Loot
                 AddLight(LootInfo.EmberColor, 1.6f);
                 return;
             }
+        }
+
+        public static void BuildCoinPile(Transform parent, int amount)
+        {
+            var coin = MeshKit.Cylinder(0.062f, 0.062f, 0.016f, 12);
+            const float floor = -0.3f;
+            MeshKit.Part(parent, "Mound", MeshKit.Lathe("coinMound", new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.17f, 0f), new Vector2(0.13f, 0.035f), new Vector2(0.07f, 0.06f), new Vector2(0f, 0.068f),
+            }, 10), Mat.Gold, new Vector3(0f, floor, 0f));
+            int stacks = amount >= 30 ? 3 : amount >= 12 ? 2 : 1;
+            for (int s = 0; s < stacks; s++)
+            {
+                float a = s * 2.3f + 0.6f, r = stacks == 1 ? 0.02f : 0.075f;
+                int height = 3 + (amount / 6 + s * 2) % 4;
+                var at = new Vector3(Mathf.Cos(a) * r, floor + 0.03f, Mathf.Sin(a) * r);
+                for (int i = 0; i < height; i++)
+                    MeshKit.Part(parent, "Stack", coin, Mat.Gold, at + new Vector3(Mathf.Sin(i * 1.7f + s) * 0.006f, i * 0.017f, Mathf.Cos(i * 2.3f + s) * 0.006f), new Vector3(Mathf.Sin(i * 3.1f) * 3f, i * 41f, 0f));
+            }
+            int loose = Mathf.Clamp(amount / 5, 3, 7);
+            for (int i = 0; i < loose; i++)
+            {
+                float a = i * 2.4f + 0.3f, r = 0.17f + (i % 3) * 0.035f;
+                bool leaning = i % 3 == 1;
+                MeshKit.Part(parent, "Loose", coin, Mat.Gold, new Vector3(Mathf.Cos(a) * r, floor + (leaning ? 0.045f : 0.008f), Mathf.Sin(a) * r),
+                    new Vector3(leaning ? 62f : (i % 2) * 8f - 4f, -a * Mathf.Rad2Deg, 0f));
+            }
+        }
+
+        public static Transform BuildGlint(Transform parent, Vector3 at)
+        {
+            var glint = MeshKit.Pivot(parent, "Glint", at);
+            foreach (var size in new[] { new Vector3(0.16f, 0.012f, 0.004f), new Vector3(0.012f, 0.16f, 0.004f) })
+            {
+                var ray = MeshKit.Part(glint, "GlintRay", MeshKit.Box(size), Mat.Glow, Vector3.zero);
+                var r = ray.GetComponent<Renderer>();
+                ArtLibrary.SetGlow(r, new Color(1f, 0.92f, 0.6f) * 2.2f);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            glint.localScale = Vector3.zero;
+            return glint;
+        }
+
+        public static void TickGlint(Transform glint, float time, float seed)
+        {
+            float flash = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(time * 1.3f + seed)), 24f);
+            glint.localScale = Vector3.one * flash;
+            if (flash <= 0.001f) return;
+            var cam = Art.ViewCamera.Current;
+            if (cam != null) glint.rotation = cam.transform.rotation * Quaternion.Euler(0f, 0f, time * 90f);
         }
 
         private void BuildRelicVisual(Relic relic)

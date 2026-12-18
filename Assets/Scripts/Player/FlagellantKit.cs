@@ -221,7 +221,7 @@ namespace Deepbound.Player
         private void AfterHits(float dealt)
         {
             if (dealt <= 0f) return;
-            health.ServerHeal(dealt * Lifesteal);
+            health.HealedBy(NetworkObjectId).ServerHeal(dealt * Lifesteal);
         }
 
         [Rpc(SendTo.Server)]
@@ -358,7 +358,7 @@ namespace Deepbound.Player
             if (progress.Mastered(2))
                 foreach (var ally in PlayerLife.All)
                     if (ally != null && ally != life && !ally.Downed.Value && Vector3.Distance(ally.transform.position, transform.position) < 6f)
-                        ally.Health.ServerHeal(cost);
+                        ally.Health.HealedBy(NetworkObjectId).ServerHeal(cost);
             ScourgeFxRpc();
         }
 
@@ -404,7 +404,7 @@ namespace Deepbound.Player
                     if (h != target) { h.Tag("Lash").ServerDamage(ChainDamage * DamageMultiplier * potency, from, me); AbilityKit.Stun(h, 0.4f); }
 
             if (progress.A(AbilitySlot.Q, 2))
-                AbilityKit.Bleed(this, target, ChainDamage * DamageMultiplier * 0.8f, 4f, me, "Hooked", d => { if (health.IsAlive) health.ServerHeal(d); });
+                AbilityKit.Bleed(this, target, ChainDamage * DamageMultiplier * 0.8f, 4f, me, "Hooked", d => { if (health.IsAlive) health.HealedBy(NetworkObjectId).ServerHeal(d); });
 
             if (progress.B(AbilitySlot.Q, 2) && dragged)
                 AbilityKit.Later(this, Art.ChainLink.ReachSeconds + haulFor, () =>
@@ -421,7 +421,7 @@ namespace Deepbound.Player
                     progress.AbilityBurstRpc(transform.position, CrashRadius * 1.4f, PlayerProgress.FxKind.Blood);
                 });
 
-            if (progress.B(AbilitySlot.Q, 4)) { health.ServerHeal(health.Max.Value * 0.06f); Mana.Value = Mathf.Min(ManaMax, Mana.Value + 20f); }
+            if (progress.B(AbilitySlot.Q, 4)) { health.HealedBy(NetworkObjectId).ServerHeal(health.Max.Value * 0.06f); Mana.Value = Mathf.Min(ManaMax, Mana.Value + 20f); }
             Mana.Value = Mathf.Min(ManaMax, Mana.Value + ManaPerHit);
             ChainFxRpc(transform.position + Vector3.up * 1.3f, target.Center, dragged, target.NetworkObjectId, dragged ? haulFor : 0.2f);
             if (!dragged && first) DragMeRpc(target.transform.position - toMe * 1.8f);
@@ -517,7 +517,7 @@ namespace Deepbound.Player
 
             if (progress.B(AbilitySlot.E, 2) && mana > 0f)
             {
-                foreach (var ally in CombatQuery.Circle(at, 5f, Team.Players)) ally.ServerHeal(ally.Max.Value * 0.2f * (mana / ManaMax));
+                foreach (var ally in CombatQuery.Circle(at, 5f, Team.Players)) ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * 0.2f * (mana / ManaMax));
                 progress.AbilityBurstRpc(at, 5f, PlayerProgress.FxKind.Blood);
             }
             AfterHits(total);
@@ -543,7 +543,7 @@ namespace Deepbound.Player
             float before = (health.Current.Value + lost) / Mathf.Max(1f, health.Max.Value);
             if (before < 0.5f || health.Fraction >= 0.5f) return;
             nextErupt = Time.time + (progress.Mastered(Classes.PathTriads.Path) ? EruptEveryMastered : EruptEvery);
-            health.ServerHeal(health.Max.Value * 0.1f);
+            health.HealedBy(NetworkObjectId).ServerHeal(health.Max.Value * 0.1f);
             foreach (var h in CombatQuery.Circle(transform.position, EruptRadius, Team.Enemies)) AbilityKit.Stun(h, 1.2f);
             progress.AbilityBurstRpc(transform.position, EruptRadius, PlayerProgress.FxKind.Blood);
             progress.AbilityTextRpc(transform.position + Vector3.up * 2.3f, "SCARRED", PlayerProgress.FxKind.Blood);

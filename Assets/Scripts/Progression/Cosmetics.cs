@@ -15,7 +15,8 @@ namespace Deepbound.Progression
             public int Cost;
             public int NeedsBoss;
             public Motif Motif;
-            public bool Glows, Gilded;
+            public bool Glows, Gilded, Merch;
+            public int Gold;
             public ClassId? ForClass;
             public Feats.Feat? NeedsFeat;
         }
@@ -223,6 +224,9 @@ namespace Deepbound.Progression
             new Item { Name = "Abyssal Eye", Cloak = new Color(0.12f, 0.08f, 0.16f), Trim = new Color(0.62f, 0.35f, 1f), NeedsBoss = -1, NeedsFeat = Feats.Feat.ReachedAbyss },
             new Item { Name = "Sunburst Medallion", Cloak = new Color(1f, 0.82f, 0.45f), Trim = new Color(1f, 0.92f, 0.7f), NeedsBoss = -1, NeedsFeat = Feats.Feat.CardinalFelled },
             new Item { Name = "Fang Necklace", Cloak = new Color(0.88f, 0.84f, 0.72f), Trim = new Color(0.55f, 0.06f, 0.07f), Cost = 70, NeedsBoss = -1 },
+            new Item { Name = "Tallyman Doll", Cloak = new Color(0.13f, 0.15f, 0.13f), Trim = new Color(0.5f, 0.44f, 0.34f), NeedsBoss = -1, Merch = true, Gold = 60 },
+            new Item { Name = "Tally Sticks", Cloak = new Color(0.42f, 0.3f, 0.2f), Trim = new Color(0.55f, 0.06f, 0.07f), NeedsBoss = -1, Merch = true, Gold = 45 },
+            new Item { Name = "Ledger Lantern", Cloak = new Color(0.32f, 0.31f, 0.33f), Trim = new Color(0.45f, 1f, 0.55f), NeedsBoss = -1, Merch = true, Gold = 90 },
         };
 
         public static Item? RegaliaFor(ClassId cls, int i) => i > 0 && i < Regalia.Length && Regalia[i].ForClass == cls ? Regalia[i] : (Item?)null;
@@ -287,7 +291,7 @@ namespace Deepbound.Progression
         {
             if (TestMode) return 0;
             int i = Mathf.Clamp(Prefs.GetInt(KeyWorn(kind), 0), 0, Of(kind).Length - 1);
-            return Of(kind)[i].NeedsFeat.HasValue && !Owns(kind, i) ? 0 : i;
+            return (Of(kind)[i].NeedsFeat.HasValue || Of(kind)[i].Merch) && !Owns(kind, i) ? 0 : i;
         }
         public static int Equipped => Worn(Kind.Cloak);
 
@@ -318,8 +322,26 @@ namespace Deepbound.Progression
         {
             if (kind == Kind.Regalia) return Unlocked(kind, i);
             if (Of(kind)[i].NeedsFeat is Feats.Feat f) return Feats.Has(f);
-            return AllFree || i == 0 || (Prefs.GetInt(KeyOwned(kind), 0) & (1 << i)) != 0;
+            if (Of(kind)[i].Merch) return OwnedBit(kind, i);
+            return AllFree || i == 0 || OwnedBit(kind, i);
         }
+
+        private static int testMerch;
+
+        private static bool OwnedBit(Kind kind, int i) => TestMode ? kind == Kind.Trinket && (testMerch & (1 << i)) != 0 : (Prefs.GetInt(KeyOwned(kind), 0) & (1 << i)) != 0;
+
+        public static void Grant(Kind kind, int i)
+        {
+            if (TestMode)
+            {
+                if (kind == Kind.Trinket) testMerch |= 1 << i;
+                return;
+            }
+            Prefs.SetInt(KeyOwned(kind), Prefs.GetInt(KeyOwned(kind), 0) | (1 << i));
+            Prefs.Save();
+        }
+
+        public static void ResetTestMerch() => testMerch = 0;
 
         public static bool Hidden(Kind kind, int i) => Of(kind)[i].NeedsFeat is Feats.Feat f && !Feats.Has(f);
 
@@ -335,6 +357,7 @@ namespace Deepbound.Progression
         {
             if (kind == Kind.Regalia) return i == 0 || (Regalia[i].ForClass is ClassId c && WonAs(c));
             if (Of(kind)[i].NeedsFeat is Feats.Feat f) return Feats.Has(f);
+            if (Of(kind)[i].Merch) return true;
             return AllFree || Of(kind)[i].NeedsBoss < 0 || BossFelled(Of(kind)[i].NeedsBoss);
         }
 
@@ -345,7 +368,7 @@ namespace Deepbound.Progression
         public static bool Buy(Kind kind, int i)
         {
             var items = Of(kind);
-            if (TestMode || Owns(kind, i) || !Unlocked(kind, i) || Renown < items[i].Cost) return false;
+            if (TestMode || items[i].Merch || Owns(kind, i) || !Unlocked(kind, i) || Renown < items[i].Cost) return false;
             Prefs.SetInt(KeyRenown, Renown - items[i].Cost);
             Prefs.SetInt(KeyOwned(kind), Prefs.GetInt(KeyOwned(kind), 0) | (1 << i));
             Prefs.Save();

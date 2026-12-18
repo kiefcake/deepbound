@@ -22,6 +22,10 @@ the history.
   agent height carves the navmesh, so even 15 cm barnacles across a niche mouth cut it off.
 - Start room: waystone, peddler, light shafts. Spawn points keep off doorways (`DoorClear` 4.5). `DropSpots.Stand`
   keeps spawned things in their room, reachable and off walls.
+- ARRIVAL: each peer rebuilds the floor and moves its own player to the start room on `ArenaBuilt`, then reports
+  arrival to the server (`NetworkPlayer.ArrivedRpc`). Until a player has arrived (or 15 s after the build) the server
+  ignores that player's stale position: no void rescue, no fall damage, no ambush trigger and no shove under gates, so
+  a slow client is never rescued into a room that sits under its old camp position.
 
 ## Rooms and features (`DungeonLayout`, `DungeonBuilder.Features.cs`, `DungeonDirector.Encounters.cs`)
 - Every combat room has a feature: Great Hall, Chasm (pit with a two-flight stair), Crypt (coffins wake in waves),
@@ -34,21 +38,35 @@ the history.
 - Side rooms: chests, the peddler, and special rooms: Treasury, Beggar, Proving bell, Armoury, Mirror, Oath (two
   plates), Statues, Chimes, Mirrors (light beam), Scales, Draught (a stat flask for the run), Panoply (a named armour
   wraith on floors 2/5/8), Crucible, Fountain (party heal once).
+- The Beggar (a hunched, hooded old man with a bowl, staff and bundle) takes alms and may pay back once. A powder
+  barrel blast beside him kills him and scatters his hoard in five coin piles: a base purse by tier plus twice
+  every coin the party gave him, so the generous party is the one that profits from betrayal ("beggar blown up").
 - Vault: a side room behind a portcullis; three levers (some hidden in secret niches from depth 2) opened within 15 s.
 - UNDERVAULT (50% of floors from depth 1): a grand switchback stair down to a hub and four Underward rooms; kindle
-  all four ward stones for a hoard. ANNEXES: upper levels and battle pits lead to a small guarded room with a chest.
+  all four ward stones for a hoard. The under-level is carved with faintly glowing runes (`DungeonBuilder.Runes.cs`):
+  a glyph band around the hub's stair well, a rune circle in each Underward floor and rune panels along the walls. ANNEXES: upper levels and battle pits lead to a small guarded room with a chest.
   CELLARS: a cracked hatch tile drops into a small hoard room.
+- Doors (`World/SwingDoor`): two leaves hang `Standoff` 0.14 m in front of the corridor mouth and fill the full
+  corridor width and height less a 1 cm `Clearance`; a dark frame of stiles and a head rail closes the space between
+  the leaves and the wall, so no gap shows before they swing.
+- Gold drops (`Loot/LootDrop.BuildCoinPile`) are a low mound with one to three coin stacks by amount and loose and
+  leaning coins, with a crossed glint that flashes now and then.
 - Hollow walls: secret (cracked, a draught whistles; smash for a cache or a chest) and breaches (burst open mid-fight).
-- Encounters: sealed guardian arena; one ambush room a floor (two waves, then a chest); lairs (bosses.md); patrols
-  from depth 1; formations (shield wall, pack, horde, coven) in 35% of rooms; one champion; room clears give a small
-  drop; cleared rooms can ERUPT (lesser skeletons from the walls, more likely deeper).
+  A secret wall has 60 health and takes every attack aimed at foes; each hit bursts stone, jolts the slab, drops a
+  loose block and widens the cracks. Kicks and blasts count double, so one powder barrel breaks it.
+- Encounters: sealed guardian arena; one ambush room a floor (two waves, then a chest; its gates can be picked from inside or outside);
+  lairs (bosses.md); patrols from depth 1; formations (shield wall, pack, horde, coven) in 35% of rooms; one champion;
+  room clears give a small drop; cleared rooms can ERUPT (lesser skeletons from the walls, more likely deeper).
 - Interactables: oil jars and slicks, cracked pillars (fall away from doorways), fire bowls, chandeliers, vigil
   candles, prisoner cages (an ally delver or bait), hearths, wheel of fate, blood altar, reliquary to carry home,
   expedition remains, lore lecterns, throwables (barrels, jars, urns, crates, casks), locked coffers (keys).
+- THE THRONE: once the final boss falls, the arena throne (`World/ThroneSeat`, prompt "Sit") seats one player for
+  3.6 s; after a strain comes a wet squelch, a plop and a small brown puff, then they step down.
 
 ## Verticality
 Decks walkable on top and under, perches, mezzanines, belfries, undercrofts, ramparts, ruins, battle pits. Falls hurt
-(drop over 6 m: 8% max health a metre, cap 60%); a quiet net catches anyone out of the world. MANTLING climbs ledges
+(drop over 6 m: 8% max health a metre, cap 60%) except a plunge into the flooded Chasm pit on Drowned floors
+(`DungeonDirector.SoftLanding`: it is deep water); a quiet net catches anyone out of the world. MANTLING climbs ledges
 within 2.2 m. Enemies leap down from high posts with a landing circle; high posts go mostly to ranged foes.
 
 ## Traps and hazards (all player trap hits are `Health.Unavoidable`)
@@ -74,6 +92,7 @@ Ossuary restless bones (stamp piles before they rise), Drowned tide and mire, Th
 shockwave (jump it), Abyss The Silence (lights dim).
 
 ## The Tallyman (`World/Tallyman.cs`, `DungeonDirector.Tallyman.cs`)
+A skeletal collector in a long coat, a wound linen turban with a gold jewel and a crimson plume, and a grey beard.
 A bell tolls 120 s before he comes (7 min + 20 s a room after the floor begins; sooner on Torment and endless laps).
 He hunts the nearest standing player through walls, drains 25% max health a second up close, and leaves when the
 arena seals. Holy Water repels him for 3 s; the Tallyman's Coin and Ledger buy time. Dread grows as he closes (screen
@@ -81,7 +100,9 @@ darkens, heartbeat, torches gutter).
 
 ## Tests and tools
 Smoke checks cover layouts ("layout plans", "battle pit layout", "undervault layout", "annex rooms", "sinkhole
-layout", "verticality", "rubble placement", "molten floors"), traps, water ("water ways"), puzzles and interactables.
+layout", "verticality", "rubble placement", "molten floors", "under runes"), traps, water ("water ways",
+"flooded pit landing"), hollow walls ("secret wall melee", "storm hits props"), "ambush gates both sides", "descent
+arrival", "throne seat", puzzles and interactables.
 `-navcheck [-navvert] [-navquick]` (AutoPlay) checks every room, niche and pit floor is reachable from the start and
 explains a cut route. Galleries `-galpart v/w/u/x/m/z` show rooms, kits and hazards.
 

@@ -25,7 +25,7 @@ namespace Deepbound.Loot
             foreach (var e in entries)
             {
                 bool part = e.Kind == LootKind.Bone || e.Kind == LootKind.Cloth || e.Kind == LootKind.Iron;
-                float chance = e.Kind == LootKind.Gold || e.Kind == LootKind.Embers ? e.Chance : e.Chance * (part ? Enemies.Difficulty.MaterialCut : Enemies.Difficulty.DropCut);
+                float chance = e.Kind == LootKind.Gold || e.Kind == LootKind.Embers ? e.Chance : e.Chance * (part ? Enemies.Difficulty.MaterialCut : Enemies.Difficulty.DropCut) * (e.Kind == LootKind.Relic ? Relics.DropRate : 1f);
                 if (Random.value > chance) continue;
                 int amount = Random.Range(e.MinAmount, e.MaxAmount + 1);
                 if (e.Kind == LootKind.Relic) amount = (int)Relics.Random();

@@ -48,6 +48,7 @@ namespace Deepbound.Enemies
         protected override float HugLimit => act switch { 0 => MarrowHugLimit, 1 => DrownedHugLimit, 2 => AldousHugLimit, 3 => ChoirHugLimit, _ => GorrHugLimit };
         protected override bool WeakPointStartsOpen => act switch { 0 => MarrowWeakPointStartsOpen, 1 => DrownedWeakPointStartsOpen, 2 => AldousWeakPointStartsOpen, 3 => ChoirWeakPointStartsOpen, _ => GorrWeakPointStartsOpen };
         protected override DashStyle Dash => act switch { 0 => MarrowDash, 1 => DrownedDash, 2 => AldousDash, 3 => ChoirDash, _ => GorrDash };
+        protected override BossTactics Tactics => act switch { 0 => MarrowTactics, 1 => DrownedTactics, 2 => AldousTactics, 3 => ChoirTactics, _ => GorrTactics };
 
         protected override bool ChooseSpecialAttack(float distanceToTarget) => act switch
         {

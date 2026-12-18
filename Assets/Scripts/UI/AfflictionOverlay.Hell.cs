@@ -6,11 +6,12 @@ namespace Deepbound.UI
     public partial class AfflictionOverlay
     {
         private static Texture2D shards;
-        private float sunderK, confuseK, burnK;
+        private float sunderK, confuseK, burnK, bleedK, drenchK, scorchK, rotK;
+        private float nextDrop;
         private int shownSunder;
         private float sunderHitAt = -10f;
 
-        private float HellLevel => sunderK + confuseK + burnK;
+        private float HellLevel => sunderK + confuseK + burnK + bleedK + drenchK + scorchK + rotK;
 
         private void TickHell(bool on, PlayerDebuffs deb, float dt)
         {
@@ -20,12 +21,21 @@ namespace Deepbound.UI
             Approach(ref sunderK, stacks > 0, dt, 4f, 1.2f);
             Approach(ref confuseK, on && deb.Bewildered, dt, 4f, 1.6f);
             Approach(ref burnK, on && World.DungeonDirector.LocalInLava, dt, 6f, 1.4f);
+            Approach(ref bleedK, on && deb.Bleeding, dt, 4f, 1.2f);
+            Approach(ref drenchK, on && deb.Drenched, dt, 3f, 0.8f);
+            Approach(ref scorchK, on && deb.Scorched, dt, 5f, 1.4f);
+            Approach(ref rotK, on && deb.Rotting, dt, 2.5f, 1f);
+            if ((bleedK > 0.3f || drenchK > 0.3f) && Time.time >= nextDrop) Drip();
         }
 
         private void DrawHell(float t, float calm)
         {
             float w = UiScale.W, h = UiScale.H;
             if (burnK > 0f) DrawBurning(burnK, t, calm, w, h);
+            if (scorchK > 0f && burnK < scorchK) DrawBurning(scorchK * 0.55f, t, calm, w, h);
+            if (bleedK > 0f) DrawBleeding(bleedK, t, calm, w, h);
+            if (drenchK > 0f) DrawDrenched(drenchK, t, calm, w, h);
+            if (rotK > 0f) Corners(smoke, h * 0.5f, rotK, new Color(PlayerDebuffs.RotColor.r, PlayerDebuffs.RotColor.g, PlayerDebuffs.RotColor.b, 0.45f * calm), -t * 0.4f, 1.2f);
             if (sunderK > 0f)
             {
                 if (shards == null) shards = PaintShards();
@@ -80,6 +90,37 @@ namespace Deepbound.UI
                     GUI.DrawTexture(new Rect(p.x - s * 0.4f, p.y - s * 0.4f, s * 0.8f, s * 0.8f), star);
                     GUI.matrix = keep;
                 }
+            }
+        }
+
+        private void Drip()
+        {
+            float h = UiScale.H, w = UiScale.W;
+            bool blood = bleedK >= drenchK;
+            nextDrop = Time.time + (blood ? 0.12f : 0.05f);
+            float x = blood ? (Random.value < 0.5f ? Random.Range(0f, w * 0.2f) : w - Random.Range(0f, w * 0.2f)) : Random.Range(0f, w);
+            var c = blood ? PlayerDebuffs.BleedColor : PlayerDebuffs.DrenchColor;
+            sparks.Add(new Spark { P = new Vector2(x, -4f), V = new Vector2(0f, h * Random.Range(0.25f, 0.5f)), Born = Time.time, Life = Random.Range(0.8f, 1.6f), Size = h * Random.Range(0.004f, 0.009f), C = c });
+        }
+
+        private void DrawBleeding(float k, float t, float calm, float w, float h)
+        {
+            float beat = Mathf.Pow(Mathf.Abs(Mathf.Sin(t * 2.6f)), 6f);
+            var c = PlayerDebuffs.BleedColor;
+            Corners(veins, h * (0.42f + 0.06f * beat), k, new Color(c.r, c.g, c.b, (0.45f + 0.35f * beat) * calm), 0f, 0f);
+            GUI.color = new Color(c.r, c.g, c.b, 0.08f * k * beat * calm);
+            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+        }
+
+        private void DrawDrenched(float k, float t, float calm, float w, float h)
+        {
+            const int rows = 10;
+            var c = PlayerDebuffs.DrenchColor;
+            for (int i = 0; i < rows; i++)
+            {
+                float f = i / (float)rows;
+                GUI.color = new Color(c.r, c.g, c.b, 0.3f * (1f - f) * (1f - f) * k * calm * (0.85f + 0.15f * Mathf.Sin(t * 1.7f + i)));
+                GUI.DrawTexture(new Rect(0, h * 0.28f * f, w, h * 0.28f / rows + 1f), Texture2D.whiteTexture);
             }
         }
 

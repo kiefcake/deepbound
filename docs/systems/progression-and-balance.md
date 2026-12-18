@@ -30,10 +30,13 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
   (`progress.OnPath(n)`, mastered at +4 via `Mastered(n)`); paths change the shape of the attack.
 - At +5/+7/+9 one of three edges is forged (`Edges.Offer(runSeed, clientId, slot, taken)`, seeded so client and server
   agree; every offer = one BLADE + one GUARD + one any). Blade: Momentum, Cleaver, Lone Wolf, Opportunist,
-  Desperation, Quickening, Second Wind. Guard: Bastion, Ironhide, Retribution, Lifeblood, Stalwart. An open edge slot
-  blocks tempering until chosen.
+  Desperation, Quickening, Second Wind. Guard: Bastion (+10% max health), Ironhide (+15% DEF), Retribution,
+  Lifeblood, Stalwart; Bastion and Ironhide are percentages applied in `ApplyToHealth`, so they scale with the run.
+  An open edge slot blocks tempering until chosen.
 - Past +10, hones (`Anvil.MaxHones` 5) add +3% attack each for rising embers and gold.
-- Hobb also SCRAPS pack gear for embers (`AtAnvil` gates it). Gear picked up goes to the pack, never straight on.
+- Hobb also SCRAPS pack gear for embers (`AtAnvil` gates it). Gear picked up goes to the pack (or onto an empty worn
+  slot). With the pack full, F opens a PACK FULL picker: the chosen pack item is left on the ground in its place
+  (`GearDrop.ReplaceRpc` -> `PlayerProgress.ServerSwapBag`).
 
 ## Sigils and ability ranks (`Classes/AbilityRanks.cs`, Ysolde's stones)
 - Ysolde (`FolkId.Ysolde`, the standing stones at `Lobby.RunewrightSpot`, G) ranks Q and E from 1 to 5
@@ -42,7 +45,8 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
   steps. Sigils: champions `ChampionSigilChance` 0.75 per player, elites and chests a few percent.
 
 ## Relics (`Loot/Relics.cs`, `Art/RelicArt.cs`, `World/Triptych.cs`)
-- Eight carried (`Relics.MaxCarried`), tiers I-III packed in the relic byte (id low 5 bits, tier bits 5-6;
+- Eight carried (`Relics.MaxCarried`), tiers I-III packed in the relic byte (`Relics.Pack/IdOf/TierOf`: id bits 0-4
+  plus id bit 5 at bit 7, tier bits 5-6, so ids up to 63 fit and old bytes read the same;
   `RelicPower` 1/1.5/2 scales every numeric relic). A second copy empowers; a full tray feeds the weakest scalable relic
   (`PlayerProgress.FeedIndex`). Relics can be set down (inventory right-click, `ServerSetDownRelic`).
 - Every random relic site raises a TRIPTYCH: three distinct relics, look at one and press F to take it (F on nothing
@@ -50,6 +54,10 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
   Bone Hoarder), set-down relics, the shop, the crucible and the blood altar give a single relic.
 - Each relic has its own model; procs flash its HUD chip (`ServerRelicFired`). Synergy pairs (`Relics.Synergies`):
   Deep Winter, Bloodbound, Storm Caller, Reaper, Undying, War Band, Cold Steel, Last Light, Reborn in Flame.
+- Relic rolls are scaled by `Relics.DropRate` 0.75 (loot tables, room-clear triptychs, chests, side shrines).
+- Duelist's Ribbon (+25% to an enemy with no other enemy within 5 m), Hound's Collar (+35% to enemies above 80%),
+  Black Candle (kills take 0.6 s off ability cooldowns), Saint's Vial (Health Potions also shield 15% max health for
+  6 s), Stormglass (dodging releases a 3 m shock), Miser's Tooth (+1% damage per 40 gold carried, up to +20%).
 - `Relics.PartyOnly` never rolls solo; `Relics.NotRandom` (Gilded Skull, Cinder Crown in tests) never rolls at random.
 - The RELIC CRUCIBLE room melts a player's weakest relic into a different one a tier higher, once per player.
 
@@ -71,7 +79,9 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
 
 ## Heirlooms (`Classes/Heirlooms.cs`, `PlayerProgress.Heirloom.cs`)
 One found weapon per class that replaces the primary attack, from boss caskets (`LootKind.Heirloom`) from floor 3.
-Y draws or stows it; while drawn the Hobb path is set aside (temper, edges still count). Ember Orrery (Mage), Wyrmbone
+It arrives stowed with a NEW WEAPON card; Y wields it (and later draws or stows it), so pickup never swaps the
+weapon unasked. While drawn the Hobb path is set aside (temper, edges still count) and the HUD names the heirloom
+on the attack slot; the Mage's attack slot also names its path (Flame Stream, Chain Lightning). Ember Orrery (Mage), Wyrmbone
 Repeater (Ranger), Widow's Fang (Rogue), Gravebell Maul (Knight), Pilgrim's Censer (Cleric), Saint Ennor's Thornwhip
 (Flagellant), Miasma Bellows (Plague Doctor). Third-person heirloom models are not built yet (teammates see the class
 weapon).
@@ -108,7 +118,9 @@ weapon).
 ## Cosmetics, deeds, feats, records (`Progression/Cosmetics.cs`, `Deeds.cs`, `Feats.cs`, `Records.cs`)
 - Renown is banked once per run on the summary and spent at the camp tailor: dyes, auras, heraldries, patterns, weapon
   glows, titles, pets. Saved per machine; tests set `Cosmetics.TestMode`. Some items unlock by a feat in the dungeon
-  (see models.md). `Dyes` indices are append-only.
+  (see models.md). `Dyes` indices are append-only. MERCH trinkets (`Item.Merch`, price in `Item.Gold`) are sold only
+  at the Tally Goods stall in camp for run gold and are then owned for good; tests hold them in memory
+  (`Cosmetics.ResetTestMerch`).
 - Deeds and records are shown in the Hall of Records; the First Expedition (four remains, one per act) is a deed thread.
 
 ## Removed in the simplify pass (2026-12-10)

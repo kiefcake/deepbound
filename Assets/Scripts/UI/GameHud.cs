@@ -82,6 +82,34 @@ namespace Deepbound.UI
 
         public static System.Action<string, string> Heard;
 
+        public const float WieldOfferSeconds = 12f;
+        private static string wieldName, wieldKeep;
+        private static Color wieldColor;
+        private static float wieldUntil;
+
+        public static bool WieldOffered => wieldName != null && Time.time < wieldUntil;
+
+        public static void OfferWield(string name, string keep, Color color)
+        {
+            wieldName = name;
+            wieldKeep = keep;
+            wieldColor = color;
+            wieldUntil = Time.time + WieldOfferSeconds;
+        }
+
+        private void DrawWieldOffer(float w, float h)
+        {
+            if (!WieldOffered) return;
+            if (progress == null || progress.HeirloomState.Value != PlayerProgress.HeirloomStowed) { wieldName = null; return; }
+            const float pw = 420f, ph = 64f;
+            float x = w / 2f - pw / 2f, y = h * 0.62f;
+            float fade = Mathf.Clamp01((wieldUntil - Time.time) / 0.6f);
+            Rect(x - 1, y - 1, pw + 2, ph + 2, new Color(wieldColor.r, wieldColor.g, wieldColor.b, 0.85f * fade));
+            Rect(x, y, pw, ph, new Color(0.04f, 0.035f, 0.03f, 0.93f * fade));
+            GUI.Label(new Rect(x + 12, y + 8, pw - 24, 22), "NEW WEAPON:  " + wieldName.ToUpperInvariant(), UiSkin.Derive(label, UiSkin.Readable(wieldColor), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, wrap: false, slot: 4101));
+            GUI.Label(new Rect(x + 12, y + 34, pw - 24, 20), Binds.Live(Bind.Heirloom) + "  wield it      or keep your " + wieldKeep, UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.8f * fade), align: TextAnchor.MiddleCenter, wrap: false, slot: 4102));
+        }
+
         public static void ShowTitleCard(string title, string subtitle, Color? color = null)
         {
             Heard?.Invoke("card", title + (string.IsNullOrEmpty(subtitle) ? "" : " | " + subtitle));
@@ -322,7 +350,7 @@ namespace Deepbound.UI
 
         private void LateUpdate()
         {
-            PauseMenu.OtherMenuOpenLastFrame = shopOpen || forgeOpen || invOpen || runeOpen || pageShown >= 0 || CharacterSelect.Open || Wardrobe.Open || Dialogue.Open || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen || BlackjackTable.LocalOpen;
+            PauseMenu.OtherMenuOpenLastFrame = shopOpen || forgeOpen || invOpen || ReplaceOpen || runeOpen || pageShown >= 0 || CharacterSelect.Open || Wardrobe.Open || Dialogue.Open || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen || BlackjackTable.LocalOpen;
         }
 
         private void OnDestroy()
@@ -450,6 +478,7 @@ namespace Deepbound.UI
         {
             if (target == null || amount < 0.5f) return;
             if (target.GetComponent<TrainingDummy>() != null) dummyHits.Add((Time.time, amount));
+            Art.Impacts.Struck(target, amount);
             bool mine = target == health;
 
             if (mine) return;
@@ -703,6 +732,67 @@ namespace Deepbound.UI
 
         private int invTab;
 
+        public const float RelicTileMax = 46f, RelicTileMin = 26f;
+
+        public static float RelicTileHeight(float room, float gap)
+        {
+            int rows = (Relics.MaxCarried + 3) / 4;
+            return Mathf.Clamp((room - gap * (rows - 1)) / rows, RelicTileMin, RelicTileMax);
+        }
+
+        private static GearDrop replaceDrop;
+
+        public static bool ReplaceOpen => replaceDrop != null && replaceDrop.IsSpawned;
+
+        public static void OpenReplace(GearDrop drop) => replaceDrop = drop;
+
+        public static void CloseReplace() => replaceDrop = null;
+
+        private void DrawReplace(float w, float h)
+        {
+            var item = replaceDrop.Item.Value;
+            if (item.IsEmpty) { replaceDrop = null; return; }
+            const float pw = 560f, rowH = 44f, gap = 6f;
+            int n = progress.BagCount;
+            float ph = 96f + n * (rowH + gap) + 40f;
+            float px = w / 2f - pw / 2f, py = h / 2f - ph / 2f;
+            Rect(0, 0, w, h, new Color(0f, 0f, 0f, 0.45f));
+            UiSkin.Panel(new Rect(px - 12, py - 12, pw + 24, ph + 24), 0.96f);
+            var ev = Event.current;
+            var mouse = ev.mousePosition;
+            bool click = ev.type == EventType.MouseDown && ev.button == 0;
+            var newColor = Gear.QualityColor(item.Quality);
+            GUI.Label(new Rect(px, py, pw, 24), "PACK FULL", UiSkin.Derive(UiSkin.Heading, UiSkin.Heading.normal.textColor, fontSize: 22, slot: 4103));
+            GUI.Label(new Rect(px, py + 28, pw, 22), "Replace an item with " + Gear.Name(item) + "? The one you choose is left on the ground.", UiSkin.Derive(small, UiSkin.Readable(newColor), wrap: false, slot: 4104));
+            float y = py + 60f;
+            var nameSt = UiSkin.Derive(label, Color.white, wrap: false, slot: 4105);
+            for (int i = 0; i < n; i++)
+            {
+                var bagItem = progress.BagItem(i);
+                var r = new Rect(px, y, pw, rowH);
+                bool over = r.Contains(mouse);
+                var qc = Gear.QualityColor(bagItem.Quality);
+                ItemFrame(r, qc, over, false);
+                MapIcons.Draw(Gear.SlotOf(bagItem.Kind) == GearSlot.Armor ? MapIcons.Id.Armor : MapIcons.Id.Charm, new Vector2(r.x + 22, r.center.y), qc, 3f);
+                nameSt.normal.textColor = over ? Color.white : qc;
+                GUI.Label(new Rect(r.x + 44, r.y + 11, pw - 56, 22), UiSkin.Fit(Gear.Name(bagItem), nameSt, pw - 56), nameSt);
+                if (over && click)
+                {
+                    replaceDrop.ReplaceRpc(player.NetworkObject, i);
+                    Art.Sfx.Play2D(Art.Sound.Gear, 0.5f);
+                    replaceDrop = null;
+                    ev.Use();
+                    return;
+                }
+                y += rowH + gap;
+            }
+            var cancel = new Rect(px + pw / 2f - 90f, y + 6f, 180f, 28f);
+            bool overCancel = cancel.Contains(mouse);
+            ItemFrame(cancel, new Color(0.6f, 0.55f, 0.5f), overCancel, false);
+            GUI.Label(cancel, "Cancel  (Esc)", UiSkin.Derive(small, overCancel ? Color.white : new Color(1f, 1f, 1f, 0.7f), align: TextAnchor.MiddleCenter, wrap: false, slot: 4106));
+            if (overCancel && click) { replaceDrop = null; ev.Use(); }
+        }
+
         private void DrawInventory(float w, float h)
         {
             Rect(0, 0, w, h, new Color(0f, 0f, 0f, 0.55f));
@@ -805,21 +895,24 @@ namespace Deepbound.UI
             GUI.Label(new Rect(cx, cy, LW, 22), "RELICS  " + progress.RelicCount + "/" + Relics.MaxCarried, head);
             cy += 22;
             {
-                const int perRow = 4;
-                float tw = (LW - (perRow - 1) * 6f) / perRow, th = 46f;
+                const float gapR = 6f;
                 float bottom = py + ph - (party ? 150f : 30f);
+                const int perRow = 4;
+                float th = RelicTileHeight(bottom - cy, gapR);
+                float tw = (LW - (perRow - 1) * gapR) / perRow;
                 for (int i = 0; i < Relics.MaxCarried; i++)
                 {
-                    var r = new Rect(cx + (i % perRow) * (tw + 6f), cy + (i / perRow) * (th + 6f), tw, th);
-                    if (r.yMax > bottom) break;
+                    var r = new Rect(cx + (i % perRow) * (tw + gapR), cy + (i / perRow) * (th + gapR), tw, th);
                     if (i >= progress.RelicCount) { ItemFrame(r, new Color(0.3f, 0.3f, 0.3f), false, true); continue; }
                     var rel = progress.RelicAt(i);
                     var gem = UiSkin.Readable(Relics.GemColor(rel));
                     bool over = r.Contains(mouse);
                     ItemFrame(r, gem, over, false);
-                    MapIcons.Draw(MapIcons.Id.Gem, new Vector2(r.x + 10, r.y + 10), gem, 2f);
-                    var nm = UiSkin.Derive(small, over ? Color.white : new Color(0.88f, 0.85f, 0.78f), fontSize: 11, wrap: true, align: TextAnchor.MiddleCenter, slot: 109);
-                    GUI.Label(new Rect(r.x + 3, r.y + 14, tw - 6, th - 16), Relics.Name(rel), nm);
+                    bool roomy = th >= 40f;
+                    if (roomy) MapIcons.Draw(MapIcons.Id.Gem, new Vector2(r.x + 10, r.y + 10), gem, 2f);
+                    else Rect(r.x + 3, r.y + 4, 3, th - 8, gem);
+                    var nm = UiSkin.Derive(small, over ? Color.white : new Color(0.88f, 0.85f, 0.78f), fontSize: roomy ? 11 : 10, wrap: true, align: TextAnchor.MiddleCenter, slot: 109);
+                    GUI.Label(roomy ? new Rect(r.x + 3, r.y + 14, tw - 6, th - 16) : new Rect(r.x + 7, r.y + 2, tw - 10, th - 4), Relics.Name(rel), nm);
                     int tier = progress.RelicTierAt(i);
                     for (int p = 0; p < tier; p++) Rect(r.xMax - 8 - p * 7, r.y + 5, 4, 4, Gold);
                     if (over)
@@ -888,7 +981,6 @@ namespace Deepbound.UI
                 }
             }
             float ry = gy + 2 * (cellH + gap) + 6;
-
 
             float dx = gx + MW + 24f, dy = py + 68f;
             if (dx + 360f > px + pw) { dx = gx; dy = Mathf.Min(ry + 8f, py + ph - 214f); }
@@ -1483,7 +1575,8 @@ namespace Deepbound.UI
                 else if (near) { shopOpen = !shopOpen; forgeOpen = false; runeOpen = false; shopVendor = stall.Value; }
             }
             if (keyboard != null && Binds.Down(Bind.Inventory) && !shopOpen && !forgeOpen && !runeOpen && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open) invOpen = !invOpen;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) shopOpen = forgeOpen = invOpen = runeOpen = false;
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) { shopOpen = forgeOpen = invOpen = runeOpen = false; replaceDrop = null; }
+            if (ReplaceOpen && (life.Downed.Value || Vector3.Distance(player.transform.position, replaceDrop.transform.position) > replaceDrop.Range + 1.5f)) replaceDrop = null;
             if (runeOpen && !NearVendor(Shop.Vendor.Runewright)) runeOpen = false;
 
             if (lift && !near && anvil == null && !MenuOpen &&
@@ -1499,7 +1592,7 @@ namespace Deepbound.UI
             if (shopOpen && !NearVendor(shopVendor)) shopOpen = false;
             if (anvil == null) forgeOpen = false;
             bool inspect = keyboard != null && keyboard.leftAltKey.isPressed && !life.Downed.Value;
-            MenuOpen = shopOpen || forgeOpen || invOpen || runeOpen || DevMenu.Open || inspect || BlackjackTable.LocalOpen || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen || CharacterSelect.Open || PauseMenu.Open || Wardrobe.Open || Dialogue.Open;
+            MenuOpen = shopOpen || forgeOpen || invOpen || runeOpen || ReplaceOpen || DevMenu.Open || inspect || BlackjackTable.LocalOpen || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen || CharacterSelect.Open || PauseMenu.Open || Wardrobe.Open || Dialogue.Open;
             InventoryOpen = invOpen;
             statsHeld = DebugShowStats || (keyboard != null && Binds.Held(Bind.Stats) && !Wardrobe.Open);
             PanelShowing = MenuOpen || statsHeld || pageShown >= 0;
@@ -1622,6 +1715,7 @@ namespace Deepbound.UI
             if (!wheelOpen) DrawBanner(w, h);
             UiTimer.Mark("DrawBanner");
             if (!statsHeld && !wheelOpen) DrawTitleCard(w, h);
+            if (!statsHeld && !MenuOpen) DrawWieldOffer(w, h);
             UiTimer.Mark("DrawTitleCard");
             DrawBossIntro(w, h);
             UiTimer.Mark("DrawBossIntro");
@@ -1665,6 +1759,7 @@ namespace Deepbound.UI
             UiTimer.Mark("DrawStatSheet");
 
             if (invOpen) DrawInventory(w, h);
+            else if (ReplaceOpen) DrawReplace(w, h);
             UiTimer.Mark("DrawInventory");
             DrawFade(w, h);
         }
@@ -1705,7 +1800,7 @@ namespace Deepbound.UI
                 if (sp.z <= 0f) continue;
 
                 if (Physics.Linecast(cam.transform.position, at, out var block, ~0, QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<LootDrop>() == null && block.collider.GetComponentInParent<Player.NetworkPlayer>() == null) continue;
-                var relic = (Relic)d.Amount.Value;
+                var relic = d.RelicId;
                 var c = Relics.GemColor(relic);
                 float a = Mathf.Clamp01((30f - dist) / 8f);
                 var r = new Rect(sp.x - 160f, UiScale.H - sp.y - 30f, 320f, 22f);
@@ -1807,7 +1902,9 @@ namespace Deepbound.UI
         {
             hitMarkAt = Time.time;
             hitMarkHeavy = heavy;
-            Player.NetworkPlayer.Local?.ConfirmLanded(kill, heavy);
+            var local = Player.NetworkPlayer.Local;
+            local?.ConfirmLanded(kill, heavy);
+            if (local != null && local.TryGetComponent<PlayerProgress>(out var lp)) Art.Impacts.Landed(Art.Impacts.WeaponOf(lp.ClassId.Value, lp.HeirloomDrawn), heavy);
             if (kill)
             {
                 killMarkAt = Time.time;
@@ -2054,6 +2151,12 @@ namespace Deepbound.UI
             float baseY = h - HudFoot;
             abilities.Clear();
             player.ActiveKit.FillAbilities(abilities);
+            if (progress.HeirloomDrawn && abilities.Count > 0 && abilities[0].Key == "LMB")
+            {
+                var primary = abilities[0];
+                primary.Name = Heirlooms.Name(progress.ClassId.Value).Replace("The ", "");
+                abilities[0] = primary;
+            }
             abilities.Add(new AbilityView { Key = "CTRL", Name = "Dodge", Remaining = life.DodgeReadyAt - Time.time, Cooldown = life.DodgeCooldownNow });
             if (player.TryGetComponent<Kick>(out var kick)) abilities.Add(new AbilityView { Key = "V", Name = "Kick", Remaining = kick.ReadyAt - Time.time, Cooldown = Kick.Cooldown });
 
@@ -3429,17 +3532,20 @@ namespace Deepbound.UI
             GUI.Label(new Rect(tx + 10, ty + 26, tw - 20, th - 28), hrText, body);
         }
 
-        private static readonly string[] RunStatNames = { "Kills", "Damage dealt", "Damage taken", "Critical hits", "Combos", "Times downed", "Allies revived", "Gold earned" };
+        private static readonly string[] RunStatNames = { "Kills", "Damage dealt", "Healing done", "Damage taken", "Critical hits", "Combos", "Times downed", "Allies revived", "Gold earned" };
+
+        private const int DownsRow = 6;
 
         private static int RunStat(PlayerProgress p, int i) => i switch
         {
             0 => p.Kills.Value,
             1 => p.DamageDealt.Value,
-            2 => p.DamageTaken.Value,
-            3 => p.Crits.Value,
-            4 => p.CombosTriggered.Value,
-            5 => p.Downs.Value,
-            6 => p.Revives.Value,
+            2 => p.HealingDone.Value,
+            3 => p.DamageTaken.Value,
+            4 => p.Crits.Value,
+            5 => p.CombosTriggered.Value,
+            6 => p.Downs.Value,
+            7 => p.Revives.Value,
             _ => p.GoldEarned.Value,
         };
 
@@ -3486,7 +3592,7 @@ namespace Deepbound.UI
                 for (int c = 0; c < cols; c++)
                 {
                     int v = RunStat(party[c], i);
-                    cell.normal.textColor = cols > 1 && v == best && v > 0 && i != 5 ? Gold : Color.white;
+                    cell.normal.textColor = cols > 1 && v == best && v > 0 && i != DownsRow ? Gold : Color.white;
                     GUI.Label(new Rect(x + 12 + nameW + c * colW, ry, colW - 6, 20), v >= 10000 ? (v / 1000f).ToString("0.#") + "k" : v.ToString(), cell);
                 }
                 ry += rowH;

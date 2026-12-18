@@ -11,7 +11,7 @@ using Deepbound.UI;
 
 namespace Deepbound.Player
 {
-    public class PlayerPings : NetworkBehaviour
+    public partial class PlayerPings : NetworkBehaviour
     {
         public enum Kind : byte { Spot, Enemy, Loot, Danger, OnMyWay, Help, Look }
 

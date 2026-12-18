@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace Deepbound.World
 {
-    public class SideShrine : Interactable
+    public partial class SideShrine : Interactable
     {
         public enum Kind : byte { Pedestal = 0, Beggar = 1, Bell = 2, Whetstone = 3, Mirror = 4, Crucible = 5 }
 
@@ -139,7 +139,7 @@ namespace Deepbound.World
             var d = DungeonDirector.Instance;
             var front = transform.position + transform.forward * 1.2f + Vector3.up * 0.4f;
             float roll = Random.value;
-            if (roll < 0.25f) d?.ServerOfferRelics(front, transform.position);
+            if (roll < 0.25f * Relics.DropRate) d?.ServerOfferRelics(front, transform.position);
             else if (roll < 0.55f) { d?.ServerDropLoot(front, LootKind.PotionHP, 2); }
             else if (roll < 0.72f) d?.ServerDropLoot(front, LootKind.Sigil, 1);
             else for (int i = 0; i < 4; i++) d?.ServerDropLoot(front + Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward * 0.8f, LootKind.Gold, price * 2, fixedSum: true);
@@ -291,23 +291,9 @@ namespace Deepbound.World
                     break;
                 }
                 case Kind.Beggar:
-                {
-                    var rag = MeshKit.Part(vis, "BeggarRag", MeshKit.Box(new Vector3(1.4f, 0.03f, 1f)), Mat.Cloth, new Vector3(0f, 0.015f, 0f));
-                    ArtLibrary.Tint(rag.GetComponent<Renderer>(), new Color(0.3f, 0.24f, 0.18f));
-                    var body = MeshKit.Part(vis, "BeggarBody", MeshKit.Lathe("beggarBody", new[] { new Vector2(0.42f, 0f), new Vector2(0.38f, 0.35f), new Vector2(0.26f, 0.7f), new Vector2(0.12f, 0.85f), new Vector2(0f, 0.88f) }, 9), Mat.Cloth, Vector3.zero, new Vector3(12f, 0f, 0f));
-                    ArtLibrary.Tint(body.GetComponent<Renderer>(), new Color(0.22f, 0.19f, 0.16f));
-                    MeshKit.Part(vis, "BeggarFace", MeshKit.Ball(0.13f, 8, 6), Mat.Dark, new Vector3(0f, 0.8f, 0.14f));
-                    foreach (float x in new[] { -0.04f, 0.04f })
-                    {
-                        var eye = MeshKit.Part(vis, "BeggarEye", MeshKit.Ball(0.014f, 5, 3), Mat.Glow, new Vector3(x, 0.82f, 0.25f));
-                        ArtLibrary.SetGlow(eye.GetComponent<Renderer>(), new Color(1f, 0.8f, 0.45f) * 0.8f);
-                    }
-                    MeshKit.Part(vis, "BeggarBowl", MeshKit.Lathe("bowl", new[] { new Vector2(0f, 0f), new Vector2(0.14f, 0.02f), new Vector2(0.17f, 0.09f) }, 10, false), Mat.Wood, new Vector3(0f, 0.02f, 0.55f));
-                    gem = MeshKit.Pivot(vis, "BeggarCoin", new Vector3(0.03f, 0.06f, 0.55f));
-                    MeshKit.Part(gem, "Coin", MeshKit.Cylinder(0.035f, 0.035f, 0.01f, 10), Mat.Gold, Vector3.zero);
+                    BuildBeggar(vis);
                     glow = AddLight(new Color(1f, 0.7f, 0.4f), 4f, 1.4f);
                     break;
-                }
                 case Kind.Bell:
                 {
                     foreach (float x in new[] { -0.9f, 0.9f }) MeshKit.Part(vis, "Post", MeshKit.Box(new Vector3(0.18f, 2.6f, 0.18f)), Mat.Wood, new Vector3(x, 1.3f, 0f));

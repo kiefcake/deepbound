@@ -543,7 +543,7 @@ namespace Deepbound.Player
 
             if (progress.B(AbilitySlot.E, 2) && !chained)
             {
-                health.ServerHeal(health.Max.Value * 0.15f);
+                health.HealedBy(NetworkObjectId).ServerHeal(health.Max.Value * 0.15f);
                 if (TryGetComponent<PlayerDebuffs>(out var db)) db.ServerCleanse();
             }
 

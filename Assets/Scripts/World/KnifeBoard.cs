@@ -270,10 +270,14 @@ namespace Deepbound.World
             base.OnNetworkSpawn();
             var chalk = MeshKit.Part(transform, "ChalkLine", MeshKit.Box(new Vector3(1.6f, 0.01f, 0.06f)), Mat.Bone, new Vector3(0f, 0.01f, -LineBack + 0.3f));
             ArtLibrary.Tint(chalk.GetComponent<Renderer>(), new Color(0.9f, 0.88f, 0.82f));
-            MeshKit.Part(transform, "Post", MeshKit.Box(new Vector3(0.18f, BoardHeight + 0.4f, 0.18f)), Mat.Wood, new Vector3(0f, 0f, Distance - LineBack + 0.15f) + Vector3.up * ((BoardHeight + 0.4f) / 2f));
+            var post = MeshKit.Part(transform, "Post", MeshKit.Box(new Vector3(0.18f, BoardHeight + 0.4f, 0.18f)), Mat.Wood, new Vector3(0f, 0f, Distance - LineBack + 0.15f) + Vector3.up * ((BoardHeight + 0.4f) / 2f));
+            post.AddComponent<BoxCollider>().size = new Vector3(0.18f, BoardHeight + 0.4f, 0.18f);
             board = MeshKit.Pivot(transform, "Board", new Vector3(0f, BoardHeight, Distance - LineBack));
             board.localRotation = Quaternion.identity;
             MeshKit.Part(board, "Wood", MeshKit.Cylinder(BoardRadius, BoardRadius, 0.08f, 20), Mat.Wood, new Vector3(0f, 0f, 0.08f), new Vector3(-90f, 0f, 0f));
+            var face = board.gameObject.AddComponent<BoxCollider>();
+            face.center = new Vector3(0f, 0f, 0.06f);
+            face.size = new Vector3(BoardRadius * 2f, BoardRadius * 2f, 0.12f);
             var colours = new[] { new Color(0.8f, 0.15f, 0.12f), new Color(0.9f, 0.85f, 0.7f), new Color(0.15f, 0.15f, 0.15f), new Color(0.9f, 0.85f, 0.7f) };
             for (int i = Rings.Length - 1; i >= 0; i--)
             {

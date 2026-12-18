@@ -286,7 +286,7 @@ namespace Deepbound.Player
 
             if (progress.OnPath(2))
                 foreach (var ally in CombatQuery.Circle(at, radius + 0.4f, Team.Players))
-                    if (ally.IsAlive) ally.ServerHeal(ally.Max.Value * VialHeal);
+                    if (ally.IsAlive) ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * VialHeal);
 
             if (progress.B(AbilitySlot.Q, 3))
                 for (int i = clouds.Count - 1; i >= 0; i--)
@@ -343,7 +343,7 @@ namespace Deepbound.Player
             {
                 if (ally == null || ally.Downed.Value || !ally.Health.IsAlive) continue;
                 if (Vector3.Distance(ally.transform.position, at) > ExpungeHealRadius + 0.6f) continue;
-                ally.Health.ServerHeal(ally.Health.Max.Value * heal);
+                ally.Health.HealedBy(NetworkObjectId).ServerHeal(ally.Health.Max.Value * heal);
                 if (progress.Mastered(2) && ally.TryGetComponent<PlayerDebuffs>(out var db)) db.ServerCleanse();
                 healed.Add(ally.NetworkObjectId);
             }
@@ -426,7 +426,7 @@ namespace Deepbound.Player
                 }
             }
             foreach (var ally in CombatQuery.Circle(me, ZeroHealRadius, Team.Players))
-                ally.ServerHeal(ally.Max.Value * ZeroHeal);
+                ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * ZeroHeal);
             if (pick == null)
             {
                 if (TryGetComponent<Ultimates>(out var ult)) ult.Charge.Value = Ultimates.ChargeMax;
@@ -596,7 +596,7 @@ namespace Deepbound.Player
                 if (choke) progress.AbilityTextRpc(c.At + Vector3.up * 2f, "CHOKING", PlayerProgress.FxKind.Poison);
 
                 if (mine && progress.B(AbilitySlot.Q, 2))
-                    foreach (var ally in CombatQuery.Circle(c.At, c.Radius, Team.Players)) ally.ServerHeal(ally.Max.Value * 0.03f * 0.5f);
+                    foreach (var ally in CombatQuery.Circle(c.At, c.Radius, Team.Players)) ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * 0.03f * 0.5f);
             }
         }
 
@@ -648,13 +648,13 @@ namespace Deepbound.Player
                     db.ServerCleanse();
                     db.ServerWard(ward);
                 }
-                ally.Health.ServerHeal(ally.Health.Max.Value * MaskHeal * potency);
+                ally.Health.HealedBy(NetworkObjectId).ServerHeal(ally.Health.Max.Value * MaskHeal * potency);
 
                 if (progress.A(AbilitySlot.E, 1) && ally.TryGetComponent<PlayerProgress>(out var bp)) bp.BloodlustEnds.Value = System.Math.Max(bp.BloodlustEnds.Value, NetworkManager.ServerTime.Time + 6.0);
 
                 if (progress.B(AbilitySlot.E, 1)) ally.Health.ServerShield(ally.Health.Max.Value * 0.15f, 8f);
 
-                if (progress.B(AbilitySlot.E, 2)) { var who = ally; AbilityKit.Repeat(this, ward, 0.5f, () => { if (who != null && who.Health.IsAlive && !who.Downed.Value) who.Health.ServerHeal(who.Health.Max.Value * 0.01f); }); }
+                if (progress.B(AbilitySlot.E, 2)) { var who = ally; AbilityKit.Repeat(this, ward, 0.5f, () => { if (who != null && who.Health.IsAlive && !who.Downed.Value) who.Health.HealedBy(NetworkObjectId).ServerHeal(who.Health.Max.Value * 0.01f); }); }
                 n++;
             }
 

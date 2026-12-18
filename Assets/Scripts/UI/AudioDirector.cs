@@ -114,7 +114,7 @@ namespace Deepbound.UI
                 int threats = 0;
                 foreach (var h in Health.All)
                 {
-                    if (h == null || h.Team != Team.Enemies || !h.IsAlive || h.GetComponent<TrainingDummy>() != null) continue;
+                    if (h == null || h.Team != Team.Enemies || !h.IsAlive || h.GetComponent<TrainingDummy>() != null || h.GetComponent<RangeTarget>() != null) continue;
                     if (Vector3.Distance(h.transform.position, local.transform.position) < 16f && Time.time - h.LastHurtTime < 8f) threats++;
                 }
 

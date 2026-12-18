@@ -15,7 +15,7 @@ namespace Deepbound.World
 
         public override string ItemName => "the hand torch";
         public override float CarrySpeed => 1f;
-        public override float DeliverRange => -1f;
+        protected override bool DeliversAtWaystone => false;
         protected override Vector3 HoldOffset => new Vector3(0.35f, 1.55f, 0.35f);
         public override Color MarkerColor => new Color(1f, 0.7f, 0.35f);
 
@@ -30,6 +30,21 @@ namespace Deepbound.World
         }
 
         protected override void ServerDelivered(NetworkObject carrier, DungeonLayout layout) { }
+
+        public const float SetDownReach = 0.8f;
+
+        protected override Vector3 SetDownPoint(PlayerProgress who)
+        {
+            var feet = who.transform.position;
+            var flat = who.transform.forward;
+            flat.y = 0f;
+            if (flat.sqrMagnitude < 0.01f) return feet;
+            flat.Normalize();
+            var chest = feet + Vector3.up * 1f;
+            if (Physics.SphereCast(chest, 0.15f, flat, out _, SetDownReach + 0.2f, ~0, QueryTriggerInteraction.Ignore)) return feet;
+            var spot = chest + flat * SetDownReach;
+            return Physics.Raycast(spot, Vector3.down, out var floor, 2.5f, ~0, QueryTriggerInteraction.Ignore) ? floor.point : feet;
+        }
 
         protected override void VisualTick(bool carried)
         {

@@ -51,6 +51,8 @@ namespace Deepbound.Enemies
         protected override float FuryAfter => 255f;
         protected override ProjectileKind? QuickKind => ProjectileKind.Frostbolt;
         protected override float[] PhaseGates => TideGates;
+        private static readonly BossTactics TideLichTactics = new BossTactics { Move = MoveStyle.Retreat, MoveEvery = 9f, Role = RoleKind.TetherFar, RoleName = "FROST BOND", RoleEvery = 26f, RoleHit = 0.9f, RoleAilment = Deepbound.Player.Ailment.Frostbitten, AilmentSeconds = 2f, Tint = new Color(0.5f, 0.85f, 1f) };
+        protected override BossTactics Tactics => TideLichTactics;
 
         public int TidalFanBursts { get; private set; }
         public int TidalVolleys { get; private set; }

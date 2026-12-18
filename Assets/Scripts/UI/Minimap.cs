@@ -412,6 +412,7 @@ namespace Deepbound.UI
             GUI.color = oc;
             GUI.matrix = m;
             ArrowAt(mine, yaw, Color.Lerp(player.SlotColor, Color.white, 0.35f), 18f);
+            InkLayer(size, centre, scale);
 
             GUI.EndGroup();
 
@@ -421,7 +422,7 @@ namespace Deepbound.UI
                 string place = DungeonDirector.InTutorial ? "THE PROVING PATH" : "FLOOR " + (layout.Depth + 1) + (layout.Depth >= DungeonDirector.AbyssDepth ? " ABYSS" : "") + "  ·  " + DungeonTheme.FloorName(layout.Depth);
                 DrawFooter(frame, place);
             }
-            else DrawLegend(layout, frame);
+            else { DrawLegend(layout, frame); DrawInkHint(frame); }
         }
 
         private static readonly Color Grass = new Color(0.13f, 0.17f, 0.11f), Cobble = new Color(0.3f, 0.28f, 0.25f), Roof = new Color(0.36f, 0.22f, 0.16f);
@@ -450,6 +451,7 @@ namespace Deepbound.UI
             new CampPlace(Lobby.GongSpot, "Gong", new Color(0.9f, 0.75f, 0.35f)),
             new CampPlace(Lobby.YardSpot, "Training yard", new Color(0.75f, 0.65f, 0.45f)),
             new CampPlace(Lobby.KnifeSpot, "Knife board", new Color(0.75f, 0.65f, 0.45f)),
+            new CampPlace(Lobby.TallyStallSpot, "Tally Goods", new Color(0.5f, 0.85f, 0.55f)),
             new CampPlace(Lobby.WrestleSpot, "Arm wrestling", new Color(0.85f, 0.6f, 0.4f)),
             new CampPlace(Lobby.WellSpot, "Well", MapIcons.Id.Fountain, new Color(0.45f, 0.78f, 1f)),
             new CampPlace(Lobby.FirePit, "Campfire", new Color(1f, 0.55f, 0.2f)),
@@ -594,6 +596,7 @@ namespace Deepbound.UI
             GUI.color = old;
             GUI.matrix = mtx;
             ArrowAt(mine, yaw, Color.Lerp(player.SlotColor, Color.white, 0.35f), 18f);
+            InkLayer(size, centre, scale);
             GUI.EndGroup();
 
             GUI.Label(new Rect(frame.center.x - 15f, frame.y - 4f, 30f, 18f), "N", UiSkin.Derive(UiSkin.Small, UiSkin.Gold, 0, FontStyle.Bold, TextAnchor.MiddleCenter));
@@ -601,7 +604,72 @@ namespace Deepbound.UI
             {
                 DrawFooter(frame, "RAVENHOLD");
             }
-            else DrawCampLegend(frame);
+            else { DrawCampLegend(frame); DrawInkHint(frame); }
+        }
+
+        private readonly List<Vector2> stroke = new List<Vector2>();
+        private bool inking;
+        private PlayerPings pings;
+
+        public static bool InkHeld => Keyboard.current != null && Keyboard.current.leftAltKey.isPressed;
+
+        private void InkLayer(float size, Vector3 centre, float scale)
+        {
+            PlayerPings.SyncInkArena();
+            Vector2 ToMap(Vector2 w) => new Vector2(size / 2f + (w.x - centre.x) * scale, size / 2f - (w.y - centre.z) * scale);
+            float width = large ? 3f : 2f;
+            foreach (var s in PlayerPings.Ink)
+                for (int i = 1; i < s.Points.Length; i++) InkLine(ToMap(s.Points[i - 1]), ToMap(s.Points[i]), width, s.Color);
+            if (!large || !InkHeld) { FinishStroke(); return; }
+            if (pings == null && !player.TryGetComponent(out pings)) return;
+            for (int i = 1; i < stroke.Count; i++) InkLine(ToMap(stroke[i - 1]), ToMap(stroke[i]), width, player.SlotColor);
+
+            var ev = Event.current;
+            bool inside = new Rect(0f, 0f, size, size).Contains(ev.mousePosition);
+            var world = new Vector2(centre.x + (ev.mousePosition.x - size / 2f) / scale, centre.z - (ev.mousePosition.y - size / 2f) / scale);
+            if (ev.type == EventType.MouseDown && ev.button == 0 && inside)
+            {
+                inking = true;
+                stroke.Clear();
+                stroke.Add(world);
+                ev.Use();
+            }
+            else if (ev.type == EventType.MouseDrag && inking && inside)
+            {
+                if ((world - stroke[stroke.Count - 1]).sqrMagnitude >= PlayerPings.InkStep * PlayerPings.InkStep) stroke.Add(world);
+                if (stroke.Count >= PlayerPings.MaxStrokePoints) { FinishStroke(); inking = true; stroke.Add(world); }
+                ev.Use();
+            }
+            else if (ev.type == EventType.MouseUp && ev.button == 0 && inking) { FinishStroke(); ev.Use(); }
+            else if ((ev.type == EventType.MouseDown && ev.button == 1 && inside) || (ev.type == EventType.KeyDown && ev.keyCode == KeyCode.Backspace))
+            {
+                pings.ClearMyInk();
+                ev.Use();
+            }
+        }
+
+        private void FinishStroke()
+        {
+            if (inking && stroke.Count >= 2 && pings != null) pings.SendStroke(stroke);
+            inking = false;
+            stroke.Clear();
+        }
+
+        private static void InkLine(Vector2 a, Vector2 b, float width, Color color)
+        {
+            var d = b - a;
+            float len = d.magnitude;
+            if (len < 0.5f) return;
+            var keep = GUI.matrix;
+            UiScale.Rotate(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
+            UiSkin.Rect(new Rect(a.x, a.y - width / 2f, len + width * 0.5f, width), color);
+            GUI.matrix = keep;
+        }
+
+        private static void DrawInkHint(Rect frame)
+        {
+            var st = UiSkin.Derive(UiSkin.Small, new Color(0.8f, 0.76f, 0.68f, 0.9f), 12, null, TextAnchor.UpperCenter, false, slot: 4110);
+            GUI.Label(new Rect(frame.x, frame.yMax + 10f, frame.width, 20f), "Hold Alt: drag to draw for your party, right-click or Backspace to clear your lines", st);
         }
 
         private void DrawFooter(Rect frame, string place)
@@ -806,6 +874,5 @@ namespace Deepbound.UI
             centre = new Vector3((minX + maxX) / 2f, 0f, (minZ + maxZ) / 2f);
             span = Mathf.Max(56f, Mathf.Max(maxX - minX, maxZ - minZ) + 14f);
         }
-
     }
 }

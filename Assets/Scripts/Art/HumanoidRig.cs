@@ -862,7 +862,10 @@ namespace Deepbound.Art
                 legL = new Vector3(-90f, 0f, 0f);
                 legR = new Vector3(-60f, 0f, 10f);
                 torso = new Vector3(30f, 0f, 0f);
-                armR = armL = new Vector3(-10f, 0f, 0f);
+                float crawl = Mathf.Clamp01(walkAmount * 6f), reach = Mathf.Sin(walkPhase * 2.5f);
+                armR = new Vector3(-10f - 120f * crawl * Mathf.Max(0f, reach), 0f, 0f);
+                armL = new Vector3(-10f - 120f * crawl * Mathf.Max(0f, -reach), 0f, 0f);
+                legL += new Vector3(12f * crawl * reach, 0f, 0f);
                 hipsOffset = new Vector3(0f, -0.4f, 0f);
             }
 

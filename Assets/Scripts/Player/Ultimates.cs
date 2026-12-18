@@ -318,7 +318,7 @@ namespace Deepbound.Player
             {
                 progress.ServerRelicFired(Relic.WarlordsHorn);
                 foreach (var ally in CombatQuery.Circle(transform.position, 12f, Team.Players))
-                    ally.ServerHeal(ally.Max.Value * 0.25f * progress.RelicPower(Relic.WarlordsHorn));
+                    ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * 0.25f * progress.RelicPower(Relic.WarlordsHorn));
             }
             float att = progress.AttackMultiplier;
             switch (cls)
@@ -394,7 +394,7 @@ namespace Deepbound.Player
             {
                 foreach (var ally in PlayerLife.All)
                     if (ally != null && !ally.Downed.Value && ally.Health.IsAlive && Flat(ally.transform.position - at) <= DawnRadius)
-                        ClericKit.Bless(ally.Health, ally.Health.Max.Value * DawnHeal);
+                        ClericKit.Bless(ally.Health, ally.Health.Max.Value * DawnHeal, NetworkObjectId);
                 foreach (var foe in CombatQuery.Circle(at, DawnRadius, Team.Enemies))
                     foe.Tag("Dawnbreak").Ticking().ServerDamage(DawnBurn * att * DawnTick * 2f, at, NetworkObjectId);
                 yield return new WaitForSeconds(DawnTick);
@@ -561,6 +561,5 @@ namespace Deepbound.Player
             ClassFx.DeathMark(at);
             if (IsOwner) player.ConfirmHit(2f);
         }
-
     }
 }

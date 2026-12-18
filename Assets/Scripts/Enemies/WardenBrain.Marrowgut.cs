@@ -9,6 +9,8 @@ namespace Deepbound.Enemies
 {
     public partial class WardenBrain
     {
+        private static readonly BossTactics MarrowTactics = new BossTactics { Move = MoveStyle.Leap, MoveEvery = 16f, Role = RoleKind.Spread, RoleName = "MARROW SPURS", RoleGate = 1, RoleEvery = 22f, RoleRadius = 2.8f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Bleeding, AilmentSeconds = 5f, Tint = new Color(0.95f, 0.85f, 0.7f) };
+
         private const string MarrowHint = "Watch the club, not the skulls.";
         private const string MarrowSecondHint = "Bone walls leave one gap. Walk through the gold.";
         private const float MarrowScale = 1.45f;

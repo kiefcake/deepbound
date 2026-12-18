@@ -8,8 +8,12 @@ holds the history. Rule: never place props by numbers alone; run `-camptour` and
 A round curtain wall with six towers, a gatehouse onto a dark pine road (Corwin's carriage), a gothic keep, a market
 square (Silas and Hobb on the trade row west, the well), Brann's training yard, Ysolde's standing stones, the shrine
 and Aldric, the tailor shop with a live mirror, the Gutted Lantern tavern, the gaming tent, the bounty board, the Hall
-of Records slab, the Omen Stone, the spawn fire with log seats. Every literal position goes through `Lobby.S(x,y,z)`
-(`Radius` 35, `Spread` 1.35). `Lobby.Footprints` + smoke "camp props clear" catch clutter that overlaps.
+of Records slab, the Omen Stone, the spawn fire with log seats, the Tally Goods stall. Every literal position goes
+through `Lobby.S(x,y,z)` (`Radius` 35, `Spread` 1.35). `Lobby.Footprints` + smoke "camp props clear" catch clutter that
+overlaps. The tavern and forge chimneys are hollow stacks (`Lobby.HollowStack`: four walls, a dark sooted throat, a lip)
+and the smoke rises out of the open top. Two oaks (`Lobby.Tree`, one by the training yard) stand on the ground with a
+tapered, flared trunk, roots, limbs and layered canopy clumps; the camp has no hinged doors (the tavern doorway is
+open, the gate is a barrier).
 
 ## Townsfolk (`World/CampFolk`, `FolkIdle`, `FolkRounds`, `FolkPlaces`, `UI/CampChatter`, `UI/Dialogue`, `DialogueLines`)
 - Silas Crane (merchant), Hobb Ironside (smith), Brother Aldric (priest), Mistress Vey (tailor), Corwin (driver),
@@ -41,13 +45,29 @@ failing costs favour. Rewards gold, embers, sigils, signature relics on special 
 
 ## Tavern, casino and pastimes
 - The Gutted Lantern: Marta's mead (Tipsy/Merry/Sloshed: courage and a swaying view; Sloshed shuffles your keys), a
-  glass of milk sobers; the band plays four original tunes (`Art/TavernMusic`, synthesised) for a fee; the Board of the
+  glass of milk sobers. Once a player is Sloshed Marta cuts them off (`TavernKeep.CutOff`, a bit per client) and refuses
+  with a short line until the next camp visit (the keep is respawned each visit); milk is still served; the band plays four original tunes (`Art/TavernMusic`, synthesised) for a fee; the Board of the
   Fallen lists this machine's lost delvers.
 - Gaming tent: BLACKJACK against a skeleton dealer (shared four-seat round, 3D cards, insurance, double, split,
   surrender), BONE REELS slots with a progressive pot and a nudge, SKULL POKER dice (2-4 players, Old Wick sits in
   with a lone player), the LOCKSMITH'S COFFER (pick three locks for rising prizes).
 - Pastimes: well fishing, the knife board, bell peal (a blessing for the next floor), arm wrestling (Big Gorm, or
   delver against delver), the gong Test of Might, the training dummies and archery range.
+- WELL FISHING (`World/WellFishing`): F casts (six casts a visit). The float nibbles twice, then plunges with a splash
+  and ripple: F inside the 0.8 s window strikes. Then a reel: hold F to raise line tension and gain ground while the
+  marker sits in the green band; the fish surges at random (harder for rarer catches), too much tension snaps the line
+  and slack lets it go. The server checks the reel took at least half its expected time. Eleven catches over five
+  rarities (`WellFishing.Catches`: junk, coins, perch, eel, ember stone, cavefish, a potion bottle, bone carp, the Well
+  Pearl); the catch is held up over the well for 3 s with a rarity banner and a feed line.
+- KNIFE BOARD: the red, cream and black ring board by Brann's yard has a box collider on its face and post, so it
+  blocks players and stops arrows.
+- ARCHERY RANGE: three sledges run on twin rails (`RangeTarget.RailLength` 7.6, `RailGauge` 0.44). The rail centre is
+  a synced `Home`, so every peer moves the sledge to `RailPoint(server time)` and the hit body matches what is drawn;
+  each target has a kinematic rigidbody and sits on `Team.Enemies` like the training dummies, so melee, arrows, bolts
+  and beams of every class register.
+- TALLY GOODS (`World/TallyStall`, `Lobby.TallyStallSpot`): a green and crimson stall in the square with a Tallyman
+  effigy. It sells the three merch trinkets (Tallyman Doll, Tally Sticks, Ledger Lantern) for gold; look at one and
+  press F to buy (`ServerBuy`), F again to wear it. Merch is owned for good but cannot be bought with Renown at Vey's.
 
 ## Camp life
 - WEATHER (`World/CampWeather`): clear, mist or rain (15% of visits, falls in showers); always clear in tests.

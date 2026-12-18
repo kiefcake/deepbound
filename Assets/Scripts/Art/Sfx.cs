@@ -6,7 +6,7 @@ namespace Deepbound.Art
     public enum Sound { Swing, Hit, Block, Bash, Rattle, BoneBreak, Slam, WarCry, Hurt, Revive, Summon, Coins, Potion, Purchase, Bow, Fire, Frost, Shatter, Whisper, Dodge, Relic, Step, Splash, Meow, Purr, Drink, SlotSpin, Card, Caw, Squeak, Heartbeat, KillTick, Creak, Toll, Cleared, Pipe, Graze,
 
         Growl, Roar, MonsterDie, MonsterAttack, Door, Chest, Gear, PageTurn,
-        Chips, Dice, UiClick, UiOpen, UiClose, UiError, Chain, StepSoft, Shade, Slime, Unsheathe }
+        Chips, Dice, UiClick, UiOpen, UiClose, UiError, Chain, StepSoft, Shade, Slime, Unsheathe, Grunt, Thud }
 
     public static class Sfx
     {

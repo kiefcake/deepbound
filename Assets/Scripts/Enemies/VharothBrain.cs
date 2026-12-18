@@ -17,6 +17,8 @@ namespace Deepbound.Enemies
         public override Progression.Deeds.Deed Deed => Progression.Deeds.Deed.PitLord;
         protected override float VisualScale => 1.8f;
         protected override float[] PhaseGates => VharothGates;
+        private static readonly BossTactics VharothTactics = new BossTactics { Move = MoveStyle.Leap, MoveEvery = 14f, Role = RoleKind.Spread, RoleName = "EMBER BRANDS", RoleEvery = 24f, RoleRadius = 3f, RoleHit = 0.9f, RoleAilment = Deepbound.Player.Ailment.Scorched, AilmentSeconds = 4f, PoolSeconds = 8f, Gimmick = GimmickKind.Quadrants, GimmickName = "THE FURNACE WHEEL", GimmickGate = 1, GimmickEvery = 34f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Scorched, Tint = new Color(1f, 0.45f, 0.1f) };
+        protected override BossTactics Tactics => VharothTactics;
         protected override ProjectileKind? QuickKind => null;
         protected override bool Hunts => false;
         protected override bool LanceFans => false;

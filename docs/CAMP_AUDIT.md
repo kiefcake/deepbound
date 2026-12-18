@@ -23,6 +23,12 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
 
 ## Open
 
+- [ ] Playtest batch 1, placed by numbers and not yet rendered: the Tally Goods stall at `Lobby.TallyStallSpot`
+  (S(-6.6, 0, 8.2), facing +X; check against folk rounds, braziers and lantern poles and add a footprint), its effigy
+  and the size of the three merch trinkets on their stands; the two rebuilt oaks (`Lobby.Tree`) by the yard and the
+  plaza; the hollow tavern and forge chimneys (the dark throat should read from the yard); the twin range rails under
+  the sledges; the Tallyman's turban and beard; the well catch held over the well; the standing hand torch.
+
 - [ ] Carriage horse (rebuilt 2026-11-07, `World/CarriageRide.cs` BuildHorse/AnimateHorse): check on a tour that the
   hooves do not float ~6 cm at full stride, the knee and hock bends, bit vs reins during a head toss, hind legs clear
   of the shafts.

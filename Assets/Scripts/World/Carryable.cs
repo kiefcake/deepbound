@@ -77,13 +77,15 @@ namespace Deepbound.World
 
         protected override void ServerUse(PlayerProgress who)
         {
-            if (Carrier.Value == who.NetworkObjectId) { if (CanSetDown) { DropWhy = "set down"; ServerDrop(who.transform.position); } return; }
+            if (Carrier.Value == who.NetworkObjectId) { if (CanSetDown) { DropWhy = "set down"; ServerDrop(SetDownPoint(who)); } return; }
             if (Carried) { DropWhy = "held by " + Carrier.Value; return; }
             Carrier.Value = who.NetworkObjectId;
             carrierHealthLast = who.GetComponent<Combat.Health>().Current.Value;
             Ritual.Value = 0f;
             PickupFxRpc();
         }
+
+        protected virtual Vector3 SetDownPoint(PlayerProgress who) => who.transform.position;
 
         public void ServerDrop(Vector3 at)
         {

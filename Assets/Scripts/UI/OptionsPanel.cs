@@ -43,7 +43,7 @@ namespace Deepbound.UI
             Settings.InvertLook = PauseMenu.Check(Settings.InvertLook, "Invert vertical look");
             GUILayout.Space(8);
             float fov = Settings.FieldOfView;
-            Slider("Field of view  " + Mathf.RoundToInt(fov), ref fov, 60f, 100f);
+            Slider("Field of view  " + Mathf.RoundToInt(fov), ref fov, Settings.FovMin, Settings.FovMax);
             Settings.FieldOfView = fov;
             var cam = Player.NetworkPlayer.Local != null ? Player.NetworkPlayer.Local.Camera : null;
             if (cam != null) cam.fieldOfView = Settings.FieldOfView;

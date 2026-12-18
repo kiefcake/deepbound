@@ -33,7 +33,35 @@ namespace Deepbound.Loot
         {
             if (!Mine(who) || Item.Value.IsEmpty) return null;
             string from = Shared ? "  (left by a friend)" : "";
-            return who.BagFull ? Gear.Name(Item.Value) + "  (pack full: wear or drop something, I)" : "Take " + Gear.Name(Item.Value) + from + " (into your pack, I to wear)";
+            return who.BagFull && !NeedsWearing(who) ? "Take " + Gear.Name(Item.Value) + from + "  (pack full: choose an item to replace)" : "Take " + Gear.Name(Item.Value) + from + " (into your pack, I to wear)";
+        }
+
+        private bool NeedsWearing(PlayerProgress who) => who.Equipped(Gear.SlotOf((GearId)Item.Value.Id)).IsEmpty;
+
+        public override void LocalUse(NetworkObject user)
+        {
+            if (user.TryGetComponent<PlayerProgress>(out var who) && who.BagFull && !NeedsWearing(who)) UI.GameHud.OpenReplace(this);
+            else UseRpc(user);
+        }
+
+        [Rpc(SendTo.Server)]
+        public void ReplaceRpc(NetworkObjectReference user, int bagIndex)
+        {
+            if (!user.TryGet(out var obj) || !obj.TryGetComponent<PlayerProgress>(out var who)) return;
+            if (Vector3.Distance(obj.transform.position, transform.position) > Range + 1f) return;
+            ServerReplace(who, bagIndex);
+        }
+
+        public bool ServerReplace(PlayerProgress who, int bagIndex)
+        {
+            if (!IsServer || !IsSpawned || !Mine(who) || Item.Value.IsEmpty) return false;
+            var item = Item.Value;
+            if (!who.ServerSwapBag(bagIndex, item, out var old)) return false;
+            RunLog.Note("gear", "replace " + Gear.Name(old) + " with " + Gear.Name(item), who);
+            ServerSpawn(old, who.OwnerClientId, transform.position);
+            EquipFxRpc(Gear.Name(item), who.OwnerClientId, false);
+            NetworkObject.Despawn();
+            return true;
         }
 
         protected override void ServerUse(PlayerProgress who)
@@ -153,6 +181,13 @@ namespace Deepbound.Loot
                 float k = 1f + 0.12f * Mathf.Sin(phase * 3f);
                 legendRing.localScale = new Vector3(k, 1f, k);
             }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            PickupVanish.Play(visual);
+            visual = null;
+            base.OnNetworkDespawn();
         }
 
         private void BuildVisual()

@@ -57,6 +57,8 @@ namespace Deepbound.Player
 
         public const float CrouchSightScale = 0.5f, CrouchStepVolume = 0.3f;
 
+        public bool CanCrawl => Downed.Value && !Soul.Value && !BeingDragged && Seat.Value < 0;
+
         public bool Targetable => !Downed.Value && !Hidden.Value && Health.IsAlive && Time.time >= VeiledUntil;
 
         public float VeiledUntil { get; set; }
@@ -91,6 +93,7 @@ namespace Deepbound.Player
         private bool dodgeFrames, perfectThisDodge;
 
         public void ServerDebugInvulnerable(float seconds) { invulnerableUntil = Time.time + seconds; dodgeFrames = false; }
+        public bool Evading => Time.time < invulnerableUntil;
 
         public void ServerDebugDodge() { invulnerableUntil = Time.time + DodgeInvulnerable; dodgeFrames = true; perfectThisDodge = false; }
 
@@ -417,7 +420,7 @@ namespace Deepbound.Player
 
             if (!was && now)
             {
-                Sfx.Play(Sound.Toll, transform.position + Vector3.up, 0.8f, 1.25f);
+                Impacts.Down(transform.position);
                 if (IsOwner) Sfx.Play2D(Sound.Heartbeat, 0.8f);
             }
         }

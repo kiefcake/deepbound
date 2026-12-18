@@ -709,10 +709,14 @@ namespace Deepbound.World
             var corner = wall - back * 3.2f + across * (width / 2f - 3.4f);
             b.Add(MeshKit.Ball(1.5f, 12, 9), statueTint, Matrix4x4.TRS(corner + Vector3.up * 1.1f, Quaternion.LookRotation(-back) * Quaternion.Euler(0f, 0f, 78f), new Vector3(0.85f, 1.05f, 0.9f)));
             b.AddBox(corner + Vector3.up * 0.55f - back * 1.2f + across * 0.2f, new Vector3(0.35f, 0.55f, 0.4f), statueTint, Quaternion.LookRotation(-back) * Quaternion.Euler(0f, 0f, 78f));
+            var crownGold = Mat.Gold + "#" + ColorUtility.ToHtmlStringRGB(new Color(0.45f, 0.5f, 0.32f));
+            var crownTilt = Quaternion.LookRotation(-back) * Quaternion.Euler(0f, 0f, 18f);
+            var crown = Matrix4x4.TRS(corner - across * 2.1f + Vector3.up * 0.3f, crownTilt, Vector3.one);
+            b.Add(MeshKit.Lathe("fallenCrown", new[] { new Vector2(0.95f, 0f), new Vector2(1.05f, 0f), new Vector2(1.05f, 0.42f), new Vector2(0.95f, 0.42f), new Vector2(0.95f, 0f) }, 16), crownGold, crown);
             for (int k = 0; k < 7; k++)
             {
                 float a = k / 7f * Mathf.PI * 2f;
-                b.AddBox(corner + Vector3.up * (1.1f + Mathf.Sin(a) * 1.4f) + across * (-1.45f) + back * (Mathf.Cos(a) * 1.3f), new Vector3(0.28f, 0.7f, 0.28f), Mat.Gold + "#" + ColorUtility.ToHtmlStringRGB(new Color(0.45f, 0.5f, 0.32f)), Quaternion.Euler(0f, 0f, 90f));
+                b.AddBox(crown.MultiplyPoint3x4(new Vector3(Mathf.Cos(a), 0.6f, Mathf.Sin(a))), new Vector3(0.18f, 0.4f, 0.18f), crownGold, crownTilt * Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f));
             }
             var hand = wall - back * 3.5f - across * (width / 2f - 3.6f);
             b.AddBox(hand + Vector3.up * 0.4f, new Vector3(1.6f, 0.8f, 1.2f), statueTint, Quaternion.Euler(0f, 30f, 0f));

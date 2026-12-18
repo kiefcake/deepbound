@@ -16,6 +16,8 @@ namespace Deepbound.Enemies
         protected override float VisualScale => 1.55f;
         private static readonly float[] MarrowGates = { 0.7f, 0.4f, 0.15f };
         protected override float[] PhaseGates => MarrowGates;
+        private static readonly BossTactics MotherMarrowTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 9f, Role = RoleKind.TetherNear, RoleName = "KIN THREAD", RoleGate = 1, RoleEvery = 22f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Bleeding, AilmentSeconds = 3f, Tint = new Color(0.9f, 0.85f, 0.75f) };
+        protected override BossTactics Tactics => MotherMarrowTactics;
         protected override bool Hunts => false;
         protected override bool Dooms => false;
         protected override bool Crushes => false;

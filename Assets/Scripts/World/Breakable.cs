@@ -272,6 +272,7 @@ namespace Deepbound.World
             }
             OilSlick.ServerIgniteAt(at, NetworkObjectId, BlastRadius);
             CrumbleFloor.ServerBlast(at, BlastRadius);
+            SideShrine.ServerBlast(at, BlastRadius);
             ExplodeFxRpc(at);
             NetworkObject.Despawn();
         }

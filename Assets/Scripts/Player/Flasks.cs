@@ -161,7 +161,7 @@ namespace Deepbound.Player
                 {
                     if (pl == null || pl.Downed.Value) continue;
                     var d = pl.transform.position - at; d.y = 0f;
-                    if (d.sqrMagnitude <= RareItems.SanctuaryRadius * RareItems.SanctuaryRadius) pl.Health.ServerHeal(pl.Health.Max.Value * RareItems.SanctuaryHealPerSecond * 0.5f);
+                    if (d.sqrMagnitude <= RareItems.SanctuaryRadius * RareItems.SanctuaryRadius) pl.Health.HealedBy(NetworkObjectId).ServerHeal(pl.Health.Max.Value * RareItems.SanctuaryHealPerSecond * 0.5f);
                 }
                 yield return new WaitForSeconds(0.5f);
             }
@@ -336,11 +336,16 @@ namespace Deepbound.Player
                     vow.ServerRelicFired(Loot.Relic.SharedVow);
                 }
             }
+            if (TryGetComponent<Progression.PlayerProgress>(out var saint) && saint.HasRelic(Loot.Relic.SaintsVial))
+            {
+                life.Health.ServerShield(life.Health.Max.Value * Loot.Relics.VialShield * saint.RelicPower(Loot.Relic.SaintsVial), Loot.Relics.VialSeconds);
+                saint.ServerRelicFired(Loot.Relic.SaintsVial);
+            }
             for (int i = 0; i < ticks; i++)
             {
                 if (life.Downed.Value) yield break;
-                life.Health.ServerHeal(each);
-                if (ally != null && ally.IsAlive) ally.ServerHeal(allyEach);
+                life.Health.HealedBy(NetworkObjectId).ServerHeal(each);
+                if (ally != null && ally.IsAlive) ally.HealedBy(NetworkObjectId).ServerHeal(allyEach);
                 yield return new WaitForSeconds(HealSeconds / ticks);
             }
         }
@@ -425,7 +430,7 @@ namespace Deepbound.Player
                     foreach (var ally in CombatQuery.Circle(at, 4f, Team.Players))
                     {
                         if (ally.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerCleanse();
-                        ally.ServerHeal(ally.Max.Value * 0.2f);
+                        ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * 0.2f);
                     }
                     break;
             }

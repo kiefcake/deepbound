@@ -14,6 +14,7 @@ namespace Deepbound.World
 
         public readonly NetworkVariable<bool> Closed = new NetworkVariable<bool>();
         public readonly NetworkVariable<bool> Pickable = new NetworkVariable<bool>();
+        public readonly NetworkVariable<bool> EitherSide = new NetworkVariable<bool>();
         public readonly NetworkVariable<Vector3> RoomCenter = new NetworkVariable<Vector3>();
         public readonly NetworkVariable<float> PickProgress = new NetworkVariable<float>();
 
@@ -62,11 +63,13 @@ namespace Deepbound.World
             return Vector3.Dot(toRoom, toMe) < 0f;
         }
 
+        public bool CanPickFrom(Vector3 p) => EitherSide.Value || OutsideOf(p);
+
         [Rpc(SendTo.Server)]
         private void PickRpc(NetworkObjectReference who)
         {
             if (!who.TryGet(out var obj) || !obj.TryGetComponent<PlayerLife>(out var life)) return;
-            if (!CanPick || !life.CanAct || !OutsideOf(life.transform.position) || Vector3.Distance(life.transform.position, transform.position) > PickReach + 0.6f) return;
+            if (!CanPick || !life.CanAct || !CanPickFrom(life.transform.position) || Vector3.Distance(life.transform.position, transform.position) > PickReach + 0.6f) return;
             var prog = life.GetComponent<Progression.PlayerProgress>();
             float hands = prog != null && prog.ClassId.Value == Classes.ClassId.Rogue ? RogueHands : 1f;
             pickers[obj.NetworkObjectId] = (Time.time, hands);
@@ -130,7 +133,7 @@ namespace Deepbound.World
         private void LocalTick()
         {
             var me = NetworkPlayer.Local;
-            bool near = me != null && CanPick && OutsideOf(me.transform.position) && Vector3.Distance(me.transform.position, transform.position) <= PickReach;
+            bool near = me != null && CanPick && CanPickFrom(me.transform.position) && Vector3.Distance(me.transform.position, transform.position) <= PickReach;
             if (!near)
             {
                 if (localGate == this) { localGate = null; LocalPicking = false; }

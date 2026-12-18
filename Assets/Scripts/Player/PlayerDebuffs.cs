@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Deepbound.Player
 {
-    public class PlayerDebuffs : NetworkBehaviour
+    public partial class PlayerDebuffs : NetworkBehaviour
     {
         public readonly NetworkVariable<double> PoisonUntil = new NetworkVariable<double>();
         public readonly NetworkVariable<double> FrostUntil = new NetworkVariable<double>();
@@ -50,7 +50,7 @@ namespace Deepbound.Player
         public bool Bewildered => Now < ConfuseUntil.Value;
         public float SunderTaken => 1f + SunderPerStack * Sunder;
 
-        public bool AnyAffliction => Poisoned || Frostbitten || Cursed || Silenced || Dazed || Manic || Sundered || Bewildered || Now < RootUntil.Value;
+        public bool AnyAffliction => Poisoned || Frostbitten || Cursed || Silenced || Dazed || Manic || Sundered || Bewildered || AnyAilment || Now < RootUntil.Value;
 
         public bool Accursed => Now < HexUntil.Value;
         public bool Blinded => Now < BlindUntil.Value;
@@ -68,7 +68,7 @@ namespace Deepbound.Player
         public float TurnMultiplier => Dazed ? DazedTurn : 1f;
         public bool Rooted => Now < RootUntil.Value || Entangled;
 
-        public float SpeedMultiplier => Rooted ? 0f : Frostbitten ? 0.6f : 1f;
+        public float SpeedMultiplier => Rooted ? 0f : (Frostbitten ? 0.6f : 1f) * (Drenched ? DrenchedSpeed : 1f);
         public float DamageMultiplier => (Cursed ? WeaknessDamage : 1f) * (1f + DrunkCourage * Drunk);
 
         public readonly NetworkVariable<byte> DrunkLevel = new NetworkVariable<byte>();
@@ -104,7 +104,7 @@ namespace Deepbound.Player
             DrunkLevel.Value = (byte)(DrunkLevel.Value - 1);
             if (DrunkLevel.Value > 0) DrunkUntil.Value = Now + DrunkSecondsPerLevel;
         }
-        public float HealMultiplier => Cursed ? 0.5f : 1f;
+        public float HealMultiplier => (Cursed ? 0.5f : 1f) * (Rotting ? RotHeal : 1f);
 
         private void Awake()
         {
@@ -129,7 +129,7 @@ namespace Deepbound.Player
         public void ServerFrostbite(float seconds)
         {
             if (!IsServer || life.Downed.Value || Warded || Unshakable) return;
-            FrostUntil.Value = System.Math.Max(FrostUntil.Value, Now + seconds);
+            FrostUntil.Value = System.Math.Max(FrostUntil.Value, Now + seconds * (Drenched ? DrenchedFrost : 1f));
         }
 
         public void ServerCurse(float seconds, ulong source)
@@ -294,7 +294,8 @@ namespace Deepbound.Player
         public void ServerCleanse()
         {
             if (!IsServer) return;
-            bool any = Poisoned || Frostbitten || Cursed || Manic || Silenced || Dazed || Accursed || Blinded || Sundered || Bewildered || Now < RootUntil.Value;
+            bool any = Poisoned || Frostbitten || Cursed || Manic || Silenced || Dazed || Accursed || Blinded || Sundered || Bewildered || AnyAilment || Now < RootUntil.Value;
+            ClearAilments();
             SunderUntil.Value = 0;
             SunderStacks.Value = 0;
             ConfuseUntil.Value = 0;
@@ -317,6 +318,7 @@ namespace Deepbound.Player
             if (IsServer)
             {
                 TickDrunk();
+                TickAilments();
                 if (Poisoned && Time.time >= nextTick && !life.Downed.Value)
                 {
                     nextTick = Time.time + 0.5f;
@@ -336,7 +338,7 @@ namespace Deepbound.Player
                     HexSource.Value = ulong.MaxValue;
                     CurseLiftedRpc();
                 }
-                if (life.Downed.Value && (Poisoned || Frostbitten || Cursed || Manic || Rooted || Accursed || Blinded)) ServerCleanse();
+                if (life.Downed.Value && (Poisoned || Frostbitten || Cursed || Manic || Rooted || Accursed || Blinded || AnyAilment)) ServerCleanse();
 
                 if (Entangled)
                 {
@@ -367,6 +369,7 @@ namespace Deepbound.Player
                 if (Silenced) Vfx.Mote(transform.position + Vector3.up * 0.6f, new Color(0.62f, 0.62f, 0.8f));
                 if (Accursed) Vfx.Mote(transform.position, new Color(0.55f, 0.75f, 0.2f));
                 if (Blinded) Vfx.Speck(transform.position + Vector3.up * 1.75f + transform.forward * 0.2f, new Color(0.08f, 0.05f, 0.12f));
+                AilmentWisps();
             }
         }
 

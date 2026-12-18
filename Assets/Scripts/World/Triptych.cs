@@ -24,7 +24,7 @@ namespace Deepbound.World
         public bool Open => Taken.Value < 0;
         public int Aimed { get; private set; } = -1;
         public string OfferLine { get; private set; } = "";
-        public Relic OfferAt(int slot) => (Relic)((Offer.Value >> (slot * 5)) & 31);
+        public Relic OfferAt(int slot) => (Relic)((Offer.Value >> (slot * 6)) & 63);
 
         private readonly Transform[] slots = new Transform[Slots];
         private readonly Vector3[] slotRest = new Vector3[Slots];
@@ -51,7 +51,7 @@ namespace Deepbound.World
             for (int r = 0; picks.Count < Slots && r < Relics.Count; r++)
                 if (!picks.Contains((Relic)r) && !Relics.NotRandom((Relic)r)) picks.Add((Relic)r);
             int packed = 0;
-            for (int i = 0; i < Slots; i++) packed |= (int)picks[i] << (i * 5);
+            for (int i = 0; i < Slots; i++) packed |= (int)picks[i] << (i * 6);
             Offer.Value = packed;
         }
 

@@ -523,11 +523,23 @@ namespace Deepbound.Combat
             return root;
         }
 
+        private static ulong healerNext = ulong.MaxValue;
+
+        public Health HealedBy(ulong healer) { healerNext = healer; return this; }
+
         public void ServerHeal(float amount)
         {
+            ulong healer = healerNext;
+            healerNext = ulong.MaxValue;
             if (!IsServer || amount <= 0f) return;
             float cursed = Team == Team.Players && TryGetComponent<Player.PlayerDebuffs>(out var deb) ? deb.HealMultiplier : 1f;
+            float before = Current.Value;
             Current.Value = Mathf.Min(Max.Value, Current.Value + amount * HealMultiplier * cursed * (Team == Team.Players ? OmenPlayerHealScale : 1f));
+            float gained = Current.Value - before;
+            if (gained <= 0f || healer == ulong.MaxValue || Team != Team.Players) return;
+            var nm = NetworkManager.Singleton;
+            if (nm != null && nm.SpawnManager.SpawnedObjects.TryGetValue(healer, out var who) && who != null && who.TryGetComponent<Progression.PlayerProgress>(out var credit))
+                credit.ServerCreditHealing(gained);
         }
 
         public void ServerSetFraction(float fraction)

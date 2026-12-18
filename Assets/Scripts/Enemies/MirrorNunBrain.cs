@@ -17,6 +17,8 @@ namespace Deepbound.Enemies
         public override string Hint => "The true nun casts a shadow.";
         protected override float VisualScale => 1.4f;
         protected override float[] PhaseGates => IsEcho ? System.Array.Empty<float>() : NunGates;
+        private static readonly BossTactics MirrorNunTactics = new BossTactics { Move = MoveStyle.Blink, MoveEvery = 12f, Role = RoleKind.TetherFar, RoleName = "REFLECTION", RoleEvery = 24f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Confused, AilmentSeconds = 3f, Tint = new Color(0.8f, 0.9f, 1f) };
+        protected override BossTactics Tactics => IsEcho ? default : MirrorNunTactics;
         protected override bool Hunts => false;
         protected override bool Dooms => false;
         protected override bool Crushes => false;

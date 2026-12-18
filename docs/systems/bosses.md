@@ -80,9 +80,19 @@ Gorr 5000, Unsung 6000 (+15% per missing Seal).
   ender, adds that rot where they die, a weaving retch of fast and slow bolts. Rot Bloom erupts four waves at every
   player's feet. The belly weak point is open only in punish windows. The Belly Opens: the Belly Flop leap opens the
   belly on landing and speeds the void collapse on that side.
-- **The Unsung**: the Dirge ring always leaves one gap; Grasping Dark; Seal Wardens (Mourners) ward it. Echoes sings
-  back paired masters' signatures (lattice then decree, door lane then blink nova). The Silence survives 12 s. The Last
-  Morning runs the Eclipse to the end: stand in a Pool of Dawn, and the Dirge gap points to the nearest pool.
+- **The Unsung**: the Dirge ring always leaves one gap; Grasping Dark (the Dirge waits until a grasp has landed, and no
+  grasp starts while a ring is pending); Seal Wardens (Mourners) ward it. Echoes sings back paired masters' signatures
+  (lattice then decree, door lane then blink nova). The Silence survives 12 s: its ring gap steps 35 degrees per ring
+  with at least a 1 s gold cone, and each aimed shot locks its lane and shows it 0.6 s before it flies. The Last Morning
+  runs the Eclipse to the end: stand in a Pool of Dawn; a Dirge sung during the Eclipse leaves a gap toward every pool
+  (it used to leave one, so players in the other pools had nowhere to go). From Echoes on, CRESCENT ASCENSION (every
+  ~24 s, `UnsungBrain.Crescent`): a 9 m red circle fills for about 1.9 s (dodging through the lift also escapes it),
+  then everyone inside is lifted 2.4 m into a slowly turning crescent arc over pale light, rooted, while the Unsung
+  channels. Each lifted player gets four random movement keys from the server (big glyphs, one lit at a time); the
+  owner's presses go to the server, which checks them; a wrong key resets the sequence with a buzz. Finishing drops the
+  player safely; anyone still held after 4.2 s is slammed (Hit x1.9). Every ally hit on the Unsung (one per 0.35 s)
+  strikes a key from every held sequence. Breaking, a phase gate or death releases everyone. The Dirge, echoes, the
+  Eclipse and arena shifts hold off for the whole crescent.
 - **Vharoth** (`VharothBrain`): cycles brute, kindling, ember and seeker stages; each gate adds a stage. Kindling fires
   24-bolt rings with a gap; the flame stream turns slowly enough to outrun at a sprint; the Skid is a burning lane.
   The Bellows Roar adds the bellows breath; The Furnace Heart is a slowly turning six-spoke survival.
@@ -123,10 +133,48 @@ scaling). Heal pylons feed only the arena guardian, never a lair keeper.
   enemy ones are always red, safe spaces gold. `Difficulty.Tell(depth)` shortens tells from x1.0 to x0.72 at depth 8.
   Every telegraph has a body cue and a sound.
 - DASHES: charge, shield charge, Blink (vanish, arrive, a nova after a hop back) and Leap (a landing ring, Hit x1.5).
-  HUNTS from depth 1 for bosses that use them; REPULSE if hugged for 3 s; shockwaves you must jump.
+  HUNTS from depth 1 for bosses that use them; REPULSE if hugged for 3 s; shockwaves you must jump. The CHAIN (a far
+  player is dragged in along a red line) misses a player inside dodge frames.
 - STAGGER: weak points, stuns, kicks and bashes fill a meter; full = BROKEN for 3.5 s (x1.5 taken, patterns cut).
   Boss stuns are capped short (0.5 s) and cancel a charging wind-up, a rend or a maelstrom.
 - SHARED DOOM (party of 2+): a ring under one player; its damage is split among everyone inside.
+- TACTICS (`BossBrain.Tactics`, `.Roles`, `.Gimmicks`): each boss declares a `BossTactics` (movement, one role
+  mechanic, an optional arena gimmick, a tint and the status effect it inflicts). They run from `LateUpdate`, never
+  while the boss is in a combo, casting, dashing, punished, broken, immune or holding its ground for a signature
+  (`HoldsGround`), and a transition aborts them. Natural tactics are off in `TestMode`; the smoke test drives them.
+  - MOVEMENT every 8-16 s (x0.7 by the last gate): Strafe (a sidestep glide 55-95 degrees round the target), Retreat
+    (glides back to 8-10 m), Leap (a telegraphed hop next to the target, Hit x0.8, a short punish) or Blink (vanish,
+    0.55 s of smoke at both ends, arrive on a flank).
+  - ROLE MECHANICS: Spread (a ring follows each player and bursts where they stand; some leave a burning pool),
+    Soak (gold circles with one light per player needed, half the party up to two; a held circle splits the hit, an
+    empty one strikes everyone), Tether near or far (two players, or one player and the boss when solo; the bond is
+    gold while kept and red while broken, and a broken bond hurts both ends) and Intercept (motes drift from the walls
+    to the boss; a player who touches one absorbs it for a small hit, each that arrives Empowers the boss: it takes 10%
+    less damage per stack, three at most, for 20 s, worn as rising motes; its hits never grow, so the one-hit cap holds).
+  - ARENA GIMMICKS (the boss channels; arena shifts and patterns hold): Quadrants (four cones round the boss, one gold,
+    the gold one turns 90 degrees each 1.8 s beat, the next shown a beat ahead), Lanes (strips across the room, every
+    third one strikes and the pattern marches one lane per 1.5 s beat), Closing Walls (bands close in from both sides
+    in three steps to a gold strip, then the strip itself strikes) and Tile Sequence (four waves of floor tiles, each
+    shown 1.8 s ahead and 0.9 s apart; a tile that just burst is never in the next wave).
+
+| Boss | Moves | Role mechanic (from gate) | Gimmick (from gate) | Inflicts |
+|---|---|---|---|---|
+| Marrowgut | Leap | Spread MARROW SPURS (1) | none | Bleeding |
+| Mother Marrow | Strafe | Tether near KIN THREAD (1) | none | Bleeding |
+| Gravewarden | Strafe | Intercept SOUL LANTERNS (1) | Closing Walls THE CRYPT CLOSES (2) | Rotting, Bleeding |
+| Drowned Knight | Strafe | Soak UNDERTOW (0) | Lanes TIDE LANES (1) | Drenched |
+| Lantern Fisher | Blink | Spread INK BLOTS with ink pools (0) | none | Drenched |
+| Tide Lich | Retreat | Tether far FROST BOND (0) | none (it has the floods) | Frostbitten |
+| Aldous | Strafe | Soak HOLD THE LINE (0) | Quadrants THE KING'S COURT (1) | Sundered, Bleeding |
+| Twice-Crowned | Blink | Soak SPLIT COURT, two circles (0) | none | Cursed |
+| Hollow King | Strafe | Intercept TITHES (0) | Tile Sequence THE THRONE FLOOR (1) | Cursed, Sundered |
+| Vharoth | Leap | Spread EMBER BRANDS with burning pools (0) | Quadrants THE FURNACE WHEEL (1) | Scorched |
+| Choirmaster | Strafe | Soak UNISON (0) | Tile Sequence THE HYMN FLOOR (1) | Dazed, Confused |
+| Mother Veyle | Blink | Tether far REFLECTION (0) | none | Confused |
+| Pale Cardinal | Strafe | Intercept PENITENT CANDLES (0) | Closing Walls THE NAVE NARROWS (1) | Scorched |
+| Gorr | Leap | Soak BILE GLOBE (0) | Lanes PERISTALSIS (1) | Rotting |
+| The Unsung | Blink | Crescent Ascension (allies free the lifted) | none | Mania (Grasping Dark) |
+
 - `LoneCatchUp` keeps a lone survivor's fight fair.
 - ARENA SHIFTS (`DungeonDirector.ArenaShift.cs`): every ~24 s, escalating at 66% and 33%: Graves (Ossuary), Surge wave
   with one gap (Drowned), Masonry that leaves cover (Throne), lava Fissures (floors 6 and 8 and the Pit), Searchlights
@@ -142,14 +190,20 @@ scaling). Heal pylons feed only the arena guardian, never a lair keeper.
   (`BalanceReport.HitShares`, smoke check "boss one-hit cap").
 - A guard is either a wall you go around (Gravewarden) or a posture you break (Aldous, which drops while he attacks or
   recovers); never both, and never a stall.
-- Every rotating ring or row leaves a gap; a gap that moves moves at walking pace.
+- Every rotating ring or row leaves a gap; a gap that moves moves at walking pace. A ring fired while several safe
+  spots are lit (Pools of Dawn) leaves a gap toward each of them.
+- While the Unsung holds players in its crescent it starts no other attack.
 - Off-screen bodies (the Twice-Crowned shadow, Veyle's copies) never start a string unseen.
 
 ## Tests
 Smoke (`-smoketest`, in `tools/run_tests.py` REQUIRED): "boss phase gate", "boss dash", "boss repulse", "boss chain
 and crush", "boss swing locked", "boss hunts", "boss stagger", "shared doom", "arena shifts", "boss one-hit cap",
 "lair keepers", "mother marrow threads", "lantern fisher flushed", "lantern fisher lights out", "twice-crowned as one",
-"mirror nun shattered", "cinder pit", "vharoth kindling", "vharoth bellows".
+"mirror nun shattered", "cinder pit", "vharoth kindling", "vharoth bellows", "boss repositions" (a strafe and a blink
+each move the boss), "boss afflictions" (Drenched slows, Rotting cuts healing, Scorched stacks and burns, Bleeding
+hurts only while moving, a cleanse clears them), "boss role mechanics" (spread, soak, tether, intercept), "boss arena
+gimmicks" (all four resolve and strike a player who stands still), "unsung crescent" (on floor 10: a lift raises the
+player, the right keys drop them safely, a held player is slammed and lands).
 
 `-bosstest <dir>` (windowed) drops the host into each arena, runs each boss's signature checks (Gravewarden charge,
 rend, door cross, exhale; Cardinal brand, lattice, procession, peal, rose, descent; Marrowgut combos and wall; Drowned

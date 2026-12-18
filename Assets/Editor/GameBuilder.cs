@@ -133,6 +133,8 @@ namespace Deepbound.EditorTools
             var armWrestle = BuildObjectPrefab<ArmWrestle>("ArmWrestle", new Vector3(0.72f, 0.95f, 0.72f));
             var tavernKeep = BuildObjectPrefab<TavernKeep>("TavernKeep", Vector3.zero);
             var tavernBand = BuildObjectPrefab<TavernBand>("TavernBand", Vector3.zero);
+            var tallyStall = BuildObjectPrefab<TallyStall>("TallyStall", Vector3.zero);
+            var throneSeat = BuildObjectPrefab<ThroneSeat>("ThroneSeat", Vector3.zero);
             var gong = BuildGongPrefab();
             var shrine = BuildObjectPrefab<Shrine>("Shrine", new Vector3(1.75f, 1f, 0.9f));
             var fateWheel = BuildObjectPrefab<FateWheel>("FateWheel", new Vector3(3f, 4f, 1f));
@@ -221,6 +223,8 @@ namespace Deepbound.EditorTools
             dso.FindProperty("armWrestlePrefab").objectReferenceValue = armWrestle.GetComponent<NetworkObject>();
             dso.FindProperty("tavernKeepPrefab").objectReferenceValue = tavernKeep.GetComponent<NetworkObject>();
             dso.FindProperty("tavernBandPrefab").objectReferenceValue = tavernBand.GetComponent<NetworkObject>();
+            dso.FindProperty("tallyStallPrefab").objectReferenceValue = tallyStall.GetComponent<NetworkObject>();
+            dso.FindProperty("throneSeatPrefab").objectReferenceValue = throneSeat.GetComponent<NetworkObject>();
             dso.FindProperty("gongPrefab").objectReferenceValue = gong.GetComponent<NetworkObject>();
             dso.FindProperty("shrinePrefab").objectReferenceValue = shrine.GetComponent<NetworkObject>();
             var folkBody = BuildFolkPrefab();
@@ -237,7 +241,7 @@ namespace Deepbound.EditorTools
             RegisterNetworkPrefabs(lairs);
             RegisterNetworkPrefabs(vharoth, rift);
             RegisterNetworkPrefabs(wardens);
-            RegisterNetworkPrefabs(player, skeleton, archer, warden, lich, king, director, loot, dummy, ghoul, brute, necro, chest, altar, trap, breakable, gate, lever, fountain, sarcophagus, anvil, gearDrop, crackedWall, coffer, gong, shrine, rangeTarget, wraith, cardinal, unsung, shieldbearer, mimic, hoarder, fateWheel, bountyNotice, gargoyle, omenStone, plaguebearer, frostWight, hexer, soulSkull, mourner, reliquary, triptych, cat, slots, blackjack, lorePage, folkBody, phoenix, handTorch, questCargo, questTrinket, poker, oilSlick, chandelier, vigilCandle, wardStone, crumble, sluice, prisoner, puzzleRoom, puzzleStatue, wellFishing, knifeBoard, bellFrame, armWrestle, puzzleMirror, scaleWeight, statDraught, soulRift, cellarHatch, hearth, remains);
+            RegisterNetworkPrefabs(player, skeleton, archer, warden, lich, king, director, loot, dummy, ghoul, brute, necro, chest, altar, trap, breakable, gate, lever, fountain, sarcophagus, anvil, gearDrop, crackedWall, coffer, gong, shrine, rangeTarget, wraith, cardinal, unsung, shieldbearer, mimic, hoarder, fateWheel, bountyNotice, gargoyle, omenStone, plaguebearer, frostWight, hexer, soulSkull, mourner, reliquary, triptych, cat, slots, blackjack, lorePage, folkBody, phoenix, handTorch, questCargo, questTrinket, poker, oilSlick, chandelier, vigilCandle, wardStone, crumble, sluice, prisoner, puzzleRoom, puzzleStatue, wellFishing, knifeBoard, bellFrame, armWrestle, puzzleMirror, scaleWeight, statDraught, soulRift, cellarHatch, hearth, remains, tallyStall, throneSeat);
             BuildScene(player, director);
 
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -747,7 +751,10 @@ namespace Deepbound.EditorTools
             var box = root.AddComponent<BoxCollider>();
             box.size = new Vector3(1.1f, 1.1f, 0.3f);
             box.center = new Vector3(0f, 1.45f, 0.1f);
-            SetTeam(root.AddComponent<Health>(), Team.Props, 1.45f);
+            var body = root.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            SetTeam(root.AddComponent<Health>(), Team.Enemies, 1.45f);
             root.AddComponent<RangeTarget>();
             return SavePrefab(root, "RangeTarget");
         }

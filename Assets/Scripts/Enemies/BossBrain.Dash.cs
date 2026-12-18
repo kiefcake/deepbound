@@ -289,7 +289,7 @@ namespace Deepbound.Enemies
                 var rel = p.transform.position - reachFrom;
                 rel.y = 0f;
                 float along = Vector3.Dot(rel, reachDir);
-                if (along < 0f || along > reachLength || (rel - reachDir * along).magnitude > ReachWidth * 0.5f + 0.35f) continue;
+                if (along < 0f || along > reachLength || (rel - reachDir * along).magnitude > ReachWidth * 0.5f + 0.35f || p.Evading) continue;
                 p.Health.Unavoidable().Tag(DisplayName + ": chain").ServerDamage(p.Health.Max.Value * ReachShare + p.Health.Defense * Health.DefenseWeight, reachFrom + Vector3.up, NetworkObjectId);
                 var home = transform.position + transform.forward * 2.4f - p.transform.position;
                 home.y = 0f;

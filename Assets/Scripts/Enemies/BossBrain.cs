@@ -703,8 +703,10 @@ namespace Deepbound.Enemies
                 TickDash();
                 TickRepulse();
                 TickReach();
+                TickTactics();
             }
             TickBubble();
+            TickTacticsFx();
         }
 
         protected class Pattern

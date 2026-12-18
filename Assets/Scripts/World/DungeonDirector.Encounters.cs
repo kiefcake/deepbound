@@ -165,7 +165,7 @@ namespace Deepbound.World
                     }
                 int tier = Mathf.RoundToInt(Tier(layout.Depth));
                 for (int g = 0; g < 5; g++) ServerDropLoot(cc + new Vector3(-half + 0.6f + g * 0.35f, 0.3f, half - 0.3f), LootKind.Gold, 10 + 5 * tier, settle: false);
-                if (rng.NextDouble() < 0.5) ServerOfferRelics(cc + new Vector3(half - 0.8f, 0f, half - 0.8f), settle: false, face: cc);
+                if (rng.NextDouble() < 0.5 * Relics.DropRate) ServerOfferRelics(cc + new Vector3(half - 0.8f, 0f, half - 0.8f), settle: false, face: cc);
 
                 if (!TestMode && skeletonPrefab != null)
                 {
@@ -229,7 +229,7 @@ namespace Deepbound.World
                         for (int g = 0; g < 4; g++) ServerDropLoot(plinth + Quaternion.Euler(0f, g * 90f, 0f) * Vector3.forward * 0.35f, LootKind.Gold, 8 + 4 * tier, settle: false);
                         ServerDropEmbers(plinth, 6 + 2 * tier);
                     }
-                    else if (roll < 0.62) ServerOfferRelics(back + outward * 0.5f + Vector3.up * 0.6f, settle: false, face: back - outward);
+                    else if (roll < 0.4 + 0.22 * Relics.DropRate) ServerOfferRelics(back + outward * 0.5f + Vector3.up * 0.6f, settle: false, face: back - outward);
                     else if (roll < 0.81) ServerDropLoot(plinth, LootKind.Sigil, 1, settle: false);
                     else ServerDropEmbers(plinth, 10 + 4 * Mathf.RoundToInt(Tier(layout.Depth)));
                 }
@@ -300,13 +300,13 @@ namespace Deepbound.World
             public bool Opened;
         }
 
-        private static int InAmbushTrigger(DungeonLayout.Room room)
+        private int InAmbushTrigger(DungeonLayout.Room room)
         {
             float trigger = Mathf.Min(room.Size.x, room.Size.y) / 2f - 2.5f;
             int inside = 0;
             foreach (var p in PlayerLife.All)
             {
-                if (p == null || !p.Targetable) continue;
+                if (p == null || !p.Targetable || !Arrived(p)) continue;
                 var d = p.transform.position - room.Center;
                 d.y = 0f;
                 if (d.magnitude <= trigger) inside++;
@@ -377,7 +377,7 @@ namespace Deepbound.World
             var room = PickAmbushRoom(layout);
             if (room == null || IsLairRoom(room)) return;
             ambush = new Ambush { Room = room };
-            ambush.Gates.AddRange(SpawnGates(ambush.Room, true));
+            ambush.Gates.AddRange(SpawnGates(ambush.Room, true, true));
         }
 
         private static DungeonLayout.Room PickAmbushRoom(DungeonLayout layout)
@@ -674,16 +674,19 @@ namespace Deepbound.World
             if (Layout == null) return;
             foreach (var p in PlayerLife.All)
             {
-                if (p == null) continue;
+                if (p == null || !Arrived(p)) continue;
                 var at = p.transform.position;
                 if (!FellOutOfWorld(p, at)) continue;
                 if (rescuedAt.TryGetValue(p, out var t) && Time.time - t < 2f) continue;
                 rescuedAt[p] = Time.time;
+                VoidRescues++;
                 var room = Layout.RoomAt(at, 2f) ?? Layout.StartRoom;
                 var safe = DropSpots.Stand(room.Center, room.Center, 0.45f);
                 p.GetComponent<NetworkPlayer>().RescueRpc(safe + Vector3.up * 0.1f);
             }
         }
+
+        public static int VoidRescues { get; private set; }
 
         public const float CampFloorLimit = 6f;
 
@@ -692,7 +695,7 @@ namespace Deepbound.World
             if (!InLobby) return;
             foreach (var p in PlayerLife.All)
             {
-                if (p == null || p.transform.position.y > Lobby.Origin.y - CampFloorLimit) continue;
+                if (p == null || !Arrived(p) || p.transform.position.y > Lobby.Origin.y - CampFloorLimit) continue;
                 if (rescuedAt.TryGetValue(p, out var t) && Time.time - t < 2f) continue;
                 rescuedAt[p] = Time.time;
                 p.GetComponent<NetworkPlayer>().RescueRpc(Lobby.SpawnFor(p.OwnerClientId) + Vector3.up * 0.1f);
@@ -705,7 +708,7 @@ namespace Deepbound.World
             int moved = 0;
             foreach (var p in PlayerLife.All)
             {
-                if (p == null || !p.Targetable) continue;
+                if (p == null || !p.Targetable || !Arrived(p)) continue;
                 foreach (var g in gates)
                 {
                     if (g == null) continue;
@@ -722,7 +725,7 @@ namespace Deepbound.World
             return moved;
         }
 
-        private List<Portcullis> SpawnGates(DungeonLayout.Room room, bool pickable)
+        private List<Portcullis> SpawnGates(DungeonLayout.Room room, bool pickable, bool eitherSide = false)
         {
             var gates = new List<Portcullis>();
             for (int side = 0; side < 4; side++)
@@ -737,6 +740,7 @@ namespace Deepbound.World
                 var gate = obj.GetComponent<Portcullis>();
                 gate.RoomCenter.Value = room.Center;
                 gate.Pickable.Value = pickable;
+                gate.EitherSide.Value = eitherSide;
                 gates.Add(gate);
             }
             return gates;

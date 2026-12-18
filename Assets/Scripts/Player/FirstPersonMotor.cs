@@ -41,6 +41,10 @@ namespace Deepbound.Player
 
         public bool Frozen { get; set; }
 
+        public bool Crawling { get; set; }
+
+        public const float CrawlSpeed = 0.55f;
+
         public bool CanSprint { get; set; } = true;
 
         public Vector2 MoveInput { get; private set; }
@@ -173,7 +177,8 @@ namespace Deepbound.Player
             else if (debuffs != null && debuffs.Confused && canMove) MoveInput = ConfuseInput(MoveInput);
             if (debuffs != null && debuffs.Rooted) jumpKey = false;
 
-            TickCrouch(canMove && controller.enabled && !IsSprinting && !IsSliding && UI.Binds.Held(UI.Bind.Slide) && !(UI.Binds.Down(UI.Bind.Slide) && sprintKey));
+            if (Crawling) { sprintKey = false; jumpKey = false; }
+            TickCrouch(!Crawling && canMove && controller.enabled && !IsSprinting && !IsSliding && UI.Binds.Held(UI.Bind.Slide) && !(UI.Binds.Down(UI.Bind.Slide) && sprintKey));
             if (Crouching) sprintKey = false;
             if (mantling) TickMantle();
             else if (controller.enabled) ApplyMovement(MoveInput, canMove && (CanSprint || manic) && sprintKey, canMove && jumpKey);
@@ -327,14 +332,14 @@ namespace Deepbound.Player
             }
 
             if (grounded) groundY = transform.position.y;
-            else if (input.y > 0.3f && verticalVelocity < 4.5f && TryMantle()) return;
+            else if (!Crawling && input.y > 0.3f && verticalVelocity < 4.5f && TryMantle()) return;
 
             if (jumping && verticalVelocity > 0f && !jumpHeldNow) verticalVelocity *= Mathf.Exp(-Time.deltaTime * 14f);
 
             verticalVelocity += gravity * Time.deltaTime;
 
             IsSprinting = sprint && input.y > 0.1f;
-            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedMultiplier * PaceCut * (Crouching ? CrouchSpeed : 1f);
+            float speed = Crawling ? CrawlSpeed * Mathf.Min(1f, SpeedMultiplier) : (IsSprinting ? sprintSpeed : walkSpeed) * SpeedMultiplier * PaceCut * (Crouching ? CrouchSpeed : 1f);
             Vector3 wish = (transform.right * input.x + transform.forward * input.y) * speed;
             if (IsSliding)
             {

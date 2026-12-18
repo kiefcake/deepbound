@@ -68,28 +68,7 @@ namespace Deepbound.World
             b.Add(ShardMesh, Shard, Matrix4x4.TRS(at, Quaternion.Euler(R() * 360f, R() * 360f, R() * 360f), new Vector3(size * 0.45f, size, size * 0.45f)));
         }
 
-        private static void Rune(Vector3 at, Vector3 normal, Vector3 tangent, float size, System.Random rng)
-        {
-            var up = Vector3.Cross(tangent, normal).normalized;
-            if (up.y < 0f) up = -up;
-            GlowLine(at - up * (size * 0.5f), at + up * (size * 0.5f), 0.045f, normal, RiftBody, RiftHeat);
-            switch (rng.Next(4))
-            {
-                case 0:
-                    GlowLine(at + up * (size * 0.5f), at + tangent * (size * 0.35f) + up * (size * 0.15f), 0.04f, normal, RiftBody, RiftHeat);
-                    break;
-                case 1:
-                    GlowLine(at - tangent * (size * 0.3f), at + tangent * (size * 0.3f) + up * (size * 0.25f), 0.04f, normal, RiftBody, RiftHeat);
-                    break;
-                case 2:
-                    GlowLine(at + up * (size * 0.2f), at + tangent * (size * 0.3f) + up * (size * 0.45f), 0.04f, normal, RiftBody, RiftHeat);
-                    GlowLine(at + up * (size * 0.2f), at - tangent * (size * 0.3f) + up * (size * 0.45f), 0.04f, normal, RiftBody, RiftHeat);
-                    break;
-                default:
-                    GlowLine(at - (tangent + up) * (size * 0.3f), at + (tangent + up) * (size * 0.3f), 0.04f, normal, RiftBody, RiftHeat);
-                    break;
-            }
-        }
+        private static void Rune(Vector3 at, Vector3 normal, Vector3 tangent, float size, System.Random rng) => Glyph(at, normal, tangent, size, RiftBody, RiftHeat, rng);
 
         private static void GlowRing(Vector3 centre, Vector3 normal, Vector3 tangent, float radius, float width, int segs, Color body, Color heat)
         {

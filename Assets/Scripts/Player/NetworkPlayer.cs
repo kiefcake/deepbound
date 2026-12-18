@@ -141,6 +141,14 @@ namespace Deepbound.Player
         private ViewGesture gesture;
         private float shake;
         private int teleportedForArena = -1;
+        private Vector2Int arrivedFloor = new Vector2Int(0, int.MinValue);
+
+        public bool ArrivedOn(Vector2Int floor) => arrivedFloor == floor;
+
+        public void ServerDebugSetArrived(bool arrived) => arrivedFloor = arrived && DungeonDirector.Instance != null ? DungeonDirector.Instance.Floor.Value : new Vector2Int(0, int.MinValue);
+
+        [Rpc(SendTo.Server)]
+        private void ArrivedRpc(int seed, int depth) => arrivedFloor = new Vector2Int(seed, depth);
 
         private void Awake()
         {
@@ -426,6 +434,9 @@ namespace Deepbound.Player
 
             var facing = DungeonDirector.InLobby ? -away : away;
             motor.Teleport(spawn, facing.sqrMagnitude > 0.01f ? Quaternion.LookRotation(facing) : Quaternion.identity);
+            if (DungeonDirector.Instance == null) return;
+            var floor = DungeonDirector.Instance.Floor.Value;
+            ArrivedRpc(floor.x, floor.y);
         }
 
         private Vector3 lastStepPos;
@@ -437,11 +448,12 @@ namespace Deepbound.Player
             var d = p - lastStepPos;
             lastStepPos = p;
             d.y = 0f;
-            if (d.magnitude > 2f || life.Downed.Value) return;
+            if (d.magnitude > 2f || (life.Downed.Value && !life.CanCrawl)) return;
             stepDistance += d.magnitude;
-            float stride = motor.IsSprinting ? 2.1f : 1.6f;
+            float stride = life.Downed.Value ? 0.6f : motor.IsSprinting ? 2.1f : 1.6f;
             if (stepDistance < stride) return;
             stepDistance = 0f;
+            if (life.Downed.Value) { Sfx.Play(Sound.Gear, p, 0.35f, 0.7f); return; }
             bool wet = DungeonDirector.Layout != null && !DungeonDirector.InLobby && (DungeonTheme.ForDepth(DungeonDirector.Layout.Depth).WaterDepth > 0f || DungeonDirector.InWater(p));
 
             Sfx.Play(wet ? Sound.Splash : DungeonDirector.InLobby ? Sound.StepSoft : Sound.Step, p, (wet ? 0.35f : 0.25f) * (life.Crouched.Value ? PlayerLife.CrouchStepVolume : 1f));
@@ -534,7 +546,8 @@ namespace Deepbound.Player
             if (!IsOwner) return;
             Footsteps();
 
-            motor.Frozen = life.Downed.Value || UI.GameHud.CutsceneFreeze;
+            motor.Crawling = life.Downed.Value;
+            motor.Frozen = (life.Downed.Value && !life.CanCrawl) || UI.GameHud.CutsceneFreeze;
             motor.CameraDrop = life.Downed.Value ? 0.9f : 0f;
 
             viewAnim?.SetCharge(ActiveKit.Charge);

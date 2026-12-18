@@ -14,19 +14,19 @@ namespace Deepbound.World
 
         public readonly NetworkVariable<float> Phase = new NetworkVariable<float>();
         public readonly NetworkVariable<float> Speed = new NetworkVariable<float>(1f);
+        public readonly NetworkVariable<Vector3> Home = new NetworkVariable<Vector3>();
+
+        public const float RailLength = 7.6f, RailGauge = 0.44f, SledgeLength = 1f;
+        public const float Travel = (RailLength - SledgeLength) / 2f;
 
         private Health health;
-        private Vector3 home;
         private Transform face;
         private float flash;
-
-        private const float Travel = 3.2f;
 
         private void Awake() => health = GetComponent<Health>();
 
         public override void OnNetworkSpawn()
         {
-            home = transform.position;
             BuildVisual();
             if (!IsServer) return;
             health.ServerSetMax(1e6f, refill: true);
@@ -63,16 +63,16 @@ namespace Deepbound.World
         {
             var net = NetworkManager;
             if (net == null || !IsSpawned) return;
-            float t = (float)net.ServerTime.Time * Speed.Value + Phase.Value;
-
-            transform.position = home + transform.right * Mathf.Sin(t) * Travel;
+            transform.position = RailPoint((float)net.ServerTime.Time);
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 3f);
             if (face != null) face.localRotation = Quaternion.Euler(-flash * 25f, 0f, 0f);
         }
 
+        public Vector3 RailPoint(float time) => Home.Value + transform.right * Mathf.Sin(time * Speed.Value + Phase.Value) * Travel;
+
         private void BuildVisual()
         {
-            MeshKit.Part(transform, "Sledge", MeshKit.Box(new Vector3(1f, 0.15f, 0.6f)), Mat.Wood, Vector3.up * 0.08f);
+            MeshKit.Part(transform, "Sledge", MeshKit.Box(new Vector3(SledgeLength, 0.15f, RailGauge + 0.16f)), Mat.Wood, Vector3.up * 0.08f);
             MeshKit.Part(transform, "Post", MeshKit.Box(new Vector3(0.1f, 1f, 0.1f)), Mat.Wood, new Vector3(0f, 0.6f, 0f));
             face = MeshKit.Pivot(transform, "Face", new Vector3(0f, 1.1f, 0f));
             MeshKit.Part(face, "Butt", MeshKit.Cylinder(0.55f, 0.55f, 0.18f, 18), Mat.Wood, new Vector3(0f, 0.35f, 0f), new Vector3(90f, 0f, 0f));

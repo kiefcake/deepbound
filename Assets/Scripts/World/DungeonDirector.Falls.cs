@@ -15,6 +15,21 @@ namespace Deepbound.World
 
         public static float FallDamageFraction(float drop) => drop <= FallSafeDrop ? 0f : Mathf.Min(FallDamageCap, (drop - FallSafeDrop) * FallDamagePerMetre);
 
+        public static bool SoftLanding(DungeonLayout layout, Vector3 p)
+        {
+            if (layout == null || !DungeonLayout.Flooded(layout.Depth)) return false;
+            var room = layout.RoomAt(p);
+            return room != null && room.Feature == RoomFeature.Chasm && room.Pit.Contains(new Vector2(p.x, p.z));
+        }
+
+        public const float ArrivalGrace = 15f;
+        private float floorBuiltAt;
+
+        public void ServerDebugHoldArrival() => floorBuiltAt = Time.time;
+
+        private bool Arrived(PlayerLife p) =>
+            Time.time - floorBuiltAt > ArrivalGrace || (p.TryGetComponent<NetworkPlayer>(out var np) && np.ArrivedOn(Floor.Value));
+
         public static int FallsTaken { get; private set; }
         public static float LastFallDrop { get; private set; }
 
@@ -26,6 +41,7 @@ namespace Deepbound.World
             foreach (var p in PlayerLife.All)
             {
                 if (p == null) continue;
+                if (!Arrived(p)) { falls.Remove(p); continue; }
                 float y = p.transform.position.y;
                 if (!falls.TryGetValue(p, out var f)) f = new FallState { LastY = y, SteadyY = y };
                 float vy = (y - f.LastY) / dt;
@@ -40,7 +56,7 @@ namespace Deepbound.World
                 {
                     f.Falling = false;
                     float drop = f.SteadyY - y;
-                    float share = FallDamageFraction(drop);
+                    float share = SoftLanding(Layout, p.transform.position) ? 0f : FallDamageFraction(drop);
                     if (share > 0f)
                     {
                         FallsTaken++;

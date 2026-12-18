@@ -89,6 +89,9 @@ namespace Deepbound.World
 
         public static readonly Vector3 WellSpot = Origin + S(0f, 0f, -8.4f);
 
+        public static readonly Vector3 TallyStallSpot = Origin + S(-6.6f, 0f, 8.2f);
+        public static readonly Vector3 TallyStallFacing = Vector3.right;
+
         public static readonly Vector3 KnifeSpot = YardSpot + new Vector3(1.8f, 0f, -5.8f);
         public static readonly Vector3 KnifeFacing = Vector3.back;
 
@@ -101,7 +104,7 @@ namespace Deepbound.World
         public static Vector3 ForgeChimney { get; private set; }
         public static Vector3 TavernChimney { get; private set; }
 
-        private static void BuildGreenery(Vector3 o, MeshKit.Batcher d, Transform lights, Transform root)
+        private static void BuildGreenery(Vector3 o, MeshKit.Batcher d, Transform root)
         {
             var amb = root.gameObject.AddComponent<Art.CampAmbience>();
             amb.Ground = o.y;
@@ -110,35 +113,55 @@ namespace Deepbound.World
             amb.Chimneys.Add(ForgeChimney);
             var rng = new System.Random(7);
 
-            foreach (var (x, z, k) in new[] { (8.2f, 16.2f, 1f) }  )
+            foreach (var (x, z, k) in new[] { (8.2f, 16.2f, 1f), (19f, 1f, 0.9f) })
             {
-                var at = o + S(x, 0f, z);
-                Oak(d, lights, at, k, rng);
-                amb.Crowns.Add(at + Vector3.up * 4.2f * k);
+                var at = o + S(x, -0.04f, z);
+                amb.Crowns.Add(Tree(d, at, k, rng));
                 amb.Glades.Add(at);
             }
         }
 
-        private static void Oak(MeshKit.Batcher d, Transform lights, Vector3 at, float k, System.Random rng)
+        private static Vector3 Tree(MeshKit.Batcher d, Vector3 at, float k, System.Random rng)
         {
-            float lean = (float)rng.NextDouble() * 8f - 4f;
-            d.Add(MeshKit.Lathe("oakTrunk", new[] { new Vector2(0f, 0f), new Vector2(0.45f, 0f), new Vector2(0.32f, 0.4f), new Vector2(0.26f, 2.4f), new Vector2(0.2f, 3.2f), new Vector2(0f, 3.3f) }, 9),
-                Mat.Wood, Matrix4x4.TRS(at, Quaternion.Euler(lean, (float)rng.NextDouble() * 360f, 0f), Vector3.one * k));
-            var trunkTint = new Color(0.22f, 0.16f, 0.12f);
-            for (int i = 0; i < 3; i++)
+            float R(float lo, float hi) => lo + (float)rng.NextDouble() * (hi - lo);
+            string bark = Mat.Wood + "#" + ColorUtility.ToHtmlStringRGB(new Color(0.24f, 0.17f, 0.12f));
+            var spin = Quaternion.Euler(R(-3f, 3f), R(0f, 360f), R(-3f, 3f));
+            var scale = Vector3.one * k;
+            d.Add(MeshKit.Lathe("campTreeTrunk", new[]
             {
-                float yaw = i * 120f + (float)rng.NextDouble() * 40f;
-                var dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-                var from = at + Vector3.up * (2.2f + i * 0.35f) * k;
-                d.AddBox(from + dir * 0.7f * k + Vector3.up * 0.4f * k, new Vector3(0.14f, 0.14f, 1.6f) * k, Mat.Wood, trunkTint, Quaternion.LookRotation(dir + Vector3.up * 0.6f));
-            }
-            for (int i = 0; i < 9; i++)
-            {
-                var off = new Vector3(((float)rng.NextDouble() - 0.5f) * 2.6f, 2.8f + (float)rng.NextDouble() * 2.4f, ((float)rng.NextDouble() - 0.5f) * 2.6f) * k;
+                new Vector2(0f, 0f), new Vector2(0.62f, 0f), new Vector2(0.44f, 0.2f), new Vector2(0.33f, 0.7f), new Vector2(0.28f, 2f),
+                new Vector2(0.22f, 3.1f), new Vector2(0.14f, 4f), new Vector2(0f, 4.15f),
+            }, 9), bark, Matrix4x4.TRS(at, spin, scale));
 
-                var green = rng.NextDouble() < 0.5 ? new Color(0.24f, 0.36f, 0.13f) : new Color(0.34f, 0.38f, 0.15f);
-                d.Add(MeshKit.Ball(0.8f + (float)rng.NextDouble() * 0.45f, 8, 6), Mat.Cloth + "#" + ColorUtility.ToHtmlStringRGB(green), Matrix4x4.TRS(at + off, Quaternion.identity, Vector3.one * k));
+            var root = MeshKit.Cylinder(0.17f, 0.04f, 1.3f, 5);
+            for (int i = 0; i < 5; i++)
+            {
+                var yaw = Quaternion.Euler(0f, i * 72f + R(-18f, 18f), 0f);
+                d.Add(root, bark, Matrix4x4.TRS(at + yaw * new Vector3(0f, 0.32f, 0.18f) * k, yaw * Quaternion.Euler(R(101f, 108f), 0f, 0f), scale));
             }
+
+            var crown = at + Vector3.up * 4.2f * k;
+            var limb = MeshKit.Cylinder(0.14f, 0.05f, 1f, 6);
+            var twig = MeshKit.Cylinder(0.06f, 0.02f, 1f, 5);
+            var greens = new[] { new Color(0.2f, 0.31f, 0.11f), new Color(0.27f, 0.36f, 0.13f), new Color(0.34f, 0.4f, 0.16f) };
+            string Leaf(int shade) => Mat.Cloth + "#" + ColorUtility.ToHtmlStringRGB(greens[shade]);
+            int limbs = 5;
+            for (int i = 0; i < limbs; i++)
+            {
+                var yaw = Quaternion.Euler(0f, i * 360f / limbs + R(-20f, 20f), 0f);
+                var rot = yaw * Quaternion.Euler(R(42f, 62f), 0f, 0f);
+                float len = R(1.6f, 2.2f);
+                var from = at + Vector3.up * R(2.3f, 3.4f) * k;
+                d.Add(limb, bark, Matrix4x4.TRS(from, rot, new Vector3(1f, len, 1f) * k));
+                var tip = from + rot * Vector3.up * len * k;
+                var twigRot = rot * Quaternion.Euler(0f, 0f, R(-35f, 35f)) * Quaternion.Euler(-20f, 0f, 0f);
+                d.Add(twig, bark, Matrix4x4.TRS(from + rot * Vector3.up * len * 0.6f * k, twigRot, new Vector3(1f, 0.9f, 1f) * k));
+                d.Add(MeshKit.Ball(1f, 8, 6), Leaf(0), Matrix4x4.TRS(tip + Vector3.down * 0.25f * k, Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(1.25f, 0.8f, 1.15f) * R(0.85f, 1.05f) * k));
+                d.Add(MeshKit.Ball(1f, 8, 6), Leaf(1), Matrix4x4.TRS(tip + (yaw * Vector3.forward * -0.45f + Vector3.up * 0.5f) * k, Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(1f, 0.75f, 1f) * R(0.75f, 0.95f) * k));
+            }
+            d.Add(MeshKit.Ball(1f, 8, 6), Leaf(1), Matrix4x4.TRS(crown + Vector3.up * 0.4f * k, Quaternion.identity, new Vector3(1.7f, 1f, 1.6f) * k));
+            d.Add(MeshKit.Ball(1f, 8, 6), Leaf(2), Matrix4x4.TRS(crown + Vector3.up * 1.3f * k, Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(1.15f, 0.8f, 1.1f) * k));
+            return crown;
         }
 
         public static readonly Vector3 OmenSpot = Origin + S(5.2f, 0f, 14.5f);
@@ -216,11 +239,12 @@ namespace Deepbound.World
             BuildTent(lights, dressing);
             BuildTavern(structure, dressing, lights);
             BuildStationLamps(dressing, lights);
+            BuildTallyStall(dressing, lights);
             BuildSigns(dressing, lights);
             BuildYard(o, dressing, lights);
             BuildShrineNook(dressing, lights);
             BuildRange(dressing, lights);
-            BuildGreenery(o, dressing, lights, root.transform);
+            BuildGreenery(o, dressing, root.transform);
             BuildSky(lights);
 
             var fire = o + S(0f, 0f, -14f);
@@ -292,7 +316,6 @@ namespace Deepbound.World
         private static void BuildGround(Vector3 o, MeshKit.Batcher s, MeshKit.Batcher d)
         {
             s.Add(MeshKit.Cylinder(Radius + 2f, Radius + 2f, 0.4f, 48), Mat.Flagstone, Matrix4x4.Translate(o + Vector3.down * 0.4f));
-
         }
 
         private static void BuildCurtainWall(Vector3 o, MeshKit.Batcher s, MeshKit.Batcher d, Transform lights)
@@ -474,13 +497,6 @@ namespace Deepbound.World
             {
                 var g = MeshKit.Part(lights, "Grass", MeshKit.Cylinder(r, r, 0.03f, 14), Mat.Cloth, o + S(x, 0.015f, z));
                 ArtLibrary.Tint(g.GetComponent<Renderer>(), new Color(0.13f, 0.19f, 0.08f));
-            }
-            var tree = o + S(19f, 0f, 1f);
-            d.Add(MeshKit.Cylinder(0.35f, 0.2f, 4.2f, 7), Mat.Wood, Matrix4x4.Translate(tree + Vector3.up * 2.1f));
-            for (int i = 0; i < 5; i++)
-            {
-                float a = i * 72f + 15f;
-                d.Add(MeshKit.Cylinder(0.1f, 0.03f, 2f, 5), Mat.Wood, Matrix4x4.TRS(tree + Vector3.up * (2.6f + i * 0.35f), Quaternion.Euler(50f, a, 0f), Vector3.one));
             }
 
             foreach (float s in new[] { -1f, 1f })
@@ -722,6 +738,80 @@ namespace Deepbound.World
             d.AddBox(wheel, new Vector3(0.3f, 0.03f, 0.03f), Mat.Steel, rot);
         }
 
+        private static Vector3 HollowStack(MeshKit.Batcher b, Vector3 foot, Vector3 size)
+        {
+            const float wall = 0.16f, lip = 0.07f;
+            float hx = size.x / 2f, hz = size.z / 2f, mid = foot.y + size.y / 2f, top = foot.y + size.y;
+            b.AddBox(new Vector3(foot.x, mid, foot.z - hz + wall / 2f), new Vector3(size.x, size.y, wall), Mat.StoneWall);
+            b.AddBox(new Vector3(foot.x, mid, foot.z + hz - wall / 2f), new Vector3(size.x, size.y, wall), Mat.StoneWall);
+            b.AddBox(new Vector3(foot.x - hx + wall / 2f, mid, foot.z), new Vector3(wall, size.y, size.z - wall * 2f), Mat.StoneWall);
+            b.AddBox(new Vector3(foot.x + hx - wall / 2f, mid, foot.z), new Vector3(wall, size.y, size.z - wall * 2f), Mat.StoneWall);
+            var soot = new Color(0.03f, 0.025f, 0.02f);
+            float ix = hx - wall - 0.01f, iz = hz - wall - 0.01f;
+            b.AddBox(new Vector3(foot.x, top - 0.7f, foot.z), new Vector3(ix * 2f, 0.06f, iz * 2f), Mat.Dark, soot);
+            b.AddBox(new Vector3(foot.x, top - 0.35f, foot.z - iz), new Vector3(ix * 2f, 0.7f, 0.02f), Mat.Dark, soot);
+            b.AddBox(new Vector3(foot.x, top - 0.35f, foot.z + iz), new Vector3(ix * 2f, 0.7f, 0.02f), Mat.Dark, soot);
+            b.AddBox(new Vector3(foot.x - ix, top - 0.35f, foot.z), new Vector3(0.02f, 0.7f, iz * 2f), Mat.Dark, soot);
+            b.AddBox(new Vector3(foot.x + ix, top - 0.35f, foot.z), new Vector3(0.02f, 0.7f, iz * 2f), Mat.Dark, soot);
+            b.AddBox(new Vector3(foot.x, top + lip / 2f, foot.z - hz - lip / 2f + wall), new Vector3(size.x + lip * 2f, lip, wall + lip), Mat.StoneWall);
+            b.AddBox(new Vector3(foot.x, top + lip / 2f, foot.z + hz + lip / 2f - wall), new Vector3(size.x + lip * 2f, lip, wall + lip), Mat.StoneWall);
+            b.AddBox(new Vector3(foot.x - hx - lip / 2f + wall, top + lip / 2f, foot.z), new Vector3(wall + lip, lip, size.z - wall * 2f), Mat.StoneWall);
+            b.AddBox(new Vector3(foot.x + hx + lip / 2f - wall, top + lip / 2f, foot.z), new Vector3(wall + lip, lip, size.z - wall * 2f), Mat.StoneWall);
+            return new Vector3(foot.x, top - 0.2f, foot.z);
+        }
+
+        private static void BuildTallyStall(MeshKit.Batcher d, Transform lights)
+        {
+            var front = TallyStallSpot;
+            var facing = TallyStallFacing;
+            var rot = Quaternion.LookRotation(facing);
+            var right = rot * Vector3.right;
+            var back = -facing;
+            var timber = new Color(0.24f, 0.16f, 0.1f);
+            var green = new Color(0.16f, 0.3f, 0.2f);
+            var crimson = new Color(0.45f, 0.07f, 0.08f);
+
+            d.AddBox(front + back * 0.35f + Vector3.up * 0.5f, new Vector3(2.2f, 1f, 0.7f), Mat.Wood, rot);
+            d.AddBox(front + back * 0.35f + Vector3.up * 1.02f, new Vector3(2.35f, 0.06f, 0.82f), Mat.Wood, timber, rot);
+            d.AddBox(front + back * 0.35f + Vector3.up * 1.06f, new Vector3(2f, 0.02f, 0.45f), Mat.Cloth, crimson, rot);
+            d.AddBox(front + facing * 0.01f + Vector3.up * 0.8f, new Vector3(2f, 0.36f, 0.02f), Mat.Cloth, green, rot);
+            for (int k = -2; k <= 2; k++)
+                d.AddBox(front + right * (k * 0.42f) + facing * 0.025f + Vector3.up * 0.66f, new Vector3(0.05f, 0.05f, 0.02f), Mat.Gold, rot);
+
+            foreach (float sx in new[] { -1.12f, 1.12f })
+                foreach (float sz in new[] { 0f, 1.6f })
+                    d.AddBox(front + right * sx + back * sz + Vector3.up * 1.25f, new Vector3(0.12f, 2.5f, 0.12f), Mat.Wood, timber);
+            foreach (float sz in new[] { 0f, 1.6f })
+                d.AddBox(front + back * sz + Vector3.up * 2.45f, new Vector3(2.4f, 0.1f, 0.1f), Mat.Wood, timber, rot);
+
+            var board = front + back * 1.62f;
+            d.AddBox(board + Vector3.up * 1.35f, new Vector3(2.2f, 1.5f, 0.05f), Mat.Wood, new Color(0.3f, 0.2f, 0.13f), rot);
+            var chalk = new Color(0.82f, 0.82f, 0.76f);
+            for (int g = 0; g < 4; g++)
+            {
+                var at = board + facing * 0.03f + right * (-0.75f + g * 0.5f) + Vector3.up * (1.75f - (g % 2) * 0.35f);
+                for (int m = 0; m < 4; m++) d.AddBox(at + right * (-0.12f + m * 0.08f), new Vector3(0.018f, 0.24f, 0.01f), Mat.Bone, chalk, rot);
+                d.AddBox(at, new Vector3(0.34f, 0.022f, 0.01f), Mat.Bone, chalk, rot * Quaternion.Euler(0f, 0f, 30f));
+            }
+
+            var tilt = rot * Quaternion.Euler(-16f, 0f, 0f);
+            for (int i = 0; i < 4; i++)
+            {
+                var stripe = MeshKit.Part(lights, "TallyAwning" + i, MeshKit.Box(new Vector3(0.6f, 0.05f, 2.1f)), Mat.Cloth,
+                    front + right * (-0.9f + i * 0.6f) + back * 0.75f + Vector3.up * 2.72f, tilt.eulerAngles);
+                ArtLibrary.Tint(stripe.GetComponent<Renderer>(), i % 2 == 0 ? green : crimson);
+            }
+            var awning = new GameObject("TallyAwningSolid");
+            awning.transform.SetParent(lights, false);
+            awning.transform.SetPositionAndRotation(front + back * 0.75f + Vector3.up * 2.72f, tilt);
+            awning.AddComponent<BoxCollider>().size = new Vector3(2.4f, 0.1f, 2.1f);
+            var edge = front + back * 0.75f + Vector3.up * 2.72f + tilt * new Vector3(0f, -0.03f, 1.05f);
+            for (int i = 0; i < 8; i++)
+                d.AddBox(edge + right * (-1.05f + i * 0.3f) + Vector3.down * 0.12f, new Vector3(0.27f, 0.2f, 0.025f), Mat.Cloth, (i % 2 == 0 ? crimson : green) * 0.95f, rot);
+
+            SignArt.Post(lights, d, front + right * 1.6f + facing * 0.3f, right, facing, "Tally Goods", SignArt.Icon.Scroll);
+        }
+
         private static void BuildStalls(Vector3 o, MeshKit.Batcher d, Transform lights)
         {
             Stall(lights, d, MerchantSpot + Vector3.right * 1.45f, Vector3.right, new Color(0.55f, 0.12f, 0.12f), new Color(0.85f, 0.75f, 0.5f), counter: false, kind: StallKind.Merchant);
@@ -729,10 +819,9 @@ namespace Deepbound.World
 
             Stall(lights, d, AnvilSpot + S(0.8f, 0f, 0f), Vector3.right, new Color(0.2f, 0.2f, 0.24f), new Color(0.6f, 0.35f, 0.15f), counter: false, kind: StallKind.Smith);
             var forge = AnvilSpot + S(-2.6f, 0f, -1.6f);
-            ForgeChimney = forge + new Vector3(0f, 5.5f, -0.3f);
             d.AddBox(forge + Vector3.up * 0.7f, new Vector3(1.8f, 1.4f, 1.4f), Mat.StoneWall);
             d.AddBox(forge + Vector3.up * 1.42f, new Vector3(1.4f, 0.05f, 1f), Mat.Flame);
-            d.AddBox(forge + new Vector3(0f, 3.4f, -0.3f), new Vector3(0.8f, 4f, 0.8f), Mat.StoneWall);
+            ForgeChimney = HollowStack(d, forge + new Vector3(0f, 1.4f, -0.3f), new Vector3(0.8f, 4f, 0.8f));
             var forgeLight = new GameObject("ForgeGlow").AddComponent<Light>();
             forgeLight.transform.SetParent(lights, false);
             forgeLight.transform.position = forge + Vector3.up * 2f;
@@ -1019,8 +1108,7 @@ namespace Deepbound.World
                     d.AddBox(c + new Vector3(x, wallH - 0.45f, z * 0.45f), new Vector3(0.16f, 0.16f, 1.1f), Mat.Wood, timber, Quaternion.Euler(z * 40f, 0f, 0f));
             }
 
-            s.AddBox(c + new Vector3(0.6f, wallH + rise * 0.5f + 0.6f, hz - 0.1f), new Vector3(1f, rise + 1.4f, 0.8f), Mat.StoneWall);
-            TavernChimney = c + new Vector3(0.6f, wallH + rise + 1.4f, hz - 0.1f);
+            TavernChimney = HollowStack(s, c + new Vector3(0.6f, wallH - 0.1f, hz - 0.1f), new Vector3(1f, rise + 1.4f, 0.8f));
 
             var hearth = c + new Vector3(0.6f, 0f, hz - 0.45f);
             s.AddBox(hearth + new Vector3(-0.75f, 0.65f, 0f), new Vector3(0.3f, 1.3f, 0.7f), Mat.StoneWall);
@@ -1372,8 +1460,10 @@ namespace Deepbound.World
         {
             foreach (var t in TargetSpots)
             {
-                d.AddBox(t + new Vector3(0f, 0.03f, 0f), new Vector3(0.12f, 0.06f, 7.6f), Mat.Wood);
-                d.AddBox(t + new Vector3(0.5f, 0.03f, 0f), new Vector3(0.12f, 0.06f, 7.6f), Mat.Wood);
+                foreach (float side in new[] { -0.5f, 0.5f })
+                    d.AddBox(t + new Vector3(side * RangeTarget.RailGauge, 0.03f, 0f), new Vector3(0.1f, 0.06f, RangeTarget.RailLength + 0.3f), Mat.Wood);
+                foreach (float end in new[] { -0.5f, 0.5f })
+                    d.AddBox(t + new Vector3(0f, 0.1f, end * (RangeTarget.RailLength + 0.3f)), new Vector3(RangeTarget.RailGauge + 0.3f, 0.2f, 0.12f), Mat.Wood);
             }
 
             var line = Origin + S(10f, 0f, 11f);

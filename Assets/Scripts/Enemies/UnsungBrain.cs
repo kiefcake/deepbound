@@ -9,7 +9,7 @@ using UnityEngine.AI;
 
 namespace Deepbound.Enemies
 {
-    public class UnsungBrain : BossBrain
+    public partial class UnsungBrain : BossBrain
     {
         public override string DisplayName => "The Unsung";
         public override string Epithet => "That Which the Hymn Was For";
@@ -30,7 +30,9 @@ namespace Deepbound.Enemies
         protected override bool WeakPointStartsOpen => Form.Value < 2;
 
         private static readonly float[] UnsungGates = { 0.8f, 0.6f, 0.4f, 0.2f };
-        private static readonly float[] SilenceJumps = { 60f, 60f, -60f, -60f };
+        private static readonly float[] SilenceJumps = { 35f, 35f, -35f, -35f };
+        private static readonly BossTactics UnsungTactics = new BossTactics { Move = MoveStyle.Blink, MoveEvery = 14f, Tint = new Color(0.6f, 0.3f, 1f) };
+        protected override BossTactics Tactics => UnsungTactics;
         private static readonly Color Violet = new Color(0.6f, 0.3f, 1f), Gold = new Color(1f, 0.85f, 0.45f), BoneTint = new Color(0.62f, 0.6f, 0.66f);
         private static readonly string[] EchoNames = { "THE GRAVEWARDEN", "THE TIDE LICH", "THE HOLLOW KING", "THE PALE CARDINAL" };
         private static readonly Color[] EchoColors = { new Color(0.85f, 0.8f, 0.7f), new Color(0.45f, 0.8f, 1f), new Color(1f, 0.8f, 0.3f), new Color(1f, 0.65f, 0.3f) };
@@ -47,7 +49,7 @@ namespace Deepbound.Enemies
         public const float LatticeCell = 4.4f, LatticeEmpty = 0.2f, LatticeCast = 0.9f, LatticeTell = 1.3f, LatticeHit = 1.1f, LatticeFallback = 22f, DecreeRadius = 9f;
         public const float RushSpeed = 16f, RushTell = 0.9f, RushWidth = 2.6f, RushHit = 1.1f, RushOver = 2f, VanishTell = 0.65f;
         public const float SilenceSeconds = 12f, SilenceFirst = 1.2f, SilenceRingEvery = 2f, SilenceGap = 45f, SilenceSpeed = 9f, SilenceHit = 0.4f;
-        public const float SilenceShotEvery = 1.6f, SilenceShotFirst = 2f, SilenceShotLead = 0.35f, SilenceShotSpeed = 13f;
+        public const float SilenceShotEvery = 1.6f, SilenceShotFirst = 2f, SilenceShotLead = 0.6f, SilenceShotSpeed = 13f, SilenceWarn = 1f, SilenceLane = 1f;
         public const int SilenceArms = 30;
         public const float EclipseEvery = 10f, EclipseWarning = 4.5f, DawnRadius = 2.8f, EclipseHit = 2.1f, EclipseRoar = 1f;
         public const float FormSpin = 1.5f, GlowLift = 1.6f, SpineStretch = 1.15f;
@@ -58,7 +60,7 @@ namespace Deepbound.Enemies
         private struct Grasp { public Vector3 At; public float When; }
         private readonly List<Grasp> grasps = new List<Grasp>();
 
-        private struct PendingRing { public Vector3 Origin; public float At, Gap, Width, Speed, Damage; public int Count; public bool Dirge; }
+        private struct PendingRing { public Vector3 Origin; public float At, Gap, Width, Speed, Damage; public int Count; public bool Dirge; public float[] Gaps; }
         private readonly List<PendingRing> rings = new List<PendingRing>();
 
         private List<EnemyBrain> wardens = new List<EnemyBrain>();
@@ -68,6 +70,7 @@ namespace Deepbound.Enemies
         private float silenceRingAt, silenceGap, silenceShotAt;
         private int silenceStep, echoToken, pairIndex;
         private bool dirgeFlip, twinFlip, shotWarned;
+        private readonly List<Vector3> shotAims = new List<Vector3>();
 
         public int EchoesSung { get; private set; }
         public int EchoPairs { get; private set; }
@@ -84,6 +87,7 @@ namespace Deepbound.Enemies
             base.OnNetworkSpawn();
             if (!IsServer) return;
             PhaseName.Value = "Dirge";
+            CrescentSpawn();
             nextDirge = Time.time + 3f;
             nextGrasp = Time.time + 7f;
             nextCall = Time.time + CallFirst;
@@ -130,6 +134,7 @@ namespace Deepbound.Enemies
 
         protected override void OnPhaseGate(int index)
         {
+            ReleaseAll();
             switch (index)
             {
                 case 0:
@@ -184,6 +189,7 @@ namespace Deepbound.Enemies
 
         protected override void OnBroken()
         {
+            ReleaseAll();
             AbortEchoes();
             CancelDecree();
             rings.Clear();
@@ -202,11 +208,13 @@ namespace Deepbound.Enemies
             if (IsServer && !IsDead && !Dormant)
             {
                 ResolveGrasps();
+                TickCrescent();
                 TickRings();
                 TickDirge();
                 TickSilence();
                 TickEclipse();
             }
+            TickCrescentView();
             if (HeldByStun()) return;
             base.Update();
         }
@@ -235,7 +243,8 @@ namespace Deepbound.Enemies
                 SingPair();
                 return true;
             }
-            if ((verse == Verse.Dirge || verse == Verse.Wardens) && Time.time >= nextGrasp)
+            if (TryCrescent()) return true;
+            if ((verse == Verse.Dirge || verse == Verse.Wardens) && Time.time >= nextGrasp && rings.Count == 0)
             {
                 GraspingDark();
                 return true;
@@ -254,6 +263,7 @@ namespace Deepbound.Enemies
                 grasps.Add(new Grasp { At = at, When = Time.time + tell });
                 GraspWarnRpc(at, GraspRadius, tell);
             }
+            nextDirge = Mathf.Max(nextDirge, Time.time + tell + 0.4f);
             PlayActionRpc(RigAction.Summon, GraspCast);
             castUntil = Time.time + GraspCast;
             busyUntil = castUntil;
@@ -311,7 +321,9 @@ namespace Deepbound.Enemies
             var origin = transform.position + Vector3.up * 1.3f;
             float warn = Tell(DirgeWarn);
             float gap = DirgeAim(origin, out bool anchored);
-            QueueRing(origin, warn, gap, DirgeGap, DirgeArms, DirgeSpeed, Hit(DirgeHit), true);
+            var gaps = DawnGaps(origin, gap);
+            QueueRing(origin, warn, gap, DirgeGap, DirgeArms, DirgeSpeed, Hit(DirgeHit), true, gaps);
+            if (gaps != null) twin = false;
             if (twin)
             {
                 twinFlip = !twinFlip;
@@ -336,6 +348,22 @@ namespace Deepbound.Enemies
             return YawOf(feet - origin) + (dirgeFlip ? DirgeSpin : -DirgeSpin);
         }
 
+        private float[] DawnGaps(Vector3 origin, float first)
+        {
+            if (eclipseAt < 0f || dawnPools.Count < 2) return null;
+            var gaps = new float[dawnPools.Count];
+            gaps[0] = first;
+            int n = 1;
+            foreach (var pool in dawnPools)
+            {
+                float yaw = YawOf(pool - origin);
+                if (Mathf.Abs(Mathf.DeltaAngle(yaw, first)) < 1f || n >= gaps.Length) continue;
+                gaps[n++] = yaw;
+            }
+            if (n < gaps.Length) System.Array.Resize(ref gaps, n);
+            return gaps;
+        }
+
         private Vector3 NearestPool(Vector3 from)
         {
             var best = dawnPools[0];
@@ -356,11 +384,12 @@ namespace Deepbound.Enemies
             return bd < float.MaxValue;
         }
 
-        private void QueueRing(Vector3 origin, float delay, float gap, float width, int count, float speed, float dmg, bool dirge)
+        private void QueueRing(Vector3 origin, float delay, float gap, float width, int count, float speed, float dmg, bool dirge, float[] gaps = null)
         {
-            rings.Add(new PendingRing { Origin = origin, At = Time.time + delay, Gap = gap, Width = width, Count = count, Speed = speed, Damage = dmg, Dirge = dirge });
+            rings.Add(new PendingRing { Origin = origin, At = Time.time + delay, Gap = gap, Width = width, Count = count, Speed = speed, Damage = dmg, Dirge = dirge, Gaps = gaps });
             var apex = new Vector3(origin.x, transform.position.y, origin.z);
-            SafeConeRpc(apex, Quaternion.Euler(0f, gap, 0f) * Vector3.forward, width, SafeReach, delay);
+            if (gaps == null) SafeConeRpc(apex, Quaternion.Euler(0f, gap, 0f) * Vector3.forward, width, SafeReach, delay);
+            else foreach (float g in gaps) SafeConeRpc(apex, Quaternion.Euler(0f, g, 0f) * Vector3.forward, width, SafeReach, delay);
         }
 
         private void TickRings()
@@ -370,7 +399,8 @@ namespace Deepbound.Enemies
                 var r = rings[i];
                 if (Time.time < r.At) continue;
                 rings.RemoveAt(i);
-                FireRing(r.Origin, r.Count, r.Speed, r.Damage, ProjectileKind.ShadowBolt, r.Gap, r.Width, RingRange);
+                if (r.Gaps != null) FireGappedRing(r.Origin, r.Count, r.Speed, r.Damage, ProjectileKind.ShadowBolt, r.Gaps, r.Width, RingRange);
+                else FireRing(r.Origin, r.Count, r.Speed, r.Damage, ProjectileKind.ShadowBolt, r.Gap, r.Width, RingRange);
                 if (!r.Dirge) { SilenceRings++; continue; }
                 DirgeRings++;
                 LastDirgeOrigin = r.Origin;
@@ -380,7 +410,7 @@ namespace Deepbound.Enemies
         private void TickSilence()
         {
             if (verse != Verse.Silence || !InSurvival) return;
-            float warn = Tell(DirgeWarn);
+            float warn = Mathf.Max(Tell(DirgeWarn), SilenceWarn);
             if (Time.time >= silenceRingAt - warn)
             {
                 var origin = transform.position + Vector3.up * 1.3f;
@@ -389,17 +419,28 @@ namespace Deepbound.Enemies
                 silenceGap += SilenceJumps[silenceStep++ % SilenceJumps.Length];
                 silenceRingAt += SilenceRingEvery;
             }
+            var from = transform.position + Vector3.up * 1.3f;
             if (!shotWarned && Time.time >= silenceShotAt - SilenceShotLead)
             {
                 shotWarned = true;
+                shotAims.Clear();
+                var ground = new Vector3(from.x, transform.position.y + 0.05f, from.z);
+                foreach (var p in Standing())
+                {
+                    var aim = Aim.Lead(p.Health, from, SilenceShotSpeed, LeadSkill) - from;
+                    aim.y = 0f;
+                    if (aim.sqrMagnitude < 0.01f) continue;
+                    shotAims.Add(aim.normalized);
+                    FreeLineTelegraphRpc(ground, aim.normalized, LanceReach(ground, aim.normalized), SilenceLane, SilenceShotLead);
+                }
                 HeartPulseRpc(Violet, SilenceShotLead);
             }
             if (Time.time < silenceShotAt) return;
             silenceShotAt += SilenceShotEvery;
             shotWarned = false;
-            var from = transform.position + Vector3.up * 1.3f;
-            foreach (var p in Standing())
-                FireFan(from, Aim.Lead(p.Health, from, SilenceShotSpeed, LeadSkill) - from, 1, 0f, SilenceShotSpeed, Hit(SilenceHit), ProjectileKind.ShadowBolt, RingRange);
+            foreach (var aim in shotAims)
+                FireFan(from, aim, 1, 0f, SilenceShotSpeed, Hit(SilenceHit), ProjectileKind.ShadowBolt, RingRange);
+            shotAims.Clear();
         }
 
         private void SingPair()
@@ -545,7 +586,7 @@ namespace Deepbound.Enemies
                 if (Time.time >= eclipseAt) ResolveEclipse();
                 return;
             }
-            if (verse != Verse.Morning || InSurvival || CurrentStance == Stance.Transition || Time.time < nextEclipse) return;
+            if (verse != Verse.Morning || InSurvival || CurrentStance == Stance.Transition || Time.time < nextEclipse || crescentLiftAt >= 0f || crescentEndsAt >= 0f) return;
             if (Time.time + EclipseWarning < pairEndsAt + EchoSpacing) return;
             BeginEclipse();
         }

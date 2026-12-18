@@ -422,6 +422,8 @@ namespace Deepbound.Enemies
         public bool Enraged => (FxFlags.Value & 2) != 0;
         private float enragedUntil;
 
+        public CharacterArt.SkeletonKind BodyKind => visualKind;
+
         public bool EnragesOnWeakHit => visualKind == CharacterArt.SkeletonKind.Brute || visualKind == CharacterArt.SkeletonKind.Ghoul
             || visualKind == CharacterArt.SkeletonKind.Gargoyle || visualKind == CharacterArt.SkeletonKind.FrostWight
             || visualKind == CharacterArt.SkeletonKind.Plaguebearer || visualKind == CharacterArt.SkeletonKind.Mimic;

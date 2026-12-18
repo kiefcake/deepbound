@@ -88,11 +88,11 @@ namespace Deepbound.Player
 
         public const float BenedictionCap = 0.2f, BenedictionSeconds = 6f;
 
-        public static void Bless(Health h, float amount)
+        public static void Bless(Health h, float amount, ulong healer = ulong.MaxValue)
         {
             if (h == null || !h.IsAlive || amount <= 0f) return;
             float room = h.Max.Value - h.Current.Value;
-            h.ServerHeal(amount);
+            h.HealedBy(healer).ServerHeal(amount);
             float over = amount - Mathf.Max(0f, room);
             if (over <= 0f) return;
             float cap = h.Max.Value * BenedictionCap;
@@ -229,7 +229,7 @@ namespace Deepbound.Player
             }
             if (struck > 0)
                 foreach (var ally in CombatQuery.Circle(transform.position, CenserHealRadius, Team.Players))
-                    ally.ServerHeal(CenserHeal);
+                    ally.HealedBy(NetworkObjectId).ServerHeal(CenserHeal);
             CenserFxRpc(chest, forward, reach, struck > 0);
         }
 
@@ -272,7 +272,7 @@ namespace Deepbound.Player
             float rate = BeamHealPerSec * Potency * (target == health ? 0.33f : 1f) * (progress.Mastered(2) ? 1.4f : 1f);
             if (progress.Mastered(2) && target.Current.Value >= target.Max.Value - 0.01f)
                 target.ServerShield(Mathf.Min(40f, target.Shield.Value + rate * Time.deltaTime), 4f);
-            Bless(target, rate * Time.deltaTime);
+            Bless(target, rate * Time.deltaTime, NetworkObjectId);
             Enemies.EnemyBrain.ServerHealThreat(health, rate * Time.deltaTime);
         }
 
@@ -297,7 +297,7 @@ namespace Deepbound.Player
             {
                 nextPlantMend = Time.time + 0.5f;
                 foreach (var ally in CombatQuery.Circle(transform.position, 5f, Team.Players))
-                    if (ally != health) Bless(ally, ally.Max.Value * 0.01f);
+                    if (ally != health) Bless(ally, ally.Max.Value * 0.01f, NetworkObjectId);
             }
         }
 
@@ -338,7 +338,7 @@ namespace Deepbound.Player
                     Health worst = null;
                     foreach (var ally in CombatQuery.Circle(transform.position, 12f, Team.Players))
                         if (ally.IsAlive && (worst == null || ally.Fraction < worst.Fraction)) worst = ally;
-                    if (worst != null && dealt > 0f) Bless(worst, dealt * 0.4f * Potency);
+                    if (worst != null && dealt > 0f) Bless(worst, dealt * 0.4f * Potency, NetworkObjectId);
                 });
             }
             else if (progress.OnPath(2))
@@ -348,7 +348,7 @@ namespace Deepbound.Player
                 Arrows.ServerFire(origin, direction, 0f, Team.Players, me, SmiteSpeed, h =>
                 {
                     if (this == null || h == health || !healed.Add(h)) return;
-                    Bless(h, ShepherdHeal * Potency);
+                    Bless(h, ShepherdHeal * Potency, NetworkObjectId);
                     progress.AbilityBurstRpc(h.Center, 0.6f, PlayerProgress.FxKind.Holy);
                 }, true, SmiteRange * RangeMul);
             }
@@ -404,7 +404,7 @@ namespace Deepbound.Player
                 if (Time.time > z.Until || Vector3.Distance(ZoneAt(z), dead.transform.position) > ZoneRadius + 0.5f) continue;
                 z.Until += 2f;
                 zones[i] = z;
-                foreach (var ally in CombatQuery.Circle(ZoneAt(z), ZoneRadius, Team.Players)) Bless(ally, ally.Max.Value * 0.05f);
+                foreach (var ally in CombatQuery.Circle(ZoneAt(z), ZoneRadius, Team.Players)) Bless(ally, ally.Max.Value * 0.05f, NetworkObjectId);
                 progress.AbilityBurstRpc(dead.transform.position, 1f, PlayerProgress.FxKind.Holy);
                 ZoneExtendRpc(i, 2f);
                 break;
@@ -432,7 +432,7 @@ namespace Deepbound.Player
 
                     if (progress.A(AbilitySlot.Q, 4))
                     {
-                        foreach (var ally in CombatQuery.Circle(at, ZoneRadius, Team.Players)) Bless(ally, ally.Max.Value * 0.2f);
+                        foreach (var ally in CombatQuery.Circle(at, ZoneRadius, Team.Players)) Bless(ally, ally.Max.Value * 0.2f, NetworkObjectId);
                         AbilityKit.Blast(at, ZoneRadius, ConsecrateBurnPerSec * 2.5f * progress.AttackMultiplier, NetworkObjectId, "Hallowed Burst", h => AbilityKit.Stun(h, 1f));
                         progress.AbilityBurstRpc(at, ZoneRadius, PlayerProgress.FxKind.Holy);
                     }
@@ -440,7 +440,7 @@ namespace Deepbound.Player
                 }
                 foreach (var ally in CombatQuery.Circle(at, ZoneRadius, Team.Players))
                 {
-                    Bless(ally, ConsecrateHealPerSec * Potency * progress.Potency(AbilitySlot.Q) * dt);
+                    Bless(ally, ConsecrateHealPerSec * Potency * progress.Potency(AbilitySlot.Q) * dt, NetworkObjectId);
 
                     if (progress.B(AbilitySlot.Q, 2)) AbilityKit.ServerSanctuary(ally, 0.6f, NetworkObjectId);
 
@@ -487,7 +487,7 @@ namespace Deepbound.Player
 
                 if (progress.B(AbilitySlot.E, 1) && ally.TryGetComponent<PlayerProgress>(out var ap)) ap.ServerRally(4f, 1f);
 
-                if (progress.A(AbilitySlot.E, 2)) Bless(ally, ally.Max.Value * 0.25f);
+                if (progress.A(AbilitySlot.E, 2)) Bless(ally, ally.Max.Value * 0.25f, NetworkObjectId);
 
                 if (progress.B(AbilitySlot.E, 2) && ally.TryGetComponent<PlayerDebuffs>(out var db)) { db.ServerCleanse(); db.ServerWard(4f); }
 
@@ -498,7 +498,7 @@ namespace Deepbound.Player
                     {
                         if (who == null || !who.IsAlive || who.Shield.Value <= 0f) return;
                         float left = who.Shield.Value;
-                        Bless(who, left);
+                        Bless(who, left, NetworkObjectId);
                         progress.AbilityTextRpc(who.Center + Vector3.up, "GRACE +" + Mathf.RoundToInt(left), PlayerProgress.FxKind.Holy);
                     });
                 }

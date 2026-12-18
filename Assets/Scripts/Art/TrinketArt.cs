@@ -5,11 +5,13 @@ namespace Deepbound.Art
 {
     public static class TrinketArt
     {
-        public const int Count = 24;
+        public const int Count = 27;
 
         public enum Slot { Belt, Back, Shoulder, Chest }
 
-        public static Slot SlotOf(int index) => index <= 12 ? Slot.Belt : index <= 18 ? Slot.Back : index <= 20 ? Slot.Shoulder : Slot.Chest;
+        private static readonly Slot[] MerchSlots = { Slot.Belt, Slot.Back, Slot.Chest };
+
+        public static Slot SlotOf(int index) => index <= 12 ? Slot.Belt : index <= 18 ? Slot.Back : index <= 20 ? Slot.Shoulder : index <= 24 ? Slot.Chest : MerchSlots[Mathf.Min(index - 25, MerchSlots.Length - 1)];
         public static bool OnBack(int index) => SlotOf(index) == Slot.Back;
 
         private static readonly Color Gilt = new Color(1f, 0.82f, 0.45f), Bronze = new Color(0.62f, 0.44f, 0.24f), Iron = new Color(0.32f, 0.31f, 0.33f),
@@ -26,7 +28,15 @@ namespace Deepbound.Art
             ChainedLedger, Scallop, Poppet, VialBandolier, RosaryOfTeeth, FatPurse,
             OrderPennon, LanternPole, BoneTotem, ScrollCase, Spade, ShrineBell,
             Epaulette, ShoulderShrine, RavenCharm, AbyssalEye, Sunburst, FangNecklace,
+            TallyDoll, TallySticks, LedgerLantern,
         };
+
+        private static readonly Color TallyCoat = new Color(0.13f, 0.15f, 0.13f), TallyLinen = new Color(0.5f, 0.44f, 0.34f), LanternGreen = new Color(0.45f, 1f, 0.55f);
+
+        public static void Build(Transform mount, int index)
+        {
+            if (index > 0 && index <= Count) Builders[index - 1](mount);
+        }
 
         public static void Dress(HumanoidRig rig, int index)
         {
@@ -483,6 +493,58 @@ namespace Deepbound.Art
                 Wear(chest, fang, Mat.Bone, BoneCol, at, new Vector3(180f, 0f, (t - 0.5f) * 40f), Vector3.one * size);
                 if (i % 2 == 0) Wear(chest, MeshKit.Ball(0.007f, 6, 4), Mat.Cloth, Crimson * 1.3f, At(t + 0.05f));
             }
+        }
+
+        private static void TallyDoll(Transform p)
+        {
+            Strap(p, Vector3.zero, new Vector3(0f, -0.04f, 0f), 0.006f, 0.006f, Mat.Cloth, Cord);
+            Wear(p, Cone("tDollCoat", 0.036f, 0.1f, 8), Mat.Cloth, TallyCoat, new Vector3(0f, -0.165f, 0f));
+            Wear(p, MeshKit.Cylinder(0.024f, 0.024f, 0.008f, 8), Mat.Cloth, Crimson, new Vector3(0f, -0.11f, 0f));
+            Wear(p, MeshKit.Ball(0.018f, 8, 6), Mat.Bone, BoneCol, new Vector3(0f, -0.062f, 0f));
+            Wear(p, MeshKit.Ball(0.022f, 8, 6), Mat.Cloth, TallyLinen, new Vector3(0f, -0.047f, -0.002f), default, new Vector3(1f, 0.78f, 1f));
+            Wear(p, MeshKit.Ball(0.005f, 5, 3), Mat.Gold, Gilt, new Vector3(0f, -0.046f, 0.021f));
+            Wear(p, Cone("tDollBeard", 0.011f, 0.03f, 5), Mat.Cloth, new Color(0.6f, 0.58f, 0.52f), new Vector3(0f, -0.072f, 0.012f), new Vector3(180f, 0f, 0f));
+            foreach (float s in new[] { -1f, 1f })
+                Glow(p, MeshKit.Ball(0.0035f, 5, 3), LanternGreen * 1.6f, new Vector3(s * 0.007f, -0.061f, 0.016f));
+            Rod(p, new Vector3(0.02f, -0.1f, 0f), new Vector3(0.042f, -0.135f, 0.004f), 0.005f, 0.004f, Mat.Cloth, TallyCoat, 4);
+            Wear(p, MeshKit.Cylinder(0.009f, 0.009f, 0.004f, 6), Mat.Steel, Iron, new Vector3(0.044f, -0.14f, 0.004f));
+            Glow(p, MeshKit.Ball(0.008f, 6, 4), LanternGreen * 1.2f, new Vector3(0.044f, -0.152f, 0.004f), default, new Vector3(1f, 1.3f, 1f));
+        }
+
+        private static void TallySticks(Transform p)
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                float x = -0.06f + i * 0.02f, lean = (i - 3) * 0.012f, top = 0.72f + (i % 3) * 0.035f;
+                var a = new Vector3(x, 0.16f, -0.03f - (i % 2) * 0.012f);
+                var b = new Vector3(x + lean, top, -0.05f - (i % 2) * 0.012f);
+                Rod(p, a, b, 0.009f, 0.008f, Mat.Wood, i % 2 == 0 ? WoodCol : Straw * 0.8f, 5);
+                for (int n = 0; n < 4; n++)
+                {
+                    float t = 0.45f + n * 0.12f;
+                    Wear(p, MeshKit.Box(new Vector3(0.019f, 0.004f, 0.004f)), Mat.Dark, Ink, Vector3.Lerp(a, b, t) + new Vector3(0f, 0f, -0.009f));
+                }
+            }
+            foreach (float y in new[] { 0.3f, 0.58f })
+                Wear(p, MeshKit.Box(new Vector3(0.17f, 0.022f, 0.045f)), Mat.Leather, DarkLeather, new Vector3(0f, y, -0.045f));
+            Strap(p, new Vector3(0.02f, 0.58f, -0.07f), new Vector3(0.03f, 0.5f, -0.075f), 0.004f, 0.004f, Mat.Cloth, RedCord);
+            Wear(p, MeshKit.Box(new Vector3(0.05f, 0.065f, 0.004f)), Mat.Cloth, Parchment, new Vector3(0.032f, 0.46f, -0.077f), new Vector3(0f, 0f, -8f));
+            Wear(p, MeshKit.Box(new Vector3(0.03f, 0.004f, 0.002f)), Mat.Dark, Ink, new Vector3(0.032f, 0.47f, -0.08f), new Vector3(0f, 0f, -8f));
+            Strap(p, new Vector3(-0.16f, 0.62f, 0.02f), new Vector3(0.16f, 0.12f, 0.02f), 0.022f, 0.008f, Mat.Leather, DarkLeather);
+        }
+
+        private static void LedgerLantern(Transform chest)
+        {
+            foreach (float s in new[] { -1f, 1f })
+                Chain(chest, new Vector3(s * 0.085f, 0.2f, -0.06f), new Vector3(0f, 0.01f, 0f), 0.008f, Mat.Steel, Iron);
+            var lamp = MeshKit.Pivot(chest, "Lantern", new Vector3(0f, -0.005f, 0.012f));
+            Wear(lamp, Ring(0.01f, 0.003f), Mat.Steel, Iron, new Vector3(0f, 0.004f, 0f), new Vector3(0f, 0f, 90f));
+            Wear(lamp, MeshKit.Cylinder(0.032f, 0.012f, 0.02f, 6), Mat.Steel, Iron, new Vector3(0f, -0.022f, 0f));
+            for (int i = 0; i < 4; i++)
+                Wear(lamp, MeshKit.Box(new Vector3(0.005f, 0.06f, 0.005f)), Mat.Steel, Iron, new Vector3(0f, -0.055f, 0f) + Quaternion.Euler(0f, 45f + i * 90f, 0f) * Vector3.forward * 0.026f);
+            Wear(lamp, MeshKit.Cylinder(0.032f, 0.032f, 0.01f, 6), Mat.Steel, Iron, new Vector3(0f, -0.09f, 0f));
+            Glow(lamp, MeshKit.Ball(0.02f, 8, 6), LanternGreen * 1.1f, new Vector3(0f, -0.055f, 0f), default, new Vector3(1f, 1.3f, 1f));
+            Wear(lamp, MeshKit.Box(new Vector3(0.03f, 0.04f, 0.006f)), Mat.Leather, DarkLeather, new Vector3(0.04f, -0.07f, 0.004f), new Vector3(0f, 0f, 12f));
         }
 
         private static Mesh BellMesh => MeshKit.Lathe("tBell", new[] { new Vector2(0.05f, 0f), new Vector2(0.045f, 0.012f), new Vector2(0.034f, 0.04f), new Vector2(0.03f, 0.07f), new Vector2(0.018f, 0.085f), new Vector2(0f, 0.088f) }, 10);

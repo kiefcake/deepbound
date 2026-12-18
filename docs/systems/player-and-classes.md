@@ -34,7 +34,8 @@ is spent by that class's actions. The bar carries a short `ResourceHint`.
 
 ## Weapon paths and ability ranks (`Classes/WeaponPaths.cs`, `PathTriads.cs`, `AbilityRanks.cs`, `AbilityKit.cs`)
 - Paths change how the weapon attacks; picked at +2, locked for the run, mastered at +4. Knight Greatblade / Spiked
-  Shield / Bulwark; Mage Inferno (held flame stream) / Stormcaller (forking lightning) / Wardweaver; Cleric Zealot /
+  Shield / Bulwark; Mage Inferno (held flame stream) / Stormcaller (forking lightning: the first bolt takes the nearest foe on the aim
+  line, or whatever prop, barrel or cracked wall the aim ray strikes first; forks jump between foes; it has its own cast flash and strike, no frost impact) / Wardweaver; Cleric Zealot /
   Shepherd / Anchorite; Rogue Assassin (x2 ambush + bleed) / Duelist (5th stab Flourish) / Shadowskin; Ranger
   Splitshot / Blasthead / Pathwarden; Flagellant Fanatic / Penitent (360 whirl) / Scarred; Plague Doctor Pestilence /
   Physician / Mithridate.
@@ -79,8 +80,13 @@ Ranger green streaks, mark reticles, leaves. Crescents and thrusts are drawn onl
 
 ## Afflictions on players (`Player/PlayerDebuffs.cs`, `UI/AfflictionOverlay`)
 Poisoned, Frostbitten (x0.6 move), Cursed (x0.7 damage, x0.5 healing), Dazed (x0.5 turn), Silenced, Sloshed (controls
-shuffled 30 s), Confused, Sundered. Cleansed by Holy Water or going down; Plague Mask wards. Each state has its own
-screen picture and a body cue allies can see. BREATH: under water you lose breath, then drown at 12% a second.
+shuffled 30 s), Confused, Sundered. Boss afflictions (`PlayerDebuffs.Ailments.cs`, applied through
+`ServerAfflict(Ailment, seconds)`): BLEEDING (1.5% max health per half second, only while you move; red drops, red
+veins pulse at the screen edge), DRENCHED (x0.82 move, Frostbite lasts twice as long; dripping blue, a cold band over
+the top of the screen), SCORCHED (up to 3 stacks of 0.8% max health per half second each, put out by standing in
+water; flames on the body, a low fire at the screen bottom) and ROTTING (healing x0.4; circling flies, brown-green
+smoke in the corners). Cleansed by Holy Water or going down; Plague Mask wards. Each state has its own screen picture
+and a body cue allies can see. BREATH: under water you lose breath, then drown at 12% a second.
 
 ## Flasks and pouch (`Player/Flasks.cs`, `GiveWheel.cs`)
 Health (45% over 3 s) on key 1, Frost flask and Holy water (thrown) on 2 and 3, five of each at most; the rare slot and the
@@ -89,7 +95,8 @@ five, salute, bow).
 
 ## Life, downs and teamwork (`Player/PlayerLife.cs`, `Teamwork.cs`)
 - Downed players bleed out after 40 s (while an ally stands) into a SOUL SKULL that must be carried to the waystone.
-  F tap drags a downed ally, hold revives. VIT mends health over time (class share). Death recap names what downed you.
+  F tap drags a downed ally, hold revives. A downed player crawls at 0.55 m/s (`FirstPersonMotor.Crawling`,
+  `PlayerLife.CanCrawl`: not while dragged, seated or a soul skull); no sprint, jump, crouch or mantle. VIT mends health over time (class share). Death recap names what downed you.
 - Teamwork: Pincer, Assist (+3 ult), Last Stand (the last one up x1.25 out / x0.8 in), Clutch, Vengeance (the killer
   is Marked; avenging shortens the bleed-out), Floor Honours, Two Hands (a second reviver x1.5), spectate while down,
   Brothers in Arms (high five, +10% for 20 s).
