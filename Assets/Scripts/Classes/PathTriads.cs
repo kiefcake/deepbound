@@ -11,7 +11,7 @@ namespace Deepbound.Classes
         public const int Path = 3;
         public const float BulwarkCharge = 100f, BulwarkRadius = 4f, BulwarkStun = 0.8f, BulwarkShield = 0.2f;
         public const float WardSeconds = 6f;
-        public const float ShadowSeconds = 1f, PathwardenReach = 6f, MithridateReach = 8f;
+        public const float ShadowSeconds = 1f, PathwardenReach = 6f, MithridateReach = 8f, KeeperReach = 12f;
 
         public const float ShardEvery = 1.5f, ShardSoak = 0.15f, ShardBurst = 3f;
         public const int Shards = 3, ShardsMastered = 5;
@@ -37,6 +37,7 @@ namespace Deepbound.Classes
             ClassId.Ranger => "Pathwarden",
             ClassId.Flagellant => "Scarred",
             ClassId.PlagueDoctor => "Mithridate",
+            ClassId.Gaoler => "Keeper",
             _ => "Bulwark",
         };
 
@@ -47,6 +48,7 @@ namespace Deepbound.Classes
             ClassId.Rogue => "SURVIVAL. For a second after each hit you land you take 25% less, and every kill shrouds you (unseen for 1.5 s).",
             ClassId.Ranger => "SURVIVAL. The dead within 6 m hit you 20% softer, and a shot at one that close is a POINT-BLANK shot: it hurls it back and stuns it.",
             ClassId.Flagellant => "SURVIVAL. A blow that takes you below half health makes you ERUPT: you heal 10% and stun everything within 4 m (every 20 s). Below half you take 25% less.",
+            ClassId.Gaoler => "SURVIVAL. Each chained enemy within 12 m makes you take 5% less (up to 15%).",
             ClassId.PlagueDoctor => "SURVIVAL. Whatever strikes you in melee is blighted, and each blighted foe within 8 m makes you take 4% less (up to 20%).",
             _ => "SURVIVAL. Blocks build SHIELD CHARGE; when full, your next block looses a shockwave (4 m, damage and a stun).",
         };
@@ -59,6 +61,7 @@ namespace Deepbound.Classes
             ClassId.Ranger => "30% softer instead.",
             ClassId.Flagellant => "40% less instead, and the eruption comes every 12 s.",
             ClassId.PlagueDoctor => "Up to 32%.",
+            ClassId.Gaoler => "Up to 25%.",
             _ => "The shockwave also shields you (20% of max health).",
         };
 
@@ -126,6 +129,7 @@ namespace Deepbound.Classes
                 case ClassId.Rogue: return shadowUntil.TryGetValue(p.NetworkObjectId, out var u) && Time.time < u ? (m ? 0.65f : 0.75f) : 1f;
                 case ClassId.Ranger: return (attackerPosition - p.transform.position).sqrMagnitude < PathwardenReach * PathwardenReach ? (m ? 0.7f : 0.8f) : 1f;
                 case ClassId.Flagellant: return h != null && h.Fraction < 0.5f ? (m ? 0.6f : 0.75f) : 1f;
+                case ClassId.Gaoler: return 1f - Mathf.Min(m ? 0.25f : 0.15f, 0.05f * GaolerKit.ChainedNear(p.transform.position, KeeperReach));
                 case ClassId.PlagueDoctor:
                 {
                     int n = 0;

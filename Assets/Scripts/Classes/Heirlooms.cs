@@ -10,10 +10,10 @@ namespace Deepbound.Classes
     public static class Heirlooms
     {
         public const int FirstDepth = 2, PityDepth = 5, OrreryEmbers = 3, RepeaterMagazine = 8;
-        public const float BossChance = 0.3f;
+        public const float BossChance = 0.3f, EliteChance = 0.04f;
         public static readonly Color CasketColor = new Color(0.95f, 0.72f, 0.36f);
 
-        public static bool Has(ClassId id) => id <= ClassId.PlagueDoctor;
+        public static bool Has(ClassId id) => id <= ClassId.Gaoler;
 
         public static string Name(ClassId id) => id switch
         {
@@ -24,6 +24,7 @@ namespace Deepbound.Classes
             ClassId.Cleric => "The Pilgrim's Censer",
             ClassId.Flagellant => "Saint Ennor's Thornwhip",
             ClassId.PlagueDoctor => "The Miasma Bellows",
+            ClassId.Gaoler => "The Bailiff's Grapnel",
             _ => "",
         };
 
@@ -36,6 +37,7 @@ namespace Deepbound.Classes
             ClassId.Cleric => "Swing the censer through foes close by, singeing them; every swing that lands heals you and allies near you.",
             ClassId.Flagellant => "Crack the whip through every foe in a long line; the barbed tip cuts deepest and leaves them bleeding.",
             ClassId.PlagueDoctor => "Hold to spray a cone of blight mist that hurts more the deeper the rot. Drinks mana fast; dry, it only wheezes.",
+            ClassId.Gaoler => "Hurl a barbed line nine metres along the ground; it cuts every foe in its path and drags them a step closer.",
             _ => "",
         };
 
@@ -48,6 +50,7 @@ namespace Deepbound.Classes
             ClassId.Cleric => Art.CharacterArt.CenserSmoke,
             ClassId.Flagellant => Art.CharacterArt.ThornRed,
             ClassId.PlagueDoctor => Art.CharacterArt.PlagueGreen,
+            ClassId.Gaoler => Art.CharacterArt.GaolerIron,
             _ => CasketColor,
         };
 
@@ -58,11 +61,23 @@ namespace Deepbound.Classes
             foreach (var pl in PlayerLife.All)
             {
                 if (pl == null || !pl.TryGetComponent<PlayerProgress>(out var p)) continue;
-                if (p.HasHeirloom) anyOwns = true;
+                if (p.HasWeapon) anyOwns = true;
                 else if (Has(p.ClassId.Value)) anyWants = true;
             }
             if (!anyWants) return false;
             return (depth >= PityDepth && !anyOwns) || Random.value < BossChance;
+        }
+
+        public static void ServerEliteWeapon(Vector3 at, int depth)
+        {
+            var dd = World.DungeonDirector.Instance;
+            if (dd == null || depth < FirstDepth || Random.value > EliteChance) return;
+            var classes = new List<ClassId>();
+            foreach (var pl in PlayerLife.All)
+                if (pl != null && pl.TryGetComponent<PlayerProgress>(out var p) && Has(p.ClassId.Value)) classes.Add(p.ClassId.Value);
+            if (classes.Count == 0) return;
+            ushort item = Weapons.Roll(classes[Random.Range(0, classes.Count)], depth);
+            if (item != 0) dd.ServerDropLoot(at, LootKind.Heirloom, item, at);
         }
 
         public static List<Health> ConeTargets(Vector3 origin, Vector3 forward, float range, float degrees, int count)

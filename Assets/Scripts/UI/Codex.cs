@@ -103,6 +103,7 @@ namespace Deepbound.UI
                 new Part { Key = "combo.WardBroken", Text = "WARD BROKEN: stuns and chill shatter an elite's ward." },
                 new Part { Key = "combo.Purge", Text = "PURGE: the Cleric deals 25% more to Blighted enemies." },
                 new Part { Key = "combo.PlagueCrash", Text = "PLAGUE CRASH: the Flagellant's Crash spreads Blight." },
+                new Part { Key = "combo.Turnkey", Text = "TURNKEY: chained or hooked enemies take 20% more damage from everyone but the Gaoler." },
                 new Part { Key = "combo.Convergence", Text = "CONVERGENCE: two players casting their ultimates within 4 s of each other unleash a stunning burst and grant the party Bloodlust." },
                 new Part { Key = "combo.AegisBurst", Text = "AEGIS BURST: a broken Aegis shield explodes, damaging nearby enemies." },
                 new Part { Key = "combo.MarkSpread", Text = "MARK SPREADS: when a Marked enemy dies, the Mark passes to the nearest enemy." },

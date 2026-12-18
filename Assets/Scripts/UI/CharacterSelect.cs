@@ -115,6 +115,7 @@ namespace Deepbound.UI
                     : (ClassId)i == ClassId.Ranger ? CharacterArt.BuildRanger(table, color)
                     : (ClassId)i == ClassId.Flagellant ? CharacterArt.BuildFlagellant(table, color)
                     : (ClassId)i == ClassId.PlagueDoctor ? CharacterArt.BuildPlagueDoctor(table, color)
+                    : (ClassId)i == ClassId.Gaoler ? CharacterArt.BuildGaoler(table, color)
                     : CharacterArt.BuildKnight(table, color);
                 rig.LowGuard = (ClassId)i == ClassId.Knight;
                 turntables[i] = table;
@@ -228,6 +229,7 @@ namespace Deepbound.UI
             ClassId.Flagellant => new Color(0.9f, 0.25f, 0.2f),
             ClassId.Rogue => new Color(0.68f, 0.45f, 1f),
             ClassId.PlagueDoctor => new Color(0.55f, 0.85f, 0.3f),
+            ClassId.Gaoler => new Color(0.7f, 0.78f, 0.9f),
             ClassId.Mage => new Color(1f, 0.55f, 0.2f),
             ClassId.Ranger => new Color(0.45f, 0.85f, 0.45f),
             _ => UiSkin.Gold,

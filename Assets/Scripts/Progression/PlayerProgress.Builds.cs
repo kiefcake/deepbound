@@ -80,6 +80,7 @@ namespace Deepbound.Progression
             Classes.ClassId.Rogue => "LIGHT FINGERS: kneel on a spike plate to jam it (no tool), and hidden plates glint near you",
             Classes.ClassId.Ranger => "TRACKER: your map shows the dead 60% further out",
             Classes.ClassId.Flagellant => "SCARRED HIDE: traps bite 30% less",
+            Classes.ClassId.Gaoler => "IRON HABIT: traps bite 20% less",
             _ => "APOTHECARY: potions mend 25% more",
         };
 
@@ -118,6 +119,7 @@ namespace Deepbound.Progression
             get
             {
                 if (ClassId.Value == Classes.ClassId.Flagellant) return 0.7f;
+                if (ClassId.Value == Classes.ClassId.Gaoler) return 0.8f;
                 if (ClassId.Value == Classes.ClassId.Knight && TryGetComponent<Player.KnightKit>(out var k) && k.ShieldRaised) return 0.5f;
                 return 1f;
             }

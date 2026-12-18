@@ -12,7 +12,7 @@ namespace Deepbound.World
 {
     public partial class SideShrine : Interactable
     {
-        public enum Kind : byte { Pedestal = 0, Beggar = 1, Bell = 2, Whetstone = 3, Mirror = 4, Crucible = 5 }
+        public enum Kind : byte { Pedestal = 0, Beggar = 1, Bell = 2, Whetstone = 3, Mirror = 4, Crucible = 5, Bloodwell = 6, Pillory = 7, OreCart = 8 }
 
         public readonly NetworkVariable<Kind> Type = new NetworkVariable<Kind>();
 
@@ -57,7 +57,7 @@ namespace Deepbound.World
                 case Kind.Mirror:
                     return HasUsed(who) ? "Your reflection has what it wanted" : "Touch the dark mirror  (a relic and gold; it keeps a fifth of your health this floor)";
             }
-            return null;
+            return RoomPrompt(who);
         }
 
         private static string WeakestName(PlayerProgress who)
@@ -113,6 +113,7 @@ namespace Deepbound.World
                     who.ServerAddGold(Enemies.Difficulty.Gold(80 + 30 * Tier));
                     FxRpc(1, who.name);
                     break;
+                default: ServerRoomUse(who); break;
             }
         }
 
@@ -238,6 +239,7 @@ namespace Deepbound.World
 
         private void Update()
         {
+            RoomUpdate();
             if (gem == null) return;
             spin += Time.deltaTime;
             if (Type.Value == Kind.Pedestal)
@@ -350,6 +352,7 @@ namespace Deepbound.World
                     glow = AddLight(new Color(0.6f, 0.3f, 1f), 5f, 1.4f);
                     break;
                 }
+                default: BuildRoomVisual(); break;
             }
             foreach (var r in GetComponentsInChildren<Renderer>()) if (r.sharedMaterial != null && r.sharedMaterial.name.Contains("Glow")) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }

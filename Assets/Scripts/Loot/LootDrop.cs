@@ -332,9 +332,10 @@ namespace Deepbound.Loot
             }
             if (kind == LootKind.Heirloom)
             {
-                if (!progress.ServerGiveHeirloom()) return false;
-                var cls = progress.ClassId.Value;
-                World.DungeonDirector.Instance?.ServerFeedAll(progress.name + " claims " + Heirlooms.Name(cls), Heirlooms.Glow(cls));
+                ushort item = Amount.Value >= Weapons.FirstId ? (ushort)Amount.Value : Weapons.Roll(progress.ClassId.Value, World.DungeonDirector.Layout != null ? World.DungeonDirector.Layout.Depth : 0);
+                if (!progress.ServerGiveWeapon(item)) return false;
+                int weaponId = Weapons.IdOf(item);
+                World.DungeonDirector.Instance?.ServerFeedAll(progress.name + " claims " + Weapons.Label(item), Weapons.Glow(weaponId));
                 return true;
             }
             if (kind == LootKind.Embers)
@@ -356,13 +357,6 @@ namespace Deepbound.Loot
                 else if (k == LootKind.Sigil) UI.GameHud.Pickup("sigil", 1, " Sigil", LootInfo.SigilColor);
                 else if (IsPart(k)) UI.GameHud.Pickup("part" + (int)k, Amount.Value, " " + Crafting.PartName(PartOf(k)), Crafting.PartColor(PartOf(k)));
                 else if (k == LootKind.Key) UI.GameHud.Pickup("key" + Amount.Value, 1, " " + Curios.KeyName((KeyKind)Amount.Value), Curios.KeyColor((KeyKind)Amount.Value), "Opens the coffer chained with the same lock on this floor.");
-                else if (k == LootKind.Heirloom && NetworkPlayer.Local.TryGetComponent<PlayerProgress>(out var mine))
-                {
-                    var cls = mine.ClassId.Value;
-                    UI.GameHud.ShowTitleCard("HEIRLOOM", Heirlooms.Name(cls), Heirlooms.Glow(cls));
-                    UI.GameHud.Pickup("heirloom", 1, " " + Heirlooms.Name(cls), Heirlooms.Glow(cls), Heirlooms.Describe(cls) + " " + UI.Binds.Live(UI.Bind.Heirloom) + " draws or stows it.");
-                    UI.GameHud.OfferWield(Heirlooms.Name(cls), Classes.ClassDefinition.WeaponName(cls), Heirlooms.Glow(cls));
-                }
                 else if (k == LootKind.Relic) UI.GameHud.Pickup("relic" + Amount.Value, 1, " " + Relics.Name(RelicId) + (RelicTier > 0 ? " " + (RelicTier == 1 ? "II" : "III") : ""), Relics.GemColor(RelicId), Relics.Describe(RelicId));
             }
 
@@ -448,6 +442,16 @@ namespace Deepbound.Loot
                 var key = (KeyKind)Amount.Value;
                 Art.CharacterArt.BuildKey(MeshKit.Pivot(visual, "Tilt", Vector3.zero, new Vector3(0f, 0f, 25f)), key, 1.5f);
                 AddLight(Curios.KeyColor(key), 2f);
+                return;
+            }
+
+            if (Kind.Value == LootKind.Heirloom && Amount.Value >= Weapons.FirstId)
+            {
+                int weaponId = Weapons.IdOf((ushort)Amount.Value);
+                var tilt = MeshKit.Pivot(visual, "Tilt", Vector3.zero, new Vector3(0f, 0f, 80f));
+                if (Weapons.Get(weaponId) != null) Art.CharacterArt.BuildWeaponModel(tilt, weaponId, 1.1f);
+                else MeshKit.Part(tilt, "Relic", MeshKit.Box(new Vector3(0.08f, 0.8f, 0.08f)), Mat.Gold, Vector3.zero);
+                AddLight(Weapons.Glow(weaponId), 2.4f);
                 return;
             }
 

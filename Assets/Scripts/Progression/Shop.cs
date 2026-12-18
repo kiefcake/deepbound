@@ -191,7 +191,7 @@ namespace Deepbound.Progression
 
         public static Regimen RegimenOf(Classes.ClassId c) => c switch
         {
-            Classes.ClassId.Knight or Classes.ClassId.Flagellant => Regimen.Martial,
+            Classes.ClassId.Knight or Classes.ClassId.Flagellant or Classes.ClassId.Gaoler => Regimen.Martial,
             Classes.ClassId.Rogue or Classes.ClassId.Ranger => Regimen.Skirmish,
             _ => Regimen.Arcane,
         };

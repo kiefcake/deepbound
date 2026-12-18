@@ -16,6 +16,7 @@ Every kit sits on the player prefab; only the one matching `PlayerProgress.Class
 | Ranger 4 | Hunter's Mark (3 hits, +25% taken); full mana = next full draw is a Deadeye x2.2 | Longbow (full draw pierces) | Disengage | Snare Shot | Volley | Twin Wyrms |
 | Flagellant 5 | Mortification: up to +40% damage as health drops; Penance lifesteal | Flail (every 3rd swing a Crash) | Scourge (10% health for mana + Zeal) | Chains of Penance | Penitent Leap (spends all mana) | The Red Litany |
 | Plague Doctor 6 | Contagion: vials Blight (+10% taken), festering up to 4 stacks | Vial (mana; dry vials are diluted) | Expunge | Miasma | Plague Mask | Patient Zero |
+| Gaoler 7 | Turnkey: chained or hooked enemies take +20% from allies (`Combos` Turnkey) | Chain Lash (7 m arc, last metre x1.7) | Hook (mana; drags to 3 m, bosses drag you) | Shackle (mana; two enemies share half damage, snap past 8 m stuns) | Gallows (mana; post chains foes within 5 m for 8 s) | The Oubliette (6 m pit) |
 
 ## Mana (2026-12-10, the user: "replace all classes secondary bar with mana")
 Every class has one blue bar, MANA (`IClassKit.ResourceName` "Mana", `Flasks.ManaColor`), that refills over time and
@@ -29,6 +30,7 @@ is spent by that class's actions. The bar carries a short `ResourceHint`.
   Deadeye, which empties it.
 - Flagellant: 3 a second plus damage dealt and taken; Scourge grants 30; Penitent Leap spends it all for bonus damage
   (Blood Rain heals allies with what was spent). It is no longer a damage bonus.
+- Gaoler: 7 a second, local to the owner like the Rogue's; Hook 20, Shackle 25, Gallows 30; lash hits restore 4. Its heirloom is the Bailiff's Grapnel (a 9 m line that drags foes closer); alternates are Ball and Chain (slam) and Gibbet Hook (piercing bolt). `GaolerKit` tracks chained enemies server-side (`MarkChained`, `IsChained`), which feeds Turnkey and the Keeper path.
 - Plague Doctor: refills from WIS while not throwing; vials and Expunge cost it; Blighted kills and Expunge restore it.
 - There is no mana potion (class draughts were removed 2026-11-22; `Flasks.Kind.Mana` stays in the synced enum but is never dropped, sold or crafted).
 
@@ -38,7 +40,7 @@ is spent by that class's actions. The bar carries a short `ResourceHint`.
   line, or whatever prop, barrel or cracked wall the aim ray strikes first; forks jump between foes; it has its own cast flash and strike, no frost impact) / Wardweaver; Cleric Zealot /
   Shepherd / Anchorite; Rogue Assassin (x2 ambush + bleed) / Duelist (5th stab Flourish) / Shadowskin; Ranger
   Splitshot / Blasthead / Pathwarden; Flagellant Fanatic / Penitent (360 whirl) / Scarred; Plague Doctor Pestilence /
-  Physician / Mithridate.
+  Physician / Mithridate; Gaoler Chain Gang (every third lash a Coil) / Hangman (tip x2.3, chains) / Keeper (5% less per chained foe within 12 m, up to 15%).
 - Ability ranks 2-5 each offer a choice of two behaviours (`AbilityRanks.Get(class, slot, tier, b)`, 112 options;
   `RankChoice` bits), locked for the run; potency is a quiet +10% per rank. Server helpers in `AbilityKit` (Later,
   Repeat, Bleed, Blast, Lane, PullTo, Stun, Push); shared FX RPCs in `PlayerProgress.AbilityFx.cs`.

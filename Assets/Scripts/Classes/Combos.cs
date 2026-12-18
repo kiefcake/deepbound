@@ -7,14 +7,14 @@ using UnityEngine;
 
 namespace Deepbound.Classes
 {
-    public enum ComboKind : byte { Shatter, Exposed, Distracted, AegisBurst, MarkSpread, Blessed, Hallowed, WardBroken, ThermalShock, Pincer, Punish, Purge, PlagueCrash, Convergence }
+    public enum ComboKind : byte { Shatter, Exposed, Distracted, AegisBurst, MarkSpread, Blessed, Hallowed, WardBroken, ThermalShock, Pincer, Punish, Purge, PlagueCrash, Convergence, Turnkey }
 
     public static class Combos
     {
         public const float PunishMultiplier = 1.2f;
         public const float ShatterMultiplier = 1.5f, ExposedMultiplier = 1.25f, DistractedMultiplier = 1.15f, BlessedMultiplier = 1.2f, InspiredMultiplier = 1.15f;
         public const float AegisBurstDamage = 35f, AegisBurstRadius = 3.5f;
-        public const float PurgeMultiplier = 1.25f, PlagueCrashSeconds = 4f;
+        public const float TurnkeyMultiplier = 1.2f, PurgeMultiplier = 1.25f, PlagueCrashSeconds = 4f;
 
         public static float PurgeFor(Classes.ClassId attacker, Health target) =>
             attacker == Classes.ClassId.Cleric && target != null && target.Blighted.Value ? PurgeMultiplier : 1f;
@@ -52,6 +52,7 @@ namespace Deepbound.Classes
                 case ComboKind.Purge: return "PURGE";
                 case ComboKind.PlagueCrash: return "PLAGUE CRASH";
                 case ComboKind.Convergence: return "CONVERGENCE";
+                case ComboKind.Turnkey: return "TURNKEY";
                 default: return "BLESSED";
             }
         }
@@ -73,6 +74,7 @@ namespace Deepbound.Classes
                 case ComboKind.Purge: return new Color(0.85f, 1f, 0.55f);
                 case ComboKind.PlagueCrash: return new Color(0.6f, 0.9f, 0.25f);
                 case ComboKind.Convergence: return new Color(1f, 0.95f, 0.8f);
+                case ComboKind.Turnkey: return new Color(0.7f, 0.8f, 0.95f);
                 default: return new Color(1f, 0.95f, 0.6f);
             }
         }
@@ -93,6 +95,7 @@ namespace Deepbound.Classes
                 case ComboKind.Punish: return "Punish: enemies recovering after an attack (slumped, eyes dim) take 20% more damage.";
                 case ComboKind.Purge: return "Purge: the Cleric deals 25% more damage to Blighted enemies.";
                 case ComboKind.PlagueCrash: return "Plague Crash: the Flagellant's Crash on a Blighted enemy spreads Blight to all nearby enemies.";
+                case ComboKind.Turnkey: return "Turnkey: chained or hooked enemies take 20% more damage from everyone but the Gaoler.";
                 case ComboKind.Convergence: return "Convergence: two ultimates cast within 4 s of each other unleash a burst that stuns nearby enemies and grants the party Bloodlust.";
                 default: return "Blessed: allies standing in consecrated ground deal 20% more damage.";
             }
@@ -145,6 +148,11 @@ namespace Deepbound.Classes
                 }
             }
             m *= Player.Teamwork.ServerPincer(target, attacker);
+            if (attacker.ClassId.Value != ClassId.Gaoler && Player.GaolerKit.IsChained(target))
+            {
+                m *= TurnkeyMultiplier;
+                Popup(target, ComboKind.Turnkey, attacker);
+            }
 
             if (target.Blighted.Value && attacker.HasRelic(Loot.Relic.PlagueCenser) && attacker.TryGetComponent<Health>(out var censerHp) && censerHp.IsAlive && censerHp.Fraction < 1f)
             {

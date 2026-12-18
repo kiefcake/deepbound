@@ -21,7 +21,7 @@ in `docs/systems/`. Edit a line when a decision changes; git holds the history.
 | Camp | Castle Ravenhold between every floor: trade, the smithy, quests, the tavern and pastimes. The carriage leaves when everyone is seated. |
 | Death | Downed, not dead: an ally revives (hold F) or drags you; bleeding out leaves a soul skull to carry back. All down = the run ends. |
 | Reset | Everything from a run resets. Cosmetics, deeds, records, journal pages, bestiary sketches and camp memory stay. |
-| Classes | Knight, Mage, Cleric, Rogue, Ranger, Flagellant, Plague Doctor. Every class spends MANA (2026-12-10). New classes only when the user asks; ideas in `docs/CLASS_IDEAS.md`. |
+| Classes | Knight, Mage, Cleric, Rogue, Ranger, Flagellant, Plague Doctor, Gaoler. Every class spends MANA (2026-12-10). New classes only when the user asks; ideas in `docs/CLASS_IDEAS.md`. |
 | Combat | Melee winds up and swings an arc; blocks, dodges with perfect-dodge counters, kicks. Arrows and knives drop; player shots lose damage past 45% of range. No hitstop (camera kick instead). |
 | Growth in a run | Stat potions, the class weapon tempered with embers (+10, a path at +2 mastered at +4, edges), Q/E ranks with a behaviour choice each rank, gear per player, relics, curios and keys, heirloom weapons. |
 | Rewards | Gold and embers shared by default (host can switch to finders keepers); gear is rolled per player. |

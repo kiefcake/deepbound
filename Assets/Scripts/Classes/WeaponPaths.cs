@@ -17,6 +17,7 @@ namespace Deepbound.Classes
                 case ClassId.Ranger: return path == 1 ? "Splitshot" : "Blasthead";
                 case ClassId.Flagellant: return path == 1 ? "Fanatic" : "Penitent";
                 case ClassId.PlagueDoctor: return path == 1 ? "Pestilence" : "Physician";
+                case ClassId.Gaoler: return path == 1 ? "Chain Gang" : "Hangman";
                 default: return path == 1 ? "Greatblade" : "Spiked Shield";
             }
         }
@@ -38,6 +39,9 @@ namespace Deepbound.Classes
                 case ClassId.Flagellant: return path == 1
                     ? "The crash comes every OTHER swing, and it leaves the ground burning."
                     : "The flail whirls all round you (at 70%), and Penance heals twice as much.";
+                case ClassId.Gaoler: return path == 1
+                    ? "Every third lash is a COIL: the chain whirls 4.5 m all round you and drags everything it strikes closer."
+                    : "The tip of the chain hits 2.3x instead of 1.7x and leaves the foe chained for 3 s.";
                 case ClassId.PlagueDoctor: return path == 1
                     ? "Vials leave a puddle of plague where they burst that blights anything walking through it."
                     : "Vials splash your allies too, and heal what they touch.";
@@ -67,6 +71,9 @@ namespace Deepbound.Classes
                 case ClassId.Flagellant: return path == 1
                     ? "Crashes stun everything they burst on."
                     : "Scourge heals allies within 6 m for the health it costs you.";
+                case ClassId.Gaoler: return path == 1
+                    ? "The coil stuns everything it drags."
+                    : "Tip hits restore 2.5 times as much mana.";
                 case ClassId.PlagueDoctor: return path == 1
                     ? "A blighted death spreads it to everything near, not just the nearest."
                     : "Tonics also cleanse afflictions.";

@@ -26,7 +26,7 @@ namespace Deepbound.UI
             (Bind.Potion1, "Health potion", Key.Digit1), (Bind.Potion2, "Frost flask", Key.Digit2), (Bind.Potion3, "Holy water", Key.Digit3), (Bind.Potion4, "Holy water (spare key)", Key.Digit4),
             (Bind.PushToTalk, "Push to talk", Key.T), (Bind.Rare, "Rare draught / tome", Key.Digit5),
             (Bind.Tool, "Throw a crafted tool", Key.Z), (Bind.History, "Recent events and chat", Key.L), (Bind.MapZoom, "Zoom the minimap", Key.N),
-            (Bind.Heirloom, "Draw / stow the heirloom", Key.Y), (Bind.Curio, "Use the curio", Key.Digit6),
+            (Bind.Heirloom, "Cycle weapons", Key.Y), (Bind.Curio, "Use the curio", Key.Digit6),
         };
 
         private static Key[] current;
@@ -149,8 +149,10 @@ namespace Deepbound.UI
             }
         }
 
-        public static bool PrimaryHeld => BotPrimary || (Mouse.current != null && Mouse.current.leftButton.isPressed) || (Gamepad.current != null && Gamepad.current.rightTrigger.isPressed);
-        public static bool PrimaryDown => botPrimaryFrame == Time.frameCount || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.rightTrigger.wasPressedThisFrame);
+        public static bool PrimarySuppressed;
+        public static bool PrimaryHeld => !PrimarySuppressed && RawPrimaryHeld;
+        public static bool RawPrimaryHeld => BotPrimary || (Mouse.current != null && Mouse.current.leftButton.isPressed) || (Gamepad.current != null && Gamepad.current.rightTrigger.isPressed);
+        public static bool PrimaryDown => !PrimarySuppressed && (botPrimaryFrame == Time.frameCount || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.rightTrigger.wasPressedThisFrame));
 
         public static bool SecondaryHeld => BotSecondary || (Mouse.current != null && Mouse.current.rightButton.isPressed) || (Gamepad.current != null && Gamepad.current.leftTrigger.isPressed);
         public static bool SecondaryDown => botSecondaryFrame == Time.frameCount || (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.leftTrigger.wasPressedThisFrame);

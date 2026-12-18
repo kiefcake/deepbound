@@ -41,6 +41,16 @@ the history.
 - The Beggar (a hunched, hooded old man with a bowl, staff and bundle) takes alms and may pay back once. A powder
   barrel blast beside him kills him and scatters his hoard in five coin piles: a base purse by tier plus twice
   every coin the party gave him, so the generous party is the one that profits from betrayal ("beggar blown up").
+- MECHANIC ROOMS (`DungeonLayout.Rooms.cs`, `DungeonBuilder.Mechanic.cs`, `DungeonDirector.Rooms.cs`, `SideShrine.Rooms.cs`): after the
+  special rooms, each single-door plain side room can take one of five more (40% each, one of each kind a floor, none on
+  a hole, cellar or peddler room): PILLORY YARD (acts 1-2: three ghouls held in stocks, kept stunned; the key post frees
+  the middle prisoner for gold and potions and the other two break loose, as they do if any captive is hurt), COLLAPSED
+  MINE (acts 2-3: an ore cart on a track crushes foes when pushed and spills ore; two timber beams are deadfalls; the
+  room keeps its foes and chest), OSSUARY MAZE (acts 3-4: `OssuaryMaze` bone walls behind a 5 m apron, a relic pedestal
+  at the deepest cell, glowing niches whisper toward the next step), BLOODWELL ALTAR (acts 4-5: 25% max health for a
+  run stat, once each; the pool rises with every offering) and CLOCKWORK HALL (any act: three rotating blade pillars
+  step 90 degrees on a 2.6 s beat, glowing before each sweep, guarding a chest). Maze, pillory and clockwork rooms are
+  Special (no spawned foes); `DungeonLayout.ForcedMechanicRoom` forces a kind in tests.
 - Vault: a side room behind a portcullis; three levers (some hidden in secret niches from depth 2) opened within 15 s.
 - UNDERVAULT (50% of floors from depth 1): a grand switchback stair down to a hub and four Underward rooms; kindle
   all four ward stones for a hoard. The under-level is carved with faintly glowing runes (`DungeonBuilder.Runes.cs`):
@@ -101,7 +111,7 @@ darkens, heartbeat, torches gutter).
 ## Tests and tools
 Smoke checks cover layouts ("layout plans", "battle pit layout", "undervault layout", "annex rooms", "sinkhole
 layout", "verticality", "rubble placement", "molten floors", "under runes"), traps, water ("water ways",
-"flooded pit landing"), hollow walls ("secret wall melee", "storm hits props"), "ambush gates both sides", "descent
+"flooded pit landing"), hollow walls ("secret wall melee", "storm hits props"), "ambush gates both sides", "mechanic rooms", "pillory yard", "ore cart crush", "bloodwell altar", "clockwork blades", "descent
 arrival", "throne seat", puzzles and interactables.
 `-navcheck [-navvert] [-navquick]` (AutoPlay) checks every room, niche and pit floor is reachable from the start and
 explains a cut route. Galleries `-galpart v/w/u/x/m/z` show rooms, kits and hazards.

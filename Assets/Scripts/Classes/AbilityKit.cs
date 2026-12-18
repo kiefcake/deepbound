@@ -106,6 +106,24 @@ namespace Deepbound.Classes
             return found;
         }
 
+        public static Health Aimed(Vector3 origin, Vector3 forward, float range, float cone = 12f)
+        {
+            Health best = null;
+            float bestScore = float.MaxValue;
+            foreach (var h in Health.All)
+            {
+                if (h == null || h.Team != Team.Enemies || !h.IsAlive) continue;
+                var to = h.Center - origin;
+                float d = to.magnitude;
+                if (d > range) continue;
+                float angle = Vector3.Angle(forward, to);
+                if (angle > cone || !CombatQuery.ClearLine(origin, h)) continue;
+                float score = angle + d * 0.3f;
+                if (score < bestScore) { bestScore = score; best = h; }
+            }
+            return best;
+        }
+
         public static Health Nearest(Vector3 at, float range, ICollection<Health> skip = null)
         {
             Health best = null;

@@ -19,17 +19,18 @@ namespace Deepbound.World
 
         [SerializeField] private NetworkObject sideShrinePrefab;
 
-        private void SpawnShrine(SideShrine.Kind kind, DungeonLayout.Room room, Vector3 at, int choice, int group)
+        private SideShrine SpawnShrine(SideShrine.Kind kind, DungeonLayout.Room room, Vector3 at, int choice, int group, Quaternion? facing = null)
         {
             var face = room.Center - at;
             face.y = 0f;
-            var obj = Instantiate(sideShrinePrefab, at, face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity);
+            var obj = Instantiate(sideShrinePrefab, at, facing ?? (face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity));
             var s = obj.GetComponent<SideShrine>();
             obj.Spawn(destroyWithScene: true);
             s.Type.Value = kind;
             s.Choice.Value = choice;
             s.Group.Value = group;
             spawned.Add(obj);
+            return s;
         }
 
         [SerializeField] private NetworkObject oathPlatesPrefab, oathStonePrefab, handTorchPrefab;
@@ -518,6 +519,7 @@ namespace Deepbound.World
                     case RoomFeature.Mirrors when room.FeatureSpots.Count >= 2: SpawnPuzzle(PuzzleRoom.Kind.Mirrors, room.FeatureSpots[1], room.FeatureSpots[0], room.Id); break;
                     case RoomFeature.Draught when statDraughtPrefab != null && room.FeatureSpots.Count > 0: SpawnDraught(room, room.FeatureSpots[0]); break;
                     case RoomFeature.Scales when room.FeatureSpots.Count >= 2: SpawnPuzzle(PuzzleRoom.Kind.Scales, room.FeatureSpots[1], room.FeatureSpots[0], room.Id); break;
+                    case RoomFeature.PilloryYard: case RoomFeature.CollapsedMine: case RoomFeature.OssuaryMaze: case RoomFeature.BloodwellAltar: case RoomFeature.ClockworkHall: SetupMechanicRoom(room); break;
                     case RoomFeature.Panoply: SetupPanoply(room, layout); break;
                 }
             }
@@ -775,6 +777,7 @@ namespace Deepbound.World
             TickFallDamage();
             TickBreaches();
             TickPendulums();
+            TickMechanicRooms();
             TickRoomHazards();
             TickRitual();
             TickGimmicks();

@@ -5,7 +5,7 @@ namespace Deepbound.World
 {
     public enum RoomKind { Start, Combat, Side, Boss }
 
-    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield, Sinkhole }
+    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield, Sinkhole, PilloryYard, CollapsedMine, OssuaryMaze, BloodwellAltar, ClockworkHall }
 
     public enum BossArena : byte { Colonnade = 0, Dais = 1, Ruins = 2 }
 
@@ -75,7 +75,7 @@ namespace Deepbound.World
                 return h;
             }
 
-            public bool Special => Feature == RoomFeature.Treasury || Feature == RoomFeature.Beggar || Feature == RoomFeature.Proving || Feature == RoomFeature.Armoury || Feature == RoomFeature.Mirror || Feature == RoomFeature.Oath || Feature == RoomFeature.Panoply || Feature == RoomFeature.Statues || Feature == RoomFeature.Chimes || Feature == RoomFeature.Mirrors || Feature == RoomFeature.Scales || Feature == RoomFeature.Draught || Feature == RoomFeature.Crucible;
+            public bool Special => Feature == RoomFeature.Treasury || Feature == RoomFeature.Beggar || Feature == RoomFeature.Proving || Feature == RoomFeature.Armoury || Feature == RoomFeature.Mirror || Feature == RoomFeature.Oath || Feature == RoomFeature.Panoply || Feature == RoomFeature.Statues || Feature == RoomFeature.Chimes || Feature == RoomFeature.Mirrors || Feature == RoomFeature.Scales || Feature == RoomFeature.Draught || Feature == RoomFeature.Crucible || MechanicRoom(Feature);
             public Vector2Int Cell;
             public Vector3 Center;
 
@@ -1156,6 +1156,7 @@ namespace Deepbound.World
                 float dto = (de == 0 || de == 2 ? dr.Size.y : dr.Size.x) / 2f - 2.2f;
                 dr.FeatureSpots.Add(dr.Center + dback * dto * 0.5f);
             }
+            AssignMechanicRooms(layout, sides);
         }
 
         private static void PlacePeddler(DungeonLayout layout, System.Random rng)

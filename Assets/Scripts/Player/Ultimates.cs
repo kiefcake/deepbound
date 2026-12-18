@@ -59,6 +59,7 @@ namespace Deepbound.Player
                 case ClassId.Ranger: return "Twin Wyrms";
                 case ClassId.Flagellant: return "The Red Litany";
                 case ClassId.PlagueDoctor: return "Patient Zero";
+                case ClassId.Gaoler: return "The Oubliette";
                 default: return "Rallying Banner";
             }
         }
@@ -72,6 +73,7 @@ namespace Deepbound.Player
                 case ClassId.Rogue: return "Teleport behind the targeted enemy for a massive backstab that leaves it Exposed.";
                 case ClassId.Ranger: return "Fire a spirit arrow that splits into two wyrms, passing through walls for 44 m and damaging and chilling every enemy in their path.";
                 case ClassId.Flagellant: return "For 6 s your flail whirls around you, striking nearby enemies. You move faster, take 20% less damage and deal 30% more. Ends in a stunning Crash.";
+                case ClassId.Gaoler: return "A 6 m pit opens at the target point. Everything in it falls, takes heavy damage and is stunned for 3 s (1 s for bosses), and is left chained.";
                 case ClassId.PlagueDoctor: return "Make the enemy at your crosshair Patient Zero for 12 s: it rots at full blight stacks and takes 25% more damage from all sources. It coughs the plague onto enemies near it, and on death the plague jumps to the nearest enemy. Nearby allies heal 20%.";
                 default: return "Plant a war banner for 8 s: allies within 25 m gain 100 maximum health; allies inside its circle take 35% less damage, attack 25% faster and move 20% faster.";
             }
@@ -329,6 +331,7 @@ namespace Deepbound.Player
                 case ClassId.Ranger: StartCoroutine(TwinWyrms(aim, att)); break;
                 case ClassId.Flagellant: GetComponent<FlagellantKit>().ServerLitany(); break;
                 case ClassId.PlagueDoctor: GetComponent<PlagueDoctorKit>().ServerBlackDeath(aim); break;
+                case ClassId.Gaoler: GetComponent<GaolerKit>().ServerOubliette(aim); break;
                 default:
                     var at = transform.position;
                     banners.Add(new Banner { At = at, Until = Time.time + BannerSeconds });
@@ -508,6 +511,7 @@ namespace Deepbound.Player
             ClassId.Ranger => (RigAction.Draw, 0.7f),
             ClassId.Flagellant => (RigAction.Roar, 0.8f),
             ClassId.PlagueDoctor => (RigAction.Point, 0.6f),
+            ClassId.Gaoler => (RigAction.Hurl, 0.6f),
             _ => (RigAction.Channel, 0.9f),
         };
 
@@ -518,6 +522,7 @@ namespace Deepbound.Player
             : cls == ClassId.Ranger ? new Color(0.55f, 0.95f, 0.5f)
             : cls == ClassId.Flagellant ? new Color(0.9f, 0.15f, 0.12f)
             : cls == ClassId.PlagueDoctor ? new Color(0.45f, 0.9f, 0.25f)
+            : cls == ClassId.Gaoler ? new Color(0.7f, 0.78f, 0.9f)
             : new Color(0.95f, 0.3f, 0.2f);
 
         [Rpc(SendTo.ClientsAndHost)]

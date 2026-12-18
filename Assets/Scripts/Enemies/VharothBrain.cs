@@ -84,6 +84,8 @@ namespace Deepbound.Enemies
             arena = World.DungeonDirector.Layout != null && World.DungeonDirector.Layout.BossRoom != null ? World.DungeonDirector.Layout.BossRoom.Center : transform.position;
         }
 
+        protected override bool HoldsGround => fanAt >= 0f || ringAt >= 0f || summonAt >= 0f || exhaleAt >= 0f || streamEnds >= 0f || skidGoAt >= 0f || skidding || CurrentStage == Stage.Ember || CurrentStage == Stage.Bellows;
+
         protected override float SpeedScale => CurrentStage == Stage.Ember ? 2.1f : CurrentStage == Stage.Striding ? 0.85f : 1f;
 
         protected override void BuildKit(byte form)

@@ -1165,7 +1165,7 @@ namespace Deepbound.Enemies
 
         public static float ClassThreat(Classes.ClassId c) => c == Classes.ClassId.Knight ? 2.6f : c == Classes.ClassId.Rogue ? 0.7f
             : c == Classes.ClassId.Ranger ? 0.85f : c == Classes.ClassId.Cleric ? 0.9f
-            : c == Classes.ClassId.Flagellant ? 1.6f : c == Classes.ClassId.PlagueDoctor ? 0.9f : 1f;
+            : c == Classes.ClassId.Flagellant ? 1.6f : c == Classes.ClassId.PlagueDoctor ? 0.9f : c == Classes.ClassId.Gaoler ? 1.2f : 1f;
 
         protected float LeadSkill => Mathf.Clamp01(Difficulty.Lead(depthForLoot) + (Elite.Value ? 0.25f : 0f) + (IsBoss ? 0.15f : 0f));
 
@@ -1643,7 +1643,11 @@ namespace Deepbound.Enemies
                     GearDrop.ServerSpawnForParty(transform.position, 1f, 0, (BossBrain)this);
                     if (Classes.Heirlooms.ServerShouldDrop(depthForLoot)) World.DungeonDirector.Instance?.ServerDropLoot(transform.position + Vector3.up * 0.6f + transform.right * 1.4f, LootKind.Heirloom, 1, transform.position);
                 }
-                else if (Elite.Value) GearDrop.ServerSpawnForParty(transform.position, 0.18f * Difficulty.DropCut, 0);
+                else if (Elite.Value)
+                {
+                    GearDrop.ServerSpawnForParty(transform.position, 0.18f * Difficulty.DropCut, 0);
+                    Classes.Heirlooms.ServerEliteWeapon(transform.position + Vector3.up * 0.6f, depthForLoot);
+                }
             }
             Invoke(nameof(Despawn), 4f);
         }

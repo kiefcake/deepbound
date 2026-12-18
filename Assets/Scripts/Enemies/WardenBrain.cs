@@ -50,7 +50,16 @@ namespace Deepbound.Enemies
         protected override DashStyle Dash => act switch { 0 => MarrowDash, 1 => DrownedDash, 2 => AldousDash, 3 => ChoirDash, _ => GorrDash };
         protected override BossTactics Tactics => act switch { 0 => MarrowTactics, 1 => DrownedTactics, 2 => AldousTactics, 3 => ChoirTactics, _ => GorrTactics };
 
-        protected override bool ChooseSpecialAttack(float distanceToTarget) => act switch
+        protected override bool HoldsGround => act switch
+        {
+            0 => marrowTosses.Count > 0 || Time.time < marrowBurstEnd || (marrowWallStage > 0 && Time.time >= marrowWallAt - 1.5f),
+            1 => drownedTideAt >= 0f || drownedDonutAt >= 0f || drownedAnchorAt >= 0f || drownedSurgeAt >= 0f || DrownedBurstRunning,
+            2 => aldousChargeLeft > 0 || aldousFanLeft > 0,
+            3 => choirVolleyAt > 0f || choirSilenceAt > 0f || choirVerses.Count > 0,
+            _ => gorrHeeling || gorrHoldUntil >= 0f,
+        };
+
+        protected override bool ChooseSpecialAttack(float distanceToTarget) => SignatureSpecial(distanceToTarget) || act switch
         {
             0 => MarrowSpecial(distanceToTarget),
             1 => DrownedSpecial(distanceToTarget),

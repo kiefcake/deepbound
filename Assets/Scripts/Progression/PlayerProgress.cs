@@ -244,7 +244,7 @@ namespace Deepbound.Progression
 
         public readonly NetworkVariable<byte> WeaponPath = new NetworkVariable<byte>();
 
-        public bool OnPath(int path) => !HeirloomDrawn && WeaponPath.Value == path;
+        public bool OnPath(int path) => ClassWeaponHeld && WeaponPath.Value == path;
 
         public readonly NetworkVariable<int> EdgeBits = new NetworkVariable<int>();
 
@@ -562,7 +562,7 @@ namespace Deepbound.Progression
         }
 
         public bool DesperateRegen => Wears(GearId.ThornhideJerkin) && health.Fraction < 0.4f;
-        public bool Mastered(int path) => !HeirloomDrawn && WeaponPath.Value == path && WeaponLevel.Value >= WeaponPaths.MasteryLevel;
+        public bool Mastered(int path) => ClassWeaponHeld && WeaponPath.Value == path && WeaponLevel.Value >= WeaponPaths.MasteryLevel;
 
         public readonly NetworkVariable<int> Kills = new NetworkVariable<int>();
         public readonly NetworkVariable<int> DamageDealt = new NetworkVariable<int>();
@@ -734,6 +734,7 @@ namespace Deepbound.Progression
                 if (Wears(GearId.MartyrsShell)) m *= 1f + MartyrDamage * (1f - health.Fraction);
                 m *= 1f + Crafting.EdgeDamage * Whetted;
                 m *= BuildAttackScale;
+                m *= WeaponRarityMultiplier;
                 return m;
             }
         }
@@ -1706,7 +1707,7 @@ namespace Deepbound.Progression
             Embers.Value = 0;
             WeaponLevel.Value = 0;
             WeaponPath.Value = 0;
-            HeirloomState.Value = HeirloomNone;
+            ServerResetWeapons();
             Gear.ResetLegendaryPity(OwnerClientId);
             EdgeBits.Value = 0;
             EdgeRespecced.Value = false;

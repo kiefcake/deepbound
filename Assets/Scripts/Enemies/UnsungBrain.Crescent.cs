@@ -260,6 +260,17 @@ namespace Deepbound.Enemies
             }
         }
 
+        public const float BotPressEvery = 0.3f;
+        private float nextBotPress;
+
+        public void BotPressCrescent()
+        {
+            var me = NetworkPlayer.Local;
+            if (me == null || myKeys == null || myIndex >= myKeys.Length || Time.time < nextBotPress || !lifts.Exists(v => v.Id == me.NetworkObjectId)) return;
+            nextBotPress = Time.time + BotPressEvery;
+            CrescentPressRpc(myKeys[myIndex]);
+        }
+
         private static void Drop(NetworkPlayer me, bool slam)
         {
             if (!me.TryGetComponent<FirstPersonMotor>(out var motor) || !motor.Pinned) return;

@@ -20,7 +20,7 @@ namespace Deepbound.Art
             {
                 case ClassId.Knight: return heirloom ? Weapon.Blunt : Weapon.Blade;
                 case ClassId.Rogue: return Weapon.Blade;
-                case ClassId.Flagellant: return Weapon.Blunt;
+                case ClassId.Flagellant: case ClassId.Gaoler: return Weapon.Blunt;
                 case ClassId.Ranger: return Weapon.Pierce;
                 default: return Weapon.Spell;
             }

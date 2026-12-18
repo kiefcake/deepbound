@@ -156,6 +156,27 @@ namespace Deepbound.Classes
                 O("Afterquake", "Three ripples spread from the impact, each wider than the last."),
             } },
 
+            { (ClassId.Gaoler, AbilitySlot.Q), new[] {
+                O("Short Leash", "The shackled enemies are dragged together when the chain is cast."),
+                O("Heavy Iron", "The shackled enemies share all damage instead of half."),
+                O("Barbed Links", "Both shackled enemies bleed for 4 s."),
+                O("Long Chain", "The shackle lasts 3 s longer and snaps at 12 m."),
+                O("Tighten", "Every 1.5 s the chain draws the enemies together and bites for damage."),
+                O("Rattling", "Both enemies are stunned for 1 s when the chain is cast."),
+                O("Snap Trap", "When the chain snaps, the stun lasts 4 s and both enemies burst for damage."),
+                O("Warden's Due", "Killing a shackled enemy restores 20 mana and resets Hook."),
+            } },
+            { (ClassId.Gaoler, AbilitySlot.E), new[] {
+                O("Wide Yard", "The circle is 7 m across."),
+                O("Gibbet", "The post damages every enemy inside once a second."),
+                O("Slam Down", "Planting the post stuns every enemy inside for 1.5 s."),
+                O("Iron Veil", "Allies inside the circle take 20% less damage."),
+                O("Reel In", "Enemies in the circle are dragged to within 2 m of the post."),
+                O("Long Sentence", "The gallows lasts 14 s instead of 8."),
+                O("Hangman's Drop", "When the gallows ends, the post collapses for heavy damage and a 1 s stun."),
+                O("Prison Yard", "Allies inside the circle heal 3% of their health every second."),
+            } },
+
             { (ClassId.PlagueDoctor, AbilitySlot.Q), new[] {
                 O("Creeping Cloud", "The cloud drifts toward the nearest enemy."),
                 O("Clinging Fog", "Enemies inside are chilled and slowed."),

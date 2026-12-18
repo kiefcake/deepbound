@@ -91,11 +91,19 @@ Gorr 5000, Unsung 6000 (+15% per missing Seal).
   channels. Each lifted player gets four random movement keys from the server (big glyphs, one lit at a time); the
   owner's presses go to the server, which checks them; a wrong key resets the sequence with a buzz. Finishing drops the
   player safely; anyone still held after 4.2 s is slammed (Hit x1.9). Every ally hit on the Unsung (one per 0.35 s)
-  strikes a key from every held sequence. Breaking, a phase gate or death releases everyone. The Dirge, echoes, the
+  strikes a key from every held sequence (the AutoPlay bot presses its sequence every 0.3 s through
+  `BotPressCrescent`). Breaking, a phase gate or death releases everyone. The Dirge, echoes, the
   Eclipse and arena shifts hold off for the whole crescent.
 - **Vharoth** (`VharothBrain`): cycles brute, kindling, ember and seeker stages; each gate adds a stage. Kindling fires
   24-bolt rings with a gap; the flame stream turns slowly enough to outrun at a sprint; the Skid is a burning lane.
   The Bellows Roar adds the bellows breath; The Furnace Heart is a slowly turning six-spoke survival.
+
+- **Warden signatures** (`WardenBrain.Signatures`, every act, first at 14 s, then every 20-26 s, not in `TestMode`):
+  a held anticipation pose for 1.5 s and a gold-and-red zone shape, resolved through the gimmick zones. Marrowgut BONE
+  RAKE: three lanes fanned 28 degrees round the aim. Drowned Knight CROSSING TIDES: an X of two lanes through your
+  feet, then a circle where it met. Aldous LANCE STITCH: six circles stepping away from him 0.2 s apart. Choirmaster
+  DISSONANT CHORD: two 155-degree cones round him with a 50-degree gold wedge toward you. Gorr BILE BLOOM: five circles
+  bursting in turn round a ring, the centre gold.
 
 ## Lairs (`World/DungeonDirector.Lair.cs`, `Enemies/LairBrain.cs`)
 Acts 0-3, 60% of floors: a plain combat room that seals on whoever walks in when the sleeping keeper wakes (within
@@ -140,8 +148,12 @@ scaling). Heal pylons feed only the arena guardian, never a lair keeper.
 - SHARED DOOM (party of 2+): a ring under one player; its damage is split among everyone inside.
 - TACTICS (`BossBrain.Tactics`, `.Roles`, `.Gimmicks`): each boss declares a `BossTactics` (movement, one role
   mechanic, an optional arena gimmick, a tint and the status effect it inflicts). They run from `LateUpdate`, never
-  while the boss is in a combo, casting, dashing, punished, broken, immune or holding its ground for a signature
-  (`HoldsGround`), and a transition aborts them. Natural tactics are off in `TestMode`; the smoke test drives them.
+  while the boss is in a combo, casting, dashing, punished, broken, immune or holding its ground (`HoldsGround`: each
+  boss overrides it while its own special is pending - Marrowgut walls and tosses, Drowned tide, donut, anchor and
+  surge, Aldous charges and fans, Choirmaster volleys, silence and verses, Gorr grab and heel, Tide Lich volleys, ebb,
+  maelstrom and floods, Vharoth fan, ring, summon, stream and skid and its Ember and Bellows stages, the Hollow King
+  tolls, judgement, columns and Audience, the Cardinal peal, brand and rose), and a transition aborts them. Roles and
+  gimmicks never overlap: each reserves the tactics for its whole length. Natural tactics are off in `TestMode`; the smoke test drives them.
   - MOVEMENT every 8-16 s (x0.7 by the last gate): Strafe (a sidestep glide 55-95 degrees round the target), Retreat
     (glides back to 8-10 m), Leap (a telegraphed hop next to the target, Hit x0.8, a short punish) or Blink (vanish,
     0.55 s of smoke at both ends, arrive on a flank).
@@ -202,7 +214,7 @@ and crush", "boss swing locked", "boss hunts", "boss stagger", "shared doom", "a
 "mirror nun shattered", "cinder pit", "vharoth kindling", "vharoth bellows", "boss repositions" (a strafe and a blink
 each move the boss), "boss afflictions" (Drenched slows, Rotting cuts healing, Scorched stacks and burns, Bleeding
 hurts only while moving, a cleanse clears them), "boss role mechanics" (spread, soak, tether, intercept), "boss arena
-gimmicks" (all four resolve and strike a player who stands still), "unsung crescent" (on floor 10: a lift raises the
+gimmicks" (all four resolve and strike a player who stands still), "warden signature" (each Warden casts its signature, the zones resolve), "unsung crescent" (on floor 10: a lift raises the
 player, the right keys drop them safely, a held player is slammed and lands).
 
 `-bosstest <dir>` (windowed) drops the host into each arena, runs each boss's signature checks (Gravewarden charge,

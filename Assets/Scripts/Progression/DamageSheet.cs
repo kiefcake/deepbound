@@ -63,6 +63,13 @@ namespace Deepbound.Progression
                     Add("E", "Penitent Leap", FlagellantKit.LeapDamage, e);
                     Add("R", "The Red Litany", FlagellantKit.SwingDamage * FlagellantKit.LitanyShare, 1f, " a strike");
                     break;
+                case ClassId.Gaoler:
+                    Add("LMB", "Chain Lash", GaolerKit.LashDamage);
+                    Add("", "Lash tip", GaolerKit.LashDamage * GaolerKit.LashTipShare);
+                    Add("RMB", "Hook", GaolerKit.HookDamage);
+                    Add("E", "Gallows", GaolerKit.DropDamage, e);
+                    Add("R", "The Oubliette", GaolerKit.OublietteDamage);
+                    break;
                 case ClassId.PlagueDoctor:
                     Add("LMB", "Vial", PlagueDoctorKit.VialDamage);
                     Add("", "Vial, 4 stacks", PlagueDoctorKit.VialDamage * (1f + PlagueDoctorKit.StackBonus * Combat.Health.MaxBlightStacks));

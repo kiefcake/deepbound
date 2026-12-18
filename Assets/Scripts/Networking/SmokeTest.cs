@@ -527,6 +527,31 @@ namespace Deepbound.Networking
                 }
 
                 {
+                    var weaponFails = new System.Collections.Generic.List<string>();
+                    var classBefore = progressMe.ClassId.Value;
+                    for (int wi = 0; wi < Classes.Weapons.AlternateCount; wi++)
+                    {
+                        var wd = Classes.Weapons.AlternateAt(wi);
+                        progressMe.ClassId.Value = wd.Class;
+                        progressMe.ServerResetWeapons();
+                        progressMe.ServerGiveWeapon(Classes.Weapons.Pack(wd.Id, 0));
+                        progressMe.ServerEquip(1);
+                        dummy.ServerSetFraction(1f);
+                        me.GetComponent<FirstPersonMotor>().Teleport(dummy.transform.position + Vector3.right * 2.2f, Quaternion.LookRotation(Vector3.left));
+                        yield return new WaitForSeconds(1f);
+                        var wo = me.transform.position + Vector3.up * 1.6f;
+                        float weaponHp = dummy.Current.Value;
+                        bool fired = progressMe.ServerAltFire(wo, dummy.Center - wo);
+                        yield return new WaitForSeconds(0.7f);
+                        if (!fired || dummy.Current.Value >= weaponHp) weaponFails.Add(wd.Name);
+                    }
+                    progressMe.ServerResetWeapons();
+                    progressMe.ClassId.Value = classBefore;
+                    yield return new WaitForSeconds(0.3f);
+                    Log("weapon attacks", Classes.Weapons.AlternateCount + " found weapons fired, failed: " + (weaponFails.Count == 0 ? "none" : string.Join(", ", weaponFails)), weaponFails.Count == 0);
+                }
+
+                {
                     var armsNp = me.GetComponent<NetworkPlayer>();
                     var armsRoot = armsNp.ViewModelRoot;
                     var armParts = armsRoot != null ? armsRoot.GetComponentsInChildren<Transform>() : new Transform[0];
@@ -605,6 +630,71 @@ namespace Deepbound.Networking
                     yield return new WaitForSeconds(0.7f);
                     Log("plague miasma", "dummy blighted in the cloud " + dummy.Blighted.Value, dummy.Blighted.Value);
                     ph.ServerSetFraction(1f);
+                }
+
+                progressMe.ClassId.Value = Classes.ClassId.Knight;
+                yield return new WaitForSeconds(0.4f);
+                float turnkeyBase = Classes.Combos.ServerMultiplier(dummy, progressMe);
+                GaolerKit.MarkChained(dummy, 2f);
+                float turnkeyChained = Classes.Combos.ServerMultiplier(dummy, progressMe);
+                Log("gaoler turnkey", "ally multiplier " + turnkeyBase.ToString("F2") + " -> chained " + turnkeyChained.ToString("F2"), turnkeyChained >= turnkeyBase * 1.19f);
+
+                progressMe.ClassId.Value = Classes.ClassId.Gaoler;
+                yield return new WaitForSeconds(0.5f);
+                {
+                    var gk = me.GetComponent<GaolerKit>();
+                    var geye = me.transform.position + Vector3.up * 1.5f;
+                    float lashBefore = dummy.Current.Value;
+                    gk.ServerLash(geye, dummy.Center - geye, 1f);
+                    Log("gaoler lash", "dummy lost " + (lashBefore - dummy.Current.Value).ToString("F0"), dummy.Current.Value < lashBefore);
+
+                    progressMe.ServerResetWeapons();
+                    progressMe.ServerGiveWeapon(Classes.Weapons.Pack(Classes.Weapons.HeirloomId(Classes.ClassId.Gaoler), 0));
+                    progressMe.ServerEquip(1);
+                    yield return new WaitForSeconds(1.2f);
+                    float grapBefore = dummy.Current.Value;
+                    gk.ServerLash(geye, dummy.Center - geye, 1f);
+                    bool grapnelDrawn = progressMe.HeirloomDrawn;
+                    progressMe.ServerResetWeapons();
+                    Log("gaoler grapnel", "drawn " + grapnelDrawn + ", dummy lost " + (grapBefore - dummy.Current.Value).ToString("F0"), grapnelDrawn && dummy.Current.Value < grapBefore);
+                    yield return new WaitForSeconds(0.8f);
+
+                    float hookBefore = dummy.Current.Value;
+                    bool hooked = gk.ServerHook(dummy);
+                    Log("gaoler hook", "hooked " + hooked + ", dealt " + (hookBefore - dummy.Current.Value).ToString("F0") + ", chained " + GaolerKit.IsChained(dummy), hooked && dummy.Current.Value < hookBefore && GaolerKit.IsChained(dummy));
+
+                    var gdd = DungeonDirector.Instance;
+                    var ga = gdd.ServerDebugSpawn("skeleton", me.transform.position + Vector3.right * 3f, false);
+                    var gb = gdd.ServerDebugSpawn("skeleton", me.transform.position + Vector3.right * 4.2f, false);
+                    var gc = gdd.ServerDebugSpawn("skeleton", me.transform.position + Vector3.right * 14f, false);
+                    if (ga != null && gb != null && gc != null)
+                    {
+                        foreach (var g in new[] { ga, gb, gc }) { g.GetComponent<Health>().ServerSetMax(50000f, refill: true); g.ServerStun(60f); }
+                        var ha = ga.GetComponent<Health>();
+                        var hb = gb.GetComponent<Health>();
+                        var hc = gc.GetComponent<Health>();
+                        bool shackled = gk.ServerShackle(ha);
+                        float shareBefore = hb.Current.Value;
+                        ha.Tag("smoke").ServerDamage(100f, ha.transform.position, me.NetworkObjectId);
+                        Log("gaoler shackle", "shackled " + shackled + ", partner shared " + (shareBefore - hb.Current.Value).ToString("F0") + ", both chained " + (GaolerKit.IsChained(ha) && GaolerKit.IsChained(hb)),
+                            shackled && hb.Current.Value < shareBefore && GaolerKit.IsChained(ha) && GaolerKit.IsChained(hb));
+
+                        gk.ServerGallows(hc.transform.position);
+                        Log("gaoler gallows", "far foe chained " + GaolerKit.IsChained(hc), GaolerKit.IsChained(hc));
+
+                        float pitBefore = hc.Current.Value;
+                        gk.ServerOubliette(hc.transform.position);
+                        yield return new WaitForSeconds(GaolerKit.OublietteDelay + 0.5f);
+                        Log("gaoler oubliette", "pit dealt " + (pitBefore - hc.Current.Value).ToString("F0"), hc.Current.Value < pitBefore);
+                        foreach (var g in new[] { ga, gb, gc }) if (g != null && g.IsSpawned) g.NetworkObject.Despawn();
+                    }
+                    else
+                    {
+                        Log("gaoler shackle", "foes did not spawn", false);
+                        Log("gaoler gallows", "foes did not spawn", false);
+                        Log("gaoler oubliette", "foes did not spawn", false);
+                    }
+                    me.GetComponent<Health>().ServerSetFraction(1f);
                 }
 
                 {
@@ -3638,6 +3728,100 @@ namespace Deepbound.Networking
                             }
                             else Log("stat draught", "no prefab", false);
 
+                            var mechProg = local.GetComponent<PlayerProgress>();
+                            {
+                                var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall };
+                                bool rooms = true, quiet = true, mazeOk = true, beams = true;
+                                foreach (var ft in mechanicFeatures)
+                                {
+                                    DungeonLayout.ForcedMechanicRoom = ft;
+                                    int seen = 0;
+                                    for (int sd = 1; sd <= 30 && seen == 0; sd++)
+                                    {
+                                        var gl = DungeonLayout.Generate(sd * 7919, 2 + sd % 6);
+                                        foreach (var r in gl.Rooms)
+                                        {
+                                            if (r.Feature != ft) continue;
+                                            seen++;
+                                            if (r.FeatureSpots.Count == 0 || r.Kind != RoomKind.Side) rooms = false;
+                                            if (ft != RoomFeature.CollapsedMine && r.EnemySpawns.Count > 0) quiet = false;
+                                            if (ft == RoomFeature.CollapsedMine && gl.Deadfalls.Count(d => r.Contains(d.At, 0.5f)) < 2) beams = false;
+                                            if (ft == RoomFeature.OssuaryMaze)
+                                            {
+                                                var maze = OssuaryMaze.Of(r);
+                                                mazeOk = maze.Solution.Count >= 3 && maze.Solution[0] == maze.Start && maze.Solution[maze.Solution.Count - 1] == maze.Heart && (r.FeatureSpots[0] - maze.HeartAt).sqrMagnitude < 0.01f;
+                                            }
+                                        }
+                                    }
+                                    if (seen == 0) rooms = false;
+                                }
+                                DungeonLayout.ForcedMechanicRoom = RoomFeature.None;
+                                Log("mechanic rooms", "pillory, mine, maze, bloodwell and clockwork build on forced seeds: " + rooms + ", no stray foes " + quiet + ", mine beams " + beams + ", maze solvable " + mazeOk, rooms && quiet && beams && mazeOk);
+                            }
+
+                            {
+                                var cf = local.transform.forward;
+                                var pAt = local.transform.position + cf * 7f;
+                                var stocks = dd.ServerDebugShrine(SideShrine.Kind.Pillory, pAt - cf * 2f);
+                                var held = dd.ServerDebugCaptives(9999, pAt + cf * 2f, pAt);
+                                yield return new WaitForSeconds(0.3f);
+                                int stunned = held.Count(b => b != null && b.IsStunned);
+                                stocks.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(1.7f);
+                                bool freed = held.Count > 1 && (held[1] == null || !held[1].IsSpawned);
+                                int loose = held.Count(b => b != null && b.IsSpawned && !b.IsDead && !b.IsStunned);
+                                Log("pillory yard", held.Count + " held, " + stunned + " stunned, prisoner freed " + freed + ", " + loose + " broke loose", held.Count == 3 && stunned == 3 && freed && loose == 2 && dd.CaptiveCount(9999) == 0);
+                                foreach (var b in held) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
+                                if (stocks != null && stocks.IsSpawned) stocks.NetworkObject.Despawn();
+                            }
+
+                            {
+                                var cf = local.transform.forward;
+                                var from = local.transform.position + cf * 8f;
+                                var to = from + cf * 10f;
+                                var cartShrine = dd.ServerDebugShrine(SideShrine.Kind.OreCart, from);
+                                cartShrine.RollEnd.Value = to;
+                                var cartFoe = dd.ServerDebugSpawn("skeleton", from + cf * 5f, false, true);
+                                yield return new WaitForSeconds(0.3f);
+                                float foeBefore = cartFoe != null ? cartFoe.GetComponent<Health>().Current.Value : 0f;
+                                cartShrine.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(SideShrine.RollSeconds + 0.6f);
+                                bool crushed = cartFoe != null && (!cartFoe.GetComponent<Health>().IsAlive || cartFoe.GetComponent<Health>().Current.Value < foeBefore);
+                                bool rolled = cartShrine.RollStart.Value >= 0;
+                                Log("ore cart crush", "the cart rolled " + rolled + " and crushed the cartFoe in its path " + crushed, rolled && crushed);
+                                if (cartFoe != null && cartFoe.IsSpawned) cartFoe.NetworkObject.Despawn();
+                                cartShrine.NetworkObject.Despawn();
+                            }
+
+                            {
+                                var well = dd.ServerDebugShrine(SideShrine.Kind.Bloodwell, local.transform.position + local.transform.forward * 1.5f, (int)Deepbound.Core.StatType.ATT);
+                                var wh = local.GetComponent<Health>();
+                                yield return new WaitForSeconds(0.2f);
+                                float hp0 = wh.Current.Value, att0 = mechProg.Value(Deepbound.Core.StatType.ATT);
+                                well.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.2f);
+                                float hp1 = wh.Current.Value, att1 = mechProg.Value(Deepbound.Core.StatType.ATT);
+                                well.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.2f);
+                                float att2 = mechProg.Value(Deepbound.Core.StatType.ATT);
+                                mechProg.ServerAddBonus(Deepbound.Core.StatType.ATT, -SideShrine.BloodAmount(Deepbound.Core.StatType.ATT));
+                                wh.ServerHeal(wh.Max.Value);
+                                Log("bloodwell altar", "health " + hp0 + " -> " + hp1 + ", ATT " + att0 + " -> " + att1 + ", second offer " + att2, hp1 < hp0 && Mathf.Approximately(att1 - att0, SideShrine.BloodAmount(Deepbound.Core.StatType.ATT)) && Mathf.Approximately(att2, att1) && well.Coins.Value == 1);
+                                well.NetworkObject.Despawn();
+                            }
+
+                            {
+                                double at = 0;
+                                for (double x = 0; x < 6; x += 0.05) if (ClockworkHall.Sweeping(1, x)) { at = x; break; }
+                                var arm = ClockworkHall.Arm(ClockworkHall.Angle(1, at));
+                                bool onArm = ClockworkHall.Hits(Vector3.zero, 1, at, arm * 1.5f + Vector3.up);
+                                bool offArm = !ClockworkHall.Hits(Vector3.zero, 1, at, Vector3.Cross(arm, Vector3.up) * 1.5f + Vector3.up) && !ClockworkHall.Hits(Vector3.zero, 1, at, arm * (ClockworkHall.Reach + 1.5f) + Vector3.up);
+                                int sweeping = 0;
+                                for (int i = 0; i < 1000; i++) if (ClockworkHall.Sweeping(2, i * ClockworkHall.Period * 4f / 1000f)) sweeping++;
+                                float share = sweeping / 1000f;
+                                Log("clockwork blades", "arm hits " + onArm + ", beside and beyond it safe " + offArm + ", sweeping " + Mathf.RoundToInt(share * 100f) + "% of the beat", onArm && offArm && share > 0.2f && share < 0.4f);
+                            }
+
                             {
                                 bool acts = World.DungeonDirector.SwarmOf(0) == World.DungeonDirector.SwarmKind.Bones && World.DungeonDirector.SwarmOf(2) == World.DungeonDirector.SwarmKind.Ghouls
                                     && World.DungeonDirector.SwarmOf(6) == World.DungeonDirector.SwarmKind.Choir && World.DungeonDirector.SwarmWarning(World.DungeonDirector.SwarmKind.Ghouls) != World.DungeonDirector.SwarmWarning(World.DungeonDirector.SwarmKind.Bones);
@@ -5313,20 +5497,38 @@ namespace Deepbound.Networking
                         Log("weapon path", "gated before choosing: " + gated + ", path " + progress.WeaponPath.Value + ", weapon +" + progress.WeaponLevel.Value,
                             gated && progress.WeaponPath.Value == 1 && progress.WeaponLevel.Value == 3);
 
-                        byte heirBefore = progress.HeirloomState.Value;
-                        progress.HeirloomState.Value = PlayerProgress.HeirloomNone;
-                        bool heirExpected = Classes.Heirlooms.Has(progress.ClassId.Value);
-                        bool heirGiven = progress.ServerGiveHeirloom();
-                        bool heirStowed = !heirGiven || progress.HeirloomState.Value == PlayerProgress.HeirloomStowed;
-                        progress.HeirloomState.Value = PlayerProgress.HeirloomDrawnState;
-                        bool heirTwice = progress.ServerGiveHeirloom();
+                        var wcls = progress.ClassId.Value;
+                        progress.ServerResetWeapons();
+                        bool heirExpected = Classes.Heirlooms.Has(wcls);
+                        ushort heirItem = Classes.Weapons.Pack(Classes.Weapons.HeirloomId(wcls), 2);
+                        bool heirGiven = progress.ServerGiveWeapon(heirItem);
+                        bool heirStowed = progress.ClassWeaponHeld;
+                        progress.ServerEquip(1);
+                        bool heirDrawn = progress.HeirloomDrawn;
                         bool pathAside = !progress.OnPath(1);
-                        progress.HeirloomState.Value = PlayerProgress.HeirloomStowed;
+                        progress.ServerEquip(0);
                         bool pathBack = progress.OnPath(1);
-                        progress.HeirloomState.Value = heirBefore;
-                        Log("heirloom", progress.ClassId.Value + " given " + heirGiven + " (has one " + heirExpected + "), second refused " + !heirTwice + ", path set aside while drawn " + pathAside + ", back when stowed " + pathBack,
-                            heirGiven == heirExpected && !heirTwice && pathAside && pathBack);
-                        Log("heirloom confirm", "picked up stowed until wielded " + heirStowed, heirStowed);
+                        Log("heirloom", wcls + " given " + heirGiven + " (has one " + heirExpected + "), drawn when equipped " + heirDrawn + ", path set aside while drawn " + pathAside + ", back when unequipped " + pathBack,
+                            heirGiven == heirExpected && heirDrawn && pathAside && pathBack);
+                        Log("heirloom confirm", "picked up without swapping " + heirStowed, heirStowed);
+
+                        progress.ServerResetWeapons();
+                        int wBase = Classes.Weapons.HeirloomId(wcls);
+                        ushort wA = Classes.Weapons.Pack(wBase + 1, 1), wB = Classes.Weapons.Pack(wBase + 2, 3), wC = Classes.Weapons.Pack(wBase, 0), wD = Classes.Weapons.Pack(wBase + 1, 0);
+                        bool rackFilled = progress.ServerGiveWeapon(wA) && progress.ServerGiveWeapon(wB) && progress.ServerGiveWeapon(wC);
+                        bool rackFull = !progress.ServerGiveWeapon(wD);
+                        float rarityBase = progress.AttackMultiplier;
+                        bool rackEquip = progress.ServerEquip(2) && progress.EquippedItem.Value == wB && progress.AltWeaponDrawn && progress.AttackMultiplier > rarityBase * 1.1f;
+                        bool rackUnequip = progress.ServerEquip(0) && progress.ClassWeaponHeld && Mathf.Approximately(progress.AttackMultiplier, rarityBase);
+                        progress.ServerEquip(1);
+                        var dropped = progress.ServerDropWeapon(1);
+                        bool rackDrop = dropped != null && (ushort)dropped.Amount.Value == wA && progress.RackAt(0) == 0 && progress.ClassWeaponHeld;
+                        bool rackOtherClass = !Classes.Weapons.Fits(wA, (Classes.ClassId)(((int)wcls + 1) % 7));
+                        bool rackPickup = dropped != null && progress.ServerGiveWeapon((ushort)dropped.Amount.Value) && progress.RackAt(0) == wA;
+                        if (dropped != null && dropped.IsSpawned) dropped.NetworkObject.Despawn();
+                        progress.ServerResetWeapons();
+                        Log("weapon rack", "filled " + rackFilled + ", fourth refused " + rackFull + ", equip " + rackEquip + ", unequip " + rackUnequip + ", drop " + rackDrop + ", other class refused " + rackOtherClass + ", pickup " + rackPickup,
+                            rackFilled && rackFull && rackEquip && rackUnequip && rackDrop && rackOtherClass && rackPickup);
                     }
                     else Log("anvil", "none at camp", false);
 
@@ -7432,7 +7634,7 @@ namespace Deepbound.Networking
                 float second = Classes.AbilityKit.AllyIncoming(synLife, synH.Current.Value * 3f, local.transform.position);
                 Classes.AbilityKit.ServerClearSanctuary(424242);
                 Log("rank choices", optionsFound + " options, " + optionsBad + " missing or repeated; bastion 100 -> " + bastioned.ToString("F0") + ", sanctuary leaves " + (synH.Current.Value - sanctified).ToString("F0") + " (then " + (synH.Current.Value - second).ToString("F0") + ")",
-                    optionsBad == 0 && optionsFound == 112 && Mathf.Abs(bastioned - 75f) < 0.5f && Mathf.Abs(synH.Current.Value - sanctified - 1f) < 0.01f && second > synH.Current.Value);
+                    optionsBad == 0 && optionsFound == 16 * System.Enum.GetValues(typeof(Classes.ClassId)).Length && Mathf.Abs(bastioned - 75f) < 0.5f && Mathf.Abs(synH.Current.Value - sanctified - 1f) < 0.01f && second > synH.Current.Value);
 
                 float k4 = Difficulty.KillLootShare(4), perPlayer = Difficulty.SpawnCount(4) / Difficulty.SpawnCount(1) * k4 / 4f;
                 Log("coop loot share", "kill rolls x" + k4.ToString("F2") + " for 4, each player's kill income x" + perPlayer.ToString("F2") + " of solo; chests x" + Difficulty.FixedLootShare(4),
@@ -10100,9 +10302,10 @@ namespace Deepbound.Networking
                 {
                     foreach (var foe in qFoes) if (foe != null && foe.IsSpawned) foe.ServerStun(20f);
                     qp.ClassId.Value = cls;
-                    qp.HeirloomState.Value = PlayerProgress.HeirloomNone;
+                    qp.ServerResetWeapons();
                     yield return new WaitForSeconds(0.6f);
-                    qp.ServerGiveHeirloom();
+                    qp.ServerGiveWeapon(Classes.Weapons.Pack(Classes.Weapons.HeirloomId(cls), 0));
+                    qp.ServerEquip(1);
                     yield return new WaitForSeconds(1.2f);
                     string qn = "q_" + cls.ToString().ToLowerInvariant();
                     yield return Shot(dir, qn + "_idle");
@@ -10123,7 +10326,7 @@ namespace Deepbound.Networking
                     yield return Shot(dir, qn + "_third");
                     yield return new WaitForSeconds(1.4f);
                 }
-                qp.HeirloomState.Value = PlayerProgress.HeirloomNone;
+                qp.ServerResetWeapons();
                 NetworkPlayer.DebugShowHands = false;
                 var qRight = Vector3.Cross(Vector3.up, facing).normalized;
                 var cam = Art.ViewCamera.Current;
@@ -12067,6 +12270,13 @@ namespace Deepbound.Networking
                     yield return Shot(dir, "boss" + (depth + 1) + "_second");
                     bool ok = warden.Act == 2 ? began : warden.SecondMoves > before && (warden.Act != 4 || warden.RotPools > 0);
                     Log("warden second", warden.DisplayName + ": began " + began + ", moves " + (warden.SecondMoves - before) + (warden.Act == 4 ? ", rot pools " + warden.RotPools : ""), ok);
+                    {
+                        for (float t = 0f; t < 6f && (warden.Dashing || warden.IsStunned || warden.GimmickRunning); t += 0.2f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                        int sig0 = warden.Signatures, zr0 = warden.ZonesResolved;
+                        bool sigCast = warden.ServerDebugSignature();
+                        for (float t = 0f; t < 8f && (warden.GimmickRunning || t < 0.4f); t += 0.2f) { hp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                        Log("warden signature", warden.DisplayName + ": cast " + sigCast + ", signatures " + (warden.Signatures - sig0) + ", zones resolved " + (warden.ZonesResolved - zr0), sigCast && warden.Signatures > sig0 && warden.ZonesResolved > zr0 && !warden.GimmickRunning);
+                    }
                     if (warden.Act == 4)
                     {
                         warden.ServerDebugBloom();

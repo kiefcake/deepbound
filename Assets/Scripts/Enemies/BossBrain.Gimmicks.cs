@@ -13,7 +13,7 @@ namespace Deepbound.Enemies
         public const float WallStep = 1.6f, WallSafeHalf = 2.2f, TileCell = 4.4f, TileShare = 0.45f, TileStep = 0.9f, TileShow = 1.8f;
         public const int QuadrantBeats = 4, LaneBeats = 5, WallSteps = 3, TileWaves = 4;
 
-        private enum ZoneShape : byte { Circle, Cone, Rect }
+        protected enum ZoneShape : byte { Circle, Cone, Rect }
 
         private struct Zone
         {
@@ -64,6 +64,29 @@ namespace Deepbound.Enemies
             }
         }
 
+        protected bool ZonesActive => zones.Count > 0;
+
+        protected bool CastZones(string name, Color tint, float hit, Ailment ailment, RigAction pose, float lead, System.Action<float, float> build)
+        {
+            if (!IsServer || IsDead || zones.Count > 0 || Dashing || target == null || !agent.enabled || !agent.isOnNavMesh) return false;
+            zoneSpec = new BossTactics { GimmickName = name, GimmickHit = hit, GimmickAilment = ailment, Tint = tint };
+            float show = Time.time, hold = Tell(lead), start = show + hold;
+            build(show, start);
+            if (zones.Count == 0) return false;
+            zonesEnd = 0f;
+            foreach (var z in zones) zonesEnd = Mathf.Max(zonesEnd, z.At);
+            castUntil = zonesEnd + 0.3f;
+            busyUntil = Mathf.Max(busyUntil, castUntil);
+            agent.isStopped = true;
+            FaceTargetNow();
+            HoldArenaShifts(zonesEnd - show + 1f);
+            HushPatterns(show, zonesEnd);
+            tacticsBusyUntil = Mathf.Max(tacticsBusyUntil, zonesEnd + TacticsGap);
+            PlayHeldRpc(pose, 0.7f, 0.5f, Mathf.Max(0f, hold - 0.2f));
+            GimmickCallRpc(name, tint);
+            return true;
+        }
+
         private bool BeginGimmick(BossTactics t)
         {
             ArenaBounds(out var centre, out var size);
@@ -97,7 +120,7 @@ namespace Deepbound.Enemies
             return true;
         }
 
-        private void AddZone(float showAt, float at, ZoneShape shape, Vector3 a, Vector3 dir, float size, float width = 0f, float angle = 0f, bool safe = false) =>
+        protected void AddZone(float showAt, float at, ZoneShape shape, Vector3 a, Vector3 dir, float size, float width = 0f, float angle = 0f, bool safe = false) =>
             zones.Add(new Zone { ShowAt = showAt, At = at, Shape = shape, A = a, Dir = dir, Size = size, Width = width, Angle = angle, Safe = safe });
 
         private void Quadrants(float start)

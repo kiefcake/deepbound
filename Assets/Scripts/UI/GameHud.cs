@@ -82,34 +82,6 @@ namespace Deepbound.UI
 
         public static System.Action<string, string> Heard;
 
-        public const float WieldOfferSeconds = 12f;
-        private static string wieldName, wieldKeep;
-        private static Color wieldColor;
-        private static float wieldUntil;
-
-        public static bool WieldOffered => wieldName != null && Time.time < wieldUntil;
-
-        public static void OfferWield(string name, string keep, Color color)
-        {
-            wieldName = name;
-            wieldKeep = keep;
-            wieldColor = color;
-            wieldUntil = Time.time + WieldOfferSeconds;
-        }
-
-        private void DrawWieldOffer(float w, float h)
-        {
-            if (!WieldOffered) return;
-            if (progress == null || progress.HeirloomState.Value != PlayerProgress.HeirloomStowed) { wieldName = null; return; }
-            const float pw = 420f, ph = 64f;
-            float x = w / 2f - pw / 2f, y = h * 0.62f;
-            float fade = Mathf.Clamp01((wieldUntil - Time.time) / 0.6f);
-            Rect(x - 1, y - 1, pw + 2, ph + 2, new Color(wieldColor.r, wieldColor.g, wieldColor.b, 0.85f * fade));
-            Rect(x, y, pw, ph, new Color(0.04f, 0.035f, 0.03f, 0.93f * fade));
-            GUI.Label(new Rect(x + 12, y + 8, pw - 24, 22), "NEW WEAPON:  " + wieldName.ToUpperInvariant(), UiSkin.Derive(label, UiSkin.Readable(wieldColor), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, wrap: false, slot: 4101));
-            GUI.Label(new Rect(x + 12, y + 34, pw - 24, 20), Binds.Live(Bind.Heirloom) + "  wield it      or keep your " + wieldKeep, UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.8f * fade), align: TextAnchor.MiddleCenter, wrap: false, slot: 4102));
-        }
-
         public static void ShowTitleCard(string title, string subtitle, Color? color = null)
         {
             Heard?.Invoke("card", title + (string.IsNullOrEmpty(subtitle) ? "" : " | " + subtitle));
@@ -980,7 +952,31 @@ namespace Deepbound.UI
                     }
                 }
             }
-            float ry = gy + 2 * (cellH + gap) + 6;
+            float wy = gy + 2 * (cellH + gap) + 6;
+            GUI.Label(new Rect(gx, wy, MW, 22), "WEAPONS", head);
+            wy += 24;
+            float wgap = 8f, wcell = (MW - 3 * wgap) / 4f;
+            for (int slot = 0; slot <= Weapons.RackSize; slot++)
+            {
+                var r = new Rect(gx + slot * (wcell + wgap), wy, wcell, 58f);
+                ushort wItem = slot == 0 ? (ushort)0 : progress.RackAt(slot - 1);
+                bool wEmpty = slot > 0 && wItem == 0;
+                bool wEquipped = progress.EquipSlot.Value == slot;
+                bool wOver = r.Contains(mouse);
+                int rarity = Weapons.RarityOf(wItem);
+                var wc = wEmpty ? new Color(0.3f, 0.3f, 0.3f) : slot == 0 ? new Color(0.8f, 0.78f, 0.7f) : UiSkin.Readable(Weapons.RarityColor(rarity));
+                ItemFrame(r, wc, wOver || wEquipped, wEmpty);
+                if (wEmpty) continue;
+                string wName = slot == 0 ? ClassDefinition.WeaponName(progress.ClassId.Value) : Weapons.Name(Weapons.IdOf(wItem));
+                GUI.Label(new Rect(r.x + 4, r.y + 6, r.width - 8, 34), wName, UiSkin.Derive(small, wc, fontSize: 12, wrap: true, align: TextAnchor.UpperCenter, fontStyle: FontStyle.Bold, slot: 4101));
+                GUI.Label(new Rect(r.x + 4, r.yMax - 20, r.width - 8, 18), wEquipped ? "EQUIPPED" : slot == 0 ? "class weapon" : Weapons.RarityName(rarity), UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.6f), fontSize: 10, align: TextAnchor.MiddleCenter, wrap: false, slot: 4102));
+                if (!wOver) continue;
+                hoverText = slot == 0 ? "Your class weapon, tempered at Hobb's anvil, with its paths." : Weapons.Describe(Weapons.IdOf(wItem)) + " Damage +" + Mathf.RoundToInt((Weapons.RarityDamage(rarity) - 1f) * 100f) + "%.";
+                hintLine = slot == 0 ? "click  equip" : "click  equip      right-click or shift-click  drop";
+                if (click && button == 0 && !ev.shift) { progress.RequestEquip(wEquipped && slot > 0 ? 0 : slot); ev.Use(); }
+                else if (slot > 0 && click && (button == 1 || (button == 0 && ev.shift))) { progress.DropWeaponRpc((byte)slot); ev.Use(); }
+            }
+            float ry = wy + 64f;
 
             float dx = gx + MW + 24f, dy = py + 68f;
             if (dx + 360f > px + pw) { dx = gx; dy = Mathf.Min(ry + 8f, py + ph - 214f); }
@@ -1715,7 +1711,6 @@ namespace Deepbound.UI
             if (!wheelOpen) DrawBanner(w, h);
             UiTimer.Mark("DrawBanner");
             if (!statsHeld && !wheelOpen) DrawTitleCard(w, h);
-            if (!statsHeld && !MenuOpen) DrawWieldOffer(w, h);
             UiTimer.Mark("DrawTitleCard");
             DrawBossIntro(w, h);
             UiTimer.Mark("DrawBossIntro");
@@ -2066,6 +2061,7 @@ namespace Deepbound.UI
             ClassId.Ranger => "➶",
             ClassId.Flagellant => "✝",
             ClassId.PlagueDoctor => "☠",
+            ClassId.Gaoler => "✠",
             _ => "⛨",
         };
 
@@ -2151,10 +2147,10 @@ namespace Deepbound.UI
             float baseY = h - HudFoot;
             abilities.Clear();
             player.ActiveKit.FillAbilities(abilities);
-            if (progress.HeirloomDrawn && abilities.Count > 0 && abilities[0].Key == "LMB")
+            if ((progress.HeirloomDrawn || progress.AltWeaponDrawn) && abilities.Count > 0 && abilities[0].Key == "LMB")
             {
                 var primary = abilities[0];
-                primary.Name = Heirlooms.Name(progress.ClassId.Value).Replace("The ", "");
+                primary.Name = Weapons.Name(progress.EquippedId).Replace("The ", "");
                 abilities[0] = primary;
             }
             abilities.Add(new AbilityView { Key = "CTRL", Name = "Dodge", Remaining = life.DodgeReadyAt - Time.time, Cooldown = life.DodgeCooldownNow });
@@ -2830,6 +2826,7 @@ namespace Deepbound.UI
         private static (string keys, string action)[] ClassControls(ClassId id) => id switch
         {
             ClassId.Flagellant => new[] { ("LMB", "Flail; every third swing crashes"), ("RMB", "Scourge yourself for Zeal"), ("Q / E", "Chains / Penitent Leap") },
+            ClassId.Gaoler => new[] { ("LMB", "Chain Lash; the tip hits hardest"), ("RMB", "Hook: drag an enemy to you"), ("Q / E", "Shackle two enemies / Gallows") },
             ClassId.PlagueDoctor => new[] { ("LMB", "Lob a vial of blight"), ("RMB", "Expunge: drain blight to heal"), ("Q / E", "Miasma / Plague Mask") },
             ClassId.Ranger => new[] { ("LMB", "Hold to draw, release to shoot"), ("RMB", "Leap back"), ("Q / E", "Snare Shot / Volley") },
             ClassId.Rogue => new[] { ("LMB", "Twin Daggers; +50% from behind"), ("RMB", "Fan of Knives"), ("Q / E", "Shadowstep / Smoke Bomb") },

@@ -1,5 +1,7 @@
 # New class ideas (2026-12-10)
 
+Status: the Gaoler (section 1) is built (`Player/GaolerKit.cs`, `docs/systems/player-and-classes.md`). Sections 2 and 3 remain ideas.
+
 The user asked for a brainstorm of a new melee or mid-range class. The roster today: Knight (shield melee), Rogue
 (dagger melee), Flagellant (flail melee, self-harm), Mage and Plague Doctor (ranged casters), Ranger (bow), Cleric
 (healer). Nobody fights at **4–9 m**, between a sword's reach and a bow's. Every class spends mana.

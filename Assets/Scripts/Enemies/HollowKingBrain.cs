@@ -199,6 +199,8 @@ namespace Deepbound.Enemies
             chainLeft = 0;
         }
 
+        protected override bool HoldsGround => tollAt > 0f || judgeTelegraphAt >= 0f || judgeAt >= 0f || chainLeft > 0 || columns.Count > 0 || crownStartAt >= 0f || audienceEnd > Time.time;
+
         private bool InHush => tollAt > 0f && Time.time >= tollAt - DecreeHush && Time.time < tollAt;
 
         private bool Free => !Immune && !Dormant && !InEntrance && !IsStunned && !Broken.Value && !Punished && !ComboRunning && !Dashing && !Casting && !attacking

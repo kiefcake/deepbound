@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Deepbound.Classes
 {
-    public enum ClassId : byte { Knight = 0, Mage = 1, Cleric = 2, Rogue = 3, Ranger = 4, Flagellant = 5, PlagueDoctor = 6 }
+    public enum ClassId : byte { Knight = 0, Mage = 1, Cleric = 2, Rogue = 3, Ranger = 4, Flagellant = 5, PlagueDoctor = 6, Gaoler = 7 }
 
     public class ClassDefinition
     {
@@ -50,9 +50,21 @@ namespace Deepbound.Classes
         public static readonly ClassDefinition PlagueDoctor = Make("Plague Doctor", "Afflicter / Support",
             hp: 185, mp: 120, att: 20, def: 2, spd: 50, dex: 48, vit: 32, wis: 42);
 
-        public static readonly ClassDefinition[] ById = { Knight, Mage, Cleric, Rogue, Ranger, Flagellant, PlagueDoctor };
+        public static readonly ClassDefinition Gaoler = Make("Gaoler", "Control / Mid-range",
+            hp: 210, mp: 100, att: 21, def: 4, spd: 48, dex: 46, vit: 36, wis: 25);
 
-        public static (string key, string name, string desc)[] Kit(ClassId id) => id == ClassId.Flagellant
+        public static readonly ClassDefinition[] ById = { Knight, Mage, Cleric, Rogue, Ranger, Flagellant, PlagueDoctor, Gaoler };
+
+        public static (string key, string name, string desc)[] Kit(ClassId id) => id == ClassId.Gaoler
+            ? new[]
+            {
+                ("PASSIVE", "Turnkey", "A chained or hooked enemy takes 20% more damage from your allies."),
+                ("LMB", "Chain Lash", "Sweep a 7 m chain in an arc. The last metre hits 70% harder, so hold foes at the chain's length."),
+                ("RMB", "Hook", "Throw the hook at an enemy and drag it to 3 m in front of you. Heavy enemies and bosses drag you to them instead. Costs mana."),
+                ("Q", "Shackle", "Chain the targeted enemy to the nearest other for 6 s. They share half of all damage, and if they pull 8 m apart both are stunned. Costs mana."),
+                ("E", "Gallows", "Plant an iron post. Every enemy within 5 m is chained to it for 8 s and cannot leave the circle. Costs mana."),
+            }
+            : id == ClassId.Flagellant
             ? new[]
             {
                 ("PASSIVE", "Mortification", "Deal up to 40% more damage as your health drops. Every hit restores a little health."),
@@ -115,7 +127,9 @@ namespace Deepbound.Classes
                 ("E", "War Cry", "Taunt all nearby enemies and halve the damage you take."),
             };
 
-        public static string ComboLine(ClassId id) => id == ClassId.Flagellant
+        public static string ComboLine(ClassId id) => id == ClassId.Gaoler
+            ? "Chained and hooked enemies take 20% more damage from your allies (Turnkey). Hook a target into the Knight's swing; Shackle two brutes together so one blow lands twice."
+            : id == ClassId.Flagellant
             ? "Chains pull enemies into your allies' reach. Crashes Shatter chilled enemies, and a Crash on a Blighted enemy spreads the Blight to everything nearby (Plague Crash)."
             : id == ClassId.PlagueDoctor
             ? "Blighted enemies take 10% more damage from all sources. The Cleric deals 25% more to them (Purge), and the Flagellant's Crash spreads your Blight. Plague Mask removes curses, poison and mania."
@@ -129,7 +143,8 @@ namespace Deepbound.Classes
             ? "Marked enemies take 25% more damage from all sources, and the Mark transfers when the target dies. Snares stun (Exposed); full draws Shatter chilled enemies."
             : "Shield Bash stuns, making enemies take 25% more damage from everyone (Exposed), and Shatters chilled enemies. Taunted enemies take 15% more damage from your allies (Distracted).";
 
-        public static string Difficulty(ClassId id) => id == ClassId.Flagellant ? "Medium · Strongest at low health; sustains by attacking"
+        public static string Difficulty(ClassId id) => id == ClassId.Gaoler ? "Medium · Hold foes at the end of your chain"
+            : id == ClassId.Flagellant ? "Medium · Strongest at low health; sustains by attacking"
             : id == ClassId.PlagueDoctor ? "Medium · Lead your throws and support your allies"
             : id == ClassId.Mage ? "Hard · Fragile; rewards combos and positioning"
             : id == ClassId.Cleric ? "Medium · Keeps the party alive"
@@ -144,7 +159,8 @@ namespace Deepbound.Classes
             return key;
         }
 
-        public static string WeaponName(ClassId id) => id == ClassId.Flagellant ? "Flail"
+        public static string WeaponName(ClassId id) => id == ClassId.Gaoler ? "Chain"
+            : id == ClassId.Flagellant ? "Flail"
             : id == ClassId.PlagueDoctor ? "Alembic"
             : id == ClassId.Mage ? "Staff"
             : id == ClassId.Cleric ? "Mace"
@@ -156,7 +172,9 @@ namespace Deepbound.Classes
 
         public static ClassDefinition For(ClassId id) => ById[Mathf.Clamp((int)id, 0, ById.Length - 1)];
 
-        public static string Pitch(ClassId id) => id == ClassId.Flagellant
+        public static string Pitch(ClassId id) => id == ClassId.Gaoler
+            ? "Lashes, hooks and shackles foes at mid-range, pinning them for the party to break."
+            : id == ClassId.Flagellant
             ? "Trades health for power and sustains through the damage dealt. Strongest near death."
             : id == ClassId.PlagueDoctor
             ? "Weakens enemies with Blight and miasma while healing allies with tonics."

@@ -304,6 +304,7 @@ namespace Deepbound.EditorTools
             root.AddComponent<RogueKit>();
             root.AddComponent<FlagellantKit>();
             root.AddComponent<PlagueDoctorKit>();
+            root.AddComponent<GaolerKit>();
             root.AddComponent<Ultimates>();
             root.AddComponent<Kick>();
             root.AddComponent<Flasks>();

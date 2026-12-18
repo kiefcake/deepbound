@@ -549,6 +549,7 @@ namespace Deepbound.Networking
                 else if (Time.time - disconnectedSince > 5f) { L("== the host is gone: done =="); log?.Close(); log = null; Application.Quit(0); }
             }
             else if (!follower && me != null) HookParty();
+            if (me != null && BossBrain.Active is UnsungBrain unsung) unsung.BotPressCrescent();
         }
 
         private void HookParty()
@@ -909,7 +910,6 @@ namespace Deepbound.Networking
             }
         }
 
-
         private bool RankWorkLeft(out byte slot)
         {
             slot = (byte)(prog.Rank(Classes.AbilitySlot.Q) <= prog.Rank(Classes.AbilitySlot.E) ? 0 : 1);
@@ -1198,6 +1198,11 @@ namespace Deepbound.Networking
                 case Classes.ClassId.Flagellant:
                     if (hp.Fraction < 0.3f) yield break;
                     nextSecondary = Time.time + 4f;
+                    yield return HoldSecondary(0.1f);
+                    break;
+                case Classes.ClassId.Gaoler:
+                    if (dist < 4f) yield break;
+                    nextSecondary = Time.time + 7f;
                     yield return HoldSecondary(0.1f);
                     break;
                 case Classes.ClassId.Ranger:

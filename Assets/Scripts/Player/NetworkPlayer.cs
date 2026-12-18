@@ -180,7 +180,7 @@ namespace Deepbound.Player
             if (IsOwner && Networking.SteamPlatform.Ready) SteamName.Value = SafeName(Networking.SteamPlatform.MyName);
             BuildVisuals();
             progress.ClassId.OnValueChanged += (_, __) => BuildVisuals();
-            progress.HeirloomState.OnValueChanged += (_, __) => BuildVisuals();
+            progress.EquippedItem.OnValueChanged += (_, __) => BuildVisuals();
             CloakDye.OnValueChanged += (_, __) => BuildVisuals();
             Heraldry.OnValueChanged += (_, __) => BuildVisuals();
             Pattern.OnValueChanged += (_, __) => BuildVisuals();
@@ -240,7 +240,8 @@ namespace Deepbound.Player
                 if (hide != null)
                     foreach (var r in hide.GetComponentsInChildren<Renderer>()) r.enabled = false;
             if (hand == null) hand = MeshKit.Pivot(Rig.ArmR, "Grip", new Vector3(0f, -0.6f, 0.02f), new Vector3(80f, 0f, 0f));
-            CharacterArt.BuildHeirloomProp(cls, hand, Rig.ArmR, DressColor);
+            if (progress.AltWeaponDrawn) CharacterArt.BuildWeaponProp(progress.EquippedId, hand);
+            else CharacterArt.BuildHeirloomProp(cls, hand, Rig.ArmR, DressColor);
         }
 
         private void BuildVisuals()
@@ -257,7 +258,7 @@ namespace Deepbound.Player
             bool mage = cls == ClassId.Mage, cleric = cls == ClassId.Cleric, rogue = cls == ClassId.Rogue, ranger = cls == ClassId.Ranger;
             Rig = BuildBody(cls, transform, DressColor, CloakDye.Value, Pattern.Value, RegaliaCos.Value, TrinketCos.Value);
             MeshKit.MergeRig(Rig);
-            if (progress.HeirloomDrawn) DressHeirloom(cls);
+            if (progress.HeirloomDrawn || progress.AltWeaponDrawn) DressHeirloom(cls);
 
             if (!IsOwner)
             {
@@ -266,7 +267,12 @@ namespace Deepbound.Player
             }
             foreach (var r in Rig.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
 
-            if (mage)
+            if (progress.AltWeaponDrawn)
+            {
+                viewModel = CharacterArt.BuildWeaponViewModel(progress.EquippedId, playerCamera.transform, DressColor);
+                viewAnim = new ViewModelAnimator(viewModel);
+            }
+            else if (mage)
             {
                 viewModel = progress.HeirloomDrawn ? CharacterArt.BuildOrreryViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildMageViewModel(playerCamera.transform, DressColor);
                 viewAnim = new MageViewAnimator(viewModel, new Color(1f, 0.5f, 0.15f), new Color(0.45f, 0.8f, 1f));
@@ -289,6 +295,11 @@ namespace Deepbound.Player
             else if (cls == ClassId.Flagellant)
             {
                 viewModel = progress.HeirloomDrawn ? CharacterArt.BuildThornwhipViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildFlagellantViewModel(playerCamera.transform, DressColor);
+                viewAnim = new ViewModelAnimator(viewModel);
+            }
+            else if (cls == ClassId.Gaoler)
+            {
+                viewModel = progress.HeirloomDrawn ? CharacterArt.BuildGrapnelViewModel(playerCamera.transform, DressColor) : CharacterArt.BuildGaolerViewModel(playerCamera.transform, DressColor);
                 viewAnim = new ViewModelAnimator(viewModel);
             }
             else if (cls == ClassId.PlagueDoctor)
@@ -354,6 +365,7 @@ namespace Deepbound.Player
                     : cls == ClassId.Ranger ? CharacterArt.BuildRanger(root, slot)
                     : cls == ClassId.Flagellant ? CharacterArt.BuildFlagellant(root, slot)
                     : cls == ClassId.PlagueDoctor ? CharacterArt.BuildPlagueDoctor(root, slot)
+                    : cls == ClassId.Gaoler ? CharacterArt.BuildGaoler(root, slot)
                     : CharacterArt.BuildKnight(root, slot);
                 Art.Regalia.Dress(rig, cls, regalia);
                 Art.TrinketArt.Dress(rig, trinket);

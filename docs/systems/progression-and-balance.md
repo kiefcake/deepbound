@@ -18,7 +18,7 @@ Every upgrade answers one question; if two answer the same one, one of them chan
 | Gear and sets | drops, Hobb, Silas | gold | Defensive identity; a set bonus for a matched armour + charm |
 | Masteries (six drills in one stat) | Brann's yard | gold | A reward for committing to one stat |
 | Curios (one held, charges) | locked coffers, keys | keys | A tool for a moment: light, lure, rescue, escape |
-| Heirloom (one per class) | boss caskets | found | Replaces the class's primary attack |
+| Found weapons (3 per class) | boss caskets, gilded coffers, elites | found | Equippable from a 3-slot rack; replace the class's primary attack |
 | Legacy (Renown) | pause menu | Renown | Between runs: conveniences and an heirloom relic, never raw power |
 
 Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (ability ranks), crafting parts, Renown
@@ -77,14 +77,24 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
 - Cooldown cuts add up with no cap; the only limit is a floor at a fifth of the base cooldown
   (`MaxCooldownCut` 0.8).
 
-## Heirlooms (`Classes/Heirlooms.cs`, `PlayerProgress.Heirloom.cs`)
-One found weapon per class that replaces the primary attack, from boss caskets (`LootKind.Heirloom`) from floor 3.
-It arrives stowed with a NEW WEAPON card; Y wields it (and later draws or stows it), so pickup never swaps the
-weapon unasked. While drawn the Hobb path is set aside (temper, edges still count) and the HUD names the heirloom
-on the attack slot; the Mage's attack slot also names its path (Flame Stream, Chain Lightning). Ember Orrery (Mage), Wyrmbone
-Repeater (Ranger), Widow's Fang (Rogue), Gravebell Maul (Knight), Pilgrim's Censer (Cleric), Saint Ennor's Thornwhip
-(Flagellant), Miasma Bellows (Plague Doctor). Third-person heirloom models are not built yet (teammates see the class
-weapon).
+## Weapons and the rack (`Classes/Weapons.cs`, `Heirlooms.cs`, `PlayerProgress.Heirloom.cs`, `PlayerProgress.Weapons.cs`)
+Weapons are items, not a permanent state. Each class has three found weapons: its heirloom (`Heirlooms`, the kit's own
+primary) plus two alternates in `Weapons` (id = 16 + class x 3 + k; item = id | rarity << 8). A player carries up to
+three in a rack (`PlayerProgress.Rack`, `EquipSlot`, `EquippedItem`); slot 0 is the class weapon (Hobb's temper, edges
+and paths). Y cycles class weapon and rack; the inventory WEAPONS row equips (click), unequips (click again) and drops
+(right-click or shift-click) a weapon as a `LootKind.Heirloom` pickup whose `Amount` is the item and which only that
+class can take. Equipping triggers a 1 s draw (`Weapons.SwapSeconds`): the view model rebuilds and primary input is held
+back (`Binds.PrimarySuppressed`, server `serverDrawUntil`). While any found weapon is held the Hobb path is set aside
+(`OnPath`/`Mastered` need `ClassWeaponHeld`); temper and edges still apply. Rarity (Worn, Fine, Superior, Exalted) adds
+8% damage per tier through `AttackMultiplier`. Sources: boss caskets (`ServerShouldDrop`, a weapon rolled for the
+picker's class), gilded coffers, and elites at 4% from floor 3 (`Heirlooms.ServerEliteWeapon`); a full rack leaves the
+drop on the floor.
+Alternates fire from `ServerAltFire` by shape (damage = `def.Damage` x attack multiplier): Wrap (Ironbound Flail,
+Rotwood Cane), Thrust (Warden's Halberd, Gutter Rapier), Cleave (Cat-o'-Nine), Slam (Sunhammer), Bolt (Votive Lamp,
+which also heals allies in the line), Beam (Cinder Rod), Motes (Grimoire of Motes, homing), Lob (Barbed Hook-Chain,
+Bile Flask), Fan (Throwing Knives), Arrow (Hunter's Shortbow, Siege Crossbow, piercing). Heirlooms: Ember Orrery,
+Wyrmbone Repeater, Widow's Fang, Gravebell Maul, Pilgrim's Censer, Saint Ennor's Thornwhip, Miasma Bellows. Models in
+`CharacterArt.Weapons.cs` (view model, third-person prop, floor pickup).
 
 ## Keys, locked coffers, curios (`Loot/Curios.cs`, `DungeonDirector.Keys.cs`, `Player/Flasks.Curios.cs`)
 - Keys Bone (every floor), Iron (from depth 2), Gilded (from depth 5): `AssignKeys` chains one chest per kind and hands

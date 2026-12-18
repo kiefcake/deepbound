@@ -30,6 +30,7 @@ namespace Deepbound.Art
                 ClassId.Cleric => BuildCenserViewModel(bench, teamColor),
                 ClassId.Flagellant => BuildThornwhipViewModel(bench, teamColor),
                 ClassId.PlagueDoctor => BuildBellowsViewModel(bench, teamColor),
+                ClassId.Gaoler => BuildGrapnelViewModel(bench, teamColor),
                 _ => null,
             };
             if (vm == null)

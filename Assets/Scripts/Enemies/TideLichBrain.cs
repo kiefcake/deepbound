@@ -87,6 +87,8 @@ namespace Deepbound.Enemies
         private Coroutine maelstromFx;
 
         private float EbbEvery => LastTide ? LastTideEbbCooldown : EbbCooldown;
+        protected override bool HoldsGround => volleyAt >= 0f || ebbAt >= 0f || ebbWaiting || rebukeForkAt >= 0f || deepActive || floodStrikeAt >= 0f || maelstromUntil > Time.time;
+
         private Vector3 OrbOrigin => transform.position + Vector3.up * WhirlHeight + transform.forward * WhirlAhead;
 
         public override void OnNetworkSpawn()

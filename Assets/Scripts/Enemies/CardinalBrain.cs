@@ -61,6 +61,8 @@ namespace Deepbound.Enemies
         private readonly HashSet<Health> struck = new HashSet<Health>();
 
         private Rite rite;
+        protected override bool HoldsGround => tollsLeft > 0 || brandBurstsAt >= 0f || pealQueuedAt >= 0f || roseUntil > Time.time || rosePealAt >= 0f;
+
         private float nextLattice, nextPeal, nextProcession, nextBrand, brandBurstsAt = -1f;
         private float pealAt, pealQueuedAt = -1f, nextFireTick;
         private int tollsLeft;

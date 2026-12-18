@@ -55,7 +55,7 @@ from the existing CC0 war-cry and impact sets). Picked-up loot and gear fly into
   yours, and they clear on every floor rebuild.
 - The inventory relic grid shrinks its tiles (46 down to 26 px, gem icon swapped for a colour bar) so every held
   relic shows, in parties too. A full pack opens a PACK FULL picker on pickup (choose the item to leave on the
-  ground, or cancel); a new heirloom arrives stowed with a NEW WEAPON card until you wield it.
+  ground, or cancel); a found weapon goes into the weapon rack (inventory WEAPONS row), never swapping the held weapon unasked.
 - Options: GAME / DISPLAY / AUDIO tabs (resolution, window mode, frame limit, interface size, minimap, crosshair,
   invert look, head bob, retro, brightness, volumes, room echo, rebinding). Field of view defaults to 86 (60-110);
 a saved value equal to the old 78 default moves to 86, a custom one is kept. Pads drive menus through `UI/PadCursor`.
