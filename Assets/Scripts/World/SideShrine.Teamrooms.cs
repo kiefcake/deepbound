@@ -28,7 +28,7 @@ namespace Deepbound.World
                 case Kind.WardRope: return "Pull the warding rope  (stuns foes in the room; the doorways answer)";
                 case Kind.ScryBasin: return "Look into the scrying pool  (charts the floor; something wakes)";
             }
-            return null;
+            return VaultPrompt();
         }
 
         private void ServerTeamUse(PlayerProgress who, DungeonDirector director)
@@ -47,6 +47,9 @@ namespace Deepbound.World
                     Spent.Value = true;
                     RoomFxRpc(14, who.name);
                     director?.ServerScry(Group.Value, transform.position);
+                    break;
+                default:
+                    ServerVaultUse(who);
                     break;
             }
         }
@@ -104,6 +107,9 @@ namespace Deepbound.World
                 case 14:
                     UI.GameHud.Feed(who + " looks into the pool", ScryWater);
                     break;
+                default:
+                    VaultFx(what, who, at);
+                    break;
             }
         }
 
@@ -142,6 +148,9 @@ namespace Deepbound.World
                     break;
                 case Kind.ScryBasin:
                     UpdateBasin();
+                    break;
+                default:
+                    VaultUpdate();
                     break;
             }
         }
@@ -239,6 +248,9 @@ namespace Deepbound.World
                     glow = AddLight(ScryWater, 6f, 1.3f);
                     break;
                 }
+                default:
+                    BuildVaultVisual();
+                    break;
             }
         }
     }

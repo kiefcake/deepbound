@@ -65,6 +65,10 @@ namespace Deepbound.Enemies
 
         public static float Crush(int players, int depth) => CrushBase * Damage(players) * DepthDamage(depth) * Level.Damage;
 
+        public const float ChainSlamBase = 70f;
+
+        public static float ChainSlam(int players, int depth) => ChainSlamBase * Damage(players) * DepthDamage(depth) * Level.Damage;
+
         public const float PartyEmbers = 0.8f;
 
         public static float SpawnCount(int players) => 0.8f + 0.12f * Extra(players);

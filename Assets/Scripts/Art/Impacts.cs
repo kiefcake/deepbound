@@ -34,7 +34,7 @@ namespace Deepbound.Art
                 case CharacterArt.SkeletonKind.Slime: return Body.Slime;
                 case CharacterArt.SkeletonKind.AbyssalSplitter: case CharacterArt.SkeletonKind.Wraith: case CharacterArt.SkeletonKind.Mourner: case CharacterArt.SkeletonKind.AbyssEye: return Body.Spirit;
                 case CharacterArt.SkeletonKind.Gargoyle: return Body.Stone;
-                case CharacterArt.SkeletonKind.Shieldbearer: case CharacterArt.SkeletonKind.Gravewarden: case CharacterArt.SkeletonKind.King: case CharacterArt.SkeletonKind.Bellringer: case CharacterArt.SkeletonKind.StandardBearer: return Body.Armour;
+                case CharacterArt.SkeletonKind.Shieldbearer: case CharacterArt.SkeletonKind.Gravewarden: case CharacterArt.SkeletonKind.King: case CharacterArt.SkeletonKind.Bellringer: case CharacterArt.SkeletonKind.StandardBearer: case CharacterArt.SkeletonKind.ChainWarden: return Body.Armour;
                 case CharacterArt.SkeletonKind.Ghoul: case CharacterArt.SkeletonKind.Brute: case CharacterArt.SkeletonKind.Mimic: case CharacterArt.SkeletonKind.Plaguebearer:
                 case CharacterArt.SkeletonKind.FrostWight: case CharacterArt.SkeletonKind.Entling: case CharacterArt.SkeletonKind.Hoarder: case CharacterArt.SkeletonKind.InkLamprey:
                 case CharacterArt.SkeletonKind.WitheringHag: case CharacterArt.SkeletonKind.SirenHusk: case CharacterArt.SkeletonKind.Flagellant: return Body.Flesh;

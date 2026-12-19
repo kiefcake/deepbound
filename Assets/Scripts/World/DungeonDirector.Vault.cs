@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+using Deepbound.Enemies;
+using Deepbound.Loot;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Deepbound.World
+{
+    public partial class DungeonDirector
+    {
+        public const float VaultWall = 1.4f;
+        public const int VaultFoeCap = 4;
+
+        private sealed class VaultSite
+        {
+            public Vector3 Coffer;
+            public List<Vector3> Doors;
+            public readonly List<EnemyBrain> Foes = new List<EnemyBrain>();
+            public bool Opened;
+        }
+
+        private readonly Dictionary<int, VaultSite> vaults = new Dictionary<int, VaultSite>();
+
+        private void SetupVault(DungeonLayout.Room room)
+        {
+            var spots = room.FeatureSpots;
+            if (spots.Count >= 4 && sideShrinePrefab != null) SpawnVault(room.Id, spots[0], spots[1], spots[2], spots[3], DoorPoints(room));
+        }
+
+        public SideShrine SpawnVault(int group, Vector3 coffer, Vector3 plateA, Vector3 plateB, Vector3 brazier, List<Vector3> doors)
+        {
+            vaults[group] = new VaultSite { Coffer = coffer, Doors = doors };
+            SpawnTeamShrine(SideShrine.Kind.VaultPlate, plateA, group, Face(plateA, coffer));
+            SpawnTeamShrine(SideShrine.Kind.VaultPlate, plateB, group, Face(plateB, coffer));
+            SpawnTeamShrine(SideShrine.Kind.VaultBrazier, brazier, group, Face(brazier, coffer)).Slide.Value = brazier;
+            return SpawnTeamShrine(SideShrine.Kind.VaultCoffer, coffer, group, FacingRoom(group, coffer));
+        }
+
+        public bool VaultCanSlide(int group, Vector3 to)
+        {
+            var room = RoomOf(group);
+            if (room != null && !room.Contains(to, -VaultWall)) return false;
+            return NavMesh.SamplePosition(to, out _, 1f, NavMesh.AllAreas);
+        }
+
+        public EnemyBrain ServerVaultTrickle(int group)
+        {
+            if (!vaults.TryGetValue(group, out var site) || site.Opened || Layout == null) return null;
+            site.Foes.RemoveAll(b => b == null || !b.IsSpawned || b.IsDead);
+            int cap = Mathf.Min(VaultFoeCap, 1 + Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count));
+            if (site.Foes.Count >= cap) return null;
+            var door = site.Doors != null && site.Doors.Count > 0 ? site.Doors[Random.Range(0, site.Doors.Count)] : site.Coffer;
+            var raised = ServerSpawnPackList(door, 1, false);
+            foreach (var b in raised) b.ServerAggroNearest();
+            site.Foes.AddRange(raised);
+            return raised.Count > 0 ? raised[0] : null;
+        }
+
+        public void ServerVaultOpen(int group)
+        {
+            if (!vaults.TryGetValue(group, out var site) || site.Opened) return;
+            site.Opened = true;
+            var room = RoomOf(group);
+            var face = (room != null ? room.Center : site.Coffer) - site.Coffer;
+            face.y = 0f;
+            var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
+            if (chestPrefab != null)
+            {
+                var chest = Spawn(chestPrefab, room != null ? DropSpots.ClearForChest(site.Coffer, rot, room) : site.Coffer, rot);
+                chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
+                spawned.Add(chest);
+            }
+            var front = site.Coffer + rot * Vector3.forward * 1.8f;
+            ServerDropLoot(front, LootKind.Sigil, 1);
+            float tier = Tier(Layout != null ? Layout.Depth : 0);
+            for (int i = 0; i < 4; i++) ServerDropLoot(front + Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward * 0.9f, LootKind.Gold, 18 + 8 * (int)tier);
+        }
+
+        public bool VaultOpened(int group) => vaults.TryGetValue(group, out var site) && site.Opened;
+
+        public List<EnemyBrain> VaultFoes(int group) => vaults.TryGetValue(group, out var site) ? site.Foes : null;
+
+        public SideShrine ServerDebugVault(Vector3 coffer, Vector3 plateA, Vector3 plateB, Vector3 brazier, List<Vector3> doors) => SpawnVault(9987, coffer, plateA, plateB, brazier, doors);
+    }
+}

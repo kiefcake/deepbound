@@ -24,7 +24,7 @@ namespace Deepbound.World
             if (spots.Count == 0) return;
             switch (room.Feature)
             {
-                case RoomFeature.FloodgateLock: case RoomFeature.GibbetCages: case RoomFeature.AlchemistWorkshop: case RoomFeature.GhoulKennel: case RoomFeature.OssuaryLift: case RoomFeature.WardingBell: case RoomFeature.ScryingPool:
+                case RoomFeature.FloodgateLock: case RoomFeature.GibbetCages: case RoomFeature.AlchemistWorkshop: case RoomFeature.GhoulKennel: case RoomFeature.OssuaryLift: case RoomFeature.WardingBell: case RoomFeature.ScryingPool: case RoomFeature.PressureVault:
                     SetupWorkroom(room);
                     break;
                 case RoomFeature.PilloryYard when spots.Count >= 4 && sideShrinePrefab != null:

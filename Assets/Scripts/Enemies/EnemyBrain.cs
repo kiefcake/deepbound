@@ -378,6 +378,7 @@ namespace Deepbound.Enemies
 
             health.IncomingModifiers.Add(BackstabModifier);
             health.IncomingModifiers.Add(UnawareModifier);
+            health.IncomingModifiers.Add(LanternModifier);
             health.IncomingModifiers.Add((d, from) => Enraged ? d * EnrageTaken : d);
 
             surroundAngle = (NetworkObjectId * 137.508f) % 360f;
@@ -569,7 +570,7 @@ namespace Deepbound.Enemies
         {
             var to = attackerPosition - transform.position;
             to.y = 0f;
-            if (to.sqrMagnitude < 0.01f || Vector3.Angle(transform.forward, to) < 115f) return dealt;
+            if (to.sqrMagnitude < 0.01f || Vector3.Angle(transform.forward, to) < 115f || LanternGuarded) return dealt;
             BackstabRpc();
             return dealt * (IsBoss ? Difficulty.BossBackstabMultiplier : Difficulty.BackstabMultiplier);
         }
@@ -661,7 +662,7 @@ namespace Deepbound.Enemies
 
         private float UnawareModifier(float dealt, Vector3 attackerPosition)
         {
-            if (IsBoss || target != null || Investigating || Entering || suspicion >= UnawareSuspicion || dealt >= BossBrain.KillDamage) return dealt;
+            if (IsBoss || target != null || Investigating || Entering || suspicion >= UnawareSuspicion || dealt >= BossBrain.KillDamage || LanternGuarded) return dealt;
             if (Time.time - health.LastHurtTime < Difficulty.UnawareCalm) return dealt;
             Openers++;
             UnawareRpc();
@@ -754,7 +755,7 @@ namespace Deepbound.Enemies
 
             agent.speed = (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.OmenSpeed * World.DungeonDirector.EventSpeed * Mathf.Lerp(1f, WoundedPace, Wounded);
 
-            byte fx = (byte)((wardUp ? 1 : 0) | (Enraged && Time.time < enragedUntil ? 2 : 0) | (Severed ? 4 : 0) | (Time.time < bannerUntil ? 8 : 0));
+            byte fx = (byte)((wardUp ? 1 : 0) | (Enraged && Time.time < enragedUntil ? 2 : 0) | (Severed ? 4 : 0) | (Time.time < bannerUntil ? 8 : 0) | (LanternGuarded ? 16 : 0));
             if (FxFlags.Value != fx) FxFlags.Value = fx;
 
             TickHunter();

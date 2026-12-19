@@ -22,6 +22,7 @@ namespace Deepbound.World
                 case RoomFeature.OssuaryLift: DressLift(room, f, structure, b, lights); break;
                 case RoomFeature.WardingBell: DressWardingBell(room, f, b, lights); break;
                 case RoomFeature.ScryingPool: DressScryingPool(room, f, b, lights); break;
+                case RoomFeature.PressureVault: DressPressureVault(room, f, b, lights); break;
             }
         }
 

@@ -453,12 +453,12 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject[] bossPrefabs;
 
         private System.Collections.Generic.IEnumerable<NetworkObject> AllEnemyPrefabNetworkObjects() => new[] { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab };
+                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab };
 
         public System.Collections.Generic.IEnumerable<EnemyBrain> AllEnemyPrefabs()
         {
             var all = new System.Collections.Generic.List<NetworkObject> { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, mournerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab };
+                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, mournerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab };
             if (bossPrefabs != null) all.AddRange(bossPrefabs);
             if (wardenPrefabs != null) all.AddRange(wardenPrefabs);
             if (lairPrefabs != null) all.AddRange(lairPrefabs);
@@ -593,7 +593,7 @@ namespace Deepbound.World
                 "skeleton" => skeletonPrefab, "archer" => archerPrefab, "ghoul" => ghoulPrefab, "brute" => brutePrefab,
                 "necromancer" => necromancerPrefab, "wraith" => wraithPrefab, "shieldbearer" => shieldbearerPrefab, "gargoyle" => gargoylePrefab,
                 "plaguebearer" => plaguebearerPrefab, "frostwight" => frostWightPrefab, "hexer" => hexerPrefab, "mourner" => mournerPrefab,
-                "entling" => entlingPrefab, "orbweaver" => orbweaverPrefab, "mimic" => mimicPrefab, "hoarder" => hoarderPrefab, "acolyte" => acolytePrefab, "eye" => abyssEyePrefab, "piper" => bonePiperPrefab, "cantor" => cantorPrefab, "slime" => slimePrefab, "lurker" => lurkerPrefab, "magus" => magusPrefab, "lamprey" => lampreyPrefab, "hag" => hagPrefab, "ringer" => ringerPrefab, "imp" => impPrefab, "fiend" => fiendPrefab, "sunderer" => sundererPrefab, "tormentor" => tormentorPrefab, "siren" => sirenPrefab, "bearer" => bearerPrefab, "flagellant" => flagellantPrefab, "splitter" => splitterPrefab, _ => null,
+                "entling" => entlingPrefab, "orbweaver" => orbweaverPrefab, "mimic" => mimicPrefab, "hoarder" => hoarderPrefab, "acolyte" => acolytePrefab, "eye" => abyssEyePrefab, "piper" => bonePiperPrefab, "cantor" => cantorPrefab, "slime" => slimePrefab, "lurker" => lurkerPrefab, "magus" => magusPrefab, "lamprey" => lampreyPrefab, "hag" => hagPrefab, "ringer" => ringerPrefab, "imp" => impPrefab, "fiend" => fiendPrefab, "sunderer" => sundererPrefab, "tormentor" => tormentorPrefab, "siren" => sirenPrefab, "bearer" => bearerPrefab, "flagellant" => flagellantPrefab, "splitter" => splitterPrefab, "lanternwight" => lanternwightPrefab, "warden" => chainWardenPrefab, _ => null,
             };
             if (prefab == null) return null;
             if (NavMesh.SamplePosition(at, out var hit, 4f, NavMesh.AllAreas)) at = hit.position;
@@ -1577,6 +1577,10 @@ namespace Deepbound.World
             if ((roll -= flagellant) < 0f) return flagellantPrefab;
             float splitter = splitterPrefab != null && act == 4 ? 0.08f + 0.01f * tier : 0f;
             if ((roll -= splitter) < 0f) return splitterPrefab;
+            float lanternwight = lanternwightPrefab != null && act >= 1 && act <= 3 ? 0.05f + 0.01f * tier : 0f;
+            if ((roll -= lanternwight) < 0f) return lanternwightPrefab;
+            float chainWarden = chainWardenPrefab != null && act >= 2 && act <= 4 ? 0.05f + 0.01f * tier : 0f;
+            if ((roll -= chainWarden) < 0f) return chainWardenPrefab;
 
             float choir = acolytePrefab != null && act >= 3 ? 0.08f + 0.01f * tier : 0f;
             if ((roll -= choir) < 0f) return acolytePrefab;

@@ -2745,6 +2745,8 @@ namespace Deepbound.Networking
                             else Log("splitter splits", "no splitter", false);
                         }
 
+                        yield return KeeperChecks(local, dd);
+
                         var lurkRoom = DungeonDirector.Layout.StartRoom;
                         var lurk = dd.ServerDebugSpawn("lurker", lurkRoom.Center + new Vector3(lurkRoom.Size.x * 0.25f, 0.1f, lurkRoom.Size.y * 0.25f), true) as LurkerBrain;
                         if (lurk != null)
@@ -3980,7 +3982,7 @@ namespace Deepbound.Networking
 
                             var mechProg = local.GetComponent<PlayerProgress>();
                             {
-                                var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall, RoomFeature.FloodgateLock, RoomFeature.GibbetCages, RoomFeature.AlchemistWorkshop, RoomFeature.GhoulKennel, RoomFeature.OssuaryLift, RoomFeature.WardingBell, RoomFeature.ScryingPool };
+                                var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall, RoomFeature.FloodgateLock, RoomFeature.GibbetCages, RoomFeature.AlchemistWorkshop, RoomFeature.GhoulKennel, RoomFeature.PressureVault, RoomFeature.OssuaryLift, RoomFeature.WardingBell, RoomFeature.ScryingPool };
                                 bool rooms = true, quiet = true, mazeOk = true, beams = true;
                                 foreach (var ft in mechanicFeatures)
                                 {

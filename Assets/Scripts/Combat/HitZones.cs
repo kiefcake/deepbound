@@ -11,6 +11,11 @@ namespace Deepbound.Combat
         private struct Cache { public Transform Head; public WeakPoint[] Weak; public bool Boss; public Vector3 HeadLocal; public float HeadRadius; }
         private static readonly Dictionary<Health, Cache> cache = new Dictionary<Health, Cache>();
 
+        private static WeakPoint struck;
+        private static int struckFrame = -1;
+
+        public static bool StruckWeak(WeakPoint w) => w != null && struck == w && struckFrame == Time.frameCount;
+
         public static void Forget(Health h) => cache.Remove(h);
 
         private static Cache For(Health h)
@@ -20,7 +25,7 @@ namespace Deepbound.Combat
             c = new Cache
             {
                 Head = rig != null && !(h.GetComponent<Enemies.MimicBrain>() != null) ? rig.Head : null,
-                Weak = h.GetComponentsInChildren<WeakPoint>(),
+                Weak = h.GetComponentsInChildren<WeakPoint>(true),
                 Boss = h.GetComponent<Enemies.BossBrain>() != null,
             };
             if (c.Head != null) MeasureHead(c.Head, out c.HeadLocal, out c.HeadRadius);
@@ -81,7 +86,13 @@ namespace Deepbound.Combat
             foreach (var w in c.Weak)
             {
                 if (w == null || !w.gameObject.activeInHierarchy || !w.Open) continue;
-                if (DistanceToSegment(w.transform.position, from, to) <= w.WorldRadius + slack) { point = w.transform.position; return HitZone.Weak; }
+                if (DistanceToSegment(w.transform.position, from, to) <= w.WorldRadius + slack)
+                {
+                    point = w.transform.position;
+                    struck = w;
+                    struckFrame = Time.frameCount;
+                    return HitZone.Weak;
+                }
             }
             if (c.Head != null)
             {

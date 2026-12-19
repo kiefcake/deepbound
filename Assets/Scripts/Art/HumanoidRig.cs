@@ -67,6 +67,10 @@ namespace Deepbound.Art
         Thrash = 57,
         Wrench = 58,
         Charm = 59,
+        Hoist = 60,
+        Hook = 61,
+        Haul = 62,
+        Scramble = 63,
     }
 
     public enum Emote : byte { None = 0, Wave = 1, Cheer = 2, Bow = 3, Laugh = 4, Dance = 5, Point = 6, Beckon = 7, Sit = 8, Salute = 9, Kneel = 10, Shrug = 11, Clap = 12, Sleep = 13 }
@@ -139,13 +143,13 @@ namespace Deepbound.Art
             {
                 case CharacterArt.SkeletonKind.Ghoul:
                     return GaitKind.Lurch;
-                case CharacterArt.SkeletonKind.Brute: case CharacterArt.SkeletonKind.Gravewarden: case CharacterArt.SkeletonKind.Unsung: case CharacterArt.SkeletonKind.Entling:
+                case CharacterArt.SkeletonKind.Brute: case CharacterArt.SkeletonKind.Gravewarden: case CharacterArt.SkeletonKind.Unsung: case CharacterArt.SkeletonKind.Entling: case CharacterArt.SkeletonKind.ChainWarden:
                     return GaitKind.Stomp;
                 case CharacterArt.SkeletonKind.Wraith: case CharacterArt.SkeletonKind.Lich: case CharacterArt.SkeletonKind.Necromancer: case CharacterArt.SkeletonKind.Cardinal:
                 case CharacterArt.SkeletonKind.Hexer: case CharacterArt.SkeletonKind.Cantor: case CharacterArt.SkeletonKind.RimeMagus:
                     return GaitKind.Glide;
                 case CharacterArt.SkeletonKind.Warrior: case CharacterArt.SkeletonKind.Archer: case CharacterArt.SkeletonKind.Shieldbearer:
-                case CharacterArt.SkeletonKind.StandardBearer: case CharacterArt.SkeletonKind.BonePiper: case CharacterArt.SkeletonKind.Hoarder:
+                case CharacterArt.SkeletonKind.StandardBearer: case CharacterArt.SkeletonKind.BonePiper: case CharacterArt.SkeletonKind.Hoarder: case CharacterArt.SkeletonKind.Lanternwight:
                     return GaitKind.Shamble;
                 default:
                     return GaitKind.Plain;
@@ -313,7 +317,7 @@ namespace Deepbound.Art
 
         private static bool Strains(RigAction kind) => kind != RigAction.Recover && kind != RigAction.Kneel && kind != RigAction.Plant && kind != RigAction.Channel
             && kind != RigAction.Pray && kind != RigAction.Roar && kind != RigAction.Retch && kind != RigAction.Conduct && kind != RigAction.Transform
-            && kind != RigAction.Cast && kind != RigAction.Summon && kind != RigAction.Point && kind != RigAction.Sing && kind != RigAction.Wobble;
+            && kind != RigAction.Cast && kind != RigAction.Summon && kind != RigAction.Point && kind != RigAction.Sing && kind != RigAction.Wobble && kind != RigAction.Hoist && kind != RigAction.Scramble;
 
         private void TickHoldSound()
         {
@@ -976,6 +980,58 @@ namespace Deepbound.Art
                     break;
                 }
 
+                case RigAction.Hoist:
+                {
+                    float hsLift = Ease(Mathf.Clamp01(t / 0.3f)), hsShake = Mathf.Sin(Time.time * 22f) * Ease(Mathf.Clamp01((t - 0.3f) / 0.15f)), hsDown = Ease(Mathf.Clamp01((t - 0.8f) / 0.2f)), hsW = hsLift * (1f - hsDown);
+                    armR = Vector3.Lerp(armR, new Vector3(-172f + 5f * hsShake, 0f, -8f), hsW);
+                    armL = Vector3.Lerp(armL, new Vector3(-40f, 0f, -30f), hsW * 0.6f);
+                    torso += new Vector3(-14f, 0f, 0f) * hsW;
+                    head += new Vector3(-26f, 0f, 0f) * hsW;
+                    glow = 1f + 2.5f * hsW;
+                    break;
+                }
+
+                case RigAction.Scramble:
+                {
+                    float scCower = Ease(Mathf.Clamp01(t / 0.2f)) * (1f - Ease(Mathf.Clamp01((t - 0.75f) / 0.25f))), scShake = Mathf.Sin(Time.time * 38f);
+                    armR = Vector3.Lerp(armR, new Vector3(-120f, 20f, -30f), scCower);
+                    armL = Vector3.Lerp(armL, new Vector3(-120f, -20f, 30f), scCower);
+                    torso += new Vector3(36f + 2f * scShake, 0f, 0f) * scCower;
+                    head += new Vector3(30f, 8f * scShake, 0f) * scCower;
+                    legL += new Vector3(-24f, 0f, 0f) * scCower;
+                    legR += new Vector3(-24f, 0f, 0f) * scCower;
+                    hipsOffset += new Vector3(0f, -0.2f, 0f) * scCower;
+                    glow = 1f - 0.6f * scCower;
+                    break;
+                }
+
+                case RigAction.Hook:
+                {
+                    float hkCoil = Ease(Mathf.Clamp01(t / 0.7f)), hkFling = Ease(Mathf.Clamp01((t - 0.7f) / 0.12f)), hkRec = Ease(Mathf.Clamp01((t - 0.86f) / 0.14f)), hkHold = 1f - hkRec;
+                    armR = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(armR, new Vector3(-40f, -80f, 30f), hkCoil), new Vector3(-95f, 10f, 5f), hkFling), armR, hkRec);
+                    armL = Vector3.Lerp(armL, new Vector3(-25f, 40f, -20f), hkCoil * hkHold);
+                    torso += new Vector3(-6f * hkCoil + 18f * hkFling, -38f * hkCoil + 52f * hkFling, 0f) * hkHold;
+                    head += new Vector3(-8f, 10f * hkCoil - 14f * hkFling, 0f) * hkHold;
+                    legL += new Vector3(-14f, 0f, 0f) * hkCoil * hkHold;
+                    legR += new Vector3(12f, 0f, 0f) * hkCoil * hkHold;
+                    hipsOffset += new Vector3(0f, -0.1f, 0f) * hkCoil * hkHold;
+                    glow = 1f + 2f * hkCoil * hkHold;
+                    break;
+                }
+
+                case RigAction.Haul:
+                {
+                    float hlGrip = Ease(t / 0.1f) * (1f - Ease((t - 0.9f) / 0.1f)), hlPull = Mathf.Sin(t * Mathf.PI * 4f), hlAlt = -hlPull;
+                    armR = Vector3.Lerp(armR, new Vector3(-70f + 40f * hlPull, -8f, 8f), hlGrip);
+                    armL = Vector3.Lerp(armL, new Vector3(-70f + 40f * hlAlt, 8f, -8f), hlGrip);
+                    torso += new Vector3(-16f - 8f * Mathf.Abs(hlPull), 0f, 0f) * hlGrip;
+                    legL += new Vector3(-22f, 0f, 0f) * hlGrip;
+                    legR += new Vector3(20f, 0f, 0f) * hlGrip;
+                    hipsOffset += new Vector3(0f, -0.12f, -0.05f) * hlGrip;
+                    glow = 1f + 2f * hlGrip;
+                    break;
+                }
+
                 case RigAction.Reel:
                 {
                     float rlGrip = Ease(t / 0.1f) * (1f - Ease((t - 0.88f) / 0.12f)), rlHaul = Mathf.Sin(t * Mathf.PI * 7f);
@@ -1328,7 +1384,7 @@ namespace Deepbound.Art
 
             float rate = action == RigAction.Swing || action == RigAction.Slam || action == RigAction.Bash || action == RigAction.Lob || action == RigAction.Thrust || action == RigAction.Fan || action == RigAction.Lash
                 || action == RigAction.Stomp || action == RigAction.JumpSlam || action == RigAction.Grab || action == RigAction.Backhand
-                || action == RigAction.Release || action == RigAction.Whirl || action == RigAction.Pull || action == RigAction.Land || action == RigAction.Dodge || action == RigAction.CrushSlam ? 28f : action == RigAction.Death ? 10f : 14f;
+                || action == RigAction.Release || action == RigAction.Hook || action == RigAction.Whirl || action == RigAction.Pull || action == RigAction.Land || action == RigAction.Dodge || action == RigAction.CrushSlam ? 28f : action == RigAction.Death ? 10f : 14f;
             float a = poseKnown ? 1f - Mathf.Exp(-dt * rate) : 1f;
             Ease(ArmR, armR, 0, a); Ease(ArmL, armL, 1, a); Ease(Torso, torso, 2, a); Ease(Head, head, 3, a);
             Ease(LegL, legL, 4, a); Ease(LegR, legR, 5, a);

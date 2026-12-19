@@ -33,6 +33,16 @@ namespace Deepbound.Player
         private Vector3 impulse;
 
         public Vector3 Drift { get; set; }
+        private Vector3 pull;
+        private float pullUntil;
+
+        public void SetPull(Vector3 velocity)
+        {
+            pull = new Vector3(velocity.x, 0f, velocity.z);
+            pullUntil = Time.time + 0.3f;
+        }
+
+        private Vector3 Pull => Time.time < pullUntil ? pull : Vector3.zero;
         private float pivotRestHeight;
 
         public float SpeedMultiplier { get; set; } = 1f;
@@ -360,7 +370,7 @@ namespace Deepbound.Player
 
             planar = Vector3.ClampMagnitude(planar, sprintSpeed * Mathf.Max(1f, SpeedMultiplier) * 1.8f);
             impulse = Vector3.MoveTowards(new Vector3(impulse.x, 0f, impulse.z), Vector3.zero, Time.deltaTime * 40f);
-            Vector3 velocity = planar + impulse + Drift + Vector3.up * verticalVelocity;
+            Vector3 velocity = planar + impulse + Drift + Pull + Vector3.up * verticalVelocity;
 
             var flags = controller.Move(velocity * Time.deltaTime);
 
@@ -369,7 +379,7 @@ namespace Deepbound.Player
 
             if ((flags & CollisionFlags.Sides) != 0)
             {
-                var moved = new Vector3(controller.velocity.x, 0f, controller.velocity.z) - new Vector3(impulse.x + Drift.x, 0f, impulse.z + Drift.z);
+                var moved = new Vector3(controller.velocity.x, 0f, controller.velocity.z) - new Vector3(impulse.x + Drift.x + Pull.x, 0f, impulse.z + Drift.z + Pull.z);
                 float before = planar.magnitude;
                 planar = Vector3.ClampMagnitude(Vector3.Lerp(planar, moved, 0.5f), before);
 

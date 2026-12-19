@@ -31,11 +31,11 @@ namespace Deepbound.World
 
         public static bool MechanicRoom(RoomFeature f) => f == RoomFeature.PilloryYard || f == RoomFeature.OssuaryMaze || f == RoomFeature.BloodwellAltar || f == RoomFeature.ClockworkHall
             || f == RoomFeature.FloodgateLock || f == RoomFeature.GibbetCages || f == RoomFeature.AlchemistWorkshop || f == RoomFeature.GhoulKennel
-            || f == RoomFeature.OssuaryLift || f == RoomFeature.WardingBell || f == RoomFeature.ScryingPool;
+            || f == RoomFeature.OssuaryLift || f == RoomFeature.WardingBell || f == RoomFeature.ScryingPool || f == RoomFeature.PressureVault;
 
         public static bool MechanicBuilt(RoomFeature f) => MechanicRoom(f) || f == RoomFeature.CollapsedMine;
 
-        public static string MechanicLabel(RoomFeature f) => f == RoomFeature.PilloryYard ? "PILLORY" : f == RoomFeature.OssuaryMaze ? "OSSUARY" : f == RoomFeature.BloodwellAltar ? "BLOODWELL" : f == RoomFeature.ClockworkHall ? "CLOCKWORK" : f == RoomFeature.FloodgateLock ? "FLOODGATE" : f == RoomFeature.GibbetCages ? "GIBBETS" : f == RoomFeature.AlchemistWorkshop ? "ALCHEMY" : f == RoomFeature.GhoulKennel ? "KENNEL" : f == RoomFeature.OssuaryLift ? "LIFT" : f == RoomFeature.WardingBell ? "WARDING" : f == RoomFeature.ScryingPool ? "SCRYING" : null;
+        public static string MechanicLabel(RoomFeature f) => f == RoomFeature.PilloryYard ? "PILLORY" : f == RoomFeature.OssuaryMaze ? "OSSUARY" : f == RoomFeature.BloodwellAltar ? "BLOODWELL" : f == RoomFeature.ClockworkHall ? "CLOCKWORK" : f == RoomFeature.FloodgateLock ? "FLOODGATE" : f == RoomFeature.GibbetCages ? "GIBBETS" : f == RoomFeature.AlchemistWorkshop ? "ALCHEMY" : f == RoomFeature.GhoulKennel ? "KENNEL" : f == RoomFeature.OssuaryLift ? "LIFT" : f == RoomFeature.WardingBell ? "WARDING" : f == RoomFeature.ScryingPool ? "SCRYING" : f == RoomFeature.PressureVault ? "VAULT" : null;
 
         private static bool MechanicHost(Room r)
         {
@@ -68,6 +68,7 @@ namespace Deepbound.World
                 pool.Add(RoomFeature.OssuaryLift);
                 if (act >= 2 && act <= 4) pool.Add(RoomFeature.WardingBell);
                 if (act <= 3) pool.Add(RoomFeature.ScryingPool);
+                if (act >= 1 && act <= 4) pool.Add(RoomFeature.PressureVault);
             }
             Shuffle(pool, rng);
             Shuffle(hosts, rng);
@@ -153,6 +154,12 @@ namespace Deepbound.World
                     break;
                 case RoomFeature.ScryingPool:
                     room.FeatureSpots.Add(f.At(0f, hb * 0.45f));
+                    break;
+                case RoomFeature.PressureVault:
+                    room.FeatureSpots.Add(f.At(0f, hb * 0.2f));
+                    room.FeatureSpots.Add(f.At(-(f.HalfAcross - 2.2f), hb * 0.2f));
+                    room.FeatureSpots.Add(f.At(f.HalfAcross - 2.2f, hb * 0.2f));
+                    room.FeatureSpots.Add(f.At(-(f.HalfAcross - 4.8f), -hb * 0.35f));
                     break;
                 case RoomFeature.CollapsedMine:
                     room.FeatureSpots.Add(f.At(-(f.HalfAcross - 1.9f), hb * 0.1f));

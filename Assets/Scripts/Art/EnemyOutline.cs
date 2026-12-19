@@ -44,6 +44,8 @@ namespace Deepbound.Art
             { "StandardBearerBrain", new Color(1f, 0.78f, 0.25f) },
             { "FlagellantBrain", new Color(1f, 0.25f, 0.15f) },
             { "AbyssalSplitterBrain", new Color(0.45f, 0.15f, 0.85f) },
+            { "LanternwightBrain", new Color(0.9f, 1f, 0.6f) },
+            { "ChainWardenBrain", new Color(0.75f, 0.5f, 0.3f) },
             { "SlimeBrain", new Color(0.35f, 1f, 0.4f) },
             { "LurkerBrain", new Color(0.6f, 0.9f, 0.5f) },
             { "LanternFisherBrain", new Color(0.3f, 0.95f, 1f) },
