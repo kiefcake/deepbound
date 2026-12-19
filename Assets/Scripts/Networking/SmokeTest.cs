@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Deepbound.Networking
 {
-    public class SmokeTest : MonoBehaviour
+    public partial class SmokeTest : MonoBehaviour
     {
         private static bool SideOf(DungeonLayout lay, DungeonLayout.Link l, DungeonLayout.Room host, int side)
         {
@@ -2618,7 +2618,16 @@ namespace Deepbound.Networking
                         {
                             var lhp = local.GetComponent<Health>();
                             var fwd0 = local.transform.forward;
-                            var siren = dd.ServerDebugSpawn("siren", local.transform.position + fwd0 * 9f, false) as SirenHuskBrain;
+                            var sirenAt = local.transform.position + fwd0 * 9f;
+                            for (int sa = 0; sa < 8; sa++)
+                            {
+                                var cand = local.transform.position + Quaternion.Euler(0f, sa * 45f, 0f) * fwd0 * 9f;
+                                if (!UnityEngine.AI.NavMesh.SamplePosition(cand, out var sn, 1.5f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                                if (!CombatQuery.ClearLine(sn.position + Vector3.up * 1.5f, local.GetComponent<Health>())) continue;
+                                sirenAt = sn.position;
+                                break;
+                            }
+                            var siren = dd.ServerDebugSpawn("siren", sirenAt, false) as SirenHuskBrain;
                             if (siren != null)
                             {
                                 yield return new WaitForSeconds(0.3f);
@@ -2637,7 +2646,7 @@ namespace Deepbound.Networking
                                 siren.GetComponent<Health>().ServerDamage(siren.GetComponent<Health>().Max.Value * 0.12f, local.transform.position, local.NetworkObjectId);
                                 yield return new WaitForSeconds(0.2f);
                                 bool broke = !siren.Singing && siren.IsStunned && siren.Broken == 1;
-                                Log("siren lure", "sang " + sang + ", pulled " + (d0 - dMin).ToString("F1") + " m from " + d0.ToString("F1") + " m, clear line " + CombatQuery.ClearLine(siren.Mouth, local.GetComponent<Health>()) + ", hit broke the song " + broke, sang && pulled && broke);
+                                Log("siren lure", "sang " + sang + ", pulled " + (d0 - dMin).ToString("F1") + " m from " + d0.ToString("F1") + " m, clear line " + CombatQuery.ClearLine(siren.Mouth, local.GetComponent<Health>()) + " (" + (Physics.Linecast(siren.Mouth, local.GetComponent<Health>().Center, out var sirenHit, ~0, QueryTriggerInteraction.Ignore) ? sirenHit.collider.name + " at " + sirenHit.distance.ToString("F1") : "nothing") + ")" + ", hit broke the song " + broke, sang && pulled && broke);
                                 siren.GetComponent<Health>().ServerDamage(1e6f, siren.transform.position);
                             }
                             else Log("siren lure", "no siren", false);
@@ -2651,6 +2660,12 @@ namespace Deepbound.Networking
                                 var banner = bearer.Banner;
                                 bool stands = bearer.BannerStands && banner != null && banner.IsWarBanner;
                                 var ally = stands ? dd.ServerDebugSpawn("skeleton", banner.transform.position + bearer.transform.right * 2f, false, false) : null;
+                                if (ally != null)
+                                {
+                                    var bannerFlat = ally.transform.position - banner.transform.position;
+                                    bannerFlat.y = 0f;
+                                    if (bannerFlat.magnitude > Breakable.BannerRadius * 0.6f) ally.ServerDebugPlace(banner.transform.position - bearer.transform.right * 1.5f);
+                                }
                                 yield return new WaitForSeconds(0.9f);
                                 bool buffed = ally != null && ally.Bannered && Mathf.Abs(ally.DamageScale - EnemyBrain.BannerDamage) < 0.01f;
                                 if (stands) banner.Health.ServerDamage(1e6f, banner.transform.position, local.NetworkObjectId);
@@ -2714,7 +2729,9 @@ namespace Deepbound.Networking
                                     var pair = Fresh();
                                     if (pair.Count == 2)
                                     {
-                                        pair[1].ServerDebugPlace(pair[0].transform.position + Vector3.right * 0.5f);
+                                        yield return new WaitForSeconds(AbyssalSplitterBrain.MergeDelay);
+                                        if (pair[0] != null && pair[1] != null && pair[0].IsSpawned && pair[1].IsSpawned)
+                                            pair[1].ServerDebugPlace(pair[0].transform.position + Vector3.right * 0.5f);
                                         yield return new WaitForSeconds(0.8f);
                                         var one = Fresh();
                                         merged = one.Count == 1 && !one[0].Splitling.Value;
@@ -4218,8 +4235,8 @@ namespace Deepbound.Networking
                                     turning && arrived && emptyHeld && dropped && below && loot);
                                 if (liftFoes != null) foreach (var b in liftFoes) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
                                 foreach (var s in SideShrine.All.Where(s => s != null && s.Group.Value == 9990 && (s.Type.Value == SideShrine.Kind.Winch || s.Type.Value == SideShrine.Kind.LiftDeck)).ToList()) s.NetworkObject.Despawn();
-                                foreach (var c in FindObjectsByType<Chest>(FindObjectsSortMode.None).Where(c => c.transform.position.y < tdeck.y - 6f).ToList()) c.NetworkObject.Despawn();
-                                foreach (var h in FindObjectsByType<CellarHatch>(FindObjectsSortMode.None).Where(h => h.transform.position.y < tdeck.y - 6f).ToList()) h.NetworkObject.Despawn();
+                                foreach (var c in FindObjectsByType<Chest>(FindObjectsSortMode.None).Where(c => c.transform.position.y < tdeck.y - 6f && new Vector2(c.transform.position.x - talcove.x, c.transform.position.z - talcove.z).magnitude < DungeonLayout.LiftAlcove).ToList()) c.NetworkObject.Despawn();
+                                foreach (var h in FindObjectsByType<CellarHatch>(FindObjectsSortMode.None).Where(h => h.transform.position.y < tdeck.y - 6f && new Vector2(h.transform.position.x - talcove.x, h.transform.position.z - talcove.z).magnitude < DungeonLayout.LiftAlcove).ToList()) h.NetworkObject.Despawn();
                                 local.GetComponent<Health>().ServerHeal(local.GetComponent<Health>().Max.Value);
                             }
 
@@ -4405,12 +4422,12 @@ namespace Deepbound.Networking
                                     yield return new WaitForSeconds(0.5f);
                                     bool down = layout.InCellar(local.transform.position);
                                     int cellarChests = FindObjectsByType<Chest>(FindObjectsSortMode.None).Count(c => layout.InCellar(c.transform.position));
-                                    var rope = FindObjectsByType<CellarHatch>(FindObjectsSortMode.None).FirstOrDefault(c => c.What == CellarHatch.Mode.Rope);
+                                    var rope = FindObjectsByType<CellarHatch>(FindObjectsSortMode.None).Where(c => c.What == CellarHatch.Mode.Rope).OrderBy(c => Vector3.Distance(c.transform.position, croom.CellarCenter)).FirstOrDefault();
                                     if (rope != null) rope.UseRpc(local.NetworkObject);
                                     yield return new WaitForSeconds(0.5f);
                                     bool up = !layout.InCellar(local.transform.position) && Vector3.Distance(local.transform.position, hatch.transform.position) < 4f;
                                     local.GetComponent<FirstPersonMotor>().Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
-                                    Log("cellar vault", "tile broke " + broke + ", dropped in " + down + ", chests below " + cellarChests + ", climbed out " + up, broke && down && cellarChests >= 2 && up);
+                                    Log("cellar vault", "tile broke " + broke + ", dropped in " + down + ", chests below " + cellarChests + ", climbed out " + up + " (room " + croom.Feature + ")", broke && down && cellarChests >= 2 && up);
                                 }
                                 else Log("cellar vault", "no cellar on this floor (hatch " + (hatch != null) + ", room " + (croom != null) + ")", false);
                             }
@@ -6899,6 +6916,7 @@ namespace Deepbound.Networking
                     gateAt.y = local.transform.position.y;
                     var pickGate = dc.ServerDebugGate(gateAt, gateAt + local.transform.forward * 5f);
                     yield return new WaitForSeconds(0.3f);
+                    bool sides = pickGate.OutsideOf(gateAt - local.transform.forward * 2f) && !pickGate.OutsideOf(gateAt + local.transform.forward * 2f);
                     bool shut = pickGate.Closed.Value && pickGate.CanPick;
                     pickGate.ServerPickFor(Portcullis.PickSeconds * 0.25f, 2f);
                     float half = pickGate.PickProgress.Value;
@@ -6906,9 +6924,8 @@ namespace Deepbound.Networking
                     yield return new WaitForSeconds(0.2f);
                     bool sprung = !pickGate.Closed.Value;
                     yield return new WaitForSeconds(Portcullis.PickOpenSeconds + 0.4f);
-                    bool shutAgain = pickGate.Closed.Value;
-                    bool sides = pickGate.OutsideOf(gateAt - local.transform.forward * 2f) && !pickGate.OutsideOf(gateAt + local.transform.forward * 2f);
-                    pickGate.NetworkObject.Despawn();
+                    bool shutAgain = pickGate != null && pickGate.Closed.Value;
+                    if (pickGate != null && pickGate.IsSpawned) pickGate.NetworkObject.Despawn();
                     Log("gate lockpick", "shut " + shut + ", two hands: " + half.ToString("F2") + " after a quarter of the time, sprung " + sprung + ", shut again " + shutAgain + ", sides " + sides,
                         shut && Mathf.Abs(half - 0.5f) < 0.02f && sprung && shutAgain && sides);
                 }
@@ -12596,6 +12613,8 @@ namespace Deepbound.Networking
                     yield return Shot(dir, "e_warded_front");
                 }
             }
+            if (part.Contains("j")) yield return ArtShots(dir, local, motor, dd);
+            if (part.Contains("J")) yield return RelicShots(dir, local, motor, dd);
             int go = System.Array.IndexOf(cl, "-galonly");
             if (part.Contains("o")) yield return ModelLineup(dir, go >= 0 && go + 1 < cl.Length ? cl[go + 1] : "piece wall pet foe trinket");
             Debug.Log("[Gallery] done");

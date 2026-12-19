@@ -24,8 +24,8 @@ Edit the paragraph a change touches; git holds the history.
   same build first; a check that fails twice in a row is real. Checks seen failing once and passing on a rerun: spike
   plate, spike jam, flame vent, trap beat, unaware opener, loot drops, blood altar, relic crucible, new pets
   (salamander), throwables, water ways, arena shifts (void), deadfall, boss chain and crush, lair keepers, debuff foes,
-  choir acolyte, perfect dodge, knight counter, swing turns, retreat to healer, oath plates, festering blight, resting
-  foes, enemy senses, mirror shard, chalk of passage, dungeon interactables, sundered and confused, ceiling lurker,
+  choir acolyte, perfect dodge, knight counter, swing turns, retreat to healer, oath plates, festering blight,
+  enemy senses, mirror shard, chalk of passage, dungeon interactables, sundered and confused, ceiling lurker,
   dilute vials, quests on the floor. Never run a windowed game beside the tests (it caused 8 failures in one run).
   If a hung run holds the port, use another `--port` and a fresh build folder.
 - `python tools/compile_check.py [--warnings] [--root <worktree>]` compiles game and editor scripts in ~9 s.
@@ -48,7 +48,7 @@ Edit the paragraph a change touches; git holds the history.
 
 ## Shots and galleries (windowed, only while the user is not playing)
 `-shots <ABS dir>` (title, menus, floors, enemies, HUD), `-gallery -galpart <letters>` (a: abilities, b: relics and
-curios, e: enemies, f: projectiles, h: echoes, m: lava/devils/rubble, n: enemy poses, q: heirlooms and keys, v/w/u/x:
+curios, e: enemies, f: projectiles, h: echoes, j: new foes (siren, bearer, flagellant, splitter and splitlings), core halo, crush cone, seize tethers, Gaoler and Oubliette, Reliquary and its cases, rack weapons in hand (`SmokeTest.ArtShots.cs`, free camera framed on bounds), m: lava/devils/rubble, n: enemy poses, q: heirlooms and keys, v/w/u/x:
 rooms and kits, z: arena shifts), `-bosstest <dir>`, `-camptour <dir>`, `-talkshots <dir>`, `-ixshots <dir>`,
 `-portraits <dir>`. Read the PNGs; a feature is not done until it has been seen.
 

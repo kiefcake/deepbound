@@ -520,6 +520,16 @@ namespace Deepbound.Enemies
             FloodsRisen++;
         }
 
+        protected override void ClearForDesperation()
+        {
+            base.ClearForDesperation();
+            volleyAt = -1f;
+            ebbAt = -1f;
+            ebbWaiting = false;
+            rebukeForkAt = -1f;
+            EndMaelstrom();
+        }
+
         protected override void OnBroken()
         {
             volleyAt = -1f;

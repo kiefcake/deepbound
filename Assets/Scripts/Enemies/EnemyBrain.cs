@@ -1155,7 +1155,7 @@ namespace Deepbound.Enemies
             foreach (var p in PlayerLife.All)
             {
                 if (p == null || !p.Targetable) continue;
-                float d = FlatDistance(p.transform.position) / (p.Crouched.Value && !engaged ? PlayerLife.CrouchSightScale : 1f) / (IsIsolated(p) ? PreyNoticeScale : 1f);
+                float d = FlatDistance(p.transform.position) / (p.Crouched.Value && !engaged ? PlayerLife.CrouchSightScale : 1f) / (!IsResting && IsIsolated(p) ? PreyNoticeScale : 1f);
                 if (d < bestDist && ServerSees(p, d) && CombatQuery.ClearLine(transform.position + Vector3.up * 1.5f, p.Health))
                 {
                     best = p;

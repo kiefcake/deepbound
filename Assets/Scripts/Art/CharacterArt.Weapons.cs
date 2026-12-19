@@ -33,6 +33,16 @@ namespace Deepbound.Art
             }
         }
 
+        private static void Chain(Transform p, int links, Vector3 from, float step, float sway)
+        {
+            for (int i = 0; i < links; i++)
+            {
+                float u = (i + 0.5f) / links;
+                var at = from + new Vector3(sway * Mathf.Sin(u * Mathf.PI * 0.5f), i * step, 0f);
+                Tinted(p, "Link" + i, MeshKit.Box(new Vector3(0.07f, 0.09f, 0.028f)), Mat.Steel, WeaponIron, at, new Vector3(0f, i % 2 * 90f, sway * -120f * u));
+            }
+        }
+
         public static void BuildWeaponModel(Transform p, int id, float scale = 1f)
         {
             var root = MeshKit.Pivot(p, "WeaponModel", Vector3.zero);
@@ -130,10 +140,9 @@ namespace Deepbound.Art
                     break;
                 case (ClassId.Flagellant, 2):
                     Tinted(root, "Handle", MeshKit.Cylinder(0.026f, 0.022f, 0.28f, 6), Mat.Leather, new Color(0.22f, 0.14f, 0.12f), new Vector3(0f, 0.02f, 0f));
-                    for (int i = 0; i < 6; i++)
-                        Tinted(root, "Link" + i, MeshKit.Box(new Vector3(0.035f, 0.05f, 0.012f)), Mat.Steel, WeaponIron, new Vector3(0f, 0.2f + i * 0.055f, 0f), new Vector3(0f, i % 2 * 90f, 0f));
-                    Tinted(root, "Hook", MeshKit.Cylinder(0.03f, 0.002f, 0.22f, 5), Mat.Steel, new Color(0.55f, 0.2f, 0.2f), new Vector3(0f, 0.62f, 0f));
-                    Tinted(root, "Barb", MeshKit.Cylinder(0.02f, 0.002f, 0.12f, 5), Mat.Steel, new Color(0.55f, 0.2f, 0.2f), new Vector3(0.05f, 0.56f, 0f), new Vector3(0f, 0f, -50f));
+                    Chain(root, 6, new Vector3(0f, 0.2f, 0f), 0.07f, -0.09f);
+                    Tinted(root, "Hook", MeshKit.Cylinder(0.034f, 0.002f, 0.24f, 5), Mat.Steel, new Color(0.55f, 0.2f, 0.2f), new Vector3(-0.07f, 0.68f, 0f), new Vector3(0f, 0f, 24f));
+                    Tinted(root, "Barb", MeshKit.Cylinder(0.024f, 0.002f, 0.14f, 5), Mat.Steel, new Color(0.55f, 0.2f, 0.2f), new Vector3(-0.02f, 0.6f, 0f), new Vector3(0f, 0f, -55f));
                     tip = 0.75f; edge = 0.55f;
                     break;
                 case (ClassId.PlagueDoctor, 1):
@@ -144,12 +153,11 @@ namespace Deepbound.Art
                     break;
                 case (ClassId.Gaoler, 1):
                     Tinted(root, "Handle", MeshKit.Cylinder(0.024f, 0.022f, 0.3f, 6), Mat.Leather, new Color(0.22f, 0.14f, 0.12f), new Vector3(0f, 0.05f, 0f));
-                    for (int i = 0; i < 6; i++)
-                        Tinted(root, "Link" + i, MeshKit.Box(new Vector3(0.035f, 0.05f, 0.012f)), Mat.Steel, WeaponIron, new Vector3(0f, 0.24f + i * 0.055f, 0f), new Vector3(0f, i % 2 * 90f, 0f));
-                    Tinted(root, "Ball", MeshKit.Ball(0.12f, 9, 7), Mat.Steel, new Color(0.3f, 0.31f, 0.35f), new Vector3(0f, 0.68f, 0f));
-                    Spikes(root, new Vector3(0f, 0.68f, 0f), 0.11f, 6, 0.06f);
-                    Lit(root, "Brand", MeshKit.Ball(0.025f, 6, 4), glow, new Vector3(0f, 0.68f, 0.12f));
-                    tip = 0.8f; edge = 0.68f;
+                    Chain(root, 7, new Vector3(0f, 0.2f, 0f), 0.075f, 0.1f);
+                    Tinted(root, "Ball", MeshKit.Ball(0.13f, 9, 7), Mat.Steel, new Color(0.3f, 0.31f, 0.35f), new Vector3(0.1f, 0.74f, 0f));
+                    Spikes(root, new Vector3(0.1f, 0.74f, 0f), 0.12f, 6, 0.07f);
+                    Lit(root, "Brand", MeshKit.Ball(0.025f, 6, 4), glow, new Vector3(0.1f, 0.74f, 0.13f));
+                    tip = 0.85f; edge = 0.74f;
                     break;
                 case (ClassId.Gaoler, 2):
                     Shaft(root, -0.2f, 0.5f, 0.02f, WeaponAsh);
@@ -202,7 +210,7 @@ namespace Deepbound.Art
             bool levelled = (cls == ClassId.Ranger && k == 2) || (cls == ClassId.Mage && k == 1);
             var main = Gauntlet("WeaponHand", new Vector3(0.4f, -0.52f, 0.62f), new Vector3(-30f, -14f, 10f));
             var haft = MeshKit.Pivot(main, "Haft", new Vector3(0f, 0.02f, 0.02f), upright ? new Vector3(15f, 0f, -10f) : levelled ? new Vector3(74f, 0f, -6f) : new Vector3(42f, 0f, -22f));
-            BuildWeaponModel(haft, id);
+            BuildWeaponModel(haft, id, cls == ClassId.Knight && k == 2 ? 0.78f : 1f);
             Gauntlet("BraceHand", new Vector3(0.16f, -0.56f, 0.52f), new Vector3(-30f, 6f, -20f));
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return new ViewModel { Root = root, SwordPivot = main, ShieldPivot = root.Find("BraceHand"), TipR = haft.Find("WeaponModel/TipMark"), EdgeR = haft.Find("WeaponModel/EdgeMark") };

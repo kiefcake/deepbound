@@ -213,6 +213,16 @@ namespace Deepbound.Enemies
             base.ServerStun(Mathf.Min(seconds, 0.5f));
         }
 
+        protected override void ClearForDesperation()
+        {
+            base.ClearForDesperation();
+            CancelDecree();
+            tollAt = -1f;
+            chainLeft = 0;
+            judgeTelegraphAt = -1f;
+            judgeAt = -1f;
+        }
+
         protected override void OnBroken()
         {
             CancelDecree();

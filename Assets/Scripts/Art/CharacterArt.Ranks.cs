@@ -176,17 +176,17 @@ namespace Deepbound.Art
                 ArtLibrary.Tint(lobe.GetComponent<Renderer>(), flesh * (side > 0f ? 1f : 1.2f));
             }
             var seam = MeshKit.Part(rig.Torso, "Seam", MeshKit.Box(new Vector3(0.035f, 1.05f, 0.04f)), Mat.Glow, new Vector3(0f, 0.7f, 0.5f));
-            ArtLibrary.SetGlow(seam.GetComponent<Renderer>(), VoidViolet * 1.3f);
+            ArtLibrary.SetGlow(seam.GetComponent<Renderer>(), VoidViolet * 0.4f);
             var seamBack = MeshKit.Part(rig.Torso, "SeamBack", MeshKit.Box(new Vector3(0.035f, 1.05f, 0.04f)), Mat.Glow, new Vector3(0f, 0.7f, -0.5f));
-            ArtLibrary.SetGlow(seamBack.GetComponent<Renderer>(), VoidViolet * 1.3f);
-            WeakPoint.Add(rig.Torso, new Vector3(0f, 0.7f, 0.52f), 0.2f, VoidViolet);
+            ArtLibrary.SetGlow(seamBack.GetComponent<Renderer>(), VoidViolet * 0.4f);
+            WeakPoint.Add(rig.Torso, new Vector3(0f, 0.7f, 0.52f), 0.12f, VoidViolet * 0.45f);
 
             for (int i = 0; i < 6; i++)
             {
                 float a = i * 60f + 15f;
                 var crack = MeshKit.Part(rig.Torso, "Crack", MeshKit.Box(new Vector3(0.02f, 0.3f + (i % 2) * 0.16f, 0.015f)), Mat.Glow,
                     Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0.45f + (i % 3) * 0.14f, 0.6f), new Vector3(0f, a, (i % 2 == 0 ? 1f : -1f) * 22f));
-                ArtLibrary.SetGlow(crack.GetComponent<Renderer>(), VoidViolet * 0.7f);
+                ArtLibrary.SetGlow(crack.GetComponent<Renderer>(), VoidViolet * 0.3f);
             }
             for (int i = 0; i < 5; i++)
             {
@@ -202,7 +202,7 @@ namespace Deepbound.Art
             {
                 float s = i % 2 == 0 ? 1f : -1f;
                 var eye = MeshKit.Part(rig.Head, "Eye", MeshKit.Ball(0.04f + (i == 0 ? 0.03f : 0f), 6, 4), Mat.Glow, new Vector3(s * (0.05f + i * 0.045f), 0.04f - i * 0.05f, 0.04f - i * 0.01f));
-                ArtLibrary.SetGlow(eye.GetComponent<Renderer>(), VoidViolet * 1.5f);
+                ArtLibrary.SetGlow(eye.GetComponent<Renderer>(), VoidViolet * 0.9f);
                 eyes.Add(eye.GetComponent<Renderer>());
             }
 

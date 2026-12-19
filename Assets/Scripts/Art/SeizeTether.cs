@@ -7,7 +7,7 @@ namespace Deepbound.Art
     {
         private const int Strands = 9;
         private static readonly Dictionary<Transform, SeizeTether> On = new Dictionary<Transform, SeizeTether>();
-        private static readonly Color Sinew = new Color(0.16f, 0.1f, 0.14f);
+        private static readonly Color Sinew = new Color(0.05f, 0.03f, 0.05f);
 
         private Transform victim, seizer;
         private readonly Transform[] links = new Transform[Strands];
@@ -24,8 +24,11 @@ namespace Deepbound.Art
             t.born = Time.time;
             for (int i = 0; i < Strands; i++)
             {
-                var link = MeshKit.Part(go.transform, "Strand", MeshKit.Box(new Vector3(0.07f, 0.07f, 0.3f)), Mat.Cloth, Vector3.zero);
+                var link = MeshKit.Part(go.transform, "Strand", MeshKit.Box(new Vector3(0.14f, 0.14f, 0.3f)), Mat.Cloth, Vector3.zero);
                 ArtLibrary.Tint(link.GetComponent<Renderer>(), Sinew);
+                var core = MeshKit.Part(link.transform, "Core", MeshKit.Box(new Vector3(0.05f, 0.05f, 0.34f)), Mat.Glow, Vector3.zero);
+                ArtLibrary.SetGlow(core.GetComponent<Renderer>(), new Color(0.9f, 0.12f, 0.08f) * 1.1f);
+                core.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 link.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 t.links[i] = link.transform;
             }

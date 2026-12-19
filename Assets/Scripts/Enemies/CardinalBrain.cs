@@ -194,6 +194,7 @@ namespace Deepbound.Enemies
 
         protected override void ClearForDesperation()
         {
+            base.ClearForDesperation();
             CancelPeal();
             roseUntil = -1f;
             rosePealAt = -1f;

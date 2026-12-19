@@ -12,7 +12,12 @@ namespace Deepbound.Enemies
         protected virtual string DesperationName => null;
         protected virtual string DesperationLine => "";
         protected virtual bool BeginDesperation() => false;
-        protected virtual void ClearForDesperation() { }
+        protected virtual void ClearForDesperation()
+        {
+            AbortCombo();
+            attacking = false;
+            castUntil = Mathf.Min(castUntil, Time.time);
+        }
 
         public bool HasDesperation => DesperationName != null;
         public bool DesperationFired => desperationSpent;
@@ -39,8 +44,9 @@ namespace Deepbound.Enemies
             {
                 if (desperationWaitFrom < 0f) desperationWaitFrom = Time.time;
                 if (Time.time - desperationWaitFrom < DesperationPatience) return;
+                if (IsStunned || Broken.Value || Punished || Dashing) return;
                 ClearForDesperation();
-                if (!TacticsFree) return;
+                AbortTactics();
             }
             desperationRetryAt = Time.time + DesperationRetry;
             if (target == null) target = PickTarget() ?? NearestStanding(transform.position)?.Health;

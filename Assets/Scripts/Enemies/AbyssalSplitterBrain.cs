@@ -8,13 +8,13 @@ namespace Deepbound.Enemies
 {
     public class AbyssalSplitterBrain : EnemyBrain
     {
-        public const float SplitlingScale = 0.55f, SplitlingHealth = 0.3f, SplitlingDamage = 0.7f, SplitlingSpeed = 1.4f, MergeWindow = 6f, MergeDistance = 1.5f, MergeHealth = 0.6f, SeekRange = 14f, SplitSpread = 1.1f, SpawnWobble = 0.9f;
+        public const float SplitlingScale = 0.55f, SplitlingHealth = 0.3f, SplitlingDamage = 0.7f, SplitlingSpeed = 1.4f, MergeWindow = 6f, MergeDelay = 1.5f, MergeDistance = 1.5f, MergeHealth = 0.6f, SeekRange = 14f, SplitSpread = 1.1f, SpawnWobble = 0.9f;
         public static readonly Color VoidColor = new Color(0.72f, 0.3f, 1f);
 
         public readonly NetworkVariable<bool> Splitling = new NetworkVariable<bool>();
         public readonly NetworkVariable<ulong> PartnerId = new NetworkVariable<ulong>(ulong.MaxValue);
 
-        private float mergeUntil;
+        private float mergeFrom, mergeUntil;
         private Transform tether;
         private Renderer tetherRenderer;
 
@@ -29,10 +29,11 @@ namespace Deepbound.Enemies
         public void ServerPair(AbyssalSplitterBrain other)
         {
             PartnerId.Value = other.NetworkObjectId;
+            mergeFrom = Time.time + MergeDelay;
             mergeUntil = Time.time + MergeWindow;
         }
 
-        public bool MergeOpen => IsServer && Splitling.Value && Time.time < mergeUntil && Partner != null;
+        public bool MergeOpen => IsServer && Splitling.Value && Time.time >= mergeFrom && Time.time < mergeUntil && Partner != null;
 
         private AbyssalSplitterBrain Partner
         {

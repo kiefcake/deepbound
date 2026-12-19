@@ -12,8 +12,7 @@ namespace Deepbound.World
 
         public readonly NetworkVariable<ulong> DeadfallSprung = new NetworkVariable<ulong>();
 
-        private readonly Dictionary<int, float> deadfallDue = new Dictionary<int, float>();
-        private readonly List<int> deadfallReady = new List<int>();
+        private readonly HashSet<int> deadfallDue = new HashSet<int>();
 
         private bool Dropped(int i) => (DeadfallSprung.Value & (1UL << i)) != 0;
 
@@ -26,17 +25,11 @@ namespace Deepbound.World
         private void TickDeadfalls()
         {
             if (Layout == null || Layout.Deadfalls.Count == 0) return;
-            if (deadfallDue.Count > 0)
-            {
-                deadfallReady.Clear();
-                foreach (var kv in deadfallDue) if (Time.time >= kv.Value) deadfallReady.Add(kv.Key);
-                foreach (int i in deadfallReady) { deadfallDue.Remove(i); ServerDropDeadfall(i); }
-            }
             if (TestMode || Phase.Value != RunPhase.Exploring) return;
             float half = DungeonLayout.CorridorWidth / 2f;
             for (int i = 0; i < Layout.Deadfalls.Count; i++)
             {
-                if (Dropped(i) || deadfallDue.ContainsKey(i)) continue;
+                if (Dropped(i) || deadfallDue.Contains(i)) continue;
                 var d = Layout.Deadfalls[i];
                 foreach (var p in PlayerLife.All)
                 {
@@ -52,10 +45,18 @@ namespace Deepbound.World
 
         public void ServerTripDeadfall(int i, PlayerLife by)
         {
-            if (Layout == null || i < 0 || i >= Layout.Deadfalls.Count || Dropped(i) || deadfallDue.ContainsKey(i)) return;
-            deadfallDue[i] = Time.time + DeadfallDelay;
+            if (Layout == null || i < 0 || i >= Layout.Deadfalls.Count || Dropped(i) || deadfallDue.Contains(i)) return;
+            deadfallDue.Add(i);
+            StartCoroutine(DropDeadfallAfter(i, Layout));
             DeadfallWarnRpc(i);
             Progression.RunLog.Note("deadfall", "tripped", by);
+        }
+
+        private System.Collections.IEnumerator DropDeadfallAfter(int i, DungeonLayout layout)
+        {
+            yield return new WaitForSeconds(DeadfallDelay);
+            if (Layout != layout || !deadfallDue.Remove(i)) yield break;
+            ServerDropDeadfall(i);
         }
 
         private void ServerDropDeadfall(int i)

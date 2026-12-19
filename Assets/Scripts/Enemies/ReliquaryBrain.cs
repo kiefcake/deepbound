@@ -325,14 +325,19 @@ namespace Deepbound.Enemies
             if (Application.isBatchMode) return;
             if (on && wardPlate == null)
             {
-                var go = MeshKit.Part(transform, "WardPlate", MeshKit.Box(new Vector3(2.4f, 2.6f, 0.05f)), Mat.Telegraph, new Vector3(0f, 1.7f, 1.35f));
-                wardPlate = go.transform;
-                wardPlateRenderer = go.GetComponent<Renderer>();
-                wardPlateRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var shield = MeshKit.Pivot(transform, "WardPlate", new Vector3(0f, 0f, 1.25f));
+                wardPlate = shield;
+                var face = MeshKit.Part(shield, "Face", MeshKit.Box(new Vector3(1.3f, 1.9f, 0.04f)), Mat.Telegraph, new Vector3(0f, 1.5f, 0f));
+                MeshKit.Part(shield, "Point", MeshKit.Box(new Vector3(0.92f, 0.92f, 0.04f)), Mat.Telegraph, new Vector3(0f, 0.55f, 0f), new Vector3(0f, 0f, 45f));
+                foreach (float sx in new[] { -0.67f, 0.67f }) MeshKit.Part(shield, "Rail", MeshKit.Box(new Vector3(0.07f, 1.9f, 0.09f)), Mat.Gold, new Vector3(sx, 1.5f, 0f));
+                MeshKit.Part(shield, "Crown", MeshKit.Box(new Vector3(1.44f, 0.1f, 0.1f)), Mat.Gold, new Vector3(0f, 2.46f, 0f));
+                MeshKit.Part(shield, "Boss", MeshKit.Ball(0.14f, 8, 6), Mat.Gold, new Vector3(0f, 1.5f, 0.04f));
+                wardPlateRenderer = face.GetComponent<Renderer>();
+                foreach (var r in shield.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             if (wardPlate == null) return;
             wardPlate.gameObject.SetActive(on);
-            if (on) ArtLibrary.Tint(wardPlateRenderer, new Color(0.5f, 0.75f, 1f, 0.07f + 0.03f * Mathf.Sin(Time.time * 3f)));
+            if (on) ArtLibrary.Tint(wardPlateRenderer, new Color(0.5f, 0.75f, 1f, 0.16f + 0.05f * Mathf.Sin(Time.time * 3f)));
         }
 
         [Rpc(SendTo.ClientsAndHost)]
