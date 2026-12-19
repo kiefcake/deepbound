@@ -106,6 +106,8 @@ MonoBehaviour:
   vigilCandlePrefab: {fileID: 3769822899982802960, guid: 15e0ac9b1bbd2a74eac0bd6a96dc07d8, type: 3}
   prisonerPrefab: {fileID: 1988850448541398791, guid: 3f5a6deefa962104d9ca92ad3541b2d8, type: 3}
   hearthPrefab: {fileID: 1748497935164898033, guid: 0689a98b9b404564e92254db093dfaba, type: 3}
+  lanternwightPrefab: {fileID: 4661969952242048838, guid: 98c52142b8f56f34b99a6846e7769251, type: 3}
+  chainWardenPrefab: {fileID: 6936515085497793088, guid: 1a98463e38e05fa41937af8037e65e59, type: 3}
   lairPrefabs:
   - {fileID: 670928092646327066, guid: 6773d4175fb7db543848ac34ef629a02, type: 3}
   - {fileID: 7199358712742663777, guid: e3618e7860a725240a7b973588761a8b, type: 3}
