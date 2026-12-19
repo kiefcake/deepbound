@@ -684,7 +684,7 @@ namespace Deepbound.World
             Put(slotMachinePrefab, Lobby.SlotSpot, Lobby.TentFacing);
             Put(blackjackPrefab, Lobby.BlackjackSpot, Vector3.back);
             Put(pokerPrefab, Lobby.PokerSpot, Lobby.TentFacing);
-            Put(wellFishingPrefab, Lobby.WellSpot, Vector3.forward);
+            Put(pondFishingPrefab, Lobby.DockSpot, Vector3.right);
             Put(knifeBoardPrefab, Lobby.KnifeSpot, Lobby.KnifeFacing);
             Put(bellFramePrefab, Lobby.BellSpot, Lobby.BellFacing);
             Put(armWrestlePrefab, Lobby.WrestleSpot, Lobby.WrestleFacing);
@@ -1003,6 +1003,7 @@ namespace Deepbound.World
                     if (formation == Formation.Horde) count = Mathf.RoundToInt(count * 1.5f);
                 }
 
+                var roomBrains = new System.Collections.Generic.List<EnemyBrain>(count + 1);
                 for (int i = 0; i < count; i++)
                 {
                     var p = room.EnemySpawns[i % room.EnemySpawns.Count];
@@ -1029,9 +1030,11 @@ namespace Deepbound.World
                         if (UnityEngine.Random.value < eliteChance) brain.ServerMakeElite();
                         spawned.Add(obj);
                         NoteSpawnRoom(brain, room);
+                        roomBrains.Add(brain);
                         if (!TestMode && formation == Formation.None && UnityEngine.Random.value < EnemyBrain.RestChance) brain.ServerRest(room.Center - at);
                     }
                 }
+                if (!TestMode && !InPit && room.Kind == RoomKind.Combat && !room.Peaceful) SpawnCore(layout, room, roomBrains, players, formation == Formation.None, layout.StartRoom.Center);
             }
 
             var candidates = new System.Collections.Generic.List<EnemyBrain>();
@@ -1653,7 +1656,6 @@ namespace Deepbound.World
                         if (!Practice.Value) Player.Teamwork.ServerFloorHonours();
 
                         ExitFinal.Value = Floor.Value.y >= FinalDepth && !EndlessRun.Value;
-                        if (ExitFinal.Value) ServerSpawnThroneSeat();
                         EnterPhase(RunPhase.FloorCleared, 0f);
                         phaseTimer = double.MaxValue;
                         PhaseEndsAt.Value = 0;
@@ -1698,15 +1700,6 @@ namespace Deepbound.World
         }
 
         private bool ascending;
-
-        [SerializeField] private NetworkObject throneSeatPrefab;
-
-        public ThroneSeat ServerSpawnThroneSeat()
-        {
-            if (!IsServer || throneSeatPrefab == null || Layout?.BossRoom == null) return null;
-            var pose = DungeonBuilder.ThronePose(Layout.BossRoom);
-            return Spawn(throneSeatPrefab, pose.position, pose.rotation).GetComponent<ThroneSeat>();
-        }
 
         private void ServerEndTheSummons()
         {

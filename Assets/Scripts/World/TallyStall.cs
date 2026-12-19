@@ -10,7 +10,7 @@ namespace Deepbound.World
     public class TallyStall : Interactable
     {
         public const float CounterTop = 1.05f, Spacing = 0.62f;
-        private static readonly Color Coat = new Color(0.13f, 0.15f, 0.13f), Linen = new Color(0.5f, 0.44f, 0.34f), Green = new Color(0.45f, 1f, 0.55f);
+        private static readonly Color Coat = new Color(0.13f, 0.15f, 0.13f), Green = new Color(0.45f, 1f, 0.55f);
 
         public static TallyStall Instance { get; private set; }
 
@@ -160,14 +160,8 @@ namespace Deepbound.World
                 var eye = MeshKit.Part(e, "Eye", MeshKit.Ball(0.012f, 5, 3), Mat.Glow, new Vector3(s * 0.045f, 1.69f, 0.12f));
                 ArtLibrary.SetGlow(eye.GetComponent<Renderer>(), Green * 1.6f);
             }
-            var turban = MeshKit.Part(e, "Turban", MeshKit.Lathe("effigyTurban", new[]
-            {
-                new Vector2(0.13f, 0f), new Vector2(0.16f, 0.05f), new Vector2(0.165f, 0.11f), new Vector2(0.13f, 0.17f), new Vector2(0.05f, 0.21f), new Vector2(0f, 0.215f),
-            }, 12), Mat.Cloth, new Vector3(0f, 1.72f, -0.01f));
-            ArtLibrary.Tint(turban.GetComponent<Renderer>(), Linen);
-            MeshKit.Part(e, "Jewel", MeshKit.Ball(0.022f, 6, 4), Mat.Gold, new Vector3(0f, 1.8f, 0.16f));
-            var beard = MeshKit.Part(e, "Beard", MeshKit.Cylinder(0.075f, 0.01f, 0.28f, 7), Mat.Cloth, new Vector3(0f, 1.6f, 0.07f), new Vector3(170f, 0f, 0f), new Vector3(1f, 1f, 0.6f));
-            ArtLibrary.Tint(beard.GetComponent<Renderer>(), new Color(0.6f, 0.58f, 0.52f));
+            MeshKit.Part(e, "Hat", MeshKit.Cylinder(0.12f, 0.13f, 0.34f, 12), Mat.Dark, new Vector3(0f, 1.74f, -0.01f));
+            MeshKit.Part(e, "Brim", MeshKit.Cylinder(0.23f, 0.23f, 0.02f, 16), Mat.Dark, new Vector3(0f, 1.74f, -0.01f));
             var lamp = MeshKit.Pivot(e, "Lantern", new Vector3(0.36f, 1.36f, 0f));
             MeshKit.Part(lamp, "Chain", MeshKit.Box(new Vector3(0.01f, 0.16f, 0.01f)), Mat.Steel, new Vector3(0f, -0.08f, 0f));
             MeshKit.Part(lamp, "Cap", MeshKit.Cylinder(0.07f, 0.02f, 0.05f, 6), Mat.Steel, new Vector3(0f, -0.2f, 0f));

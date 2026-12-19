@@ -22,7 +22,7 @@ namespace Deepbound.Player
                 case RigAction.Slam: case RigAction.Whirl: case RigAction.Release: case RigAction.Reel: case RigAction.Pick: case RigAction.Crank:
                 case RigAction.Pull: case RigAction.Pour: case RigAction.Reach: case RigAction.Land: case RigAction.Swap: case RigAction.Revive:
                 case RigAction.Dodge: case RigAction.Stomp: case RigAction.Lob: case RigAction.Thrust: case RigAction.Fan: case RigAction.Lash:
-                case RigAction.Hurl: case RigAction.Cast: case RigAction.Summon: case RigAction.Point: case RigAction.Recover:
+                case RigAction.Hurl: case RigAction.Cast: case RigAction.Summon: case RigAction.Point: case RigAction.Recover: case RigAction.Wrench: case RigAction.Charm:
                     return true;
                 default:
                     return false;
@@ -101,12 +101,31 @@ namespace Deepbound.Player
                 case Chest chest: action = chest.Lock.Value != 0 ? RigAction.Pick : RigAction.Reach; break;
                 case Fountain _: case BloodAltar _: action = RigAction.Pour; break;
                 case TavernKeep _: case TavernBand _: case TallyStall _: case BlackjackTable _: case PokerDiceTable _: case SlotMachine _:
-                case ArmWrestle _: case KnifeBoard _: case CampCat _: case ShaftCat _: case ThroneSeat _: case BountyNotice _: case Triptych _:
-                case PuzzleRoom _: case WellFishing _:
+                case ArmWrestle _: case KnifeBoard _: case CampCat _: case ShaftCat _: case BountyNotice _: case Triptych _:
+                case PuzzleRoom _: case PondFishing _:
                     return;
                 default: action = RigAction.Reach; break;
             }
             Motion(action, action == RigAction.Pick ? 0.9f : action == RigAction.Crank ? 1f : 0.7f);
+        }
+
+        private float mashSide = 1f;
+
+        public void RelicGesture()
+        {
+            if (IsOwner)
+            {
+                if (gesture != null && !gesture.Busy) gesture.Play(RigAction.Charm, 0.55f);
+            }
+            else if (Rig != null && Rig.Current == RigAction.None) Rig.Play(RigAction.Charm, 0.55f);
+        }
+
+        public void StruggleMash()
+        {
+            mashSide = -mashSide;
+            swingRollVel += mashSide * 90f;
+            swingPitchVel -= 20f;
+            punch = 1f;
         }
 
         public void ViewModelLower() => lowerAt = Time.time;

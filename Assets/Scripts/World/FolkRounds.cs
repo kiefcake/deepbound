@@ -50,8 +50,8 @@ namespace Deepbound.World
         {
             rounds = new Dictionary<FolkId, Round>();
             Physics.SyncTransforms();
-            Add(FolkId.Hobb, Lobby.HobbSpot, Vector3.right, Lobby.WellSpot + new Vector3(1.4f, 0f, 0.5f), 210f, 40f,
-                new[] { "*Hobb splashes well water on his face.* Forge heat. You never stop sweating it.", "*Hobb drinks from the bucket.* Iron is thirsty work.", "Cold water and a hot anvil. All a man needs." }, null, null);
+            Add(FolkId.Hobb, Lobby.HobbSpot, Vector3.right, Lobby.PondShore, 210f, 40f,
+                new[] { "*Hobb splashes pond water on his face.* Forge heat. You never stop sweating it.", "*Hobb dips the bucket in the pond.* Iron is thirsty work.", "Cold water and a hot anvil. All a man needs." }, null, null);
             Add(FolkId.Vey, Lobby.VeySpot, Lobby.TailorFacing, Lobby.MerchantSpot + Vector3.right * 2.7f + Vector3.forward * 0.9f, 240f, 120f,
                 new[] { "Silas, that hood. Let me burn it and make you a new one.", "You have been wearing green since the war, Silas. Which war?", "Your pendants are crooked. All of them." },
                 FolkId.Silas, new[] { "The hood stays, Vey.", "I like the green. The green likes me.", "They are not crooked. They are rustic." });
@@ -78,7 +78,7 @@ namespace Deepbound.World
         private static Vector3 LookFor(Vector3 dest)
         {
             Vector3 best = Lobby.FirePit; float bd = Flat(dest - best);
-            foreach (var p in new[] { Lobby.WellSpot, Lobby.GongSpot, Lobby.TavernCenter + new Vector3(Lobby.TavernHalfX, 0f, 0f), Lobby.FirePit })
+            foreach (var p in new[] { Lobby.PondSpot, Lobby.GongSpot, Lobby.TavernCenter + new Vector3(Lobby.TavernHalfX, 0f, 0f), Lobby.FirePit })
                 if (Flat(dest - p) < bd) { bd = Flat(dest - p); best = p; }
             return best;
         }

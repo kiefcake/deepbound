@@ -37,13 +37,13 @@ namespace Deepbound.Player
 
         public float SpeedMultiplier { get; set; } = 1f;
 
-        public const float PaceCut = 0.8f;
+        public const float PaceCut = 0.68f;
 
         public bool Frozen { get; set; }
 
         public bool Crawling { get; set; }
 
-        public const float CrawlSpeed = 0.55f;
+        public const float CrawlSpeed = 0.47f;
 
         public bool CanSprint { get; set; } = true;
 
@@ -430,6 +430,7 @@ namespace Deepbound.Player
             verticalVelocity = 0f;
         }
 
+        public const float LedgeDepth = 1.3f;
         public const float MantleReach = 2.2f, MantleSeconds = 0.32f;
         public bool Mantling => mantling;
         private bool mantling;
@@ -455,6 +456,8 @@ namespace Deepbound.Player
             float span = limit + 0.3f - pos.y - 0.45f;
             if (span <= 0.05f || !Physics.Raycast(new Vector3(over.x, limit + 0.3f, over.z), Vector3.down, out var top, span, ~0, QueryTriggerInteraction.Ignore)) { MantleWhy = "no top within reach (span " + span.ToString("F2") + ", ground " + groundY.ToString("F2") + ")"; return false; }
             if (!MantleSolid(top.collider) || top.normal.y < 0.75f) { MantleWhy = "top " + top.collider.name + " not solid/flat"; return false; }
+            var deep = new Vector3(pos.x, 0f, pos.z) + new Vector3(fwd.x, 0f, fwd.z).normalized * (wall.distance + LedgeDepth);
+            if (!Physics.Raycast(new Vector3(deep.x, top.point.y + 0.4f, deep.z), Vector3.down, out var far, 0.55f, ~0, QueryTriggerInteraction.Ignore) || far.normal.y < 0.75f || !MantleSolid(far.collider)) { MantleWhy = "ledge too thin"; return false; }
 
             controller.enabled = false;
             bool blocked = Physics.CheckCapsule(top.point + Vector3.up * (r + 0.12f), top.point + Vector3.up * (controller.height - r), r * 0.9f, ~0, QueryTriggerInteraction.Ignore);

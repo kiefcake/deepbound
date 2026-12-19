@@ -188,6 +188,23 @@ namespace Deepbound.Player
                         K(0.3f, new Vector3(0.02f, -0.16f, 0.04f), new Vector3(18f, 0f, 0f), new Vector3(-0.02f, -0.16f, 0.04f), new Vector3(18f, 0f, 0f)),
                         K(0.6f, new Vector3(0.01f, -0.04f, 0f), new Vector3(5f, 0f, 0f), new Vector3(-0.01f, -0.04f, 0f), new Vector3(5f, 0f, 0f)) },
                         ShakeAt = 0.3f, Shake = 0.14f, Hit = 0.3f };
+                case RigAction.Thrash:
+                    return new Shape { Keys = new[] {
+                        K(0.25f, new Vector3(0.05f, 0.1f, 0.2f), new Vector3(-55f, 0f, 20f), new Vector3(-0.04f, -0.08f, 0.12f), new Vector3(-20f, 0f, -12f)),
+                        K(0.6f, new Vector3(0.02f, -0.1f, 0.14f), new Vector3(-15f, 12f, 8f), new Vector3(-0.05f, 0.1f, 0.2f), new Vector3(-55f, -10f, -20f)),
+                        K(1f, new Vector3(0.05f, 0.1f, 0.2f), new Vector3(-55f, 0f, 20f), new Vector3(-0.04f, -0.08f, 0.12f), new Vector3(-20f, 0f, -12f)) },
+                        Tremble = 0.01f, Loop = true };
+                case RigAction.Wrench:
+                    return new Shape { Keys = new[] {
+                        K(0.4f, new Vector3(0.03f, 0.02f, 0.3f), new Vector3(-35f, 0f, 10f), new Vector3(-0.03f, 0.02f, 0.3f), new Vector3(-35f, 0f, -10f), 0.3f),
+                        K(0.75f, new Vector3(0.02f, -0.1f, 0.12f), new Vector3(10f, 0f, 8f), new Vector3(-0.02f, -0.1f, 0.12f), new Vector3(10f, 0f, -8f), 0.6f),
+                        K(1f, new Vector3(0.03f, 0.02f, 0.3f), new Vector3(-35f, 0f, 10f), new Vector3(-0.03f, 0.02f, 0.3f), new Vector3(-35f, 0f, -10f), 0.3f) },
+                        Tremble = 0.006f, Loop = true };
+                case RigAction.Charm:
+                    return new Shape { Keys = new[] {
+                        K(0.35f, new Vector3(-0.12f, 0.12f, 0.04f), new Vector3(-30f, 0f, -35f), new Vector3(0.04f, 0f, 0.02f), O, 1f),
+                        K(0.65f, new Vector3(-0.12f, 0.13f, 0.04f), new Vector3(-32f, 0f, -35f), new Vector3(0.04f, 0f, 0.02f), O, 0.8f) },
+                        FlareMid = 1f };
                 default:
                     return default;
             }
@@ -235,6 +252,8 @@ namespace Deepbound.Player
         }
 
         public bool Active(RigAction a) => current == a && Time.time - start < length;
+
+        public bool Busy => shape.Keys != null && (shape.Loop ? Time.time < loopUntil + LoopBlend : Time.time - start < length);
 
         public void Sustain(RigAction a, float cycle)
         {

@@ -10,11 +10,18 @@ namespace Deepbound.Enemies
 
         protected override bool Heavy => true;
 
+        protected override bool OwnsCrushTell => true;
+
+        protected override bool UsesMoveSet => false;
+
         public const float HurlReach = 3.5f, HurlMin = 5f, HurlMax = 15f, HurlCooldown = 10f, HurlWindup = 0.85f, HurlFlight = 0.9f;
         private float nextHurl, hurlRelease = -1f;
         private World.ThrowHandle hurling;
         private Vector3 hurlAt;
         public int Hurls { get; private set; }
+
+        public const float PinChance = 0.4f, PinTickShare = 0.3f;
+        private float nextPinTick;
 
         private World.ThrowHandle KegInReach()
         {
@@ -78,7 +85,34 @@ namespace Deepbound.Enemies
                 }
                 PlayActionRpc(RigAction.Slam, 0.3f);
             }
+            if (seizing != null && TickPin()) return;
             base.Update();
+        }
+
+        public bool ServerDebugPin(Health victim)
+        {
+            ResetGrabCooldown();
+            target = victim;
+            if (!BeginSeize(victim, Player.PlayerDebuffs.SeizePin)) return false;
+            nextPinTick = Time.time + 1f;
+            return true;
+        }
+
+        private bool TickPin()
+        {
+            if (!SeizeHolds()) return false;
+            agent.isStopped = true;
+            busyUntil = Time.time + 0.3f;
+            var to = seizing.transform.position - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(to);
+            if (Time.time >= nextPinTick)
+            {
+                nextPinTick = Time.time + 1f;
+                if (seizing.TryGetComponent<Health>(out var crushed)) crushed.ServerDamage(damage * PinTickShare, transform.position, NetworkObjectId);
+                PlayActionRpc(RigAction.Slam, 0.35f);
+            }
+            return true;
         }
 
         [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
@@ -104,12 +138,14 @@ namespace Deepbound.Enemies
             var at = transform.position + transform.forward * 1.2f;
             foreach (var victim in CombatQuery.Circle(at, poundRadius, Team.Players))
             {
-                victim.ServerDamage(damage, at, NetworkObjectId);
+                victim.ServerDamage(CrushHit, at, NetworkObjectId);
+                if (!Seizing && Random.value < PinChance && BeginSeize(victim, Player.PlayerDebuffs.SeizePin)) { nextPinTick = Time.time + 1f; continue; }
                 if (victim.TryGetComponent<Player.PlayerDebuffs>(out var daze)) daze.ServerDaze(1.6f);
                 var push = victim.transform.position - at;
                 push.y = 0f;
                 if (victim.TryGetComponent<Player.KnockbackReceiver>(out var k)) k.KnockbackRpc(push.normalized * 9f + Vector3.up * 3f);
             }
+            LandCrush(at);
             PoundFxRpc(at);
         }
 

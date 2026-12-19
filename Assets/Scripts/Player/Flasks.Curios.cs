@@ -69,13 +69,14 @@ namespace Deepbound.Player
         public bool ServerTakeKey(KeyKind k)
         {
             if (!IsServer || !HasKey(k)) return false;
+            if (TryGetComponent<Progression.PlayerProgress>(out var magpie) && magpie.ServerMagpieSpare(true)) return true;
             Keys.Value &= (byte)~Curios.Bit(k);
             return true;
         }
 
         public void ServerClearKeys() => Keys.Value = 0;
 
-        private void ServerResetCurios()
+        public void ServerResetCurios()
         {
             CurioSlot.Value = 0;
             CurioCharges.Value = 0;
@@ -141,7 +142,7 @@ namespace Deepbound.Player
                     break;
             }
             Progression.RunLog.Note("curio", Curios.Name(c), this);
-            CurioCharges.Value--;
+            if (!(TryGetComponent<Progression.PlayerProgress>(out var magpie) && magpie.ServerMagpieSpare(false))) CurioCharges.Value--;
             if (CurioCharges.Value == 0) CurioSlot.Value = 0;
             CurioUsedRpc((byte)c);
             return true;

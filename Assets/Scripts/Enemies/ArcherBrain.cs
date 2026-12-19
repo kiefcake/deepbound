@@ -11,7 +11,11 @@ namespace Deepbound.Enemies
         [SerializeField] private float preferredRange = 10f;
         [SerializeField] private float panicRange = 5f;
 
+        public const int ChargedEvery = 4;
+
         private float nextRetreat;
+        private int shots;
+        private bool charged;
 
         private float repositionUntil;
         private Vector3 repositionTo;
@@ -85,7 +89,13 @@ namespace Deepbound.Enemies
         protected override void BeginAttack()
         {
             base.BeginAttack();
-
+            charged = ++shots % ChargedEvery == 0;
+            if (charged)
+            {
+                strikeAt += ChargedShotWindup;
+                busyUntil += ChargedShotWindup;
+                TellChargedShot(strikeAt - Time.time);
+            }
             PlayActionRpc(RigAction.Draw, Mathf.Max(0.1f, strikeAt - Time.time));
         }
 
@@ -94,7 +104,8 @@ namespace Deepbound.Enemies
             if (target == null) return;
             var origin = transform.position + Vector3.up * 1.45f + transform.forward * 0.4f;
             var dir = AimDir(origin, Arrows.Speed);
-            Arrows.ServerFire(origin, dir, damage, Team.Players, NetworkObjectId);
+            Arrows.ServerFire(origin, dir, charged ? CrushHit * ChargedShotShare : damage, Team.Players, NetworkObjectId);
+            if (charged) { charged = false; ClearCrushTell(); HeavyHits++; }
             FireRpc(origin, dir);
             PlanReposition();
         }

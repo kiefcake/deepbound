@@ -18,7 +18,6 @@ namespace Deepbound.World
             if (Deeds.Has(Deeds.Deed.TideLich)) bits |= 1u << 1;
             if (Deeds.Has(Deeds.Deed.HollowKing)) bits |= 1u << 2;
             if (Deeds.Has(Deeds.Deed.Cardinal)) bits |= 1u << 3;
-            if (Deeds.Has(Deeds.Deed.Unsung)) bits |= 1u << 4;
             if (Deeds.Has(Deeds.Deed.Warden)) bits |= 1u << WardenBit;
             if (!TestMode && !Cosmetics.TestMode) bits |= (uint)Prefs.GetInt(PrefKey, 0) & 0xFFFFFF00u;
             return bits;
@@ -93,15 +92,6 @@ namespace Deepbound.World
                 foreach (float s in new[] { -1f, 1f })
                     Part(g, MeshKit.Box(new Vector3(0.36f, 0.5f, 0.06f)), Mat.Cloth, new Vector3(0f, 0.25f, s * 0.05f), new Color(0.9f, 0.88f, 0.82f), null, new Vector3(s * 8f, 0f, 0f));
                 Part(g, MeshKit.Box(new Vector3(0.06f, 0.48f, 0.13f)), Mat.Gold, new Vector3(0f, 0.25f, 0f));
-            }
-            if ((bits & 16u) != 0)
-            {
-                var g = Group("UnsungSkull", Lobby.WellSpot + new Vector3(2.6f, 0f, 1.8f), Vector3.back);
-                Part(g, MeshKit.Box(new Vector3(0.7f, 1.1f, 0.7f)), Mat.StoneWall, Vector3.up * 0.55f);
-                Part(g, MeshKit.Ball(0.32f, 10, 8), Mat.Bone, Vector3.up * 1.42f, null, null, Vector3.zero, new Vector3(1f, 1.1f, 1.15f));
-                foreach (var e in new[] { new Vector3(-0.11f, 1.48f, 0.3f), new Vector3(0.11f, 1.48f, 0.3f), new Vector3(0f, 1.62f, 0.3f) })
-                    Part(g, MeshKit.Ball(0.05f, 6, 4), Mat.Glow, e, null, new Color(0.4f, 0.65f, 1f) * 1.4f);
-                Glow(g, new Vector3(0f, 1.5f, 0.6f), new Color(0.45f, 0.6f, 1f), 0.9f, 3.5f);
             }
             if ((bits & (1u << WardenBit)) != 0)
             {

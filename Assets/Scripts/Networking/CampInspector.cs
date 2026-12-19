@@ -37,7 +37,7 @@ namespace Deepbound.Networking
                 new Station { Name = "gong", At = Lobby.GongSpot, Front = Lobby.GongFacing },
                 new Station { Name = "bounty_board", At = Lobby.BountySpot, Front = Lobby.BountyFacing },
                 new Station { Name = "hall_of_records", At = Lobby.RecordsSpot, Front = Lobby.BountyFacing },
-                new Station { Name = "well", At = Lobby.WellSpot, Front = Vector3.back },
+                new Station { Name = "pond_dock", At = Lobby.DockSpot, Front = Vector3.right, Stand = 1.8f },
                 new Station { Name = "carriage_corwin", At = Lobby.CarriageStall, Front = Vector3.back, Look = 1.8f },
                 new Station { Name = "carriage_tailgate", At = Lobby.CarriageAt + Vector3.back * 2.2f, Front = Vector3.back },
                 new Station { Name = "range", At = Lobby.RangeCenter, Front = Vector3.left },

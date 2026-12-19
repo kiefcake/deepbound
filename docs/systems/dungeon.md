@@ -81,11 +81,14 @@ the history.
 - Encounters: sealed guardian arena; one ambush room a floor (two waves, then a chest; its gates can be picked from inside or outside);
   lairs (bosses.md); patrols from depth 1; formations (shield wall, pack, horde, coven) in 35% of rooms; one champion;
   room clears give a small drop; cleared rooms can ERUPT (lesser skeletons from the walls, more likely deeper).
+- ROOM CORES (`DungeonDirector.Cores.cs`): every Combat room (not Peaceful, not an ambush, not in test mode) rolls a core
+  the rest protect: Necromancer (act 1+), Standard-Bearer (2+), Bell-Ringer (3+), Shieldbearer, a caster (Plaguebearer,
+  then Hexer / Frost Wight / Rime Magus) or an elite (Bone Brute from act 1). It spawns at the back, opposite the door
+  the party enters by (`CoreBackInset` 2.2 m), melee fodder forms a screen 3.2 m in front of it (up to 5), ranged foes
+  flank it. Formation rooms keep their own placement. See enemies.md, Room cores.
 - Interactables: oil jars and slicks, cracked pillars (fall away from doorways), fire bowls, chandeliers, vigil
   candles, prisoner cages (an ally delver or bait), hearths, wheel of fate, blood altar, reliquary to carry home,
   expedition remains, lore lecterns, throwables (barrels, jars, urns, crates, casks), locked coffers (keys).
-- THE THRONE: once the final boss falls, the arena throne (`World/ThroneSeat`, prompt "Sit") seats one player for
-  3.6 s; after a strain comes a wet squelch, a plop and a small brown puff, then they step down.
 
 ## Verticality
 Decks walkable on top and under, perches, mezzanines, belfries, undercrofts, ramparts, ruins, battle pits. Falls hurt
@@ -126,7 +129,7 @@ darkens, heartbeat, torches gutter).
 Smoke checks cover layouts ("layout plans", "battle pit layout", "undervault layout", "annex rooms", "sinkhole
 layout", "verticality", "rubble placement", "molten floors", "under runes"), traps, water ("water ways",
 "flooded pit landing"), hollow walls ("secret wall melee", "storm hits props"), "ambush gates both sides", "mechanic rooms", "pillory yard", "ore cart crush", "bloodwell altar", "clockwork blades", "descent
-arrival", "throne seat", puzzles and interactables.
+arrival", "room core", puzzles and interactables.
 `-navcheck [-navvert] [-navquick]` (AutoPlay) checks every room, niche and pit floor is reachable from the start and
 explains a cut route. Galleries `-galpart v/w/u/x/m/z` show rooms, kits and hazards.
 

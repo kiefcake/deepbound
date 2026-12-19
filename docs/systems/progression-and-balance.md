@@ -58,6 +58,21 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
 - Duelist's Ribbon (+25% to an enemy with no other enemy within 5 m), Hound's Collar (+35% to enemies above 80%),
   Black Candle (kills take 0.6 s off ability cooldowns), Saint's Vial (Health Potions also shield 15% max health for
   6 s), Stormglass (dodging releases a 3 m shock), Miser's Tooth (+1% damage per 40 gold carried, up to +20%).
+- Relic rarity (`Relics.Rarity`) weights every random roll (`Relics.Weight`: Common 1, Uncommon 0.6, Rare 0.35, Epic 0.2;
+  the original relics are Common). Procs of the build-decision relics live in `Loot/RelicProcs.cs` and
+  `PlayerProgress.RelicProcs.cs`; each shows a gem-coloured ring and embers where it fires, and the Guide's RELIC NOTES
+  page lists them once carried:
+  - Quickdraw Tassel (Common): the first strike within 3 s of a weapon swap (Y) deals +50%.
+  - Bomber's Bandolier (Common): thrown jars, urns, crates and casks hit +60% and stun twice as long; caltrops +60%.
+  - Wellspring Cup (Uncommon): kills restore 3% mana; drinking a mana draught gives allies within 12 m 30% mana.
+  - Dancer's Tether (Uncommon): a dodge shields you and the nearest ally within 10 m for 10% health for 3 s; dodge
+    recovery 25% slower.
+  - Magpie's Ring (Uncommon): the first curio charge and the first key spent each floor are not used up.
+  - Lifeline Rope (Rare, party only): revives 35% faster, reviver and revived gain a 12% shield for 6 s.
+  - Hangman's Hook (Rare): +35% to enemies holding a player; a broken grip stuns the grabber 1.5 s.
+  - Regicide Pin (Rare): +30% to room cores; felling one heals allies within 16 m by 12%.
+  - Trophy Hook (Epic): every second elite or champion kill drops a Health Potion.
+  - Bond Locket (Epic, party only): 12% less damage taken with an ally within 8 m; allies near you take 6% less.
 - `Relics.PartyOnly` never rolls solo; `Relics.NotRandom` (Gilded Skull, Cinder Crown in tests) never rolls at random.
 - The RELIC CRUCIBLE room melts a player's weakest relic into a different one a tier higher, once per player.
 
@@ -118,6 +133,13 @@ Wyrmbone Repeater, Widow's Fang, Gravebell Maul, Pilgrim's Censer, Saint Ennor's
 - Gold left at the end of a run tithes into Renown (`Cosmetics.TitheFor`, 100 gold each, cap 50).
 
 ## Difficulty and scaling
+- PARTY SCALING (`Difficulty`, 2026-12-19; party damage is about x3 at three players): enemy health 1 + 0.75 per extra
+  player (was 0.35: x2.5 at 3, x3.25 at 4, was x1.7 / x2.05), enemy damage 1 + 0.30 (was 0.22: x1.6 at 3, x1.9 at 4;
+  bosses keep 0.22 via `Damage(players, true)`), spawn count 0.8 + 0.12 per extra player (was 0.32: rooms hold 1.3x the
+  solo bodies at 3, 1.45x at 4, was 1.8x and 2.2x). One foe now lasts 0.83 of a solo kill time at three players
+  (was 0.57) and the whole room 1.08 (was 1.02), against fewer, harder-hitting bodies. `KillLootShare` follows
+  `SpawnCount`, so each player's kill income stays level with solo. Crush hits are flat (`CrushBase` 85 x depth x party
+  damage), not percent of max health.
 - Ten floors, five acts (`DungeonDirector.Act(depth)` = depth/2); `Tier(depth)` = depth x 0.5 drives depth curves,
   elite chance, traps and loot. `DepthHealth`/`DepthDamage` in `Difficulty`; DEF subtracts half its value with a 20%
   floor. Boss health scales with party size; `EnemyBrain.PartyHealthScale` keeps max-health-fraction hits solo-sized.

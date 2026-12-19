@@ -45,7 +45,7 @@ namespace Deepbound.Enemies
             }
         }
 
-        public static float EnemyHealth(int players) => 1f + 0.35f * Extra(players);
+        public static float EnemyHealth(int players) => 1f + 0.75f * Extra(players);
 
         public const float BossToughness = 5f;
 
@@ -59,11 +59,15 @@ namespace Deepbound.Enemies
         public static float FixedLootShare(int players) => Mathf.Max(1, players);
         public static int Party => Mathf.Max(1, Player.PlayerLife.All.Count);
 
-        public static float Damage(int players) => 1f + 0.22f * Extra(players);
+        public static float Damage(int players, bool boss = false) => 1f + (boss ? 0.22f : 0.3f) * Extra(players);
+
+        public const float CrushBase = 85f;
+
+        public static float Crush(int players, int depth) => CrushBase * Damage(players) * DepthDamage(depth) * Level.Damage;
 
         public const float PartyEmbers = 0.8f;
 
-        public static float SpawnCount(int players) => 0.8f + 0.32f * Extra(players);
+        public static float SpawnCount(int players) => 0.8f + 0.12f * Extra(players);
 
         public static float DepthHealth(int depth) { float t = World.DungeonDirector.Tier(depth); return 1f + 0.45f * t + 0.16f * Mathf.Pow(Mathf.Max(0f, t - 2.5f), 2f); }
 

@@ -60,6 +60,8 @@ Thermal Shock (fire then chill), Purge (Cleric on Blight x1.25), Plague Crash (F
 Pincer (two allies 120° apart x1.15), Convergence. A combo is named on screen the first time and learned into the Guide.
 
 ## Movement and feel (`Player/FirstPersonMotor.cs`, `NetworkPlayer.cs`)
+- Pace: base speeds are x0.68 (`PaceCut`; walk, sprint, slide, crouch follow, crawl 0.47). Every speed bonus (SPD stat, boots, Ghost Lantern, Swiftness, Rally, banner, Wraithstep, road set, Quicksilver, Rogue hidden, Zealous) goes through `PlayerProgress.SpeedBonus`, which keeps 80% of the bonus; slows are untouched. Dodge cooldown 2.0 s (Ghost Lantern halves it).
+- Mantle only lands on ledges at least `LedgeDepth` (1.3 m) deep, so wall tops and thin parapets cannot be climbed by jump-spamming; the 'no wall climbing' smoke check covers it.
 - Accel/decel, air momentum, coyote 0.12 s, jump buffer 0.15 s, landing dip, head bob, strafe lean, sprint FOV (all
   x `Settings.ShakeScale`). Dodge with i-frames; a PERFECT DODGE (a blow inside them) refunds it and readies a x1.3
   counter for 2 s. Kick shoves enemies and allies (no damage to allies).
@@ -82,6 +84,11 @@ Pincer (two allies 120° apart x1.15), Convergence. A combo is named on screen t
   plateau when re-sent.
 - The Oubliette sinks every foe in the pit (`Art/PitDrop`) for the stun length, then they climb out.
 - Aim: `NetworkPlayer.AimRay`/`TryAimFloor` skip your own capsule and the view-model layer.
+- Seized (`Thrash` loop, `Wrench`): first person shakes and rolls with the strain, the hands claw, and each Jump press
+  kicks the view (`StruggleMash`); the ally freeing a pinned player pulls with `Wrench`. Relic procs raise the right hand to
+  a charm (`Charm`, `NetworkPlayer.RelicGesture`) from `RelicBurstFxRpc` and `RelicLinkFxRpc`.
+- First-person weight: bob, idle sway, lag and landing dip scale with the weapon's `Interval` (0.7 to 1.5); the idle breath
+  deepens and quickens, with a view sway, below a third of health.
 
 ## Ability visuals (`Art/ClassFx`, `FxShape`, `Shapes`, `AbilityFx`, `BoltFx`)
 Each class has its own shape language (the user rejected shared recoloured rings): Knight a kite shield of light and

@@ -30,7 +30,7 @@ namespace Deepbound.World
             FloorEvent.Swarm => "35% more enemies; 40% more embers",
             FloorEvent.LongNight => "twice as many elites, with richer loot",
             FloorEvent.BoneChoir => "elites fire rings of souls; 30% more embers",
-            FloorEvent.Quicksilver => "everyone moves 15% faster; 30% more embers",
+            FloorEvent.Quicksilver => "everyone moves 12% faster; 30% more embers",
             _ => "",
         };
 

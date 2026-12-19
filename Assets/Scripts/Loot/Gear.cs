@@ -89,7 +89,7 @@ namespace Deepbound.Loot
             { GearId.Rimecloak, new Def { Slot = GearSlot.Armor, Name = "Rimecloak",
                 Effect = "A frost mist hangs about you: the dead within 4 m are chilled every 1.5 s (sets up Shatter).", Stats = new[] { (StatType.DEF, 2.5f), (StatType.WIS, 2f) } } },
             { GearId.WraithstepCuirass, new Def { Slot = GearSlot.Armor, Name = "Wraithstep Cuirass",
-                Effect = "After every dodge you run 40% faster for 1.5 s, a ghost at your heels.", Stats = new[] { (StatType.DEX, 2.5f), (StatType.SPD, 2f) } } },
+                Effect = "After every dodge you run 32% faster for 1.5 s, a ghost at your heels.", Stats = new[] { (StatType.DEX, 2.5f), (StatType.SPD, 2f) } } },
             { GearId.MartyrsShell, new Def { Slot = GearSlot.Armor, Name = "Martyr's Shell",
                 Effect = "The lower your health, the harder you hit (up to +45% near death); healing on you is 15% weaker.", Stats = new[] { (StatType.ATT, 3f), (StatType.HP, 1.5f) } } },
             { GearId.SunwardPlate, new Def { Slot = GearSlot.Armor, Name = "Sunward Plate",

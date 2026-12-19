@@ -85,9 +85,9 @@ namespace Deepbound.Player
         private PlayerProgress progress;
         private FirstPersonMotor motor;
 
-        public const float DodgeCooldown = 1.2f, DodgeInvulnerable = 0.35f, DodgeSpeed = 15f;
+        public const float DodgeCooldown = 2f, DodgeInvulnerable = 0.35f, DodgeSpeed = 15f;
         public float DodgeReadyAt { get; private set; }
-        public float DodgeCooldownNow => progress != null && progress.HasRelic(Loot.Relic.GhostLantern) ? DodgeCooldown * 0.5f : DodgeCooldown;
+        public float DodgeCooldownNow => DodgeCooldown * (progress != null && progress.HasRelic(Loot.Relic.GhostLantern) ? 0.5f : 1f) * (progress != null && progress.HasRelic(Loot.Relic.DancersTether) ? Loot.RelicProcs.TetherSlow : 1f);
         private float invulnerableUntil;
 
         private bool dodgeFrames, perfectThisDodge;
@@ -166,10 +166,10 @@ namespace Deepbound.Player
             base.OnDestroy();
         }
 
-        public bool CanAct => !Downed.Value && !HandsFull && !IsDragging(NetworkObjectId) && !Reviving && Seat.Value < 0 && !(debuffs != null && debuffs.Manic) && !(pouch != null && pouch.InStasis);
+        public bool CanAct => !Downed.Value && !HandsFull && !IsDragging(NetworkObjectId) && !Reviving && Seat.Value < 0 && !(debuffs != null && (debuffs.Manic || debuffs.PinnedDown)) && !(pouch != null && pouch.InStasis);
 
         public bool Reviving => IsOwner && Time.time < revivingUntil;
-        private float revivingUntil, usePressAt = -10f;
+        private float revivingUntil, usePressAt = -10f, rescueSendAt;
         private bool useTapPending;
 
         public const float TapSeconds = 0.3f;
@@ -487,6 +487,7 @@ namespace Deepbound.Player
             if (helped) rate *= TwoHandsRate;
 
             if (beingRevived && Legacy.Has(reviver, Boon.LightSleeper)) rate *= Legacy.LightSleeperRate;
+            if (beingRevived) rate *= Loot.RelicProcs.ReviveRate(reviver.progress);
             TwoHands = helped;
 
             float progress = Mathf.Clamp(reviveServer + (beingRevived ? Time.deltaTime * rate : -Time.deltaTime * 0.5f), 0f, ReviveSeconds);
@@ -497,7 +498,9 @@ namespace Deepbound.Player
                 if (reviver != null && reviver.progress != null) reviver.progress.Revives.Value++;
 
                 var saviour = Teamwork.InLastStand(reviver) ? reviver : null;
+                var rescuer = reviver != null ? reviver.progress : null;
                 ServerRevive(ReviveHealthFraction);
+                Loot.RelicProcs.OnRevived(rescuer, this);
                 ServerGrantReviveGrace();
                 if (saviour != null) Teamwork.ServerClutch(saviour, this);
                 return;
@@ -546,6 +549,18 @@ namespace Deepbound.Player
             var dragging = DraggedByPlayer(NetworkObjectId);
             bool merged = UI.Binds.Merged;
             bool free = !UI.GameHud.MenuOpen && motor != null && motor.HasControl;
+
+            if (target == null && free)
+            {
+                var pinned = PlayerDebuffs.PinnedNear(transform.position, this);
+                if (pinned != null && UI.Binds.Held(UI.Bind.Use))
+                {
+                    revivingUntil = Time.time + 0.3f;
+                    if (Time.time >= rescueSendAt) { rescueSendAt = Time.time + 0.2f; pinned.RescueRpc(NetworkObject); }
+                    if (TryGetComponent<NetworkPlayer>(out var puller)) puller.Sustain(RigAction.Wrench);
+                    return;
+                }
+            }
 
             if (!merged && UI.Binds.Down(UI.Bind.Interact) && free) ToggleDrag(target, dragging);
             if (merged && (target != null || dragging != null))

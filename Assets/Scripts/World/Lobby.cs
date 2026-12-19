@@ -12,7 +12,7 @@ namespace Deepbound.World
 
         public const float Spread = 1.35f;
         public static Vector3 S(float x, float y, float z) => new Vector3(x * Spread, y, z * Spread);
-        private const float WallHeight = 9f, WallThick = 1.6f;
+        public const float WallHeight = 9f, WallThick = 1.6f;
 
         public static readonly Vector3 BoardingCenter = Origin + S(0f, 0f, 18f);
         public const float BoardingRadius = 3.2f;
@@ -87,7 +87,12 @@ namespace Deepbound.World
         public static readonly Vector3 RecordsSpot = BountySpot + new Vector3(0f, 0f, -3.4f);
         public static readonly Vector3 BountyFacing = Vector3.right;
 
-        public static readonly Vector3 WellSpot = Origin + S(0f, 0f, -8.4f);
+        public static readonly Vector3 PondSpot = Origin + new Vector3(34.9f, 0f, -20f);
+        public const float PondSurface = 0.075f;
+        public static readonly Vector3 DockSpot = PondSpot + new Vector3(-0.8f, PondBuilder.DeckTop, 0f);
+        public static readonly Vector3 PondShore = PondSpot + new Vector3(-8f, 0f, 3f);
+        private static readonly Vector2[] FloatOffsets = { new Vector2(3.4f, -2.2f), new Vector2(4.5f, -0.7f), new Vector2(4.5f, 0.9f), new Vector2(3.4f, 2.4f) };
+        public static Vector3 FloatSpot(int slot) => PondSpot + new Vector3(FloatOffsets[slot].x, PondSurface, FloatOffsets[slot].y);
 
         public static readonly Vector3 TallyStallSpot = Origin + S(-6.6f, 0f, 8.2f);
         public static readonly Vector3 TallyStallFacing = Vector3.right;
@@ -229,6 +234,7 @@ namespace Deepbound.World
 
             BuildGround(o, structure, dressing);
             BuildCurtainWall(o, structure, dressing, lights);
+            CampAnnex.Build(root.transform, structure, dressing, lights);
             BuildKeep(o, structure, dressing, lights);
             BuildGatehouse(o, structure, dressing, lights);
             BuildRoad(o, dressing, lights);
@@ -245,6 +251,7 @@ namespace Deepbound.World
             BuildShrineNook(dressing, lights);
             BuildRange(dressing, lights);
             BuildGreenery(o, dressing, root.transform);
+            PondBuilder.Build(root.transform);
             BuildSky(lights);
 
             var fire = o + S(0f, 0f, -14f);
@@ -326,7 +333,7 @@ namespace Deepbound.World
             {
                 float deg = i * 360f / segments;
 
-                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 7f) continue;
+                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 7f || CampAnnex.InGap(deg)) continue;
                 float a = deg * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 var rot = Quaternion.LookRotation(dir);
@@ -498,14 +505,6 @@ namespace Deepbound.World
                 var g = MeshKit.Part(lights, "Grass", MeshKit.Cylinder(r, r, 0.03f, 14), Mat.Cloth, o + S(x, 0.015f, z));
                 ArtLibrary.Tint(g.GetComponent<Renderer>(), new Color(0.13f, 0.19f, 0.08f));
             }
-
-            foreach (float s in new[] { -1f, 1f })
-            {
-                var pole = o + S(s * 6.2f, 0f, -6f);
-                d.AddBox(pole + Vector3.up * 3f, new Vector3(0.14f, 6f, 0.14f), Mat.Wood);
-                d.AddBox(pole + new Vector3(0f, 5.8f, 0.6f), new Vector3(0.08f, 0.08f, 1.3f), Mat.Wood);
-                Props.Banner(lights, pole + new Vector3(0f, 5.7f, 0.65f), Vector3.right * s, s > 0 ? new Color(0.45f, 0.08f, 0.08f) : new Color(0.12f, 0.12f, 0.3f));
-            }
         }
 
         private static void BuildCastleLife(Vector3 o, MeshKit.Batcher d, Transform lights)
@@ -513,33 +512,12 @@ namespace Deepbound.World
             for (int i = 0; i < 8; i++)
             {
                 float deg = 22.5f + i * 45f;
-                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 20f) continue;
+                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 20f || CampAnnex.InGap(deg)) continue;
                 float a = deg * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 Props.WallTorch(lights, o + dir * (Radius - 0.05f) + Vector3.up * 3.4f, -dir, false, Fire);
                 Props.Banner(lights, o + dir * (Radius - 0.05f) + Vector3.up * 7.6f, -dir, i % 2 == 0 ? new Color(0.45f, 0.08f, 0.08f) : new Color(0.12f, 0.12f, 0.3f));
             }
-
-            var well = WellSpot;
-            d.Add(MeshKit.Cylinder(1f, 1.05f, 0.85f, 16), Mat.StoneWall, Matrix4x4.Translate(well));
-            d.Add(MeshKit.Cylinder(0.82f, 0.82f, 0.05f, 16), Mat.Dark, Matrix4x4.Translate(well + Vector3.up * 0.8f));
-            foreach (float s in new[] { -0.9f, 0.9f }) d.AddBox(well + new Vector3(s, 1.4f, 0f), new Vector3(0.12f, 1.4f, 0.12f), Mat.Wood);
-            d.AddBox(well + new Vector3(0f, 2.15f, 0f), new Vector3(2f, 0.12f, 0.12f), Mat.Wood);
-            d.Add(MeshKit.Lathe("wellRoof", new[] { new Vector2(1.3f, 0f), new Vector2(0f, 0.8f) }, 4), Mat.Wood, Matrix4x4.TRS(well + Vector3.up * 2.2f, Quaternion.Euler(0f, 45f, 0f), Vector3.one));
-            Props.WallTorch(lights, well + new Vector3(0.95f, 1.8f, 0f), Vector3.right, false, Fire);
-
-            foreach (var (x, z, yaw) in new[] { (5.6f, 17.4f, 10f), (6f, 18.8f, -14f), (4.7f, 21.6f, 30f) })
-            {
-                var bale = MeshKit.Part(lights, "HayBale", MeshKit.Box(new Vector3(0.9f, 0.5f, 0.55f)), Mat.Cloth, o + S(x, 0.25f, z), new Vector3(0f, yaw, 0f));
-                ArtLibrary.Tint(bale.GetComponent<Renderer>(), new Color(0.62f, 0.5f, 0.22f));
-                foreach (float bx in new[] { -0.25f, 0.25f })
-                {
-                    MeshKit.Part(bale.transform, "Twine", MeshKit.Box(new Vector3(0.03f, 0.52f, 0.57f)), Mat.Leather, new Vector3(bx, 0f, 0f));
-                }
-            }
-            Props.Barrel(d, o + S(4.2f, 0f, 15.6f));
-            Props.Barrel(d, o + S(4.9f, 0f, 16.2f));
-            d.AddBox(o + S(-4.2f, 0.4f, 22.5f), new Vector3(0.8f, 0.5f, 2.2f), Mat.Wood);
 
             var keep = o + new Vector3(0f, 0f, -Radius + 3f);
             foreach (var (x, y) in new[] { (-6.2f, 4.5f), (6.2f, 4.5f), (-6.2f, 12.5f), (6.2f, 12.5f), (-2.6f, 15.2f), (2.6f, 15.2f) })
@@ -1006,6 +984,9 @@ namespace Deepbound.World
                 var panel = MeshKit.Part(lights, "TentWall" + i, MeshKit.Box(new Vector3(panelWidth, TentWall, 0.06f)), Mat.Cloth,
                     c + dir * TentRadius + Vector3.up * (TentWall / 2f), Quaternion.LookRotation(dir).eulerAngles);
                 ArtLibrary.Tint(panel.GetComponent<Renderer>(), i % 2 == 0 ? red : gold);
+                var wallBody = panel.AddComponent<BoxCollider>();
+                wallBody.size = new Vector3(panelWidth + 0.06f, TentWall + 0.8f, 0.5f);
+                wallBody.center = new Vector3(0f, 0.4f, 0f);
                 if (i % 3 == 0) d.AddBox(c + dir * (TentRadius - 0.08f) + Vector3.up * (TentWall / 2f), new Vector3(0.1f, TentWall, 0.1f), Mat.Wood);
             }
             foreach (float side in new[] { -1f, 1f })
@@ -1025,6 +1006,7 @@ namespace Deepbound.World
                 new Vector2(0f, Roof - 0.02f), new Vector2(roofEdge * 0.48f, Roof * 0.55f - 0.02f), new Vector2(roofEdge, -0.02f),
             }, 20), Mat.Cloth, c + Vector3.up * TentWall);
             ArtLibrary.Tint(roofIn.GetComponent<Renderer>(), new Color(0.4f, 0.08f, 0.1f));
+            roofIn.AddComponent<MeshCollider>().sharedMesh = roofIn.GetComponent<MeshFilter>().sharedMesh;
             for (int i = 0; i < 8; i++)
             {
                 float a = i * 45f * Mathf.Deg2Rad;
@@ -1046,8 +1028,6 @@ namespace Deepbound.World
             Props.Candles(lights, c + new Vector3(3.6f, 0f, -2.6f), Fire);
             Props.Candles(lights, c + new Vector3(3.4f, 0f, 3f), Fire);
             Props.Candles(lights, c + new Vector3(-1.2f, 0f, -4.6f), Fire);
-            Props.Crate(d, c + new Vector3(2.2f, 0f, 6.8f), 1.2f, 12f);
-            Props.Barrel(d, c + new Vector3(3.3f, 0f, 8.9f));
             foreach (var (at, range, power) in new[] { (c + Vector3.up * 3.6f, 10f, 2.6f), (c + new Vector3(2.6f, 2.8f, 0f), 6f, 1.2f) })
             {
                 var lamp = new GameObject("TentLamp").AddComponent<Light>();

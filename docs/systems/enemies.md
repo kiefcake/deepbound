@@ -43,7 +43,45 @@ bosses.md. Edit the paragraph a change touches; git holds the history.
   an alarm start.
 - Reliquary: ward arm guard while the Ward case stands, hymn conducted (`Conduct`), spinning sweep (`Rig.Pirouette`
   turns the body through each `SweepStrike`), fused cases fly into the chest; cases sway and jolt when struck.
+- Crush: a heavy attack winds up with `CrushWind` (rise on the toes, arms overhead, trembling coil) and lands with
+  `CrushSlam` (drive down, fold, hold). `rig.Gait` gives each kind its walk (`GaitFor`): ghoul lurch, brute/warden/entling
+  stomp with a hip drop per step, wraith and robed casters glide, skeletal fighters shamble.
+- Seize: `rig.SetBond` poses both bodies (set from `PlayerDebuffs.OnSeizeChanged` on every peer): the ghoul hauls with its
+  arms toward the victim, the brute leans on the victim with both arms pressing; the victim claws and kicks (dragged) or
+  pushes up and kicks (pinned).
+- Room core: `rig.Menace` gives a taller, wider stance with a slow torso and head sweep.
+- Hits: the flinch twists away from the attacker and flings the arms; a hit over about half of the foe's max health knocks
+  the hips back a step. Deaths pick a style from the last hit: heavy from the front falls backwards, otherwise a crumple or
+  a drop to the knees then a topple.
+- Locomotion on every rig: backpedal reverses the legs, strafing splays them and leans the torso, a run leans forward,
+  turning in place shuffles the feet, rising and falling in the air tuck and reach, `rig.Crouch` bends the stance.
 - Boss tactics roles and Doom play a pose (Roar, Stomp, Channel, Cast, Point).
+
+## Big hits, grabs and cores (`EnemyBrain.Crush/Seize/Prey/Core.cs`)
+- CRUSH: the Heavy move of every melee rank-and-file foe (Skeleton, Ghoul, Shieldbearer, Frost Wight...) and the Bone
+  Brute / Sunderer pound deal a flat `Difficulty.Crush(players, depth)` = 85 x `DepthDamage` x `Damage(players)` x
+  difficulty damage (about 100 at depth 1 solo), minus DEF, never a percent of max health. Wind-up is at least 0.95 s
+  with a red cone telegraph (the Brute keeps its pound circle); a poise break or stun cancels it. Archers draw every
+  fourth arrow for 0.7 s under a red line and loose 80% of a crush. Test mode keeps the old 1.8x heavy
+  (`EnemyBrain.CrushInTests`).
+- GRAB AND DRAG (Ghoul): a pounce that hits an isolated or rearmost player seizes them (`PlayerDebuffs.ServerSeize`,
+  kind Drag). The Ghoul backs away at 62% pace towards the dark, away from allies, pulling the victim along and biting
+  for 35% of its hit each second, for at most 7 s (12 s cooldown). The victim cannot walk or jump.
+- PIN (Bone Brute, Sunderer): 40% of pounds pin the victim under the Brute (kind Pin): helpless (`PlayerLife.CanAct`
+  false), crushed for 30% of its hit each second, 10 s at most.
+- BREAKING FREE: mash Jump (drag +0.09 a press; pin +0.05 alone, +0.02 with a standing ally, so a pinned player needs a
+  teammate); an ally holds Use within 2.6 m (+0.5 a second); every hit on the seizer adds 0.34 (an ally's hit counts as a
+  rescue); a stun, the seizer's death, a downing or Holy Water frees at once. 1.0 breaks it and staggers the seizer.
+  Warded or Ironbark players cannot be seized. Seizing is off in test mode (`EnemyBrain.SeizeInTests`). Show: a dark sinew
+  tether between seizer and victim (`Art/SeizeTether`), a pulsing red ring under a pinned player, HUD line with the controls.
+- PREY (`EnemyBrain.Prey.cs`): a player with no standing ally within 8 m (and at least one standing ally elsewhere, so
+  never solo) is ISOLATED: foes notice them from 1.5x further and gain 4 threat a second on them within 22 m, which
+  pulls fighting foes off the group. Idle foes within 22 m walk to a downed player's body for 4 s and look for revivers
+  (existing reviver pressure).
+- ROOM CORES: `ServerMakeCore(followers)` flags a foe (`CoreFlag`): 1.2x taller, violet eyes, a floating halo ring with
+  three orbiting shards (`Art/CoreHalo`). While it lives it renews the Standard-Bearer buff (+25% damage, gold ring) on
+  its screen within 16 m every 0.5 s. When it falls the buff drops at once, the screen falters 0.9 s and half the
+  non-elite rest rout for 7 s (flee from the nearest player, then return). Placement is in dungeon.md.
 
 ## Elites, affixes, champions (`EliteAffix.cs`, `ChampionTraits.cs`)
 - Any enemy can be elite; each rolls an affix: Warded, Vampiric, Volatile, Swift, Splitting, Thorned, Frenzied,
@@ -96,4 +134,4 @@ telegraph, a screen picture and counterplay (Holy Water cleanses).
 ## Tests
 Smoke checks include "enemy senses", "resting foes", "swing turns", "punish the opening", "unaware opener", "noise
 draws the dead", "enemy dodges", "retreat to healer", "elite rally", "soulbound twins", "champion traits", "debuff
-foes", "enemy outlines", "special tell glyph". Gallery `-galpart n` shows rest, gaze, alarm, limp and death poses.
+foes", "enemy outlines", "special tell glyph", "room core", "grab drag break", "pin freed by ally", "hunts the isolated". Gallery `-galpart n` shows rest, gaze, alarm, limp and death poses.

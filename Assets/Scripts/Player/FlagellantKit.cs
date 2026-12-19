@@ -111,7 +111,7 @@ namespace Deepbound.Player
                 Mana.Value = Mathf.Min(ManaMax, Mana.Value + ManaRegen * Time.deltaTime);
             if (!IsOwner || !Active) return;
 
-            motor.SpeedMultiplier = progress.SpeedMultiplier * (Zealous ? 1.08f : 1f) * (Time.time < commitUntil ? SwingCommit : 1f);
+            motor.SpeedMultiplier = progress.SpeedMultiplier * PlayerProgress.SpeedBonus(Zealous ? 1.08f : 1f) * (Time.time < commitUntil ? SwingCommit : 1f);
             motor.CanSprint = true;
             bool canAct = life.CanAct && motor.ActionsReady;
             var mouse = Mouse.current;

@@ -318,6 +318,7 @@ namespace Deepbound.Enemies
         public override void OnNetworkDespawn()
         {
             All.Remove(this);
+            if (IsServer) ReleaseSeizure();
             base.OnNetworkDespawn();
         }
 
@@ -337,6 +338,7 @@ namespace Deepbound.Enemies
             if (Rig != null)
             {
                 if (VisualScale != 1f) Rig.transform.localScale *= VisualScale;
+                Rig.Gait = HumanoidRig.GaitFor(visualKind);
                 DressRig(Rig);
                 if (!IsBoss && Rig.GlowColor == DefaultEyes) Rig.GlowColor = EnemyOutline.RoleOf(this);
 
@@ -363,6 +365,7 @@ namespace Deepbound.Enemies
             if (GetComponent<EnemyStatusFx>() == null) gameObject.AddComponent<EnemyStatusFx>();
             Elite.OnValueChanged += (_, now) => ApplyEliteVisual(now);
             WatchKey();
+            WatchCore();
             if (Elite.Value) ApplyEliteVisual(true);
             EnemyOutline.Attach(this);
 
@@ -393,7 +396,7 @@ namespace Deepbound.Enemies
             scaledPlayersBase = players;
             if (!sizeStatsApplied) { sizeStatsApplied = true; ServerApplySizeStats(); }
             float hpScale = (IsBoss ? Difficulty.PartyHealth(players, true, depth) : Difficulty.EnemyHealth(players) * Difficulty.RankHealth) * Difficulty.DepthHealth(depth) * Difficulty.Level.Health;
-            damage *= Difficulty.Damage(players) * Difficulty.DepthDamage(depth) * Difficulty.Level.Damage * (IsBoss ? 1f : Difficulty.RankDamage);
+            damage *= Difficulty.Damage(players, IsBoss) * Difficulty.DepthDamage(depth) * Difficulty.Level.Damage * (IsBoss ? 1f : Difficulty.RankDamage);
             depthForLoot = depth;
             health.ServerSetMax(maxHealth * hpScale, refill: true);
         }
@@ -406,7 +409,7 @@ namespace Deepbound.Enemies
             float frac = health.Fraction;
             health.ServerSetMax(health.Max.Value * k, refill: false);
             health.ServerSetFraction(frac);
-            damage *= Difficulty.Damage(players) / Difficulty.Damage(scaledPlayersBase);
+            damage *= Difficulty.Damage(players, IsBoss) / Difficulty.Damage(scaledPlayersBase, IsBoss);
             scaledPlayersBase = players;
             if (this is BossBrain bossBrain) bossBrain.SyncScaledPlayers(players);
         }
@@ -740,6 +743,7 @@ namespace Deepbound.Enemies
             {
                 if (!IsDead) ServerTickThreat();
                 ServerTickGaze();
+                ServerTickCore();
                 ServerTickEmberbound();
                 ServerSyncStatus();
                 if (wardUp && (IsStunned || health.Chilled.Value)) ServerBreakWard();
@@ -804,6 +808,11 @@ namespace Deepbound.Enemies
                 return;
             }
 
+            if (Time.time < routUntil)
+            {
+                TickRout();
+                return;
+            }
             if (Lured)
             {
                 target = null;
@@ -895,6 +904,7 @@ namespace Deepbound.Enemies
 
         protected virtual void InterruptWindup(float stagger)
         {
+            EndCrushTell();
             attacking = false;
             busyUntil = Time.time + stagger;
             PlayActionRpc(RigAction.Stagger, stagger);
@@ -954,6 +964,7 @@ namespace Deepbound.Enemies
             strikeDir.Normalize();
 
             float w = Mathf.Max(MinWindup, windup * Pace * (currentMove == Move.Heavy ? 1.7f : currentMove == Move.Sweep ? 1.25f : 1f));
+            if (currentMove == Move.Heavy) w = Mathf.Max(w, CrushMinWindup * Pace);
             flurryLeft = currentMove == Move.Flurry ? 1 : 0;
             attacking = true;
             agent.isStopped = true;
@@ -961,7 +972,8 @@ namespace Deepbound.Enemies
             busyUntil = strikeAt + recovery * Pace * (currentMove == Move.Heavy ? 1.3f : 1f);
             var ranged = RangedPose;
             if (ranged != RigAction.None) PlayActionRpc(ranged, w / RangedRelease);
-            else PlayActionRpc(currentMove == Move.Heavy ? RigAction.WindHeavy : currentMove == Move.Sweep ? RigAction.WindSweep : RigAction.Windup, w);
+            else PlayActionRpc(currentMove == Move.Heavy ? RigAction.CrushWind : currentMove == Move.Sweep ? RigAction.WindSweep : RigAction.Windup, w);
+            TellCrush();
         }
 
         protected virtual RigAction RangedPose => RigAction.None;
@@ -972,21 +984,22 @@ namespace Deepbound.Enemies
 
         protected virtual void Strike()
         {
-            PlayActionRpc(currentMove == Move.Heavy ? RigAction.Cleave : currentMove == Move.Sweep ? RigAction.SweepStrike : RigAction.Swing,
+            PlayActionRpc(currentMove == Move.Heavy ? RigAction.CrushSlam : currentMove == Move.Sweep ? RigAction.SweepStrike : RigAction.Swing,
                 currentMove == Move.Heavy ? 0.5f : currentMove == Move.Sweep ? 0.42f : 0.3f);
-            float mult = currentMove == Move.Heavy ? 1.8f : currentMove == Move.Flurry ? 0.7f : currentMove == Move.Sweep ? 0.8f : 1f;
+            float mult = currentMove == Move.Flurry ? 0.7f : currentMove == Move.Sweep ? 0.8f : 1f;
+            float hit = CrushLanding ? CrushHit : damage * mult;
             float arc = MoveArc;
             float reach = MoveReach;
             var origin = transform.position + Vector3.up * 1.2f;
             var swingDir = LocksSwing ? strikeDir : transform.forward;
             foreach (var victim in CombatQuery.Arc(origin, swingDir, reach, arc, Team.Players))
             {
-                victim.ServerDamage(damage * mult, transform.position, NetworkObjectId);
+                victim.ServerDamage(hit, transform.position, NetworkObjectId);
                 OnStrikeHit(victim);
-                if (currentMove == Move.Heavy && victim.TryGetComponent<KnockbackReceiver>(out var kb))
-                    kb.KnockbackRpc((victim.transform.position - transform.position).normalized * 6f + Vector3.up * 2f);
+                if (CrushLanding && victim.TryGetComponent<KnockbackReceiver>(out var kb))
+                    kb.KnockbackRpc((victim.transform.position - transform.position).normalized * CrushKnock + Vector3.up * 2f);
             }
-            if (currentMove == Move.Heavy) ImpactThudRpc(transform.position + transform.forward * 1.2f);
+            if (CrushLanding) LandCrush(transform.position + transform.forward * 1.2f);
             lastStrikeAt = Time.time;
             recoverPoseAt = flurryLeft > 0 ? -1f : Time.time + (currentMove == Move.Heavy ? 0.5f : currentMove == Move.Sweep ? 0.42f : 0.3f);
 
@@ -1142,7 +1155,7 @@ namespace Deepbound.Enemies
             foreach (var p in PlayerLife.All)
             {
                 if (p == null || !p.Targetable) continue;
-                float d = FlatDistance(p.transform.position) / (p.Crouched.Value && !engaged ? PlayerLife.CrouchSightScale : 1f);
+                float d = FlatDistance(p.transform.position) / (p.Crouched.Value && !engaged ? PlayerLife.CrouchSightScale : 1f) / (IsIsolated(p) ? PreyNoticeScale : 1f);
                 if (d < bestDist && ServerSees(p, d) && CombatQuery.ClearLine(transform.position + Vector3.up * 1.5f, p.Health))
                 {
                     best = p;
@@ -1163,6 +1176,7 @@ namespace Deepbound.Enemies
         }
 
         private readonly Dictionary<ulong, float> threat = new Dictionary<ulong, float>();
+        private const float ThreatTick = 0.2f;
         private float lastThreatTick, nextThreatSync;
         private static readonly List<ulong> threatKeys = new List<ulong>();
 
@@ -1220,8 +1234,8 @@ namespace Deepbound.Enemies
         private void ServerTickThreat()
         {
             float dt = Mathf.Min(0.5f, Time.time - lastThreatTick);
+            if (dt < ThreatTick) return;
             lastThreatTick = Time.time;
-            if (dt <= 0f) return;
             threatKeys.Clear();
             threatKeys.AddRange(threat.Keys);
             float decay = Mathf.Exp(-0.035f * dt);
@@ -1236,6 +1250,7 @@ namespace Deepbound.Enemies
                 if (p != null && PlayerLife.CanTarget(p.Health) && FlatDistance(p.transform.position) < attackRange + 1.8f)
                     ServerAddThreat(p.NetworkObjectId, 3f * dt);
             PressureRevivers(dt);
+            HuntIsolated(dt);
 
             bool show = IsBoss || Elite.Value || IsChampion;
             if (!show || Time.time < nextThreatSync) return;
@@ -1411,7 +1426,9 @@ namespace Deepbound.Enemies
         public virtual void ServerStun(float seconds)
         {
             if (IsDead || !IsSpawned) return;
+            EndSeize();
             stunnedUntil = Mathf.Max(stunnedUntil, Time.time + seconds);
+            if (attacking) EndCrushTell();
             attacking = false;
             lunging = false;
             lungeStartAt = -1f;
@@ -1584,6 +1601,7 @@ namespace Deepbound.Enemies
         private void OnDamagedServer(float amount, ulong attackerId)
         {
             if (blindTo != null && blindTo.NetworkObjectId == attackerId) blindTo = null;
+            if (seizing != null) seizing.ServerSeizerHurt(amount, attackerId);
             if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var who) && who.TryGetComponent<Progression.PlayerProgress>(out var hitter))
                 ServerAddThreat(attackerId, amount * ClassThreat(hitter.ClassId.Value));
 
@@ -1616,6 +1634,8 @@ namespace Deepbound.Enemies
         protected virtual void OnDied(Health _)
         {
             if (IsDead) return;
+            ReleaseSeizure();
+            if (CoreFlag.Value) ServerCoreFell();
             if (AffixKind == EliteAffix.Volatile || ChampionTrait == ChampionTraits.Marrowgrin) StartCoroutine(VolatileBlast());
             if (tithe > 0) World.DungeonDirector.Instance?.ServerDropLoot(transform.position + Vector3.up * 0.5f, LootKind.Gold, Mathf.RoundToInt(tithe * 1.5f), transform.position, fixedSum: true);
             if (AffixKind == EliteAffix.Splitting) World.DungeonDirector.Instance?.ServerSpawnSplit(transform.position, scaledPlayersBase, depthForLoot);
@@ -1720,7 +1740,7 @@ namespace Deepbound.Enemies
         protected void PlayHeldRpc(RigAction kind, float duration, float holdAt, float holdFor)
         {
             Rig?.Play(kind, duration, holdAt, holdFor);
-            if (kind == RigAction.Windup || kind == RigAction.WindHeavy || kind == RigAction.WindSweep) WindVoice();
+            if (kind == RigAction.Windup || kind == RigAction.WindHeavy || kind == RigAction.CrushWind || kind == RigAction.WindSweep) WindVoice();
         }
 
         private void WindVoice()
@@ -1741,6 +1761,7 @@ namespace Deepbound.Enemies
                 case RigAction.Swing: case RigAction.SweepStrike: Sfx.Play(Sound.Swing, transform.position + Vector3.up, 0.7f, action == RigAction.SweepStrike ? 0.65f : 0.8f); break;
                 case RigAction.Cleave: Sfx.Play(Sound.Swing, transform.position + Vector3.up, 0.8f, 0.55f); break;
                 case RigAction.WindHeavy:
+                case RigAction.CrushWind:
                 case RigAction.WindSweep:
                 case RigAction.Windup:
                     WindVoice();

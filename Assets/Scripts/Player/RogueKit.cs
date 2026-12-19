@@ -203,7 +203,7 @@ namespace Deepbound.Player
             if (!IsOwner || !Active) return;
 
             Mana = Mathf.Min(ManaMax, Mana + ManaRegen * Time.deltaTime);
-            motor.SpeedMultiplier = progress.SpeedMultiplier * (life.Hidden.Value ? 1.3f : 1f);
+            motor.SpeedMultiplier = progress.SpeedMultiplier * PlayerProgress.SpeedBonus(life.Hidden.Value ? 1.3f : 1f);
             motor.CanSprint = true;
 
             if (Time.time >= nextBehindCheck) { nextBehindCheck = Time.time + 0.1f; LocalBehind = life.CanAct && FacingABack(); }

@@ -6,7 +6,7 @@ holds the history. Rule: never place props by numbers alone; run `-camptour` and
 
 ## Layout (`World/Lobby.cs`)
 A round curtain wall with six towers, a gatehouse onto a dark pine road (Corwin's carriage), a gothic keep, a market
-square (Silas and Hobb on the trade row west, the well), Brann's training yard, Ysolde's standing stones, the shrine
+square (Silas and Hobb on the trade row west, the garden annex with the pond and dock in the south-east), Brann's training yard, Ysolde's standing stones, the shrine
 and Aldric, the tailor shop with a live mirror, the Gutted Lantern tavern, the gaming tent, the bounty board, the Hall
 of Records slab, the Omen Stone, the spawn fire with log seats, the Tally Goods stall. Every literal position goes
 through `Lobby.S(x,y,z)` (`Radius` 35, `Spread` 1.35). `Lobby.Footprints` + smoke "camp props clear" catch clutter that
@@ -51,14 +51,29 @@ failing costs favour. Rewards gold, embers, sigils, signature relics on special 
 - Gaming tent: BLACKJACK against a skeleton dealer (shared four-seat round, 3D cards, insurance, double, split,
   surrender), BONE REELS slots with a progressive pot and a nudge, SKULL POKER dice (2-4 players, Old Wick sits in
   with a lone player), the LOCKSMITH'S COFFER (pick three locks for rising prizes).
-- Pastimes: well fishing, the knife board, bell peal (a blessing for the next floor), arm wrestling (Big Gorm, or
+- Pastimes: pond fishing, the knife board, bell peal (a blessing for the next floor), arm wrestling (Big Gorm, or
   delver against delver), the gong Test of Might, the training dummies and archery range.
-- WELL FISHING (`World/WellFishing`): F casts (six casts a visit). The float nibbles twice, then plunges with a splash
-  and ripple: F inside the 0.8 s window strikes. Then a reel: hold F to raise line tension and gain ground while the
-  marker sits in the green band; the fish surges at random (harder for rarer catches), too much tension snaps the line
-  and slack lets it go. The server checks the reel took at least half its expected time. Eleven catches over five
-  rarities (`WellFishing.Catches`: junk, coins, perch, eel, ember stone, cavefish, a potion bottle, bone carp, the Well
-  Pearl); the catch is held up over the well for 3 s with a rarity banner and a feed line.
+- THE GARDEN ANNEX (`World/CampAnnex`): the curtain wall is open between the east and south-east towers
+  (`CampAnnex.InGap`) and a 17.5 m round bay of wall, ground and lawn bulges out from it. A stepping-stone path from
+  the plaza leads to the pond.
+- THE POND (`World/PondBuilder`, `World/CampPond`, `Lobby.PondSpot`): an ellipse of calm dark water (6.4 x 4.8 m) in the
+  annex lawn with a mossy rim of stones, cattail reeds, lily pads with flowers, stepping stones, a plank dock with piles
+  and rope rails, a lantern post, a bucket and crate, a weeping willow leaning over the water, a bench facing it, ferns,
+  wildflowers, grass tufts, four garden lanterns and a cool moon light. The water uses a calmer clone of the Water
+  material (low bump, gentle highlights).
+  `CampPond` swims six dark and koi-coloured fish under the surface, sends a ripple ring now and then and drifts
+  fireflies (only within 34 m of the camera). An invisible fence (`PondFence`, 2.5 m) rings the water, the dock has
+  `DockRail` sides and an end, the deck (`Deck`, 0.2 m, steppable) is the only way in, so nobody wades in or jumps out.
+- POND FISHING (`World/PondFishing` + `.Visuals`, `.Reel`): stand on the dock (the interactable sits at `Lobby.DockSpot`,
+  range 3 m). F casts (six casts a visit): each player gets their own rod, line and float (four float spots, by client
+  id), the float flies out in an arc, nibbles twice, then plunges with a ring, splash, a gold "!" and a prompt: F inside
+  the 0.9 s window strikes. The reel is a vertical skill bar: hold F to raise the marker, release to sink, keep it
+  inside the moving green band (the fish, coloured by rarity); inside the band the catch fills and tension eases,
+  outside it progress slips and tension builds until the line snaps. Rarer fish move faster in a narrower band. The
+  server checks the reel took at least half its expected time. Eleven catches over five rarities (`PondFishing.Catches`:
+  junk, coins, perch, silver eel, ember stone, golden koi, a potion bottle, bone carp, the Moon Pearl); each catch rolls
+  a size (0.75 to 1.35, BIG from 1.25) that scales the model and the gold or embers. The fish leaps from the float to
+  hover over the angler for 2.6 s with a rarity banner and a feed line.
 - KNIFE BOARD: the red, cream and black ring board by Brann's yard has a box collider on its face and post, so it
   blocks players and stops arrows.
 - ARCHERY RANGE: three sledges run on twin rails (`RangeTarget.RailLength` 7.6, `RailGauge` 0.44). The rail centre is

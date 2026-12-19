@@ -37,7 +37,6 @@ namespace Deepbound.UI
             if ((b & 2u) != 0 && who == FolkId.Aldric) return "The Lich's crown sits by my shrine and drips. Always drips. I've stopped asking where the water comes from.";
             if ((b & 4u) != 0 && who == FolkId.Hobb) return "The Hollow King's crown is on a pike by the gong. Bad gold. I wouldn't melt it for a horseshoe.";
             if ((b & 8u) != 0 && who == FolkId.Marta) return "Aye, that's the Cardinal's hat over my bar. Drinks are half price for anyone who can reach it. Nobody can.";
-            if ((b & 16u) != 0 && who == FolkId.Ysolde) return "The Unsung's skull hums by the well. A low note. The stones answer it a fifth above. I find it restful. Nobody else does.";
             return null;
         }
 

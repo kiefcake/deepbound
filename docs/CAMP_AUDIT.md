@@ -23,6 +23,21 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
 
 ## Open
 
+- [ ] Garden annex (second pond pass, rendered): the pond moved out of the courtyard into `CampAnnex`, an opening in the
+  curtain wall between the east and south-east towers with a round wall bay, grass lawn, willow, bench, path,
+  flowers and ferns. The old pond spot is bare plaza again. The tall wooden poles beside the tent are the string-light
+  poles and the cream board near the shrine is the back of the Shrine sign: both kept. Every stall awning has a solid
+  box and the tent walls and roof are solid (smoke "tent and pond solid"). Still open: the minimap draws the annex as
+  a plain rect; the annex wall has no towers; the dock lantern glass reads cream at close range.
+- [ ] Pond and clutter pass (rendered with `-camptour -tourquick`, which now also shoots `pond_*` from the dock, the shore,
+  the road and the banks): the well is replaced by the pond. REMOVED as purposeless or in the way: the well and its
+  torch; the two six-metre banner poles that flanked it; three hay bales, two barrels and a lone plank box by the gate
+  road; the crate and barrel dumped behind the gaming tent; the Unsung skull trophy (a bone sphere on a stone block
+  beside the road, `CampMemory`, with Ysolde's line about it). The gaming tent walls and inside roof now have colliders
+  (`TentWall*` boxes 0.5 m thick, taller than the cloth; `TentRoofInside` mesh) so nobody jumps through. Still to check at
+  ground level (the quick tour skips the walk grid): fish ripples and the cast on a live `-shots` run (`pastime_*_pond_*`),
+  the cat route across the dock side, the lone festoon pole west of the old pond spot (it carries the string lights; kept), and any clutter near the
+  tailor and bounty board that the plan sheets do not show.
 - [ ] Playtest batch 1, placed by numbers and not yet rendered: the Tally Goods stall at `Lobby.TallyStallSpot`
   (S(-6.6, 0, 8.2), facing +X; check against folk rounds, braziers and lantern poles and add a footprint), its effigy
   and the size of the three merch trinkets on their stands; the two rebuilt oaks (`Lobby.Tree`) by the yard and the

@@ -4075,7 +4075,7 @@ namespace Deepbound.UI
         }
 
         private Player.PlayerDebuffs debuffs;
-        private bool wasPoison, wasFrost, wasCurse, wasMania, wasRoot, wasSilence, wasDaze, wasHex, wasBlind, wasSunder, wasBewildered;
+        private bool wasPoison, wasFrost, wasCurse, wasMania, wasRoot, wasSilence, wasDaze, wasHex, wasBlind, wasSunder, wasBewildered, wasSeized;
         private string afflictText;
         private Color afflictColor;
         private float afflictAt = -10f;
@@ -4084,7 +4084,7 @@ namespace Deepbound.UI
         {
             debuffs ??= player.GetComponent<Player.PlayerDebuffs>();
             if (debuffs == null) return;
-            bool poison = debuffs.Poisoned, frost = debuffs.Frostbitten, curse = debuffs.Cursed, mania = debuffs.Manic, root = debuffs.Rooted, silence = debuffs.Silenced, daze = debuffs.Dazed;
+            bool poison = debuffs.Poisoned, frost = debuffs.Frostbitten, curse = debuffs.Cursed, mania = debuffs.Manic, root = debuffs.Rooted && !debuffs.Seized, silence = debuffs.Silenced, daze = debuffs.Dazed;
 
             void Alert(bool now, bool was, string text, Color c) { if (now && !was && FirstTime("alert:" + text)) { afflictText = text; afflictColor = c; afflictAt = Time.time; } }
             Alert(poison, wasPoison, "POISONED  -  drink Holy Water or a potion", new Color(0.55f, 1f, 0.3f));
@@ -4102,6 +4102,9 @@ namespace Deepbound.UI
             Alert(sunder, wasSunder, "SUNDERED  -  your armour is broken: you take more damage", PlayerDebuffs.SunderColor);
             Alert(bewildered, wasBewildered, "CONFUSED  -  your movement keys are turned around", PlayerDebuffs.ConfuseColor);
             wasSunder = sunder; wasBewildered = bewildered;
+            bool seized = debuffs.Seized;
+            Alert(seized, wasSeized, debuffs.PinnedDown ? "PINNED  -  an ally can free you (hold Use), or mash Jump" : "SEIZED  -  mash Jump to break free", new Color(0.9f, 0.45f, 0.35f));
+            wasSeized = seized;
             wasPoison = poison; wasFrost = frost; wasCurse = curse; wasMania = mania; wasRoot = root; wasSilence = silence; wasDaze = daze;
 
             var old = GUI.color;

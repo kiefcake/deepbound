@@ -517,6 +517,7 @@ namespace Deepbound.Progression
             World.DungeonDirector.Instance?.TutorialOnDodge();
             if (Wears(GearId.GraveclothMantle)) dodgeStrikeUntil = Time.time + 2f;
             if (HasRelic(Relic.Stormglass)) ServerStormglass();
+            ServerOnDodgeRelics();
         }
 
         public int ServerStormglass()
@@ -739,17 +740,21 @@ namespace Deepbound.Progression
             }
         }
 
-        public float SpeedMultiplier => (Player.Ultimates.InBannerLocal(transform.position) ? Player.Ultimates.BannerSpeed : 1f) * (1f + (Value(StatType.SPD) - 50f) / 100f) * (HasRelic(Relic.GhostLantern) ? 1f + 0.15f * RelicPower(Relic.GhostLantern) : 1f) * (Blessed(Blessing.Swiftness) ? 1.12f : 1f)
-            * (Rallied ? 1f + 0.2f * RallyPower.Value : 1f)
-            * (1f + Crafting.BootsSpeed * Boots)
+        public const float SpeedBonusKeep = 0.8f;
+
+        public static float SpeedBonus(float multiplier) => multiplier > 1f ? 1f + (multiplier - 1f) * SpeedBonusKeep : multiplier;
+
+        public float SpeedMultiplier => SpeedBonus(Player.Ultimates.InBannerLocal(transform.position) ? Player.Ultimates.BannerSpeed : 1f) * SpeedBonus(1f + (Value(StatType.SPD) - 50f) / 100f) * SpeedBonus(HasRelic(Relic.GhostLantern) ? 1f + 0.15f * RelicPower(Relic.GhostLantern) : 1f) * SpeedBonus(Blessed(Blessing.Swiftness) ? 1.12f : 1f)
+            * SpeedBonus(Rallied ? 1f + 0.2f * RallyPower.Value : 1f)
+            * SpeedBonus(1f + Crafting.BootsSpeed * Boots)
             * (Pouch != null && Pouch.InStasis ? 0f : 1f)
             * World.DungeonDirector.WaterSlow(transform.position, true)
             * (TryGetComponent<Player.PlayerDebuffs>(out var deb) ? deb.SpeedMultiplier : 1f)
             * World.Carryable.SpeedFor(NetworkObjectId)
-            * World.DungeonDirector.EventSpeed
-            * (Wraithstepping ? WraithstepSpeed : 1f)
+            * SpeedBonus(World.DungeonDirector.EventSpeed)
+            * SpeedBonus(Wraithstepping ? WraithstepSpeed : 1f)
             * (Player.PlayerLife.IsDragging(NetworkObjectId) ? Player.PlayerLife.DragSpeed : 1f)
-            * BuildSpeedScale;
+            * SpeedBonus(BuildSpeedScale);
 
         public float CooldownMultiplier => (1f - CooldownCut)
             * World.DungeonDirector.OmenCooldown;
@@ -811,12 +816,13 @@ namespace Deepbound.Progression
         private readonly float[] relicPulseReady = new float[64];
         private readonly float[] relicPulseUntil = new float[64];
 
-        public void ServerRelicFired(Relic r)
+        public bool ServerRelicFired(Relic r)
         {
             int i = (int)r & 63;
-            if (!IsServer || Time.time < relicPulseReady[i] || !HasRelic(r)) return;
+            if (!IsServer || Time.time < relicPulseReady[i] || !HasRelic(r)) return false;
             relicPulseReady[i] = Time.time + RelicPulseGap;
             RelicFiredRpc((byte)i);
+            return true;
         }
 
         [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
@@ -948,6 +954,7 @@ namespace Deepbound.Progression
         {
             phoenixSpent = false;
             boneWardReadyAt = 0f;
+            ServerResetFloorRelics();
 
             MapRevealed.Value = ScoutMap.Value;
             ScoutMap.Value = false;
@@ -1005,6 +1012,7 @@ namespace Deepbound.Progression
                     ServerRelicFired(Relic.ThornedMail);
                 }
             }
+            if (damage > 0f) damage *= RelicProcs.BondTaken(this);
             return damage;
         }
 

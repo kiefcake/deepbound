@@ -453,7 +453,7 @@ namespace Deepbound.UI
             new CampPlace(Lobby.KnifeSpot, "Knife board", new Color(0.75f, 0.65f, 0.45f)),
             new CampPlace(Lobby.TallyStallSpot, "Tally Goods", new Color(0.5f, 0.85f, 0.55f)),
             new CampPlace(Lobby.WrestleSpot, "Arm wrestling", new Color(0.85f, 0.6f, 0.4f)),
-            new CampPlace(Lobby.WellSpot, "Well", MapIcons.Id.Fountain, new Color(0.45f, 0.78f, 1f)),
+            new CampPlace(Lobby.PondSpot, "Pond", MapIcons.Id.Fountain, new Color(0.45f, 0.78f, 1f)),
             new CampPlace(Lobby.FirePit, "Campfire", new Color(1f, 0.55f, 0.2f)),
             new CampPlace(Lobby.TavernCenter, "Tavern", new Color(1f, 0.75f, 0.4f)),
             new CampPlace(Lobby.TentCenter, "Gaming tent", new Color(0.9f, 0.4f, 0.35f)),
@@ -502,7 +502,8 @@ namespace Deepbound.UI
             }
 
             UiSkin.Rect(WorldRect(o + new Vector3(0f, 0f, R * 0.35f), 6f, R * 1.3f), Cobble * 0.9f);
-            UiSkin.Rect(WorldRect(Lobby.WellSpot, 12f, 12f), Cobble);
+            UiSkin.Rect(WorldRect(CampAnnex.LawnCentre, 2f * CampAnnex.LawnX, 2f * CampAnnex.LawnZ), Grass);
+            UiSkin.Rect(WorldRect(Lobby.PondSpot, 2f * PondBuilder.RadiusX, 2f * PondBuilder.RadiusZ), new Color(0.2f, 0.42f, 0.52f));
 
             float wallPx = Mathf.Max(2.5f, 1.4f * scale);
             const int stones = 160;
@@ -718,7 +719,7 @@ namespace Deepbound.UI
                 (true, MapIcons.Id.Cross, new Color(1f, 0.9f, 0.6f), "Shrine (Aldric)"),
                 (true, MapIcons.Id.Book, new Color(0.93f, 0.86f, 0.66f), "Quest board"),
                 (true, MapIcons.Id.Altar, new Color(0.85f, 0.4f, 0.4f), "Omen stone"),
-                (true, MapIcons.Id.Fountain, new Color(0.45f, 0.78f, 1f), "Well (fishing)"),
+                (true, MapIcons.Id.Fountain, new Color(0.45f, 0.78f, 1f), "Pond (fishing)"),
                 (false, MapIcons.Id.Ping, new Color(0.75f, 0.65f, 0.45f), "Yard, range, knife board"),
                 (false, MapIcons.Id.Ping, new Color(0.85f, 0.6f, 0.4f), "Arm wrestling (Big Gorm)"),
                 (false, MapIcons.Id.Ping, new Color(0.55f, 0.95f, 0.55f), "Townsfolk, where they are now"),

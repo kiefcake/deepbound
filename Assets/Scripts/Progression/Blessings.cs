@@ -27,7 +27,7 @@ namespace Deepbound.Progression
             {
                 case Blessing.Wrath: return "+15% damage dealt";
                 case Blessing.Bulwark: return "15% less damage taken";
-                case Blessing.Swiftness: return "+12% speed, abilities recharge 15% faster";
+                case Blessing.Swiftness: return "+10% speed, abilities recharge 15% faster";
                 case Blessing.Fortune: return "+50% gold and embers picked up, and a Sigil now";
                 case Blessing.Vigor: return "+25% maximum health";
                 default: return "";

@@ -73,6 +73,22 @@ namespace Deepbound.Loot
                 p.ServerRelicFired(Relic.DuelistsRibbon);
             }
             if (p.HasRelic(Relic.MisersTooth)) m *= 1f + MiserBonus(p);
+            if (!Health.InTick && p.HasRelic(Relic.QuickdrawTassel) && p.ServerConsumeSwapStrike())
+            {
+                m *= 1f + RelicProcs.SwapBonus * p.RelicPower(Relic.QuickdrawTassel);
+                p.RelicBurstFxRpc((byte)Relic.QuickdrawTassel, target.Center, 1f);
+                p.ServerRelicFired(Relic.QuickdrawTassel);
+            }
+            if (p.HasRelic(Relic.HangmansHook) && RelicProcs.HoldsPlayer(target))
+            {
+                m *= 1f + RelicProcs.HookBonus * p.RelicPower(Relic.HangmansHook);
+                if (p.ServerRelicFired(Relic.HangmansHook)) p.RelicBurstFxRpc((byte)Relic.HangmansHook, target.Center, 1.2f);
+            }
+            if (p.HasRelic(Relic.RegicidePin) && target.TryGetComponent<EnemyBrain>(out var core) && core.IsCore)
+            {
+                m *= 1f + RelicProcs.CoreBonus * p.RelicPower(Relic.RegicidePin);
+                if (p.ServerRelicFired(Relic.RegicidePin)) p.RelicBurstFxRpc((byte)Relic.RegicidePin, target.Center, 1.4f);
+            }
             m *= Player.Ultimates.OutgoingMultiplier(p);
             if (p.TryGetComponent<Player.Emotes>(out var em) && em.Brothers) m *= 1.1f;
             if (Player.Teamwork.InLastStand(p.GetComponent<Player.PlayerLife>())) m *= Player.Teamwork.LastStandDamage;

@@ -154,6 +154,7 @@ namespace Deepbound.UI
             new Section { Title = "VOICE", Body = "Proximity voice reaches about 30 m, muffled through walls. Shouting wakes nearby enemies. Push-to-talk (T) and all key bindings are in Options. Gamepads are fully supported. Press Enter to type in chat." },
             new Section { Title = "AT CAMP", Body = "SILAS sells potions and provisions. HOBB tempers weapons, scraps gear and sells armour. YSOLDE turns Sigils into ability ranks. The SHRINE offers Holy Water, relics and Aldric's prayer, which prevents one downing. At the tavern, Marta sells mead (+4% damage per level, at the cost of your footing). Take a contract from the bounty board, or turn the Omen Stone for a harder run and more Renown. BRANN sells drills that raise a stat for the run. CORWIN runs the carriage: difficulty, the Daily Descent, the solo Endless Descent, scout maps, smelling salts and climbing ropes. LEGACY (pause menu) spends Renown on permanent boons and lets you bring one relic from your last run as an Heirloom. MISTRESS VEY sells cosmetics and companions; every pet fetches gold and has a trick of its own." },
             new Section { Title = "RELIC SYNERGIES", Intro = "Some relics awaken something more together. A pair is written here once you have carried both.", Parts = SynergyParts() },
+            new Section { Title = "RELIC NOTES", Intro = "Relics that answer one part of the game. A note is written here once you have carried the relic.", Parts = RelicNoteParts() },
         };
 
         private static Part[] SynergyParts()
@@ -161,6 +162,14 @@ namespace Deepbound.UI
             var list = new List<Part>();
             foreach (var s in Relics.Synergies)
                 list.Add(new Part { Key = "syn." + s.kind, Text = s.name.ToUpperInvariant() + " (" + Relics.Name(s.a) + " + " + Relics.Name(s.b) + "): " + s.text + "." });
+            return list.ToArray();
+        }
+
+        private static Part[] RelicNoteParts()
+        {
+            var list = new List<Part>();
+            foreach (var r in RelicProcs.Chronicled)
+                list.Add(new Part { Key = "relic." + r, Text = Relics.Name(r).ToUpperInvariant() + " (" + Relics.RarityName(Relics.Rarity(r)) + "): " + Relics.Describe(r) });
             return list.ToArray();
         }
 
@@ -225,6 +234,8 @@ namespace Deepbound.UI
             if (p.RelicCount > 0) Learn("relic", "Relics");
             foreach (var s in Relics.Synergies)
                 if (p.HasRelic(s.a) && p.HasRelic(s.b)) Learn("syn." + s.kind, "the " + s.name + " synergy");
+            foreach (var r in RelicProcs.Chronicled)
+                if (p.HasRelic(r)) Learn("relic." + r, Relics.Name(r));
             var d = DungeonDirector.Instance;
             if (d.SealCount > 0) Learn("seals", "The Seals");
             if (!DungeonDirector.InLobby && DungeonDirector.Layout != null && !DungeonDirector.InTutorial)

@@ -102,7 +102,7 @@ namespace Deepbound.Networking
                 ("bonfire", o), ("boarding", Lobby.BoardingCenter), ("carriage", Lobby.CarriageAt), ("merchant", Lobby.MerchantSpot),
                 ("anvil", Lobby.AnvilSpot), ("tent", Lobby.TentCenter), ("gong", Lobby.GongSpot), ("tavern", Lobby.TavernCenter),
                 ("shrine", Lobby.ShrineSpot), ("yard", Lobby.YardSpot), ("runewright", Lobby.RunewrightSpot), ("bounty", Lobby.BountySpot),
-                ("records", Lobby.RecordsSpot), ("well", Lobby.WellSpot), ("omen", Lobby.OmenSpot), ("tailor", Lobby.TailorSpot),
+                ("records", Lobby.RecordsSpot), ("pond", Lobby.PondSpot), ("omen", Lobby.OmenSpot), ("tailor", Lobby.TailorSpot),
                 ("mannequin", Lobby.MannequinSpot), ("range", Lobby.RangeCenter), ("dummies", Lobby.DummySpots[0]),
             };
             foreach (var (name, at) in spots) lines.Add(name + " " + (at - o).ToString("F1"));
@@ -160,6 +160,23 @@ namespace Deepbound.Networking
             cam.transform.position = Lobby.TentCenter + new Vector3(-2.4f, 1.7f, 2.2f);
             cam.transform.rotation = Quaternion.Euler(8f, 150f, 0f);
             yield return Render(cam, "tent_inside_table", 1280, 720);
+            foreach (var (tag, from, look) in new[]
+            {
+                ("dock_head", Lobby.DockSpot + new Vector3(-1.5f, 1.7f, 0f), Lobby.PondSpot + new Vector3(3.5f, 0f, 0f)),
+                ("dock_cast", Lobby.DockSpot + new Vector3(-0.3f, 1.7f, 0.5f), Lobby.PondSpot + new Vector3(3.3f, 0f, -0.5f)),
+                ("shore_walk", Lobby.PondShore + new Vector3(-0.5f, 1.7f, 1.8f), Lobby.PondSpot),
+                ("from_path", o + new Vector3(8f, 1.7f, -11.5f), CampAnnex.LawnCentre + new Vector3(0f, 0.5f, 0f)),
+                ("annex_wide", o + new Vector3(16f, 4f, -4f), CampAnnex.LawnCentre + new Vector3(0f, 1f, 0f)),
+                ("east_bank", Lobby.PondSpot + new Vector3(8.5f, 1.7f, -1.5f), Lobby.DockSpot),
+                ("north_bank", Lobby.PondSpot + new Vector3(-4f, 1.7f, 8.2f), Lobby.PondSpot + new Vector3(0f, 0.3f, 0f)),
+                ("willow", Lobby.PondSpot + new Vector3(2f, 1.7f, -6f), Lobby.PondSpot + new Vector3(6.4f, 2.5f, 4.9f)),
+                ("from_above", Lobby.PondSpot + new Vector3(-11f, 9f, 7f), Lobby.PondSpot),
+            })
+            {
+                cam.transform.position = from;
+                cam.transform.rotation = Quaternion.LookRotation(look - from);
+                yield return Render(cam, "pond_" + tag, 1280, 720);
+            }
             foreach (var (name, at) in quick ? new List<(string, Vector3)>() : spots)
             {
                 var toCentre = o - at; toCentre.y = 0f;

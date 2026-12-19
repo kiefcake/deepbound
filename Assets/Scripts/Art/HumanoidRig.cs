@@ -62,9 +62,18 @@ namespace Deepbound.Art
         Swap = 52,
         Revive = 53,
         Dodge = 54,
+        CrushWind = 55,
+        CrushSlam = 56,
+        Thrash = 57,
+        Wrench = 58,
+        Charm = 59,
     }
 
     public enum Emote : byte { None = 0, Wave = 1, Cheer = 2, Bow = 3, Laugh = 4, Dance = 5, Point = 6, Beckon = 7, Sit = 8, Salute = 9, Kneel = 10, Shrug = 11, Clap = 12, Sleep = 13 }
+
+    public enum GaitKind : byte { Plain = 0, Lurch = 1, Stomp = 2, Glide = 3, Shamble = 4 }
+
+    public enum BondKind : byte { None = 0, Hauling = 1, Pinning = 2, Dragged = 3, Pinned = 4 }
 
     public class HumanoidRig : MonoBehaviour
     {
@@ -109,6 +118,40 @@ namespace Deepbound.Art
         }
         public bool Downed;
 
+        public GaitKind Gait;
+
+        public float Crouch;
+
+        public float Menace;
+
+        public BondKind Bond { get; private set; }
+        public Transform BondPartner;
+
+        public void SetBond(BondKind kind, Transform partner)
+        {
+            Bond = kind;
+            BondPartner = kind == BondKind.None ? null : partner;
+        }
+
+        public static GaitKind GaitFor(CharacterArt.SkeletonKind kind)
+        {
+            switch (kind)
+            {
+                case CharacterArt.SkeletonKind.Ghoul:
+                    return GaitKind.Lurch;
+                case CharacterArt.SkeletonKind.Brute: case CharacterArt.SkeletonKind.Gravewarden: case CharacterArt.SkeletonKind.Unsung: case CharacterArt.SkeletonKind.Entling:
+                    return GaitKind.Stomp;
+                case CharacterArt.SkeletonKind.Wraith: case CharacterArt.SkeletonKind.Lich: case CharacterArt.SkeletonKind.Necromancer: case CharacterArt.SkeletonKind.Cardinal:
+                case CharacterArt.SkeletonKind.Hexer: case CharacterArt.SkeletonKind.Cantor: case CharacterArt.SkeletonKind.RimeMagus:
+                    return GaitKind.Glide;
+                case CharacterArt.SkeletonKind.Warrior: case CharacterArt.SkeletonKind.Archer: case CharacterArt.SkeletonKind.Shieldbearer:
+                case CharacterArt.SkeletonKind.StandardBearer: case CharacterArt.SkeletonKind.BonePiper: case CharacterArt.SkeletonKind.Hoarder:
+                    return GaitKind.Shamble;
+                default:
+                    return GaitKind.Plain;
+            }
+        }
+
         public bool Soft;
 
         public bool Pirouette;
@@ -149,6 +192,8 @@ namespace Deepbound.Art
         private float headPitch;
         private Vector3 lastPush;
         private float softSquash;
+        private float lastY, lastYaw, vySmooth, fwdK, sideK, turnK, rise, fall, knock, lastStrength;
+        private int deathStyle;
 
         private readonly Quaternion[] current = new Quaternion[6];
         private bool poseKnown;
@@ -166,6 +211,8 @@ namespace Deepbound.Art
             local.Normalize();
             lastPush = local;
             strength = Mathf.Clamp01(strength);
+            lastStrength = strength;
+            if (strength > 0.55f) knock = Mathf.Max(knock, strength);
 
             flinch += new Vector3(-local.z * 14f, local.x * 10f, -local.x * 12f) * (0.45f + strength);
         }
@@ -187,6 +234,8 @@ namespace Deepbound.Art
             if (seed < 0f) seed += 1f;
             nextTwitch = Time.time + 2f + seed * 4f;
             lastPosition = transform.position;
+            lastY = transform.position.y;
+            lastYaw = transform.eulerAngles.y;
             if (Hips != null) hipsRest = Hips.localPosition;
             ApplyGlow(1f);
         }
@@ -241,8 +290,14 @@ namespace Deepbound.Art
         {
             if (action == RigAction.Death && kind != RigAction.None) return;
 
+            if (kind == RigAction.Death)
+            {
+                Bond = BondKind.None;
+                BondPartner = null;
+                deathStyle = lastStrength > 0.7f && lastPush.z < -0.2f ? 1 : seed < 0.45f ? 2 : 0;
+            }
             if (kind == RigAction.Swing || kind == RigAction.WindSweep || kind == RigAction.Lash) swingSide = -swingSide;
-            bool sustained = kind == action && (kind == RigAction.Pick || kind == RigAction.Revive) && actionTime < actionDuration;
+            bool sustained = kind == action && (kind == RigAction.Pick || kind == RigAction.Revive || kind == RigAction.Wrench) && actionTime < actionDuration;
             action = kind;
             actionDuration = Mathf.Max(0.05f, duration);
             actionTime = sustained ? Mathf.Min(actionTime, actionDuration * 0.5f) : 0f;
@@ -282,17 +337,32 @@ namespace Deepbound.Art
 
             Vector3 delta = transform.position - lastPosition;
             lastPosition = transform.position;
+            float vy = (transform.position.y - lastY) / dt;
+            lastY = transform.position.y;
+            float yawNow = transform.eulerAngles.y;
+            float turn = Mathf.DeltaAngle(lastYaw, yawNow) / dt;
+            lastYaw = yawNow;
             delta.y = 0f;
             float speed = delta.magnitude / dt;
-            if (speed > 30f) speed = 0f;
+            if (speed > 30f) { speed = 0f; vy = 0f; }
+            if (Mathf.Abs(turn) > 900f) turn = 0f;
+            float blendK = 1f - Mathf.Exp(-dt * 8f);
+            var moveLocal = speed > 0.3f ? transform.InverseTransformDirection(delta / (speed * dt)) : Vector3.zero;
+            fwdK = Mathf.Lerp(fwdK, moveLocal.z, blendK);
+            sideK = Mathf.Lerp(sideK, moveLocal.x, blendK);
+            vySmooth = Mathf.Lerp(vySmooth, Mathf.Clamp(vy, -30f, 30f), 1f - Mathf.Exp(-dt * 14f));
+            turnK = Mathf.Lerp(turnK, Mathf.Clamp(turn, -300f, 300f), 1f - Mathf.Exp(-dt * 10f));
+            rise = Mathf.MoveTowards(rise, Mathf.Clamp01((vySmooth - 3f) / 1.5f), dt * 10f);
+            fall = Mathf.MoveTowards(fall, Mathf.Clamp01((-vySmooth - 5f) / 2.5f), dt * 8f);
 
             walkAmount = Mathf.MoveTowards(walkAmount, Mathf.Clamp01(speed / 4f), dt * 4f);
             float lastPhase = walkPhase;
             walkPhase += speed * dt / StrideLength * Mathf.PI * 2f;
 
-            if (Mathf.Floor(walkPhase / Mathf.PI) != Mathf.Floor(lastPhase / Mathf.PI) && walkAmount > 0.5f) Footfall(speed);
+            if (Gait != GaitKind.Glide && Mathf.Floor(walkPhase / Mathf.PI) != Mathf.Floor(lastPhase / Mathf.PI) && walkAmount > 0.5f) Footfall(speed);
 
-            float swing = Mathf.Sin(walkPhase) * 35f * walkAmount;
+            float run = Mathf.Clamp01((speed - 4.8f) / 2.5f) * walkAmount;
+            float swing = Mathf.Sin(walkPhase) * 35f * walkAmount * (1f + 0.3f * run);
             float bob = Mathf.Abs(Mathf.Cos(walkPhase)) * 0.05f * walkAmount;
 
             float time = Time.time + seed * 10f;
@@ -333,6 +403,8 @@ namespace Deepbound.Art
                 armL += new Vector3(-12f * Wounded, 0f, 10f * Wounded);
                 hipsOffset += new Vector3(0f, -0.07f * stance - 0.02f * Wounded, 0f);
             }
+
+            if (!Downed && action != RigAction.Death) PoseLocomotion(run, bob, ref armR, ref armL, ref torso, ref head, ref legL, ref legR, ref hipsOffset);
 
             switch (action)
             {
@@ -1028,20 +1100,104 @@ namespace Deepbound.Art
                     break;
                 }
 
-                case RigAction.Death:
+                case RigAction.CrushWind:
+                {
+                    float cwRise = Ease(Mathf.Clamp01(t / 0.6f)), cwCoil = Ease(Mathf.Clamp01((t - 0.6f) / 0.4f));
+                    float cwShake = Mathf.Sin(Time.time * 48f) * (1.2f + 3.2f * cwCoil);
+                    float cwRock = Mathf.Sin(Time.time * 5f) * 2f * cwRise;
+                    armR = Vector3.Lerp(armR, new Vector3(-176f + cwShake, -8f, 14f + cwCoil * 10f), cwRise);
+                    armL = Vector3.Lerp(armL, new Vector3(-176f - cwShake, 8f, -14f - cwCoil * 10f), cwRise);
+                    torso += new Vector3(-16f * cwRise - 14f * cwCoil + cwRock, 0f, cwShake * 0.4f);
+                    head += new Vector3(-10f * cwRise - 6f * cwCoil, 0f, 0f);
+                    legL += new Vector3(-8f, 0f, -12f) * cwRise;
+                    legR += new Vector3(6f, 0f, 12f) * cwRise;
+                    hipsOffset += new Vector3(0f, 0.07f * cwRise - 0.05f * cwCoil, -0.05f * cwCoil);
+                    glow = 1f + 4.5f * t;
+                    break;
+                }
 
+                case RigAction.CrushSlam:
+                {
+                    float csDrive = Ease(Mathf.Clamp01(t / 0.22f)), csHold = 1f - Ease(Mathf.Clamp01((t - 0.55f) / 0.45f));
+                    armR = Vector3.Lerp(armR, new Vector3(-176f, 0f, 12f), 1f - csDrive);
+                    armL = Vector3.Lerp(armL, new Vector3(-176f, 0f, -12f), 1f - csDrive);
+                    armR = Vector3.Lerp(armR, new Vector3(-24f, 0f, 8f), csDrive * csHold);
+                    armL = Vector3.Lerp(armL, new Vector3(-24f, 0f, -8f), csDrive * csHold);
+                    torso += new Vector3(Mathf.Lerp(-28f, 46f, csDrive), 0f, 0f) * csHold;
+                    head += new Vector3(Mathf.Lerp(-14f, 18f, csDrive), 0f, 0f) * csHold;
+                    legL += new Vector3(-34f, 0f, -10f) * csDrive * csHold;
+                    legR += new Vector3(-34f, 0f, 10f) * csDrive * csHold;
+                    hipsOffset += new Vector3(0f, Mathf.Lerp(0.06f, -0.26f, csDrive), 0.08f * csDrive) * csHold;
+                    glow = 1f + 3f * (1f - csDrive);
+                    break;
+                }
+
+                case RigAction.Wrench:
+                {
+                    float wrGrip = Ease(t / 0.2f) * (1f - Ease((t - 0.85f) / 0.15f)), wrHeave = Mathf.Max(0f, Mathf.Sin(Time.time * 7f));
+                    armR = Vector3.Lerp(armR, new Vector3(-82f + 46f * wrHeave, -12f, 6f), wrGrip);
+                    armL = Vector3.Lerp(armL, new Vector3(-82f + 46f * wrHeave, 12f, -6f), wrGrip);
+                    torso += new Vector3(-8f - 16f * wrHeave, 0f, 0f) * wrGrip;
+                    head += new Vector3(6f, 0f, 0f) * wrGrip;
+                    legL += new Vector3(-22f, 0f, 0f) * wrGrip;
+                    legR += new Vector3(14f, 0f, 0f) * wrGrip;
+                    hipsOffset += new Vector3(0f, -0.08f - 0.04f * wrHeave, -0.03f * wrHeave) * wrGrip;
+                    break;
+                }
+
+                case RigAction.Charm:
+                {
+                    float cmUp = Ease(t / 0.3f) * (1f - Ease((t - 0.6f) / 0.4f));
+                    armR = Vector3.Lerp(armR, new Vector3(-118f, -52f, -22f), cmUp);
+                    torso += new Vector3(5f, 0f, 0f) * cmUp;
+                    head += new Vector3(12f, 0f, 0f) * cmUp;
+                    glow = 1f + 2.5f * cmUp;
+                    break;
+                }
+
+                case RigAction.Death:
+                {
                     float d = Ease(t);
-                    float fold = lastPush.z < -0.35f ? -40f : lastPush.z > 0.35f ? 55f : seed < 0.35f ? -40f : 55f;
-                    legL = new Vector3(-70f, 0f, -6f) * d;
-                    legR = new Vector3(-62f, 0f, 8f) * d;
-                    torso += new Vector3(fold, 10f * (seed - 0.5f), 12f * (seed - 0.5f) - 18f * lastPush.x) * d;
-                    head += new Vector3(fold > 0 ? 30f : -35f, 25f * (seed - 0.5f), 20f) * d;
-                    armR = new Vector3(-20f, 0f, 35f) * d;
-                    armL = new Vector3(-10f, 0f, -40f) * d;
-                    hipsOffset = new Vector3(0f, -0.55f, 0f) * d * (hipsRest.y > 0f ? hipsRest.y / 0.95f : 1f);
+                    float depth = hipsRest.y > 0f ? hipsRest.y / 0.95f : 1f;
+                    if (deathStyle == 1)
+                    {
+                        float airborne = Mathf.Sin(Mathf.Clamp01(t / 0.45f) * Mathf.PI);
+                        legL = new Vector3(-24f, 0f, -14f) * d;
+                        legR = new Vector3(-10f, 0f, 16f) * d;
+                        torso += new Vector3(-78f, 8f * (seed - 0.5f), 10f * (seed - 0.5f)) * d;
+                        head += new Vector3(-34f, 14f * (seed - 0.5f), 10f) * d;
+                        armR = new Vector3(-104f, 0f, 72f) * d;
+                        armL = new Vector3(-84f, 0f, -70f) * d;
+                        hipsOffset = new Vector3(0f, -0.55f * d * depth + 0.14f * airborne, -0.34f * d);
+                    }
+                    else if (deathStyle == 2)
+                    {
+                        float kneelIn = Ease(t / 0.45f), topple = Ease((t - 0.5f) / 0.5f);
+                        legL = new Vector3(Mathf.Lerp(-85f, -70f, topple), 0f, -6f) * kneelIn;
+                        legR = new Vector3(Mathf.Lerp(12f, -62f, topple), 0f, 8f) * kneelIn;
+                        torso += new Vector3(12f * kneelIn + 62f * topple, 8f * (seed - 0.5f), 8f * (seed - 0.5f) * topple);
+                        head += new Vector3(14f * kneelIn + 22f * topple, 20f * (seed - 0.5f) * topple, 0f);
+                        armR = Vector3.Lerp(new Vector3(6f, 0f, 10f) * kneelIn, new Vector3(-20f, 0f, 35f), topple);
+                        armL = Vector3.Lerp(new Vector3(8f, 0f, -10f) * kneelIn, new Vector3(-10f, 0f, -40f), topple);
+                        hipsOffset = new Vector3(0f, -0.38f * kneelIn - 0.17f * topple, 0.04f * topple) * depth;
+                    }
+                    else
+                    {
+                        float fold = lastPush.z < -0.35f ? -40f : lastPush.z > 0.35f ? 55f : seed < 0.35f ? -40f : 55f;
+                        legL = new Vector3(-70f, 0f, -6f) * d;
+                        legR = new Vector3(-62f, 0f, 8f) * d;
+                        torso += new Vector3(fold, 10f * (seed - 0.5f), 12f * (seed - 0.5f) - 18f * lastPush.x) * d;
+                        head += new Vector3(fold > 0 ? 30f : -35f, 25f * (seed - 0.5f), 20f) * d;
+                        armR = new Vector3(-20f, 0f, 35f) * d;
+                        armL = new Vector3(-10f, 0f, -40f) * d;
+                        hipsOffset = new Vector3(0f, -0.55f, 0f) * d * depth;
+                    }
                     glow = 1f - d;
                     break;
+                }
             }
+
+            if (Bond != BondKind.None && action == RigAction.None && !Downed) PoseBond(ref armR, ref armL, ref torso, ref head, ref legL, ref legR, ref hipsOffset, ref glow);
 
             if (Held && Strains(action))
             {
@@ -1118,7 +1274,18 @@ namespace Deepbound.Art
 
             torso += flinch;
             head += flinch * 0.6f;
+            float flinchMag = flinch.magnitude;
+            armR += new Vector3(-flinch.x * 1.1f, 0f, flinchMag * 0.8f);
+            armL += new Vector3(-flinch.x * 1.1f, 0f, -flinchMag * 0.8f);
             flinch = Vector3.Lerp(flinch, Vector3.zero, 1f - Mathf.Exp(-dt * 9f));
+            if (knock > 0.01f)
+            {
+                float step = Mathf.Sin(Mathf.Clamp01(1f - knock) * Mathf.PI);
+                hipsOffset += new Vector3(lastPush.x, 0f, lastPush.z) * (0.16f * knock);
+                legL += new Vector3(-24f * knock, 0f, 0f);
+                legR += new Vector3(14f * knock * step, 0f, 0f);
+                knock *= Mathf.Exp(-dt * 4.5f);
+            }
 
             float yawTarget = 0f, pitchTarget = 0f;
             bool alive = action != RigAction.Death && !Downed;
@@ -1161,7 +1328,7 @@ namespace Deepbound.Art
 
             float rate = action == RigAction.Swing || action == RigAction.Slam || action == RigAction.Bash || action == RigAction.Lob || action == RigAction.Thrust || action == RigAction.Fan || action == RigAction.Lash
                 || action == RigAction.Stomp || action == RigAction.JumpSlam || action == RigAction.Grab || action == RigAction.Backhand
-                || action == RigAction.Release || action == RigAction.Whirl || action == RigAction.Pull || action == RigAction.Land || action == RigAction.Dodge ? 28f : action == RigAction.Death ? 10f : 14f;
+                || action == RigAction.Release || action == RigAction.Whirl || action == RigAction.Pull || action == RigAction.Land || action == RigAction.Dodge || action == RigAction.CrushSlam ? 28f : action == RigAction.Death ? 10f : 14f;
             float a = poseKnown ? 1f - Mathf.Exp(-dt * rate) : 1f;
             Ease(ArmR, armR, 0, a); Ease(ArmL, armL, 1, a); Ease(Torso, torso, 2, a); Ease(Head, head, 3, a);
             Ease(LegL, legL, 4, a); Ease(LegR, legR, 5, a);
@@ -1174,17 +1341,182 @@ namespace Deepbound.Art
             ApplyGlow(glow);
         }
 
+        private void PoseLocomotion(float run, float bob, ref Vector3 armR, ref Vector3 armL, ref Vector3 torso, ref Vector3 head, ref Vector3 legL, ref Vector3 legR, ref Vector3 hips)
+        {
+            float w = walkAmount;
+            float back = Mathf.Clamp01(-fwdK * 1.4f), side = Mathf.Clamp(sideK, -1f, 1f), sa = Mathf.Abs(side);
+            float legK = Mathf.Lerp(1f, -0.7f, back) * (1f - 0.35f * sa) * (1f - 0.4f * Crouch);
+            float armK = 1f + 0.35f * run - 0.3f * back;
+            float sine = Mathf.Sin(walkPhase), half = Mathf.Sin(walkPhase * 0.5f);
+
+            switch (Gait)
+            {
+                case GaitKind.Lurch:
+                    legK *= 0.75f;
+                    torso += new Vector3(14f, 0f, 9f * half) * w;
+                    head += new Vector3(8f, 10f * half, -8f * half) * w;
+                    armL += new Vector3(-48f, 0f, 6f) * w;
+                    armR += new Vector3(20f + 14f * sine, 0f, 0f) * w;
+                    hips += new Vector3(0f, -0.05f * Mathf.Max(0f, sine), 0f) * w;
+                    break;
+                case GaitKind.Stomp:
+                    legK *= 0.8f;
+                    armK *= 1.3f;
+                    torso += new Vector3(8f, 0f, 7f * sine) * w;
+                    head += new Vector3(8f, 0f, 0f) * w;
+                    hips += new Vector3(0f, -0.06f * Mathf.Pow(Mathf.Abs(sine), 6f), 0f) * w;
+                    break;
+                case GaitKind.Glide:
+                    legK *= 0.15f;
+                    armK *= 0.2f;
+                    torso += new Vector3(16f * w + 3f * Mathf.Sin(Time.time * 1.3f + seed * 5f), 0f, 5f * Mathf.Sin(Time.time * 1.1f + seed * 3f)) * (0.4f + 0.6f * w);
+                    armR += new Vector3(28f + 6f * Mathf.Sin(Time.time * 2f), 0f, 10f) * w;
+                    armL += new Vector3(28f - 6f * Mathf.Sin(Time.time * 2f), 0f, -10f) * w;
+                    hips += new Vector3(0f, -bob * 0.85f + (0.08f + 0.05f * Mathf.Sin(Time.time * 1.7f + seed * 4f)) * w, 0f);
+                    break;
+                case GaitKind.Shamble:
+                    legR.x *= 0.75f;
+                    torso += new Vector3(7f, 0f, 5f * sine) * w;
+                    head += new Vector3(6f, 0f, 8f * half) * w;
+                    armR += new Vector3(-10f, 0f, 0f) * w;
+                    hips += new Vector3(0f, -bob * 0.4f, 0f);
+                    break;
+            }
+
+            legL.x *= legK;
+            legR.x *= legK;
+            armR.x *= armK;
+            armL.x *= armK;
+
+            torso += new Vector3(8f * run - 5f * back, 0f, -7f * side);
+            head += new Vector3(-8f * run, 0f, 0f);
+            legL.z += -8f * sa + 10f * side * Mathf.Max(0f, sine);
+            legR.z += 8f * sa + 10f * side * Mathf.Max(0f, -sine);
+
+            if (Crouch > 0.01f)
+            {
+                legL.x += -24f * Crouch;
+                legR.x += -24f * Crouch;
+                torso.x += 14f * Crouch;
+                head.x += -10f * Crouch;
+                armR.x += -20f * Crouch;
+                armL.x += -20f * Crouch;
+                hips.y -= 0.1f * Crouch;
+            }
+
+            float still = 1f - w;
+            if (Menace > 0.01f)
+            {
+                float slow = Mathf.Sin(Time.time * 0.6f + seed * 6f), calm = Menace * (1f - 0.6f * w);
+                torso += new Vector3(-7f, 9f * slow, 0f) * calm;
+                head += new Vector3(-5f, -14f * slow, 0f) * calm;
+                armR += new Vector3(-8f, 0f, 14f) * calm;
+                armL += new Vector3(-8f, 0f, -14f) * calm;
+                legL.z += -6f * Menace;
+                legR.z += 6f * Menace;
+                hips.y += 0.05f * Menace;
+            }
+            float shuffle = Mathf.Clamp01(Mathf.Abs(turnK) / 90f) * still;
+            if (shuffle > 0.01f)
+            {
+                float step = Mathf.Sin(Time.time * 11f);
+                legL.x += 16f * step * shuffle;
+                legR.x -= 16f * step * shuffle;
+                hips.y += 0.012f * Mathf.Abs(step) * shuffle;
+            }
+            torso.y -= Mathf.Clamp(turnK * 0.05f, -10f, 10f);
+            head.y += Mathf.Clamp(turnK * 0.05f, -10f, 10f) * still;
+
+            if (rise > 0.01f)
+            {
+                armR.x += -60f * rise;
+                armL.x += -60f * rise;
+                legL.x += -35f * rise;
+                legR.x += 10f * rise;
+                torso.x += -6f * rise;
+                hips.y += 0.05f * rise;
+            }
+            if (fall > 0.01f)
+            {
+                armR += new Vector3(-20f, 0f, 50f) * fall;
+                armL += new Vector3(-20f, 0f, -50f) * fall;
+                legL += new Vector3(-12f, 0f, -8f) * fall;
+                legR += new Vector3(18f, 0f, 8f) * fall;
+                torso.x += 4f * fall;
+            }
+        }
+
+        private void PoseBond(ref Vector3 armR, ref Vector3 armL, ref Vector3 torso, ref Vector3 head, ref Vector3 legL, ref Vector3 legR, ref Vector3 hips, ref float glow)
+        {
+            float tt = Time.time + seed * 9f;
+            switch (Bond)
+            {
+                case BondKind.Hauling:
+                {
+                    float heave = Mathf.Sin(tt * 5f);
+                    float front = 0.5f;
+                    if (BondPartner != null) front = Mathf.Clamp01(0.5f + Mathf.Clamp(transform.InverseTransformPoint(BondPartner.position).z, -1f, 1f) * 0.5f);
+                    float reach = Mathf.Lerp(30f, -78f, front);
+                    armR = new Vector3(reach + 10f * heave, -8f, 6f);
+                    armL = new Vector3(reach - 10f * heave, 8f, -6f);
+                    torso += new Vector3(Mathf.Lerp(28f, -16f, front) + 5f * heave, 0f, 0f);
+                    head += new Vector3(10f, 0f, 0f);
+                    legL += new Vector3(-12f, 0f, -8f);
+                    legR += new Vector3(10f, 0f, 8f);
+                    hips += new Vector3(0f, -0.1f - 0.03f * heave, 0f);
+                    break;
+                }
+                case BondKind.Pinning:
+                {
+                    float press = Mathf.Max(0f, Mathf.Sin(tt * 3f));
+                    armR = new Vector3(-96f + 16f * press, -10f, 6f);
+                    armL = new Vector3(-96f + 16f * press, 10f, -6f);
+                    torso += new Vector3(40f + 8f * press, 0f, 0f);
+                    head += new Vector3(18f, 0f, 0f);
+                    legL = new Vector3(-18f, 0f, -9f);
+                    legR = new Vector3(12f, 0f, 9f);
+                    hips += new Vector3(0f, -0.2f - 0.04f * press, 0.05f);
+                    glow = Mathf.Max(glow, 1.6f);
+                    break;
+                }
+                case BondKind.Dragged:
+                {
+                    float claw = Mathf.Sin(tt * 11f), kick = Mathf.Sin(tt * 13f);
+                    armR = new Vector3(-140f + 26f * claw, 0f, 10f);
+                    armL = new Vector3(-140f - 26f * claw, 0f, -10f);
+                    torso = new Vector3(32f + 8f * claw, 6f * kick, 4f * claw);
+                    head += new Vector3(-24f, 12f * kick, 6f * claw);
+                    legL = new Vector3(-90f + 32f * kick, 0f, 0f);
+                    legR = new Vector3(-60f - 32f * kick, 0f, 10f);
+                    hips = new Vector3(0f, -0.4f, 0f);
+                    break;
+                }
+                case BondKind.Pinned:
+                {
+                    float push = Mathf.Max(0f, Mathf.Sin(tt * 9f)), kick = Mathf.Sin(tt * 12f);
+                    armR = new Vector3(-150f + 22f * push, -10f, 12f);
+                    armL = new Vector3(-150f + 22f * (1f - push), 10f, -12f);
+                    torso = new Vector3(-20f, 5f * kick, 0f);
+                    head += new Vector3(-12f, 16f * kick, 12f * kick);
+                    legL = new Vector3(-72f + 36f * kick, 0f, -8f);
+                    legR = new Vector3(-72f - 36f * kick, 0f, 8f);
+                    hips = new Vector3(0f, -0.42f, 0f);
+                    break;
+                }
+            }
+        }
+
         private float SoftSquash(float t, float breath)
         {
             float s = 0.05f * breath + 0.04f * Mathf.Sin(Time.time * 5f + seed * 10f) * (1f - walkAmount) + 0.1f * Mathf.Abs(Mathf.Cos(walkPhase)) * walkAmount - Mathf.Min(0.22f, flinch.magnitude * 0.012f);
             switch (action)
             {
                 case RigAction.Windup: case RigAction.WindHeavy: case RigAction.WindSweep: case RigAction.Charge: case RigAction.Cast: case RigAction.Channel:
-                case RigAction.Summon: case RigAction.Roar: case RigAction.Pray: case RigAction.Sing: case RigAction.Cataclysm: case RigAction.Retch: case RigAction.Draw:
+                case RigAction.Summon: case RigAction.Roar: case RigAction.Pray: case RigAction.Sing: case RigAction.Cataclysm: case RigAction.Retch: case RigAction.Draw: case RigAction.CrushWind:
                     s -= 0.2f * Ease(t * 1.5f);
                     break;
                 case RigAction.Swing: case RigAction.Cleave: case RigAction.SweepStrike: case RigAction.Slam: case RigAction.Bash: case RigAction.Lash: case RigAction.Thrust:
-                case RigAction.Stomp: case RigAction.JumpSlam: case RigAction.Backhand: case RigAction.Grab: case RigAction.Hurl: case RigAction.Lob: case RigAction.Fan: case RigAction.Alarm:
+                case RigAction.Stomp: case RigAction.JumpSlam: case RigAction.Backhand: case RigAction.Grab: case RigAction.Hurl: case RigAction.Lob: case RigAction.Fan: case RigAction.Alarm: case RigAction.CrushSlam:
                     s += 0.26f * Mathf.Sin(Mathf.Clamp01(t * 1.6f) * Mathf.PI);
                     break;
                 case RigAction.Stagger:

@@ -118,7 +118,7 @@ MonoBehaviour:
   statDraughtPrefab: {fileID: 4508464783430533778, guid: e6548af449bc12a49a11330dcf83d462, type: 3}
   puzzleRoomPrefab: {fileID: 1696898002554740714, guid: 9b85e5dca10e3f14d906ce030caddd3c, type: 3}
   puzzleStatuePrefab: {fileID: 7698058689260352346, guid: 6f5c1c772bcdeab4d9ff54bfab26fe9a, type: 3}
-  wellFishingPrefab: {fileID: 8527638876030340047, guid: 979133311cf7ff14d9de64272669836e, type: 3}
+  pondFishingPrefab: {fileID: 3365649603710235428, guid: c26a0e4734bd83a40a928e6fd743e9ca, type: 3}
   knifeBoardPrefab: {fileID: 8583463325974824564, guid: 1ad142e0ce02591439bdb4ac6ffa216a, type: 3}
   bellFramePrefab: {fileID: 3175398819336863962, guid: 49e3cd0e113bfc440beb9c32deb12a7e, type: 3}
   armWrestlePrefab: {fileID: 4254628673237401154, guid: e36255dee42a0b641856b164fd218686, type: 3}
@@ -203,4 +203,3 @@ MonoBehaviour:
   tavernKeepPrefab: {fileID: 2628904879674819746, guid: 8aa4fe5e64fa2f748be8b28ca3d4b4bc, type: 3}
   tavernBandPrefab: {fileID: 2207371130258201031, guid: f3e532959a9ff2b4b9b8cee523d2339f, type: 3}
   tallyStallPrefab: {fileID: 1224022404973940790, guid: fe8bf07b0933508478b4aae045d47e16, type: 3}
-  throneSeatPrefab: {fileID: 3825924391046295712, guid: 1777b5e9dd933db48b503f16b68099c1, type: 3}

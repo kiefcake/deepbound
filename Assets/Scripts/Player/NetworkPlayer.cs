@@ -96,7 +96,9 @@ namespace Deepbound.Player
         private HumanoidRig selfShownRig;
         private PlayerDebuffs debuffsRef;
 
-        public int Drunk => (debuffsRef != null ? debuffsRef : (debuffsRef = GetComponent<PlayerDebuffs>())) is PlayerDebuffs d ? d.Drunk : 0;
+        private PlayerDebuffs Debuffs => debuffsRef != null ? debuffsRef : (debuffsRef = GetComponent<PlayerDebuffs>());
+
+        public int Drunk => Debuffs != null ? Debuffs.Drunk : 0;
 
         public bool AimRay(float range, out RaycastHit hit)
         {
@@ -557,6 +559,7 @@ namespace Deepbound.Player
                 if (crouchRig != Rig) { crouchRig = Rig; crouchBase = Rig.transform.localScale; crouchK = 0f; }
                 crouchK = Mathf.MoveTowards(crouchK, life.Crouched.Value && !life.Downed.Value ? 1f : 0f, Time.deltaTime * 5f);
                 Rig.transform.localScale = new Vector3(crouchBase.x, crouchBase.y * (1f - CrouchSquash * crouchK), crouchBase.z);
+                Rig.Crouch = crouchK;
             }
 
             if (!IsOwner) return;
@@ -582,7 +585,8 @@ namespace Deepbound.Player
         private float walkPhase, landDip, lastVy, lastYaw, lastPitch, slideLean, downRoll, downTilt, drunkSway;
         private Vector2 sway, swayVel;
 
-        private float strafeRoll, airLift, sprintPose, vmRaisedAt = -10f, punch;
+        private float strafeRoll, airLift, sprintPose, vmRaisedAt = -10f, punch, seizeK, weaponWeight = 1f;
+        private int weightFor = -1;
         private float swingRoll, swingRollVel, swingPitch, swingPitchVel, swingKickAt = -1f, swingKickSide, swingKickWeight;
 
         public const float SwingLean = 45f, SwingRollKick = 160f, SwingPitchKick = 35f, ImpactJolt = 90f, MeleeHitStop = 0.06f, MeleeShake = 0.14f;
@@ -603,6 +607,21 @@ namespace Deepbound.Player
             }
             feelSpeed = speed;
             wasGrounded = grounded;
+            var deb = Debuffs;
+            bool seized = deb != null && deb.Seized;
+            seizeK = Mathf.MoveTowards(seizeK, seized ? 1f : 0f, dt * 5f);
+            if (seized)
+            {
+                gesture?.Sustain(RigAction.Thrash, 0.5f);
+                shake = Mathf.Max(shake, 0.2f + 0.4f * deb.SeizeStrain.Value);
+            }
+            float low = life != null && !life.Downed.Value && health != null ? Mathf.Clamp01(1f - health.Fraction / 0.33f) : 0f;
+            if (progress != null && progress.EquippedId != weightFor)
+            {
+                weightFor = progress.EquippedId;
+                var weapon = Weapons.Get(weightFor);
+                weaponWeight = weapon != null ? Mathf.Clamp(0.6f + weapon.Interval * 0.7f, 0.7f, 1.5f) : 1f;
+            }
             lastVy = vel.y;
             landDip = Mathf.MoveTowards(landDip, 0f, dt * 3f);
             bool sliding = motor.IsSliding;
@@ -642,19 +661,20 @@ namespace Deepbound.Player
             if (viewModel != null && viewModel.Root != null)
             {
                 if (!vmRestKnown) { vmRestPos = viewModel.Root.localPosition; vmRestRot = viewModel.Root.localRotation; vmRestKnown = true; }
-                var bob = new Vector3(Mathf.Sin(walkPhase) * 0.011f, -Mathf.Abs(Mathf.Cos(walkPhase)) * 0.013f, 0f) * amp;
+                var bob = new Vector3(Mathf.Sin(walkPhase) * 0.011f, -Mathf.Abs(Mathf.Cos(walkPhase)) * 0.013f, 0f) * (amp * weaponWeight);
 
                 float still = 1f - amp, tb = Time.time;
-                bob += new Vector3(Mathf.Sin(tb * 0.7f) * 0.003f, Mathf.Sin(tb * 1.5f) * 0.004f, Mathf.Sin(tb * 1.5f + 0.6f) * 0.002f) * still;
+                float breathRate = Mathf.Lerp(1.5f, 3.4f, low), breath = 1f + 2.2f * low;
+                bob += new Vector3(Mathf.Sin(tb * 0.7f / weaponWeight) * 0.003f * weaponWeight, Mathf.Sin(tb * breathRate) * 0.004f * breath, Mathf.Sin(tb * breathRate + 0.6f) * 0.002f * breath) * still;
 
                 float raise = Mathf.Clamp01((Time.time - vmRaisedAt) / RaiseSeconds);
                 raise = 1f - (1f - raise) * (1f - raise) * (1f - raise);
                 float drop = Mathf.Max(1f - raise, LowerAmount());
-                var lag = new Vector3(-sway.y * 0.0022f, sway.x * 0.0018f, 0f);
+                var lag = new Vector3(-sway.y * 0.0022f, sway.x * 0.0018f, 0f) * weaponWeight;
                 var carry = new Vector3(0.03f, -0.06f, -0.03f) * sprintPose;
                 viewModel.Root.localPosition = vmRestPos + bob + lag + carry + Vector3.up * airLift + Vector3.back * 0.025f * punch
-                    + Vector3.down * 0.07f * landDip + Vector3.down * (sliding ? 0.04f : 0f) + Vector3.down * 0.35f * drop;
-                viewModel.Root.localRotation = vmRestRot * Quaternion.Euler(sway.x + 10f * sprintPose + 30f * drop - 3f * punch, sway.y - 12f * sprintPose, sway.y * 0.6f + strafeRoll + 8f * sprintPose);
+                    + Vector3.down * 0.07f * landDip * weaponWeight + Vector3.down * (sliding ? 0.04f : 0f) + Vector3.down * 0.35f * drop;
+                viewModel.Root.localRotation = vmRestRot * Quaternion.Euler(sway.x + 10f * sprintPose + 30f * drop - 3f * punch + 12f * landDip * weaponWeight, sway.y - 12f * sprintPose, sway.y * 0.6f + strafeRoll + 8f * sprintPose);
             }
 
             slideLean = Mathf.MoveTowards(slideLean, sliding ? 7f : 0f, dt * 40f);
@@ -670,8 +690,11 @@ namespace Deepbound.Player
             float drPitch = (1.1f * Mathf.Sin(tt * 0.61f + 2f)) * dk;
             float drYaw = (1.4f * Mathf.Sin(tt * 0.47f + 0.5f)) * dk;
             float kick = Settings.ShakeScale;
-            cam.localRotation = Quaternion.Euler(-downTilt + drPitch + swingPitch * kick, drYaw, slideLean + downRoll + dRoll + swingRoll * kick);
-            return (Vector3.up * Mathf.Sin(walkPhase * 2f) * 0.022f * amp + Vector3.down * 0.12f * landDip) * Settings.ShakeScale;
+            float struggle = seizeK * kick, lungePhase = Time.time * 11f;
+            float lowSway = low * kick;
+            cam.localRotation = Quaternion.Euler(-downTilt + drPitch + swingPitch * kick + Mathf.Sin(lungePhase * 0.6f + 1f) * 1.6f * struggle + Mathf.Sin(Time.time * 3.4f) * 0.5f * lowSway,
+                drYaw, slideLean + downRoll + dRoll + swingRoll * kick + Mathf.Sin(lungePhase) * 2.4f * struggle + Mathf.Sin(Time.time * 1.7f) * 1.2f * lowSway);
+            return (Vector3.up * (Mathf.Sin(walkPhase * 2f) * 0.022f * amp + Mathf.Sin(Time.time * Mathf.Lerp(1.5f, 3.4f, low)) * 0.004f * low) + Vector3.down * 0.12f * landDip) * Settings.ShakeScale;
         }
 
         public void ViewModelSwing(float windup, float rest, float side) => viewAnim?.Swing(windup, rest, side);

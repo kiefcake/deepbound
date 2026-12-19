@@ -66,7 +66,7 @@ namespace Deepbound.Player
 
         public const float DazedTurn = 0.5f;
         public float TurnMultiplier => Dazed ? DazedTurn : 1f;
-        public bool Rooted => Now < RootUntil.Value || Entangled;
+        public bool Rooted => Now < RootUntil.Value || Entangled || Seized;
 
         public float SpeedMultiplier => Rooted ? 0f : (Frostbitten ? 0.6f : 1f) * (Drenched ? DrenchedSpeed : 1f);
         public float DamageMultiplier => (Cursed ? WeaknessDamage : 1f) * (1f + DrunkCourage * Drunk);
@@ -220,6 +220,7 @@ namespace Deepbound.Player
             base.OnNetworkSpawn();
 
             if (IsOwner) UI.Binds.AbilityLock = () => this != null && Silenced;
+            SeizedBy.OnValueChanged += OnSeizeChanged;
 
             if (IsServer && health != null) health.IncomingModifiers.Add((d, from) => (Accursed ? d * CurseTaken : d) * SunderTaken);
         }
@@ -294,6 +295,7 @@ namespace Deepbound.Player
         public void ServerCleanse()
         {
             if (!IsServer) return;
+            if (Seized) EndSeize();
             bool any = Poisoned || Frostbitten || Cursed || Manic || Silenced || Dazed || Accursed || Blinded || Sundered || Bewildered || AnyAilment || Now < RootUntil.Value;
             ClearAilments();
             SunderUntil.Value = 0;
@@ -315,8 +317,10 @@ namespace Deepbound.Player
 
         private void Update()
         {
+            if (IsOwner) OwnerStruggle();
             if (IsServer)
             {
+                ServerTickSeize();
                 TickDrunk();
                 TickAilments();
                 if (Poisoned && Time.time >= nextTick && !life.Downed.Value)

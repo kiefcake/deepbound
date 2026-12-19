@@ -67,13 +67,15 @@ namespace Deepbound.Enemies
         {
             if (target == null) return;
             PlayActionRpc(RigAction.Bash, 0.35f);
-            foreach (var victim in CombatQuery.Arc(transform.position + Vector3.up, transform.forward, attackRange + 0.4f, 90f, Team.Players))
+            float arc = CrushLanding ? MoveArc : 90f, reach = CrushLanding ? MoveReach : attackRange + 0.4f;
+            foreach (var victim in CombatQuery.Arc(transform.position + Vector3.up, transform.forward, reach, arc, Team.Players))
             {
-                victim.ServerDamage(damage, transform.position, NetworkObjectId);
+                victim.ServerDamage(StrikeDamage, transform.position, NetworkObjectId);
                 var push = victim.transform.position - transform.position;
                 push.y = 0f;
-                if (victim.TryGetComponent<Player.KnockbackReceiver>(out var k)) k.KnockbackRpc(push.normalized * 8f + Vector3.up * 2f);
+                if (victim.TryGetComponent<Player.KnockbackReceiver>(out var k)) k.KnockbackRpc(push.normalized * (CrushLanding ? CrushKnock : 8f) + Vector3.up * 2f);
             }
+            if (CrushLanding) LandCrush(transform.position + transform.forward * 1.2f);
             ShoveFxRpc();
         }
 

@@ -91,8 +91,10 @@ namespace Deepbound.Progression
         {
             ushort item = EquipSlot.Value == 0 ? (ushort)0 : RackAt(EquipSlot.Value - 1);
             if (item != 0 && !Weapons.Fits(item, ClassId.Value)) item = 0;
-            if (EquippedItem.Value != item) serverDrawUntil = Time.time + Weapons.SwapSeconds * 0.8f;
+            bool swapped = EquippedItem.Value != item;
+            if (swapped) serverDrawUntil = Time.time + Weapons.SwapSeconds * 0.8f;
             EquippedItem.Value = item;
+            if (swapped) ServerOnWeaponSwap();
         }
 
         private void ServerSetRack(int i, ushort item)

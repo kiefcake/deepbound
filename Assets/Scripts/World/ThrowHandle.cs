@@ -152,8 +152,10 @@ namespace Deepbound.World
         {
             if (struck != null && Kind != Breakable.Kind.PowderBarrel)
             {
-                struck.Tag("Thrown " + ItemName.Replace("the ", "")).ServerDamage(ImpactDamage, transform.position, thrower);
-                if (struck.TryGetComponent<ICrowdControl>(out var cc)) cc.ServerStun(ImpactStun);
+                float scale = Loot.RelicProcs.ThrownScale(Loot.RelicProcs.Owner(thrower));
+                struck.Tag("Thrown " + ItemName.Replace("the ", "")).ServerDamage(ImpactDamage * scale, transform.position, thrower);
+                if (struck.TryGetComponent<ICrowdControl>(out var cc)) cc.ServerStun(ImpactStun * (scale > 1f ? 2f : 1f));
+                if (scale > 1f) Loot.RelicProcs.NoteThrown(thrower, transform.position);
             }
             if (Kind == Breakable.Kind.PowderBarrel) breakable.ServerIgnite();
             else breakable.Health.ServerDamage(1e6f, transform.position, thrower);

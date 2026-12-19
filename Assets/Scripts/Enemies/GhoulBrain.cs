@@ -1,6 +1,8 @@
 using Deepbound.Art;
 using Deepbound.Combat;
+using Deepbound.Player;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Deepbound.Enemies
 {
@@ -13,6 +15,10 @@ namespace Deepbound.Enemies
         private float pounceAt, pounceTravelled, pounceLength, nextPounce;
         private Vector3 pounceDir;
         private bool pounceHit;
+
+        public const float DragSeconds = 7f, DragPace = 0.62f, DragGap = 1.2f, DragPull = 5.5f, DragBiteShare = 0.35f, DragBreakGap = 6f;
+        private float dragStart, nextPull, nextBite;
+        private Vector3 dragGoal;
 
         public override void OnNetworkSpawn()
         {
@@ -43,6 +49,7 @@ namespace Deepbound.Enemies
                     StepPounce();
                     return;
                 }
+                if (seizing != null && TickDrag()) return;
             }
             base.Update();
         }
@@ -83,6 +90,7 @@ namespace Deepbound.Enemies
                 {
                     victim.ServerDamage(damage * 1.2f, transform.position - pounceDir, NetworkObjectId);
                     pounceHit = true;
+                    TryGrab(victim);
                     break;
                 }
             }
@@ -94,6 +102,69 @@ namespace Deepbound.Enemies
                 busyUntil = Time.time + (pounceHit ? 0.5f : 1.1f);
             }
         }
+
+        public bool ServerDebugGrab(Health victim)
+        {
+            ResetGrabCooldown();
+            target = victim;
+            TryGrab(victim);
+            return Seizing;
+        }
+
+        private void TryGrab(Health victim)
+        {
+            if (!victim.TryGetComponent<PlayerLife>(out var life) || !(IsIsolated(life) || IsRearmost(life, transform.position))) return;
+            if (!BeginSeize(victim, PlayerDebuffs.SeizeDrag)) return;
+            dragStart = Time.time;
+            nextPull = nextBite = Time.time + 0.4f;
+            dragGoal = DragDestination(life);
+            GrabRpc();
+        }
+
+        private Vector3 DragDestination(PlayerLife victim)
+        {
+            var away = Vector3.zero;
+            foreach (var other in PlayerLife.All)
+                if (other != null && other != victim && other.Targetable) away += victim.transform.position - other.transform.position;
+            away.y = 0f;
+            if (away.sqrMagnitude < 1f) away = transform.position - victim.transform.position;
+            away.y = 0f;
+            away = away.sqrMagnitude < 0.01f ? -transform.forward : away.normalized;
+            foreach (float reach in new[] { 16f, 11f, 7f })
+                for (int i = 0; i < 5; i++)
+                {
+                    var dir = Quaternion.Euler(0f, (i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 35f, 0f) * away;
+                    if (NavMesh.SamplePosition(transform.position + dir * reach, out var hit, 2f, NavMesh.AllAreas) && !NavMesh.Raycast(transform.position, hit.position, out _, NavMesh.AllAreas)) return hit.position;
+                }
+            return transform.position + away * 4f;
+        }
+
+        private bool TickDrag()
+        {
+            if (!SeizeHolds()) return false;
+            var to = transform.position - seizing.transform.position;
+            to.y = 0f;
+            float gap = to.magnitude;
+            if (Time.time - dragStart > DragSeconds || FlatDistance(dragGoal) < 1.5f || gap > DragBreakGap) { EndSeize(); return false; }
+            agent.isStopped = false;
+            agent.speed = moveSpeed * DragPace;
+            if (Time.time >= repathAt) { repathAt = Time.time + 0.3f; agent.SetDestination(dragGoal); }
+            if (Time.time >= nextPull)
+            {
+                nextPull = Time.time + 0.1f;
+                if (gap > DragGap && seizing.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(to / gap * DragPull);
+            }
+            if (Time.time >= nextBite)
+            {
+                nextBite = Time.time + 1f;
+                if (seizing.TryGetComponent<Health>(out var bitten)) bitten.ServerDamage(damage * DragBiteShare, transform.position, NetworkObjectId);
+                PlayActionRpc(RigAction.Swing, 0.3f);
+            }
+            return true;
+        }
+
+        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
+        private void GrabRpc() => Sfx.Play(Sound.Growl, transform.position + Vector3.up, 1f, 1.4f);
 
         protected override void InterruptWindup(float stagger)
         {

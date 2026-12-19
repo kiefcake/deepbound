@@ -52,7 +52,7 @@ namespace Deepbound.Player
                 if (Time.time > p.Until) { patches.RemoveAt(i); continue; }
                 if (Time.time < p.NextTick) continue;
                 p.NextTick = Time.time + Crafting.CaltropTick;
-                float dmg = Crafting.CaltropDamage * progress.AttackMultiplier;
+                float dmg = Crafting.CaltropDamage * progress.AttackMultiplier * Loot.RelicProcs.ThrownScale(progress);
                 foreach (var h in Health.All)
                 {
                     if (h == null || !h.IsAlive || h.Team != Team.Enemies) continue;
@@ -61,6 +61,7 @@ namespace Deepbound.Player
                     if (Mathf.Abs(d.y) > 1.2f || new Vector2(d.x, d.z).magnitude > Crafting.CaltropRadius) continue;
                     h.ServerChill(Crafting.CaltropTick + 0.6f);
                     h.Tag("Caltrops").ServerDamage(dmg, p.At, player.NetworkObjectId);
+                    progress.ServerRelicFired(Loot.Relic.BombersBandolier);
                 }
             }
         }

@@ -21,7 +21,7 @@ namespace Deepbound.World
         }
 
         public StatDraught ServerDebugDraught(Vector3 at) => statDraughtPrefab == null ? null : SpawnDraught(null, at);
-        [SerializeField] private NetworkObject puzzleRoomPrefab, puzzleStatuePrefab, wellFishingPrefab, knifeBoardPrefab, bellFramePrefab, armWrestlePrefab;
+        [SerializeField] private NetworkObject puzzleRoomPrefab, puzzleStatuePrefab, pondFishingPrefab, knifeBoardPrefab, bellFramePrefab, armWrestlePrefab;
         private int debugPuzzles;
 
         public int PuzzlesSolved { get; private set; }
