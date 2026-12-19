@@ -24,7 +24,7 @@ namespace Deepbound.World
         public static void BuildLava(DungeonLayout layout, Transform parent)
         {
             Lava.Clear();
-            if (layout == null || layout.Seed >= 0) return;
+            if (layout == null || layout.Seed >= 0 || IsReliquarySeed(layout.Seed)) return;
             var rng = new System.Random(layout.Seed ^ 0x7A1A);
             foreach (var r in layout.Rooms)
             {
@@ -83,7 +83,7 @@ namespace Deepbound.World
 
         private void TickLava()
         {
-            if (Lava.Count == 0 || !InPit || Time.time < nextLavaTick) return;
+            if (Lava.Count == 0 || !InCinderPit || Time.time < nextLavaTick) return;
             nextLavaTick = Time.time + 0.5f;
             foreach (var p in PlayerLife.All)
             {

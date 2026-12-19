@@ -32,6 +32,10 @@ namespace Deepbound.Enemies
             return false;
         }
 
+        protected override RigAction RangedPose => RigAction.Cast;
+
+        protected override float RangedRelease => 0.5f;
+
         protected override void Strike()
         {
             if (target == null) return;

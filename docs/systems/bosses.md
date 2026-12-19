@@ -15,13 +15,13 @@ the second at the act's master (`bossPrefabs[act]`). Floor 10 is the Unsung.
 | 3 The Black Cathedral | the Choirmaster, promoted (7) | Pale Cardinal (8) | Mother Veyle |
 | 4 The Abyss | Gorr, promoted (9) | The Unsung (10) | none |
 
-Vharoth guards the optional CINDER PIT.
+Vharoth guards the optional CINDER PIT. The Reliquary guards the optional RELIQUARY VAULT (Black Cathedral floors).
 
 ## The ramp
 Each fight adds one idea to the last and the solo target time climbs about 20 s per floor. Health (GameBuilder):
 Marrowgut 1400, Mother Marrow 800, Gravewarden 1900, Drowned Knight 2100, Lantern Fisher 1300, Tide Lich 2400,
 Aldous 2800, Twice-Crowned 1500, Hollow King 3700, Vharoth 4000, Choirmaster 4700, Mother Veyle 2000, Cardinal 5200,
-Gorr 5000, Unsung 6000 (+15% per missing Seal).
+Reliquary 4500, Gorr 5000, Unsung 6000 (+15% per missing Seal).
 
 | Boss | Solo target | Gates | Teaches |
 |---|---|---|---|
@@ -38,6 +38,7 @@ Gorr 5000, Unsung 6000 (+15% per missing Seal).
 | Choirmaster | 190-230 s | 75% The Choir Sings (survive 9 s), 45% The Second Choir, 20% Crescendo (form) | tempo: everything lands on an audible beat; acolytes are emitters you silence |
 | Mother Veyle | 120-160 s | 50% Five Panes, 25% Shattered Glass (form) | find the true body, crossing corridor walls, a confession duel |
 | Pale Cardinal | 210-250 s | 70% Excommunication, 40% Last Rites (form), 12% Final Hymn (survive 10 s) | room-filling light: lattice, marching rows, a triple bell, a rose window |
+| The Reliquary | 190-230 s | 50% The Saints Fuse (form) | break the glass cases on its back: each one removes a gift (mending, a hymn ring, a front guard) and staggers it |
 | Gorr | 220-260 s | 75% Rot Rising, 45% Rot Bloom (survive 8 s), 20% The Belly Opens (form) | body-mass melee, a breakable grab, a belly flop that speeds the void |
 | The Unsung | 240-300 s | 80% Seal Wardens, 60% Echoes (form), 40% The Silence (survive 12 s), 20% The Last Morning (form 2) | a medley of the masters' signatures and an eclipse finale |
 
@@ -94,6 +95,17 @@ Gorr 5000, Unsung 6000 (+15% per missing Seal).
   strikes a key from every held sequence (the AutoPlay bot presses its sequence every 0.3 s through
   `BotPressCrescent`). Breaking, a phase gate or death releases everyone. The Dirge, echoes, the
   Eclipse and arena shifts hold off for the whole crescent.
+- **The Reliquary** (`ReliquaryBrain`, `ReliquaryCase`): a walking reliquary of gold and bone (`SkeletonKind.Reliquary`).
+  Three glass cases ride its back as separate networked parts (Props team, own Health, 5% of the boss's health each,
+  hittable by every attack and by the AutoPlay bot first via `BotCase`). Each lends one gift. MERCY heals the boss 2.5%
+  after a 1.6 s Pray channel (a stun or stagger interrupts it). HYMN sings three slow rings, each with a gold gap
+  toward where you stood when it was locked. WARD halves damage taken from a 75-degree front arc (a gold plate shows it).
+  Breaking a case removes its gift, cancels what it was doing, opens a 1.6 s punish and fills stagger. At 50% The Saints
+  Fuse (form change): remaining cases are drawn into a glowing chest (their gifts stay) and a three-spin reliquary
+  sweep joins the kit. It drops a guaranteed relic. Entry: a gilded `ReliquaryGate` in a quiet room of floors 7 and 8
+  (12% a floor, `DungeonDirector.Reliquary.cs`), which drops the party into a pit floor with an even negative seed
+  (`IsReliquarySeed`; the Cinder Pit uses odd). `InReliquary` and `InCinderPit` split `InPit`: lava, ember tint and
+  ghoul packs are Cinder only; the vault is a normal cathedral floor.
 - **Vharoth** (`VharothBrain`): cycles brute, kindling, ember and seeker stages; each gate adds a stage. Kindling fires
   24-bolt rings with a gap; the flame stream turns slowly enough to outrun at a sprint; the Skid is a burning lane.
   The Bellows Roar adds the bellows breath; The Furnace Heart is a slowly turning six-spoke survival.
@@ -104,6 +116,14 @@ Gorr 5000, Unsung 6000 (+15% per missing Seal).
   feet, then a circle where it met. Aldous LANCE STITCH: six circles stepping away from him 0.2 s apart. Choirmaster
   DISSONANT CHORD: two 155-degree cones round him with a 50-degree gold wedge toward you. Gorr BILE BLOOM: five circles
   bursting in turn round a ring, the centre gold.
+
+- **Desperation moves** (`BossBrain.Desperation.cs`): each act master has one, fired once when it drops below 8%
+  (after its last gate), only when not holding ground, in a combo, casting, dashing, punished, broken or stunned; it
+  retries every 0.5 s until free. The master plays `RigAction.Cataclysm` (arms raised and trembling through the telegraph, slam on release). A 2.8 s telegraph (x0.72 at depth 8), Hit x1.0, resolved through `CastZones`; a safe
+  zone with the same strike time shelters a player standing in it. Gravewarden THE GRAVES OPEN: four quadrant blocks
+  strike, the cross of gold lanes between them is safe. Tide Lich THE FLOOD: the whole floor strikes except five stone
+  islands. Hollow King THE CROWN SPLITS: three blade arms spiral inward over 2 s, a gold circle under the king is safe.
+  Pale Cardinal THE BELL TOLLS: four masonry pillars rise, the floor strikes except the gold shadow strips behind them.
 
 ## Lairs (`World/DungeonDirector.Lair.cs`, `Enemies/LairBrain.cs`)
 Acts 0-3, 60% of floors: a plain combat room that seals on whoever walks in when the sleeping keeper wakes (within
@@ -211,7 +231,7 @@ scaling). Heal pylons feed only the arena guardian, never a lair keeper.
 Smoke (`-smoketest`, in `tools/run_tests.py` REQUIRED): "boss phase gate", "boss dash", "boss repulse", "boss chain
 and crush", "boss swing locked", "boss hunts", "boss stagger", "shared doom", "arena shifts", "boss one-hit cap",
 "lair keepers", "mother marrow threads", "lantern fisher flushed", "lantern fisher lights out", "twice-crowned as one",
-"mirror nun shattered", "cinder pit", "vharoth kindling", "vharoth bellows", "boss repositions" (a strafe and a blink
+"mirror nun shattered", "cinder pit", "boss desperation" (each master, forced below 8%, fires its move once and its zones resolve), "reliquary cases" (a floor of its own: three cases, pulse, hymn, ward halves the front, breaking a case removes it and staggers, fusion at 50%, relic drop), "vharoth kindling", "vharoth bellows", "boss repositions" (a strafe and a blink
 each move the boss), "boss afflictions" (Drenched slows, Rotting cuts healing, Scorched stacks and burns, Bleeding
 hurts only while moving, a cleanse clears them), "boss role mechanics" (spread, soak, tether, intercept), "boss arena
 gimmicks" (all four resolve and strike a player who stands still), "warden signature" (each Warden casts its signature, the zones resolve), "unsung crescent" (on floor 10: a lift raises the

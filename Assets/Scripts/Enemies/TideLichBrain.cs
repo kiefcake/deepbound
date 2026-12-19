@@ -53,6 +53,19 @@ namespace Deepbound.Enemies
         protected override float[] PhaseGates => TideGates;
         private static readonly BossTactics TideLichTactics = new BossTactics { Move = MoveStyle.Retreat, MoveEvery = 9f, Role = RoleKind.TetherFar, RoleName = "FROST BOND", RoleEvery = 26f, RoleHit = 0.9f, RoleAilment = Deepbound.Player.Ailment.Frostbitten, AilmentSeconds = 2f, Tint = new Color(0.5f, 0.85f, 1f) };
         protected override BossTactics Tactics => TideLichTactics;
+        protected override string DesperationName => "THE FLOOD";
+        protected override string DesperationLine => "The whole hall drowns. Find the stone.";
+        public const float DesperationIsland = 2.6f, DesperationIslandSpread = 0.55f;
+
+        protected override bool BeginDesperation() => CastZones(DesperationName, new Color(0.35f, 0.75f, 1f), DesperationHit, Ailment.Drenched, RigAction.Cataclysm, DesperationLead, (show, start) =>
+        {
+            var c = DesperationArena(out var half);
+            AddZone(show, start, ZoneShape.Rect, c - Vector3.right * half.x, Vector3.right, half.x * 2f, half.y * 2f);
+            AddZone(show, start, ZoneShape.Circle, c, Vector3.forward, DesperationIsland, 0f, 0f, true);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    AddZone(show, start, ZoneShape.Circle, c + new Vector3(sx * half.x * DesperationIslandSpread, 0f, sz * half.y * DesperationIslandSpread), Vector3.forward, DesperationIsland, 0f, 0f, true);
+        });
 
         public int TidalFanBursts { get; private set; }
         public int TidalVolleys { get; private set; }

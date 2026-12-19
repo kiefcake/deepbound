@@ -10,6 +10,7 @@ namespace Deepbound.Enemies
 {
     public class GargoyleBrain : EnemyBrain
     {
+        private const float DiveSpringAt = 0.35f, GroundedSeconds = 1.6f;
         [SerializeField] private float wakeRange = 5f, diveCooldown = 6.5f, diveWindup = 0.8f, diveSpeed = 16f, diveLength = 11f;
 
         public readonly NetworkVariable<bool> Woken = new NetworkVariable<bool>();
@@ -134,7 +135,7 @@ namespace Deepbound.Enemies
             if (moved < step * 0.4f || dived >= diveLength)
             {
                 diving = false;
-                groundedUntil = Time.time + 1.6f;
+                groundedUntil = Time.time + GroundedSeconds;
                 LandRpc();
             }
         }
@@ -142,6 +143,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void WakeRpc()
         {
+            Rig?.Play(RigAction.Roar, 0.9f);
             Sfx.Play(Sound.Slam, transform.position + Vector3.up, 0.8f, 1.4f);
             Sfx.Play(Sound.WarCry, transform.position + Vector3.up * 1.5f, 0.8f, 1.6f);
             Vfx.Smoke(transform.position, 3, 0.6f, 1.2f);
@@ -151,6 +153,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void DiveWarnRpc(Vector3 from, Vector3 dir, float length)
         {
+            Rig?.Play(RigAction.Leap, diveWindup / DiveSpringAt);
             Telegraph.ShowLine(from, dir, length, 2f, diveWindup, this);
             Sfx.Play(Sound.Whisper, from + Vector3.up * 1.5f, 1f, 0.7f);
         }
@@ -161,6 +164,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void LandRpc()
         {
+            Rig?.Play(RigAction.Recover, GroundedSeconds);
             Sfx.Play(Sound.Slam, transform.position, 0.9f, 0.9f);
             Vfx.Smoke(transform.position, 3, 0.8f, 1.2f);
             Vfx.Ring(transform.position, 2f, new Color(0.8f, 0.75f, 0.7f), 0.35f);

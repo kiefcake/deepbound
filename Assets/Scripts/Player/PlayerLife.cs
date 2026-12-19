@@ -519,6 +519,7 @@ namespace Deepbound.Player
                 var dir = input.sqrMagnitude > 0.01f ? transform.right * input.x + transform.forward * input.y : -transform.forward;
                 dir.y = 0f;
                 motor.AddImpulse(dir.normalized * DodgeSpeed);
+                if (TryGetComponent<NetworkPlayer>(out var roller)) roller.Motion(RigAction.Dodge, 0.45f);
             }
             DodgeReadyAt = Time.time + DodgeCooldownNow;
             if (progress != null && progress.Wears(Loot.GearId.WraithstepCuirass)) progress.WraithstepUntil = Time.time + Progression.PlayerProgress.WraithstepSeconds;
@@ -570,7 +571,11 @@ namespace Deepbound.Player
                     var use = World.Interactable.Nearest(cam.AimOrigin, cam.AimForward, progress);
 
                     if (use != null && merged && ShiftHeld && (use is Loot.GearDrop || use is World.CampCat)) return;
-                    if (use != null) use.LocalUse(NetworkObject);
+                    if (use != null)
+                    {
+                        use.LocalUse(NetworkObject);
+                        cam.Interact(use);
+                    }
                     else if (progress != null && progress.CanUseRope) progress.UseRopeRpc();
                 }
                 return;
@@ -578,6 +583,7 @@ namespace Deepbound.Player
 
             if (!UI.Binds.Held(UI.Bind.Use)) return;
             revivingUntil = Time.time + 0.3f;
+            if (TryGetComponent<NetworkPlayer>(out var medic)) medic.Sustain(RigAction.Revive);
             if (Time.time < reviveSendAt) return;
             reviveSendAt = Time.time + 0.2f;
             target.ReviveHoldRpc(NetworkObject);

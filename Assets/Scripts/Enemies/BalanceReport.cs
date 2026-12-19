@@ -123,7 +123,7 @@ namespace Deepbound.Enemies
             MotherMarrowBrain => 1,
             LanternFisherBrain => 3,
             TwiceCrownedBrain => 5,
-            MirrorNunBrain or VharothBrain => 7,
+            MirrorNunBrain or VharothBrain or ReliquaryBrain => 7,
             _ => BossFloor(b),
         };
 
@@ -142,6 +142,7 @@ namespace Deepbound.Enemies
             TwiceCrownedBrain => 1.3f,
             MirrorNunBrain => MirrorNunBrain.BeamHit,
             VharothBrain => VharothBrain.SkidHit,
+            ReliquaryBrain => 1.1f,
             _ => 0f,
         };
 

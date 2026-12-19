@@ -50,6 +50,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void SprungFxRpc()
         {
+            Rig?.Play(RigAction.JumpSlam, 0.5f);
             Sfx.Play(Sound.Hurt, transform.position + Vector3.up, 1f, 0.5f);
             Sfx.Play(Sound.Rattle, transform.position + Vector3.up, 1f, 0.6f);
             Vfx.Embers(transform.position + Vector3.up * 0.7f, 12, new Color(1f, 0.75f, 0.3f), 4f, 0.05f, 0.6f);

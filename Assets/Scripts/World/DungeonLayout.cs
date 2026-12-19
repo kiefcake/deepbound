@@ -5,7 +5,7 @@ namespace Deepbound.World
 {
     public enum RoomKind { Start, Combat, Side, Boss }
 
-    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield, Sinkhole, PilloryYard, CollapsedMine, OssuaryMaze, BloodwellAltar, ClockworkHall }
+    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield, Sinkhole, PilloryYard, CollapsedMine, OssuaryMaze, BloodwellAltar, ClockworkHall, FloodgateLock, GibbetCages, AlchemistWorkshop, GhoulKennel }
 
     public enum BossArena : byte { Colonnade = 0, Dais = 1, Ruins = 2 }
 

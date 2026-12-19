@@ -124,8 +124,12 @@ MonoBehaviour:
   armWrestlePrefab: {fileID: 4254628673237401154, guid: e36255dee42a0b641856b164fd218686, type: 3}
   questCargoPrefab: {fileID: 1004015803005182924, guid: 5dc1bff7c2dd43740a5fb8ae02d50ac5, type: 3}
   questTrinketPrefab: {fileID: 2205022400048718115, guid: 67d3f9f3a53d22441b1aedf01c727d1d, type: 3}
+  reliquaryBossPrefab: {fileID: 3038828552367849157, guid: f82f338c763524245a4ae2023c7212ee, type: 3}
+  reliquaryGatePrefab: {fileID: 7129872090545163727, guid: e998d32b92c62ad41a002b6c6a5e169b, type: 3}
+  reliquaryCasePrefab: {fileID: 7301586682184215440, guid: 1baaaef6dc76d534cbfe8900e815d58b, type: 3}
   slimePrefab: {fileID: 2158603756826051782, guid: 0791bc19a2794494f9240edc1f5013ad, type: 3}
   lurkerPrefab: {fileID: 1946111507831955097, guid: 6736364123bd2a1458ee42351dc0de30, type: 3}
+  splitterPrefab: {fileID: 5164440949886191470, guid: 98382300318de614fbffa04ba978baf1, type: 3}
   tallymanPrefab: {fileID: 219130841370759467, guid: 38df321217aacd44fa6b98aeb2245b02, type: 3}
   triptychPrefab: {fileID: 2275513694662443679, guid: 9bc4f2392cdd90742a8fa2eaaf202804, type: 3}
   wardStonePrefab: {fileID: 8074536728931620599, guid: 5af7e00f14be1ae479d575c8c577f85d, type: 3}
@@ -165,6 +169,9 @@ MonoBehaviour:
   lampreyPrefab: {fileID: 5148698724188142227, guid: f63c42ac0263c804c992b9b11d990e22, type: 3}
   hagPrefab: {fileID: 2642255694079347852, guid: 412e1238b833aaa4e9c342f4cee8adbc, type: 3}
   ringerPrefab: {fileID: 4523230964976537946, guid: 88b76b526dd6dca418fbdde0ad15dee5, type: 3}
+  sirenPrefab: {fileID: 2692996292240808521, guid: e63cee159773c3c47b8fa134df4bb734, type: 3}
+  bearerPrefab: {fileID: 7831003892433302054, guid: e963a6b0b2589c64a957b04a83dbe82b, type: 3}
+  flagellantPrefab: {fileID: 587400124300590283, guid: ca40a614a846d734ab4aece26b00630d, type: 3}
   fateWheelPrefab: {fileID: 5332673811175829373, guid: f3cf4823e8237f04f855c69286e7b9d8, type: 3}
   bountyNoticePrefab: {fileID: 3915093814716477257, guid: 534f8b4084fc56a4bbd049eccaba92ad, type: 3}
   omenStonePrefab: {fileID: 382665563209428435, guid: 65d7f993c336c7d43b5975cc5e24fa6e, type: 3}

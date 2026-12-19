@@ -345,6 +345,7 @@ namespace Deepbound.Combat
             if (Team == Team.Players) amount *= FloorPlayerDamageScale;
             LastHitAt = attackerPosition;
             if (ServerOutgoingMultiplier != null && attackerId != ulong.MaxValue && !overwhelming) amount *= ServerOutgoingMultiplier(this, attackerId);
+            if (Team == Team.Players && attackerId != ulong.MaxValue && !overwhelming) amount *= Enemies.EnemyBrain.OutgoingScale(attackerId);
 
             float dealt = overwhelming ? amount : Mathf.Max(amount - Defense * DefenseWeight, amount * MinDamageFraction);
             if (Marked.Value) dealt *= MarkedMultiplier;

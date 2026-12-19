@@ -24,6 +24,9 @@ namespace Deepbound.World
             if (spots.Count == 0) return;
             switch (room.Feature)
             {
+                case RoomFeature.FloodgateLock: case RoomFeature.GibbetCages: case RoomFeature.AlchemistWorkshop: case RoomFeature.GhoulKennel:
+                    SetupWorkroom(room);
+                    break;
                 case RoomFeature.PilloryYard when spots.Count >= 4 && sideShrinePrefab != null:
                     SpawnCaptives(room.Id, spots.GetRange(1, 3), room.Center);
                     SpawnShrine(SideShrine.Kind.Pillory, room, spots[0], 0, room.Id);
@@ -114,6 +117,7 @@ namespace Deepbound.World
                         if (b != null && b.IsSpawned && !b.IsDead) b.ServerStun(CaptiveHold);
             }
             TickClockwork();
+            TickKennels();
         }
 
         private void TickClockwork()

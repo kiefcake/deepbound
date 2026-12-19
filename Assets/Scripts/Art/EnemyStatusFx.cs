@@ -8,8 +8,8 @@ namespace Deepbound.Art
     {
         private EnemyBrain brain;
         private Health health;
-        private Transform stars, mark, tauntRing, frostRing, bubble, volatileRing, thorns, shards, rageRing, thread, severRing, fester;
-        private Renderer tauntR, frostR, bubbleR, volatileR, rageR, threadR, severR;
+        private Transform bannerRing, stars, mark, tauntRing, frostRing, bubble, volatileRing, thorns, shards, rageRing, thread, severRing, fester;
+        private Renderer bannerR, tauntR, frostR, bubbleR, volatileR, rageR, threadR, severR;
         private Health twinHealth;
         private ulong twinFor;
         private float nextMote, nextStreak;
@@ -126,6 +126,7 @@ namespace Deepbound.Art
             }
             else if (fester != null) fester.gameObject.SetActive(false);
 
+            Ring(ref bannerRing, ref bannerR, brain.Bannered, new Color(1f, 0.8f, 0.25f), 1.3f, 1f + 0.06f * Mathf.Sin(t * 3f));
             UpdateThread(t);
             Ring(ref severRing, ref severR, brain.SeveredNow, new Color(0.75f, 0.85f, 1f), 1.15f, 1f + 0.1f * Mathf.Sin(t * 10f));
 
@@ -291,7 +292,7 @@ namespace Deepbound.Art
         {
             if (hidden) return;
             hidden = true;
-            foreach (var x in new[] { stars, mark, tauntRing, frostRing, bubble, volatileRing, thorns, shards, rageRing, thread, severRing, fester })
+            foreach (var x in new[] { bannerRing, stars, mark, tauntRing, frostRing, bubble, volatileRing, thorns, shards, rageRing, thread, severRing, fester })
                 if (x != null && x.gameObject.activeSelf) x.gameObject.SetActive(false);
             SetEyes(false);
         }

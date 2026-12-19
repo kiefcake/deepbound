@@ -29,11 +29,12 @@ namespace Deepbound.World
             public Vector3 At(float across, float back) => Center + Across * across + Back * back;
         }
 
-        public static bool MechanicRoom(RoomFeature f) => f == RoomFeature.PilloryYard || f == RoomFeature.OssuaryMaze || f == RoomFeature.BloodwellAltar || f == RoomFeature.ClockworkHall;
+        public static bool MechanicRoom(RoomFeature f) => f == RoomFeature.PilloryYard || f == RoomFeature.OssuaryMaze || f == RoomFeature.BloodwellAltar || f == RoomFeature.ClockworkHall
+            || f == RoomFeature.FloodgateLock || f == RoomFeature.GibbetCages || f == RoomFeature.AlchemistWorkshop || f == RoomFeature.GhoulKennel;
 
         public static bool MechanicBuilt(RoomFeature f) => MechanicRoom(f) || f == RoomFeature.CollapsedMine;
 
-        public static string MechanicLabel(RoomFeature f) => f == RoomFeature.PilloryYard ? "PILLORY" : f == RoomFeature.OssuaryMaze ? "OSSUARY" : f == RoomFeature.BloodwellAltar ? "BLOODWELL" : f == RoomFeature.ClockworkHall ? "CLOCKWORK" : null;
+        public static string MechanicLabel(RoomFeature f) => f == RoomFeature.PilloryYard ? "PILLORY" : f == RoomFeature.OssuaryMaze ? "OSSUARY" : f == RoomFeature.BloodwellAltar ? "BLOODWELL" : f == RoomFeature.ClockworkHall ? "CLOCKWORK" : f == RoomFeature.FloodgateLock ? "FLOODGATE" : f == RoomFeature.GibbetCages ? "GIBBETS" : f == RoomFeature.AlchemistWorkshop ? "ALCHEMY" : f == RoomFeature.GhoulKennel ? "KENNEL" : null;
 
         private static bool MechanicHost(Room r)
         {
@@ -59,6 +60,10 @@ namespace Deepbound.World
                 if (act >= 2 && act <= 3) pool.Add(RoomFeature.OssuaryMaze);
                 if (act >= 3) pool.Add(RoomFeature.BloodwellAltar);
                 pool.Add(RoomFeature.ClockworkHall);
+                if (act <= 1) pool.Add(RoomFeature.FloodgateLock);
+                pool.Add(RoomFeature.GibbetCages);
+                if (act >= 1 && act <= 3) pool.Add(RoomFeature.AlchemistWorkshop);
+                if (act >= 2) pool.Add(RoomFeature.GhoulKennel);
             }
             Shuffle(pool, rng);
             Shuffle(hosts, rng);
@@ -102,6 +107,33 @@ namespace Deepbound.World
                     room.FeatureSpots.Add(f.At(-3.2f, hb * 0.1f));
                     room.FeatureSpots.Add(f.At(3.2f, hb * 0.1f));
                     room.FeatureSpots.Add(f.At(0f, hb * 0.45f));
+                    break;
+                case RoomFeature.FloodgateLock:
+                    room.FeatureSpots.Add(f.At(0f, hb - 1.1f));
+                    room.FeatureSpots.Add(f.At(0f, hb * 0.2f));
+                    room.FeatureSpots.Add(f.At(0f, hb * 0.2f));
+                    room.FeatureSpots.Add(f.At(-2.8f, hb * 0.05f));
+                    room.FeatureSpots.Add(f.At(2.8f, hb * 0.3f));
+                    room.FeatureSpots.Add(f.At(0.4f, hb * 0.5f));
+                    break;
+                case RoomFeature.GibbetCages:
+                {
+                    int cages = 3 + (room.DecorSeed & 1);
+                    for (int k = 0; k < cages; k++)
+                        room.FeatureSpots.Add(f.At((k - (cages - 1) / 2f) * 3.4f, hb * (k % 2 == 0 ? 0.15f : 0.45f)));
+                    break;
+                }
+                case RoomFeature.AlchemistWorkshop:
+                    room.FeatureSpots.Add(f.At(0f, hb * 0.35f));
+                    room.FeatureSpots.Add(f.At(-3.4f, hb * 0.35f));
+                    room.FeatureSpots.Add(f.At(3.4f, hb * 0.35f));
+                    break;
+                case RoomFeature.GhoulKennel:
+                    room.FeatureSpots.Add(f.At(f.HalfAcross - 1.5f, -hb + 3f));
+                    foreach (float side in new[] { -1f, 1f })
+                        foreach (float depth in new[] { -0.1f, 0.4f })
+                            room.FeatureSpots.Add(f.At(side * (f.HalfAcross - 1.9f), hb * depth));
+                    room.FeatureSpots.Add(f.At(0f, hb - 1.8f));
                     break;
                 case RoomFeature.CollapsedMine:
                     room.FeatureSpots.Add(f.At(-(f.HalfAcross - 1.9f), hb * 0.1f));

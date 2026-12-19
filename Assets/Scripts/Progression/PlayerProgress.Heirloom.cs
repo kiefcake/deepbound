@@ -45,6 +45,7 @@ namespace Deepbound.Progression
             if (ready && HasWeapon && UI.Binds.Down(UI.Bind.Heirloom) && Time.time >= nextWeaponSwap)
             {
                 nextWeaponSwap = Time.time + Weapons.SwapSeconds;
+                if (TryGetComponent<NetworkPlayer>(out var swapper)) swapper.ViewModelLower();
                 CycleWeaponRpc();
             }
             if (ready) AltWeaponTick();
@@ -59,6 +60,7 @@ namespace Deepbound.Progression
         {
             if (Time.time < nextWeaponSwap) return;
             nextWeaponSwap = Time.time + Weapons.SwapSeconds;
+            if (TryGetComponent<NetworkPlayer>(out var swapper)) swapper.ViewModelLower();
             EquipRpc((byte)slot);
         }
 

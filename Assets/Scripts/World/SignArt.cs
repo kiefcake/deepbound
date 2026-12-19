@@ -176,19 +176,22 @@ namespace Deepbound.World
             return go;
         }
 
-        public static void Hang(Transform parent, MeshKit.Batcher d, Vector3 top, Vector3 facing, string word, Icon icon, float width = 1.15f)
+        public static void Hang(Transform parent, Vector3 top, Vector3 facing, string word, Icon icon, float width = 1.15f)
         {
             facing.y = 0f; facing.Normalize();
             var rot = Quaternion.LookRotation(facing);
-            var right = rot * Vector3.right;
             float h = width * H / W;
+            var pivot = MeshKit.Pivot(parent, "HangingSign", Vector3.zero);
+            pivot.SetPositionAndRotation(top, rot);
+            pivot.gameObject.AddComponent<SignSway>();
             var centre = top + Vector3.down * (0.28f + h / 2f);
-            d.AddBox(centre, new Vector3(width + 0.06f, h + 0.06f, 0.05f), Mat.Wood, new Color(0.3f, 0.2f, 0.13f), rot);
+            var board = MeshKit.Part(pivot, "SignBoard", MeshKit.Box(new Vector3(width + 0.06f, h + 0.06f, 0.05f)), Mat.Wood, pivot.InverseTransformPoint(centre));
+            ArtLibrary.Tint(board.GetComponent<Renderer>(), new Color(0.3f, 0.2f, 0.13f));
             foreach (float s in new[] { -0.4f, 0.4f })
-                d.AddBox(top + right * (s * width) + Vector3.down * 0.14f, new Vector3(0.02f, 0.28f, 0.02f), Mat.Steel);
+                MeshKit.Part(pivot, "SignChain", MeshKit.Box(new Vector3(0.02f, 0.28f, 0.02f)), Mat.Steel, new Vector3(s * width, -0.14f, 0f));
             var tex = Paint(word, icon);
-            Face(parent, tex, centre + facing * 0.027f, rot, new Vector2(width, h), false);
-            Face(parent, tex, centre - facing * 0.027f, rot, new Vector2(width, h), true);
+            Face(pivot, tex, centre + facing * 0.027f, rot, new Vector2(width, h), false);
+            Face(pivot, tex, centre - facing * 0.027f, rot, new Vector2(width, h), true);
         }
 
         public static Renderer Plaque(Transform parent, Vector3 centre, Vector3 facing, string word, Icon icon, float width)
@@ -217,7 +220,7 @@ namespace Deepbound.World
             d.AddBox(foot + Vector3.up * 0.1f, new Vector3(0.36f, 0.2f, 0.36f), Mat.StoneWall);
             d.AddBox(foot + Vector3.up * 1.5f, new Vector3(0.12f, 3f, 0.12f), Mat.Wood);
             d.AddBox(foot + arm * 0.6f + Vector3.up * 2.95f, new Vector3(0.08f, 0.08f, 1.3f), Mat.Wood, Quaternion.LookRotation(arm));
-            Hang(parent, d, foot + arm * 0.75f + Vector3.up * 2.92f, facing, word, icon, 1.0f);
+            Hang(parent, foot + arm * 0.75f + Vector3.up * 2.92f, facing, word, icon, 1.0f);
         }
     }
 }

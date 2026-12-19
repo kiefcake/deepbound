@@ -42,7 +42,7 @@ the history.
   barrel blast beside him kills him and scatters his hoard in five coin piles: a base purse by tier plus twice
   every coin the party gave him, so the generous party is the one that profits from betrayal ("beggar blown up").
 - MECHANIC ROOMS (`DungeonLayout.Rooms.cs`, `DungeonBuilder.Mechanic.cs`, `DungeonDirector.Rooms.cs`, `SideShrine.Rooms.cs`): after the
-  special rooms, each single-door plain side room can take one of five more (40% each, one of each kind a floor, none on
+  special rooms, each single-door plain side room can take one of nine more (40% each, one of each kind a floor, none on
   a hole, cellar or peddler room): PILLORY YARD (acts 1-2: three ghouls held in stocks, kept stunned; the key post frees
   the middle prisoner for gold and potions and the other two break loose, as they do if any captive is hurt), COLLAPSED
   MINE (acts 2-3: an ore cart on a track crushes foes when pushed and spills ore; two timber beams are deadfalls; the
@@ -50,7 +50,21 @@ the history.
   at the deepest cell, glowing niches whisper toward the next step), BLOODWELL ALTAR (acts 4-5: 25% max health for a
   run stat, once each; the pool rises with every offering) and CLOCKWORK HALL (any act: three rotating blade pillars
   step 90 degrees on a 2.6 s beat, glowing before each sweep, guarding a chest). Maze, pillory and clockwork rooms are
-  Special (no spawned foes); `DungeonLayout.ForcedMechanicRoom` forces a kind in tests.
+  Special (no spawned foes); `DungeonLayout.ForcedMechanicRoom` forces a kind in tests. Four more, dressed from the
+  act's `theme` (water, torch and stone tints), spawned by `DungeonDirector.Workrooms.cs`, built by
+  `DungeonBuilder.Workrooms.cs`: FLOODGATE LOCK (acts 1-2: a basin of water, `FloodgatePool`, and a wheel
+  (`SideShrine.Kind.Valve`); turning it is a 3 s channel that a hit, a death or stepping away breaks; the water
+  drains with the channel, a chest appears and 2-3 ink lamprey rise from the silt), GIBBET CAGES (any act: 3-4
+  `Breakable.Kind.GibbetChain` over iron cages at distinct heights, 2.0 m up in 0.6 m steps; breaking a chain, by
+  arrow or blow, drops its cage with a red telegraph and a crush hit; contents are shuffled per room: a loot
+  cage, a prisoner who pays gold and leaves, a mimic ambush, and a purse in a fourth), ALCHEMIST'S WORKSHOP
+  (acts 2-4: two vats, green and violet, and a mixing bowl `Breakable.Kind.AlchemyBowl`; each vat pours once; both
+  poured give a Frost or Holy flask for everyone, else a potion drop; a second pour of one vat, or any hit on the
+  bowl, telegraphs 1.1 s then blasts a 3.4 m circle, hurting players and foes; the bowl takes the mix colour and
+  fizzes as vats are poured) and GHOUL KENNEL (acts 3-5: four ghouls rest in barred pens, `KennelGate` leaves
+  that open when the lever (`Kind.Lever`) is pulled; a hit on any ghoul or a sprint within 8 m wakes the whole
+  kennel, who howl and claw at the bars; sneaking to the back reaches the keeper's chest and a bone key; opening
+  the pens and clearing them pays gold, a sigil and an iron key). Each kind appears at most once a floor.
 - Vault: a side room behind a portcullis; three levers (some hidden in secret niches from depth 2) opened within 15 s.
 - UNDERVAULT (50% of floors from depth 1): a grand switchback stair down to a hub and four Underward rooms; kindle
   all four ward stones for a hoard. The under-level is carved with faintly glowing runes (`DungeonBuilder.Runes.cs`):
@@ -118,3 +132,5 @@ explains a cut route. Galleries `-galpart v/w/u/x/m/z` show rooms, kits and haza
 
 ## Open
 - Seed 2097670140 floor 5: two grid points of a Ruin room are boxed in by rubble (a corner enemies cannot path into).
+
+- Prop motion (procedural, local on every peer from synced state): `Art/Spring` is the shared damped spring. Levers, sarcophagus lids and the mystery coffer lid overshoot and settle; the portcullis falls under gravity, bounces and shakes (padlock swings), and rises with an eased, stuttering chain. Gibbet cages sway from the ceiling anchor until the drop, then bounce and rock to rest; the alchemy bowl pestle stirs and the surface ripples while a vat is poured. Great urns, ritual braziers, heal pylons and cracked pillars flinch on every hit (`Art/HitWobble`).

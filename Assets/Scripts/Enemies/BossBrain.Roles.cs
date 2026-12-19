@@ -162,12 +162,21 @@ namespace Deepbound.Enemies
             }
             roleNow = t.Role;
             RolesCast++;
+            PlayActionRpc(RolePose(t.Role), 0.9f);
             tacticsBusyUntil = Mathf.Max(tacticsBusyUntil, roleEnds + TacticsGap);
             Debug.Log("[Boss] " + DisplayName + " role " + t.Role + " (" + t.RoleName + ")");
             return true;
         }
 
         private int SoakNeed => Mathf.Clamp(StandingParty / Mathf.Max(1, soakAt.Count), 1, 2);
+
+        private static RigAction RolePose(RoleKind kind) => kind switch
+        {
+            RoleKind.Spread => RigAction.Roar,
+            RoleKind.Soak => RigAction.Stomp,
+            RoleKind.Intercept => RigAction.Cast,
+            _ => RigAction.Channel,
+        };
 
         private static float TetherRange(RoleKind kind) => kind == RoleKind.TetherNear ? TetherNearRange : TetherFarRange;
 

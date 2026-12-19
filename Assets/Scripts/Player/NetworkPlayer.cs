@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 
 namespace Deepbound.Player
 {
-    public class NetworkPlayer : NetworkBehaviour
+    public partial class NetworkPlayer : NetworkBehaviour
     {
         [SerializeField] private Camera playerCamera;
         [SerializeField] private AudioListener audioListener;
@@ -179,6 +179,7 @@ namespace Deepbound.Player
             SteamName.OnValueChanged += (_, now) => { if (now.Length > 0) name = now.ToString(); };
             if (IsOwner && Networking.SteamPlatform.Ready) SteamName.Value = SafeName(Networking.SteamPlatform.MyName);
             BuildVisuals();
+            life.Downed.OnValueChanged += HandleStoodUp;
             progress.ClassId.OnValueChanged += (_, __) => BuildVisuals();
             progress.EquippedItem.OnValueChanged += (_, __) => BuildVisuals();
             CloakDye.OnValueChanged += (_, __) => BuildVisuals();
@@ -263,6 +264,7 @@ namespace Deepbound.Player
             if (!IsOwner)
             {
                 RefreshWeaponGlow();
+                SwapMotion();
                 return;
             }
             foreach (var r in Rig.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
@@ -318,6 +320,7 @@ namespace Deepbound.Player
                 viewAnim = progress.HeirloomDrawn ? new MaulViewAnimator(viewModel) : new ViewModelAnimator(viewModel);
             }
             gesture = new ViewGesture(viewModel, Ultimates.UltColor(cls));
+            SwapMotion();
             RefreshWeaponGlow();
             ViewModelLayer(viewModel.Root);
         }
@@ -432,6 +435,7 @@ namespace Deepbound.Player
             if (!IsOwner && Local != null && NetworkManager != null && !NetworkManager.ShutdownInProgress) UI.GameHud.Feed(name + " left the party.", new Color(1f, 0.8f, 0.45f));
             if (Local == this) Local = null;
             motor.enabled = false;
+            life.Downed.OnValueChanged -= HandleStoodUp;
             DungeonDirector.ArenaBuilt -= HandleArenaBuilt;
         }
 
@@ -564,7 +568,7 @@ namespace Deepbound.Player
 
             viewAnim?.SetCharge(ActiveKit.Charge);
             viewAnim?.Update(knight.Blocking.Value, life.Downed.Value, motor.IsSprinting);
-            if (gesture != null) shake = Mathf.Min(1f, shake + gesture.Apply());
+            if (gesture != null) shake = Mathf.Min(1f, shake + gesture.Apply(life.Downed.Value, feelSpeed / 2.5f));
 
             shake = Mathf.MoveTowards(shake, 0f, Time.deltaTime * 2.5f);
             var cam = playerCamera.transform;
@@ -592,7 +596,12 @@ namespace Deepbound.Player
             var vel = cc != null ? cc.velocity : Vector3.zero;
             float speed = new Vector2(vel.x, vel.z).magnitude;
             bool grounded = cc == null || cc.isGrounded;
-            if (grounded && !wasGrounded && lastVy < -4f) landDip = Mathf.Min(1f, -lastVy / 12f);
+            if (grounded && !wasGrounded && lastVy < -4f)
+            {
+                landDip = Mathf.Min(1f, -lastVy / 12f);
+                LandMotion();
+            }
+            feelSpeed = speed;
             wasGrounded = grounded;
             lastVy = vel.y;
             landDip = Mathf.MoveTowards(landDip, 0f, dt * 3f);
@@ -640,11 +649,12 @@ namespace Deepbound.Player
 
                 float raise = Mathf.Clamp01((Time.time - vmRaisedAt) / RaiseSeconds);
                 raise = 1f - (1f - raise) * (1f - raise) * (1f - raise);
+                float drop = Mathf.Max(1f - raise, LowerAmount());
                 var lag = new Vector3(-sway.y * 0.0022f, sway.x * 0.0018f, 0f);
                 var carry = new Vector3(0.03f, -0.06f, -0.03f) * sprintPose;
                 viewModel.Root.localPosition = vmRestPos + bob + lag + carry + Vector3.up * airLift + Vector3.back * 0.025f * punch
-                    + Vector3.down * 0.07f * landDip + Vector3.down * (sliding ? 0.04f : 0f) + Vector3.down * 0.35f * (1f - raise);
-                viewModel.Root.localRotation = vmRestRot * Quaternion.Euler(sway.x + 10f * sprintPose + 30f * (1f - raise) - 3f * punch, sway.y - 12f * sprintPose, sway.y * 0.6f + strafeRoll + 8f * sprintPose);
+                    + Vector3.down * 0.07f * landDip + Vector3.down * (sliding ? 0.04f : 0f) + Vector3.down * 0.35f * drop;
+                viewModel.Root.localRotation = vmRestRot * Quaternion.Euler(sway.x + 10f * sprintPose + 30f * drop - 3f * punch, sway.y - 12f * sprintPose, sway.y * 0.6f + strafeRoll + 8f * sprintPose);
             }
 
             slideLean = Mathf.MoveTowards(slideLean, sliding ? 7f : 0f, dt * 40f);

@@ -107,6 +107,7 @@ namespace Deepbound.Enemies
         {
             UI.GameHud.Feed("Something heavy jingles off into the dark.", new Color(1f, 0.82f, 0.35f));
             Sfx.Play(Sound.Coins, transform.position + Vector3.up, 1f, 1.3f);
+            Rig?.Play(RigAction.Alarm, 0.45f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -121,6 +122,7 @@ namespace Deepbound.Enemies
         {
             UI.GameHud.Feed("The Hoarder got away...", new Color(0.75f, 0.7f, 0.6f));
             Sfx.Play(Sound.Whisper, at + Vector3.up, 1f, 0.7f);
+            Rig?.Play(RigAction.Vanish, 0.7f);
             Telegraph.Show(at, 1.2f, 1.2f, null, new Color(0.15f, 0.1f, 0.05f, 0.6f), keep: true);
             Vfx.Smoke(at, 4, 0.8f, 1.6f);
         }

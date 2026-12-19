@@ -7,10 +7,12 @@ namespace Deepbound.Enemies
 {
     public class ImpBrain : EnemyBrain
     {
-        public const float PreferredRange = 8f, BoltSpeed = 17f, BoltRange = 16f, HopCooldown = 3.5f, HopDistance = 4f;
+        public const float PreferredRange = 8f, BoltSpeed = 17f, BoltRange = 16f, HopCooldown = 3.5f, HopDistance = 4f, HopSeconds = 0.4f;
         private float nextHop;
 
         protected override float VisualScale => 0.72f;
+
+        protected override RigAction RangedPose => RigAction.Hurl;
 
         protected override void DressRig(HumanoidRig rig) =>
             CharacterArt.Bedevil(rig, new CharacterArt.DevilLook { Horns = 0.8f, Wings = true, Tail = true, Eyes = new Color(1f, 0.75f, 0.2f) });
@@ -49,6 +51,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void HopRpc(Vector3 at)
         {
+            Rig?.Play(RigAction.HopBack, HopSeconds);
             Vfx.Embers(at + Vector3.up * 0.4f, 8, CharacterArt.DevilEmber, 3f, 0.05f, 0.5f);
             Sfx.Play(Sound.Whisper, at, 0.5f, 1.9f);
         }

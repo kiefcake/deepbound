@@ -6,6 +6,7 @@ namespace Deepbound.Art
     {
         public static readonly Color Iron = new Color(0.62f, 0.68f, 0.78f);
         public static readonly Color Spark = new Color(1f, 0.72f, 0.35f);
+        private const float RiseMargin = 0.4f;
 
         public static Vector3 Post(Vector3 at, float seconds)
         {
@@ -23,7 +24,7 @@ namespace Deepbound.Art
             return floor + Vector3.up * 3.1f;
         }
 
-        public static void Pit(Vector3 at, float radius)
+        public static void Pit(Vector3 at, float radius, float seconds)
         {
             var floor = Vfx.Floor(at);
             FxSprite.Decal("circle_02", floor, radius * 1.9f, radius * 2f, 6f, new Color(0f, 0f, 0f, 0.8f));
@@ -31,7 +32,7 @@ namespace Deepbound.Art
             root.position = floor + Vector3.up * 0.03f;
             MeshKit.Part(root, "Maw", MeshKit.Cylinder(radius * 0.92f, radius * 0.92f, 0.04f, 18), Mat.Dark, Vector3.zero);
             MeshKit.Part(root, "Lip", CharacterArt.Ring(radius * 0.95f, 0.1f), Mat.Steel, Vector3.zero, Vector3.zero, new Vector3(1f, 0.5f, 1f));
-            Object.Destroy(root.gameObject, 1.8f);
+            Object.Destroy(root.gameObject, seconds + RiseMargin);
         }
     }
 }

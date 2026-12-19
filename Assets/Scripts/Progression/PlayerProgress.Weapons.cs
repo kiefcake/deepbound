@@ -32,12 +32,8 @@ namespace Deepbound.Progression
                 altStrikeAt = Time.time + def.Windup * rate;
                 altPending = true;
                 altSide = -altSide;
-                if (def.Melee)
-                {
-                    weaponPlayer.ViewModelSwing(def.Windup * rate, (def.Interval - def.Windup) * rate, altSide);
-                    weaponPlayer.MeleeSwing(def.Windup * rate, altSide, def.Shape == WeaponShape.Slam ? 1.4f : 0.8f);
-                }
-                else weaponPlayer.ViewModelCast(false);
+                weaponPlayer.WeaponMotion(def, def.Windup * rate, def.Interval * rate);
+                if (def.Melee) weaponPlayer.MeleeSwing(def.Windup * rate, altSide, def.Shape == WeaponShape.Slam ? 1.4f : 0.8f);
             }
             if (!altPending || Time.time < altStrikeAt) return;
             altPending = false;
@@ -227,11 +223,7 @@ namespace Deepbound.Progression
                     Sfx.Play(Sound.Bow, origin, def.Speed > 50f ? 0.9f : 0.45f, def.Speed > 50f ? 0.7f : 1.6f);
                     break;
             }
-            if (IsOwner)
-            {
-                if (def.Melee) np.ConfirmMelee(hit ? (def.Shape == WeaponShape.Slam ? 1.4f : 0.9f) : 0.4f);
-            }
-            else if (np.Rig != null) np.Rig.Play(def.Shape == WeaponShape.Slam ? RigAction.Slam : def.Shape == WeaponShape.Thrust ? RigAction.Thrust : def.Melee ? RigAction.Swing : def.Shape == WeaponShape.Lob ? RigAction.Lob : def.Class == Classes.ClassId.Ranger ? RigAction.Draw : RigAction.Cast, 0.3f);
+            if (IsOwner && def.Melee) np.ConfirmMelee(hit ? (def.Shape == WeaponShape.Slam ? 1.4f : 0.9f) : 0.4f);
         }
     }
 }

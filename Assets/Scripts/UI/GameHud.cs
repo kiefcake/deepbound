@@ -1769,6 +1769,7 @@ namespace Deepbound.UI
             holdText = text;
             holdFrac = Mathf.Clamp01(fraction);
             holdFrame = Time.frameCount;
+            if (NetworkPlayer.Local != null) NetworkPlayer.Local.Sustain(Art.RigAction.Pick);
         }
 
         private void DrawHold(float w, float h)

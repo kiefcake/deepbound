@@ -38,7 +38,7 @@ namespace Deepbound.World
                 case Kind.Pillory: return "Unlock the stocks  (the prisoner pays you; the others break loose)";
                 case Kind.OreCart: return RollStart.Value >= 0 ? null : "Push the ore cart";
             }
-            return null;
+            return WorkroomPrompt(who);
         }
 
         private void ServerRoomUse(PlayerProgress who)
@@ -68,6 +68,9 @@ namespace Deepbound.World
                     RollStart.Value = Pendulum.Clock;
                     RoomFxRpc(2, who.name);
                     StartCoroutine(ServerRoll());
+                    break;
+                default:
+                    ServerWorkroomUse(who);
                     break;
             }
         }
@@ -119,6 +122,9 @@ namespace Deepbound.World
                     Sfx.Play(Sound.Slam, at, 0.8f, 0.5f);
                     UI.GameHud.Feed(who + " sends the ore cart down the track", new Color(0.85f, 0.75f, 0.6f));
                     break;
+                default:
+                    WorkroomFx(what, who);
+                    break;
             }
         }
 
@@ -130,6 +136,7 @@ namespace Deepbound.World
                 float k = Mathf.Clamp01((float)((Pendulum.Clock - RollStart.Value) / RollSeconds));
                 cart.position = RollAt(transform.position, RollEnd.Value, k);
             }
+            WorkroomUpdate();
         }
 
         private void BuildRoomVisual()
@@ -175,6 +182,9 @@ namespace Deepbound.World
                     glow = AddLight(new Color(1f, 0.7f, 0.35f), 4f, 1.5f);
                     break;
                 }
+                default:
+                    BuildWorkroomVisual();
+                    break;
             }
         }
     }

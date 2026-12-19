@@ -7,12 +7,14 @@ namespace Deepbound.World
 {
     public class Lever : Interactable
     {
+        private const float RestAngle = -40f, PulledAngle = 60f;
+
         public readonly NetworkVariable<bool> Pulled = new NetworkVariable<bool>();
         public bool Locked { get; private set; }
 
         private Transform handle;
         private Renderer gem;
-        private float angle;
+        private float angle, angleVel;
 
         public override string Prompt(PlayerProgress who) => Pulled.Value ? null : "Pull the vault lever";
 
@@ -20,6 +22,7 @@ namespace Deepbound.World
         {
             base.OnNetworkSpawn();
             BuildVisual();
+            angle = Pulled.Value ? PulledAngle : RestAngle;
         }
 
         protected override void ServerUse(PlayerProgress who)
@@ -32,7 +35,7 @@ namespace Deepbound.World
 
         private void Update()
         {
-            angle = Mathf.MoveTowards(angle, Pulled.Value ? 60f : -40f, Time.deltaTime * 300f);
+            Spring.Step(ref angle, ref angleVel, Pulled.Value ? PulledAngle : RestAngle, 150f, 9f, Time.deltaTime);
             if (handle != null) handle.localRotation = Quaternion.Euler(angle, 0f, 0f);
             if (gem != null)
             {

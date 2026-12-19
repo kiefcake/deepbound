@@ -8,7 +8,7 @@ namespace Deepbound.Progression
         public enum Deed { Gravewarden = 0, TideLich = 1, HollowKing = 2, Cardinal = 3, Unsung = 4, SawAbyss = 5, FirstRun = 6, Warden = 7,
             KeptOath = 8, FoundCat = 9, RepelledTallyman = 10, OutranTallyman = 11, Torchbearer = 12, DailyFloor = 13,
             ThreeEdges = 14, FullyHoned = 15, RelicThree = 16, ExpeditionHome = 17,
-            AldousVane = 18, Choirmaster = 19, LairCleared = 20, PitLord = 21 }
+            AldousVane = 18, Choirmaster = 19, LairCleared = 20, PitLord = 21, Reliquary = 22 }
 
         public static readonly (Deed deed, string name)[] Listed =
         {

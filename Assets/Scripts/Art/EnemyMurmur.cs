@@ -32,6 +32,8 @@ namespace Deepbound.Art
                 case "SundererBrain": sound = Sound.Growl; pitch = 0.5f; volume = 0.25f; height = 2.2f; break;
                 case "TormentorBrain": sound = Sound.Whisper; pitch = 0.6f; volume = 0.22f; height = 1.8f; break;
                 case "LurkerBrain": sound = Sound.Whisper; pitch = 0.4f; volume = 0.22f; height = 2.5f; break;
+                case "SirenHuskBrain": sound = Sound.Whisper; pitch = 1.6f; volume = 0.25f; height = 1.6f; break;
+                case "AbyssalSplitterBrain": sound = Sound.Slime; pitch = 0.45f; volume = 0.25f; height = 1f; break;
                 case "SlimeBrain": sound = Sound.Slime; pitch = 0.55f; volume = 0.25f; height = 0.6f; break;
                 case "InkLampreyBrain": sound = Sound.Slime; pitch = 0.7f; volume = 0.2f; height = 1.5f; break;
                 case "WitheringHagBrain": sound = Sound.Whisper; pitch = 1.3f; volume = 0.25f; height = 1.4f; break;

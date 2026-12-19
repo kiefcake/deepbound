@@ -241,7 +241,8 @@ namespace Deepbound.Player
                 Vfx.Smoke(at, 6, OublietteRadius * 0.5f, 1.2f);
                 return;
             }
-            GaolerFx.Pit(at, OublietteRadius);
+            GaolerFx.Pit(at, OublietteRadius, OublietteStun);
+            PitDrop.Open(at, OublietteRadius, OublietteStun, OublietteBossStun);
             Sfx.Play(Sound.Slam, at, 1f, 0.6f);
             Sfx.Play(Sound.Shatter, at, 0.8f, 0.7f);
             AbilityFx.Burst(at, OublietteRadius, GaolerFx.Spark, 1.2f);

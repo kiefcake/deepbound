@@ -1414,6 +1414,7 @@ namespace Deepbound.Networking
 
                 var standingTwin = StandingTwin();
                 if (standingTwin != null) { target = standingTwin; dist = Vector3.Distance(target.transform.position, me.transform.position); }
+                if (boss is ReliquaryBrain reliquary && reliquary.BotCase() is Health caseTarget) { target = caseTarget; dist = Vector3.Distance(target.transform.position, me.transform.position); }
                 stuckTarget = target;
                 if (target == null && boss != null && !boss.IsDead) { target = boss.GetComponent<Health>(); dist = Vector3.Distance(target.transform.position, me.transform.position); }
                 stuckTarget = target;

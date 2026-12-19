@@ -41,6 +41,7 @@ namespace Deepbound.Enemies
             DoomsCast++;
             if (tell < 0f) tell = Tell(DoomTellSeconds);
             DoomMarkRpc(on.NetworkObjectId, tell);
+            if (TacticsFree) PlayActionRpc(RigAction.Point, Mathf.Min(tell, 1f));
             StartCoroutine(DoomFall(on, tell));
         }
 

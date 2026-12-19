@@ -17,7 +17,7 @@ namespace Deepbound.World
 
         private Transform lid;
         private readonly Transform[] padlocks = new Transform[3];
-        private float lidOpen, openUntil, shakeUntil;
+        private float lidOpen, lidVel, openUntil, shakeUntil;
         private float lastAction, busyUntil;
 
         public static int Price => 120 + 40 * DungeonDirector.GearDepth;
@@ -119,7 +119,7 @@ namespace Deepbound.World
                 if (opener == null) { Opener.Value = NoOne; Locks.Value = 0; }
                 else if (Vector3.Distance(opener.transform.position, transform.position) > Range + 1.2f || Time.time - lastAction > IdleTake) ServerTake(opener);
             }
-            lidOpen = Mathf.MoveTowards(lidOpen, Time.time < openUntil ? 1f : 0f, Time.deltaTime * 3f);
+            Spring.Step(ref lidOpen, ref lidVel, Time.time < openUntil ? 1f : 0f, 110f, 10f, Time.deltaTime);
             if (lid != null)
             {
                 float shake = Time.time < shakeUntil ? Mathf.Sin(Time.time * 70f) * 3f : 0f;

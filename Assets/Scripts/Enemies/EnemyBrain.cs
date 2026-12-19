@@ -342,7 +342,7 @@ namespace Deepbound.Enemies
 
                 if (World.DungeonDirector.MoltenNow && !IsBoss && !(this is ImpBrain || this is FiendBrain || this is SundererBrain || this is TormentorBrain))
                     CharacterArt.Bedevil(Rig, new CharacterArt.DevilLook { Horns = 0.9f, Tail = true });
-                else if (World.DungeonDirector.InPit && !IsBoss)
+                else if (World.DungeonDirector.InCinderPit && !IsBoss)
                 {
                     foreach (var r in Rig.GetComponentsInChildren<Renderer>())
                         if (r.sharedMaterial != null && !r.sharedMaterial.name.Contains("Glow")) ArtLibrary.Tint(r, new Color(0.3f, 0.2f, 0.17f));
@@ -750,7 +750,7 @@ namespace Deepbound.Enemies
 
             agent.speed = (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.OmenSpeed * World.DungeonDirector.EventSpeed * Mathf.Lerp(1f, WoundedPace, Wounded);
 
-            byte fx = (byte)((wardUp ? 1 : 0) | (Enraged && Time.time < enragedUntil ? 2 : 0) | (Severed ? 4 : 0));
+            byte fx = (byte)((wardUp ? 1 : 0) | (Enraged && Time.time < enragedUntil ? 2 : 0) | (Severed ? 4 : 0) | (Time.time < bannerUntil ? 8 : 0));
             if (FxFlags.Value != fx) FxFlags.Value = fx;
 
             TickHunter();
@@ -931,7 +931,8 @@ namespace Deepbound.Enemies
         public bool WindingSwing => attacking;
 
         public bool Recovering => IsServer ? (!attacking && !IsStunned && Time.time < busyUntil && Time.time - lastStrikeAt < 3f) : (Status.Value & 64) != 0;
-        private float lastStrikeAt = -10f, recoverPoseAt = -1f;
+        private float lastStrikeAt = -10f;
+        protected float recoverPoseAt = -1f;
 
         protected virtual bool LocksSwing => IsBoss;
 
@@ -958,8 +959,14 @@ namespace Deepbound.Enemies
             agent.isStopped = true;
             strikeAt = Time.time + w;
             busyUntil = strikeAt + recovery * Pace * (currentMove == Move.Heavy ? 1.3f : 1f);
-            PlayActionRpc(currentMove == Move.Heavy ? RigAction.WindHeavy : currentMove == Move.Sweep ? RigAction.WindSweep : RigAction.Windup, w);
+            var ranged = RangedPose;
+            if (ranged != RigAction.None) PlayActionRpc(ranged, w / RangedRelease);
+            else PlayActionRpc(currentMove == Move.Heavy ? RigAction.WindHeavy : currentMove == Move.Sweep ? RigAction.WindSweep : RigAction.Windup, w);
         }
+
+        protected virtual RigAction RangedPose => RigAction.None;
+
+        protected virtual float RangedRelease => 0.7f;
 
         protected virtual void OnStrikeHit(Health victim) { }
 
@@ -1461,6 +1468,7 @@ namespace Deepbound.Enemies
         {
             if (IsDead || who == null || !PlayerLife.CanTarget(who)) return;
             if (target == null) target = who;
+            if (IsResting) Rise();
         }
 
         public void ServerAggroNearest()

@@ -15,6 +15,10 @@ namespace Deepbound.World
                 case RoomFeature.OssuaryMaze: DressMaze(room, structure, b, lights); break;
                 case RoomFeature.BloodwellAltar: DressBloodwell(room, f, b, lights); break;
                 case RoomFeature.ClockworkHall: DressClockwork(room, f, structure, b, lights); break;
+                case RoomFeature.FloodgateLock: DressFloodgate(room, f, b, lights); break;
+                case RoomFeature.GibbetCages: DressGibbet(room, f, b, lights); break;
+                case RoomFeature.AlchemistWorkshop: DressWorkshop(room, f, b, lights); break;
+                case RoomFeature.GhoulKennel: DressKennel(room, f, structure, b, lights); break;
             }
         }
 

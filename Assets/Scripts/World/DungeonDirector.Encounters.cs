@@ -519,7 +519,8 @@ namespace Deepbound.World
                     case RoomFeature.Mirrors when room.FeatureSpots.Count >= 2: SpawnPuzzle(PuzzleRoom.Kind.Mirrors, room.FeatureSpots[1], room.FeatureSpots[0], room.Id); break;
                     case RoomFeature.Draught when statDraughtPrefab != null && room.FeatureSpots.Count > 0: SpawnDraught(room, room.FeatureSpots[0]); break;
                     case RoomFeature.Scales when room.FeatureSpots.Count >= 2: SpawnPuzzle(PuzzleRoom.Kind.Scales, room.FeatureSpots[1], room.FeatureSpots[0], room.Id); break;
-                    case RoomFeature.PilloryYard: case RoomFeature.CollapsedMine: case RoomFeature.OssuaryMaze: case RoomFeature.BloodwellAltar: case RoomFeature.ClockworkHall: SetupMechanicRoom(room); break;
+                    case RoomFeature.PilloryYard: case RoomFeature.CollapsedMine: case RoomFeature.OssuaryMaze: case RoomFeature.BloodwellAltar: case RoomFeature.ClockworkHall:
+                    case RoomFeature.FloodgateLock: case RoomFeature.GibbetCages: case RoomFeature.AlchemistWorkshop: case RoomFeature.GhoulKennel: SetupMechanicRoom(room); break;
                     case RoomFeature.Panoply: SetupPanoply(room, layout); break;
                 }
             }

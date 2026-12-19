@@ -35,6 +35,7 @@ namespace Deepbound.Player
             bool slide = motor.IsSliding;
             motor.AddImpulse(transform.forward * (slide ? 1f : 3f));
             player.ConfirmHit(slide ? 1.2f : 0.6f);
+            player.Motion(RigAction.Stomp, 0.5f);
             KickRpc(player.AimOrigin, transform.forward, slide);
         }
 
@@ -86,7 +87,6 @@ namespace Deepbound.Player
             if (booted) UI.GameHud.ShowCombo(transform.position + transform.forward * 1.6f + Vector3.up * 1.6f, "BOOTED!", new Color(0.95f, 0.75f, 0.45f));
             hit |= booted;
             if (hit && slide) UI.GameHud.ShowCombo(transform.position + transform.forward * 1.6f + Vector3.up * 1.4f, "SLIDE KICK", new Color(1f, 0.8f, 0.4f));
-            if (!IsOwner) player.Rig?.Play(RigAction.Bash, 0.35f);
             Sfx.Play(hit ? Sound.Bash : Sound.Swing, transform.position + transform.forward + Vector3.up, 0.8f, hit ? 0.8f : 1.3f);
             if (hit) Vfx.Smoke(transform.position + transform.forward * 1.6f, 1, 0.4f, 0.8f);
 

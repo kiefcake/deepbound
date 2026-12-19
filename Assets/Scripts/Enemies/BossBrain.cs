@@ -704,6 +704,7 @@ namespace Deepbound.Enemies
                 TickRepulse();
                 TickReach();
                 TickTactics();
+                TickDesperation();
             }
             TickBubble();
             TickTacticsFx();

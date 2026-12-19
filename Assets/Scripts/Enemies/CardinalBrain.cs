@@ -20,6 +20,38 @@ namespace Deepbound.Enemies
         protected override float[] PhaseGates => CardinalGates;
         private static readonly BossTactics CardinalTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 10f, Role = RoleKind.Intercept, RoleName = "PENITENT CANDLES", RoleEvery = 26f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Scorched, AilmentSeconds = 5f, Gimmick = GimmickKind.ClosingWalls, GimmickName = "THE NAVE NARROWS", GimmickGate = 1, GimmickEvery = 34f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Scorched, Tint = new Color(1f, 0.65f, 0.3f) };
         protected override BossTactics Tactics => CardinalTactics;
+        protected override string DesperationName => "THE BELL TOLLS";
+        protected override string DesperationLine => "Let the bell light every stone. Hide, if you can.";
+        public const float DesperationPillarRing = 6.5f, DesperationShadow = 8f, DesperationShadowWidth = 3f;
+        private static readonly List<Vector3> bellPillars = new List<Vector3>();
+
+        protected override bool BeginDesperation() => CastZones(DesperationName, Gold, DesperationHit, Ailment.Scorched, RigAction.Cataclysm, DesperationLead, (show, start) =>
+        {
+            var c = DesperationArena(out var half);
+            var director = World.DungeonDirector.Instance;
+            var me = transform.position;
+            float yaw = Random.Range(0f, 90f);
+            bellPillars.Clear();
+            for (int k = 0; k < 4 && director != null; k++)
+            {
+                var rot = Quaternion.Euler(0f, yaw + k * 90f, 0f);
+                var at = me + rot * Vector3.forward * DesperationPillarRing;
+                at.x = Mathf.Clamp(at.x, c.x - half.x, c.x + half.x);
+                at.z = Mathf.Clamp(at.z, c.z - half.y, c.z + half.y);
+                if (UnityEngine.AI.NavMesh.SamplePosition(at, out var hit, 3f, UnityEngine.AI.NavMesh.AllAreas)) at = hit.position;
+                if (director.ServerSpawnMasonry(at, rot) != null) bellPillars.Add(at);
+            }
+            if (bellPillars.Count == 0) return;
+            AddZone(show, start, ZoneShape.Rect, c - Vector3.right * half.x, Vector3.right, half.x * 2f, half.y * 2f);
+            foreach (var p in bellPillars)
+            {
+                var away = p - me;
+                away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) continue;
+                away.Normalize();
+                AddZone(show, start, ZoneShape.Rect, p + away * 0.6f, away, DesperationShadow, DesperationShadowWidth, 0f, true);
+            }
+        });
         protected override ProjectileKind? QuickKind => ProjectileKind.Smite;
         protected override Color ShockwaveColor => Gold;
         protected override bool Hunts => false;
@@ -158,6 +190,15 @@ namespace Deepbound.Enemies
         {
             tollsLeft = 0;
             pealQueuedAt = -1f;
+        }
+
+        protected override void ClearForDesperation()
+        {
+            CancelPeal();
+            roseUntil = -1f;
+            rosePealAt = -1f;
+            brandBurstsAt = -1f;
+            castUntil = Mathf.Min(castUntil, Time.time);
         }
 
         public override bool ServerBossDash()

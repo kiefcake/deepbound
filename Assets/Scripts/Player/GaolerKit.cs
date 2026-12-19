@@ -311,6 +311,7 @@ namespace Deepbound.Player
             ClassFx.FlagHook(from, to);
             Vfx.HitImpact(to, from, 0.8f, GaolerFx.Spark, Mat.Steel);
             player.Act(RigAction.Hurl, 0.4f);
+            AbilityKit.Later(this, 0.4f, () => player.Act(RigAction.Reel, Mathf.Max(0.4f, haulFor)));
         }
     }
 }

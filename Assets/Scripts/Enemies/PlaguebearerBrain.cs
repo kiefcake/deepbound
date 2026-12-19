@@ -13,6 +13,10 @@ namespace Deepbound.Enemies
         private Vector3 cloudAt;
         private float cloudUntil = -1f;
 
+        protected override RigAction RangedPose => RigAction.Retch;
+
+        protected override float RangedRelease => 0.65f;
+
         protected override void Strike()
         {
             if (target == null) return;

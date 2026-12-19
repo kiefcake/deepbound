@@ -80,3 +80,5 @@ failing costs favour. Rewards gold, embers, sigils, signature relics on special 
 ## Tools
 `-camptour <dir> [-tourbot] [-tourquick]` (`Networking/CampInspector`) measures light, standing room and facing at
 every station and shoots contact sheets; `-talkshots <dir>` shoots every conversation page.
+
+- Hanging signs (`SignArt.Hang`) swing on their chains with the camp wind (`World/SignSway`), harder in mist and rain.

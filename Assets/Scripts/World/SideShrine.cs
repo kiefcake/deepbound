@@ -12,7 +12,7 @@ namespace Deepbound.World
 {
     public partial class SideShrine : Interactable
     {
-        public enum Kind : byte { Pedestal = 0, Beggar = 1, Bell = 2, Whetstone = 3, Mirror = 4, Crucible = 5, Bloodwell = 6, Pillory = 7, OreCart = 8 }
+        public enum Kind : byte { Pedestal = 0, Beggar = 1, Bell = 2, Whetstone = 3, Mirror = 4, Crucible = 5, Bloodwell = 6, Pillory = 7, OreCart = 8, Valve = 9, Vat = 10, Lever = 11 }
 
         public readonly NetworkVariable<Kind> Type = new NetworkVariable<Kind>();
 

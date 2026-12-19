@@ -58,6 +58,22 @@ namespace Deepbound.Enemies
         protected override float[] PhaseGates => GravewardenGates;
         private static readonly BossTactics GravewardenTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 11f, Role = RoleKind.Intercept, RoleName = "SOUL LANTERNS", RoleGate = 1, RoleEvery = 26f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Rotting, AilmentSeconds = 6f, Gimmick = GimmickKind.ClosingWalls, GimmickName = "THE CRYPT CLOSES", GimmickGate = 2, GimmickEvery = 34f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Bleeding, Tint = new Color(0.6f, 0.85f, 0.75f) };
         protected override BossTactics Tactics => GravewardenTactics;
+        protected override string DesperationName => "THE GRAVES OPEN";
+        protected override string DesperationLine => "Every grave in this hall. Open!";
+        public const float DesperationCross = 2.4f;
+        private static readonly Color GraveTint = new Color(0.6f, 0.85f, 0.75f);
+
+        protected override bool BeginDesperation() => CastZones(DesperationName, GraveTint, DesperationHit, Ailment.Rotting, RigAction.Cataclysm, DesperationLead, (show, start) =>
+        {
+            var c = DesperationArena(out var half);
+            var x = Vector3.right;
+            var z = Vector3.forward;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    AddZone(show, start, ZoneShape.Rect, c + x * (sx * DesperationCross) + z * (sz * (DesperationCross + (half.y - DesperationCross) * 0.5f)), x * sx, half.x - DesperationCross, half.y - DesperationCross);
+            AddZone(show, start, ZoneShape.Rect, c - x * half.x, x, half.x * 2f, DesperationCross * 2f, 0f, true);
+            AddZone(show, start, ZoneShape.Rect, c - z * half.y, z, half.y * 2f, DesperationCross * 2f, 0f, true);
+        });
 
         public int ShieldCharges { get; private set; }
         public int WallDazes { get; private set; }

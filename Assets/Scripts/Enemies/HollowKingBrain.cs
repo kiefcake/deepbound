@@ -37,6 +37,27 @@ namespace Deepbound.Enemies
         protected override float[] PhaseGates => ReignGates;
         private static readonly BossTactics HollowKingTactics = new BossTactics { Move = MoveStyle.Strafe, MoveEvery = 12f, Role = RoleKind.Intercept, RoleName = "TITHES", RoleEvery = 28f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Cursed, AilmentSeconds = 4f, Gimmick = GimmickKind.TileSequence, GimmickName = "THE THRONE FLOOR", GimmickGate = 1, GimmickEvery = 32f, GimmickHit = 1f, GimmickAilment = Deepbound.Player.Ailment.Sundered, Tint = new Color(1f, 0.8f, 0.3f) };
         protected override BossTactics Tactics => HollowKingTactics;
+        protected override string DesperationName => "THE CROWN SPLITS";
+        protected override string DesperationLine => "My crown. My blades. Close upon them.";
+        public const int DesperationArms = 3, DesperationSteps = 7;
+        public const float DesperationOuter = 13f, DesperationInner = 4.4f, DesperationTwist = 24f, DesperationBeat = 0.3f, DesperationBlade = 1.6f, DesperationShow = 1.8f, DesperationSafe = 2.2f;
+
+        protected override bool BeginDesperation() => CastZones(DesperationName, new Color(0.55f, 0.8f, 1f), DesperationHit, Ailment.Cursed, RigAction.Cataclysm, DesperationLead, (show, start) =>
+        {
+            var me = transform.position;
+            float yaw = Random.Range(0f, 360f);
+            for (int step = 0; step < DesperationSteps; step++)
+            {
+                float r = Mathf.Lerp(DesperationOuter, DesperationInner, step / (DesperationSteps - 1f));
+                float at = start + step * DesperationBeat;
+                for (int arm = 0; arm < DesperationArms; arm++)
+                {
+                    var spot = me + Quaternion.Euler(0f, yaw + arm * 360f / DesperationArms + step * DesperationTwist, 0f) * Vector3.forward * r;
+                    AddZone(Mathf.Max(show, at - DesperationShow), at, ZoneShape.Circle, spot, Vector3.forward, DesperationBlade);
+                }
+            }
+            AddZone(show, start + (DesperationSteps - 1) * DesperationBeat, ZoneShape.Circle, me, Vector3.forward, DesperationSafe, 0f, 0f, true);
+        });
         protected override ProjectileKind? QuickKind => null;
         protected override bool Hunts => false;
         protected override bool LanceFans => false;

@@ -80,7 +80,7 @@ namespace Deepbound.World
             },
         };
 
-        public static DungeonTheme ForDepth(int depth) => DungeonDirector.InPit ? Pit
+        public static DungeonTheme ForDepth(int depth) => DungeonDirector.InCinderPit ? Pit
             : DungeonLayout.Molten(depth) ? Molten(DungeonDirector.Act(depth))
             : DungeonDirector.IsWardenFloor(depth) ? ForAct(DungeonDirector.Act(depth)) : Deeper(DungeonDirector.Act(depth));
 
@@ -146,6 +146,7 @@ namespace Deepbound.World
             "The Last Stair", "Where the Hymn Ends",
         };
         public static string FloorName(int depth) => DungeonDirector.InTutorial ? "The Proving Path"
+            : DungeonDirector.InReliquary ? "The Reliquary Vault"
             : DungeonDirector.InPit ? "The Furnace Below"
             : DungeonLayout.Molten(depth) && !DungeonDirector.Endless ? MoltenFloorNames[depth == 5 ? 0 : 1]
             : DungeonDirector.Endless ? DungeonDirector.EndlessFloorName(FloorNames[Mathf.Max(0, depth) % FloorNames.Length], depth)

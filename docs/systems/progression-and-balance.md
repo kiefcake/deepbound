@@ -94,7 +94,8 @@ Rotwood Cane), Thrust (Warden's Halberd, Gutter Rapier), Cleave (Cat-o'-Nine), S
 which also heals allies in the line), Beam (Cinder Rod), Motes (Grimoire of Motes, homing), Lob (Barbed Hook-Chain,
 Bile Flask), Fan (Throwing Knives), Arrow (Hunter's Shortbow, Siege Crossbow, piercing). Heirlooms: Ember Orrery,
 Wyrmbone Repeater, Widow's Fang, Gravebell Maul, Pilgrim's Censer, Saint Ennor's Thornwhip, Miasma Bellows. Models in
-`CharacterArt.Weapons.cs` (view model, third-person prop, floor pickup).
+`CharacterArt.Weapons.cs` (view model, third-person prop, floor pickup). Each shape has its own motion (see
+`NetworkPlayer.WeaponMotion` in player-and-classes.md); the swing is timed so the hit lands at the weapon's windup.
 
 ## Keys, locked coffers, curios (`Loot/Curios.cs`, `DungeonDirector.Keys.cs`, `Player/Flasks.Curios.cs`)
 - Keys Bone (every floor), Iron (from depth 2), Gilded (from depth 5): `AssignKeys` chains one chest per kind and hands

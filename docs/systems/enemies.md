@@ -12,6 +12,13 @@ bosses.md. Edit the paragraph a change touches; git holds the history.
   (Hush circle silences), Rime Magus (drifting blizzard), Ink Lamprey (blinding ink), Withering Hag (Curse: x1.4
   taken), Bell-Ringer (jumpable toll ring silences), Slime, Imp, Fiend, Lurker (hangs from ceilings), Mirror Nun,
   Tormentor.
+- Act kinds: Siren Husk (act 1; 2.5 s song pulls players in sight toward her, weak and capped; a hit of 8% of her health
+  breaks it and staggers her), Standard-Bearer (act 2; plants a breakable `Breakable.Kind.WarBanner` that gives enemies
+  within 7 m +25% damage via `EnemyBrain.DamageScale` and a gold ring; he retreats behind allies while it stands; breaking
+  it staggers him 2 s), Flagellant (act 3; +8% attack speed and damage per hit taken, max 5, welts and red glow grow, at 5
+  a lunging triple lash that spends the stacks; stuns clear them), Abyssal Splitter (act 4; splits into two Splitlings
+  at 30% health that cannot split; Splitlings meeting within 6 s merge into one Splitter at 60%, tethered by a violet
+  thread). Bestiary entries and smoke checks "siren lure", "banner bearer", "flagellant rage", "splitter splits".
 - Surprises: Mimic chests (the lid breathes), Gargoyles (stone and 90% DR until approached), Bone Hoarder (flees,
   spills gold, escapes; only source of the Gilded Skull), the Mourner (moves only while unwatched), the Tallyman
   (dungeon.md).
@@ -20,6 +27,23 @@ bosses.md. Edit the paragraph a change touches; git holds the history.
 - Every enemy wears a dark role-coloured rim (`Art/EnemyOutline`; elites gold, champions magenta, guardians crimson,
   toned down to read as a rim). Every enemy projectile and telegraph is red (`Arrows.HostileColor`,
   `Telegraph.Make` forces Harm unless `keep: true`).
+
+## Animation (`Art/HumanoidRig.cs`, procedural)
+- Every enemy is a `HumanoidRig` driven by `RigAction` poses (anticipation, hit, recovery), breathing idles, hit flinch,
+  a stagger on a heavy hit and a falling death. New poses: `Sing` (Siren Husk song: arms open, head back, swaying),
+  `Wobble` (Splitter and Splitling spawn pop), `Cataclysm` (act master desperation gather and slam).
+- Soft bodies (`rig.Soft`: Slime, Abyssal Splitter, Abyss Eye) squash and stretch the torso: idle jiggle, wind-up
+  crouch, strike stretch, flinch dent, death collapse into a flat puddle.
+- Ranged foes override `EnemyBrain.RangedPose`/`RangedRelease`: Imp Hurl, Plaguebearer Retch, Tormentor Cast; the release
+  frame lands on the shot. The Imp hops with `HopBack`, the Hoarder startles and vanishes, the Gargoyle roars awake,
+  crouches into its dive (`Leap`) and recovers grounded, the Mimic pounces when it springs.
+- Flagellant: `Rig.Agitation` (0-1 from rage stacks) adds a hunched jitter; each lash alternates sides and the last
+  one ends in a recovery pose. Standard-Bearer: the plant pose is timed so the pole drives in as the banner appears.
+- Ghoul Kennel ghouls rest in `RestPose.Sleep` (`Emote.Sleep`): curled up, eyes dimmed, slow breathing; waking plays
+  an alarm start.
+- Reliquary: ward arm guard while the Ward case stands, hymn conducted (`Conduct`), spinning sweep (`Rig.Pirouette`
+  turns the body through each `SweepStrike`), fused cases fly into the chest; cases sway and jolt when struck.
+- Boss tactics roles and Doom play a pose (Roar, Stomp, Channel, Cast, Point).
 
 ## Elites, affixes, champions (`EliteAffix.cs`, `ChampionTraits.cs`)
 - Any enemy can be elite; each rolls an affix: Warded, Vampiric, Volatile, Swift, Splitting, Thorned, Frenzied,

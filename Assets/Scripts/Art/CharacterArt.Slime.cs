@@ -71,6 +71,7 @@ namespace Deepbound.Art
 
             rig.GlowRenderers = new[] { coreRenderer };
             rig.StrideLength = 0.5f;
+            rig.Soft = true;
             return rig;
         }
     }

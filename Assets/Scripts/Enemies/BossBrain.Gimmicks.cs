@@ -245,12 +245,13 @@ namespace Deepbound.Enemies
                     ZoneRpc((byte)z.Shape, z.Safe, z.A, z.Dir, z.Size, z.Width, z.Angle, Mathf.Max(0.2f, z.At - now));
                 }
                 if (now < z.At) continue;
+                if (z.Safe && UnsafeStillAt(z.At, i)) continue;
                 zones.RemoveAt(i);
                 if (z.Safe) continue;
                 ZonesResolved++;
                 foreach (var p in Standing())
                 {
-                    if (!ZoneHolds(z, p.transform.position) || Mathf.Abs(p.transform.position.y - z.A.y) > 2.5f) continue;
+                    if (!ZoneHolds(z, p.transform.position) || Mathf.Abs(p.transform.position.y - z.A.y) > 2.5f || Sheltered(z.At, p.transform.position)) continue;
                     ZoneHits++;
                     p.Health.Tag(DisplayName + ": " + t.GimmickName).ServerDamage(Hit(t.GimmickHit), p.transform.position + Vector3.up, NetworkObjectId);
                     if (p.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerAfflict(t.GimmickAilment, 3f);

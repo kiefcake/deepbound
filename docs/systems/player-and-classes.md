@@ -71,6 +71,16 @@ Pincer (two allies 120° apart x1.15), Convergence. A combo is named on screen t
 - View model: spring sway and lag, strafe roll, sprint carry pose, raise on rebuild, punch on hit; idles per class;
   cast gestures (`ViewGesture`, keyed by `RigAction`) after the class animator. Other players see a body pose per
   ability (`NetworkPlayer.Act`).
+- Owner-initiated motion (`NetworkPlayer.Motion.cs`): `Motion`/`Sustain`/`WeaponMotion` play the view gesture at once and
+  relay a whitelisted `RigAction` to the other clients (`MotionRpc`). Covered: rack weapons (heavy Slam wind-up, Whirl
+  for flail and hook-chain, Release for bows with a nock/crank recovery, Lob, Fan, Lash, Hurl), interacting (`Interact`
+  maps Lever to Pull, wheels to Crank, locks and cages to Pick, fountains and altars to Pour, the rest to Reach; social
+  props are skipped), held jams and chokes (`GameHud.ShowHold` sustains Pick), reviving (Revive), dodge, kick (Stomp),
+  hard landings (Land), standing up (Recover), hook haul (Reel, Gaoler), weapon swap (view model lowers on Y, the new
+  one rises with a Swap gesture; other players see Swap). Crawling while downed alternates the hands. Looped gestures
+  (Pick, Crank, Revive) blend in and out with `ViewGesture.Sustain`; `HumanoidRig.Play` keeps Pick and Revive on their
+  plateau when re-sent.
+- The Oubliette sinks every foe in the pit (`Art/PitDrop`) for the stun length, then they climb out.
 - Aim: `NetworkPlayer.AimRay`/`TryAimFloor` skip your own capsule and the view-model layer.
 
 ## Ability visuals (`Art/ClassFx`, `FxShape`, `Shapes`, `AbilityFx`, `BoltFx`)

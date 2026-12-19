@@ -5,7 +5,7 @@ namespace Deepbound.Enemies
 {
     public enum GazeMode : byte { Ahead = 0, Watch = 1, Point = 2 }
 
-    public enum RestPose : byte { None = 0, Sit = 1, Kneel = 2, Feed = 3 }
+    public enum RestPose : byte { None = 0, Sit = 1, Kneel = 2, Feed = 3, Sleep = 4 }
 
     public struct EnemyGaze : INetworkSerializeByMemcpy, System.IEquatable<EnemyGaze>
     {

@@ -11,7 +11,7 @@ namespace Deepbound.World
     [RequireComponent(typeof(Health))]
     public partial class Breakable : NetworkBehaviour
     {
-        public enum Kind : byte { Urn, PowderBarrel, RitualBrazier, SoulLantern, HealPylon, GreatUrn, OilJar, CrackedPillar, FireBowl, Crate, Cask, BoneHeap, Rubble, Masonry }
+        public enum Kind : byte { Urn, PowderBarrel, RitualBrazier, SoulLantern, HealPylon, GreatUrn, OilJar, CrackedPillar, FireBowl, Crate, Cask, BoneHeap, Rubble, Masonry, WarBanner, GibbetChain, AlchemyBowl }
 
         public static bool Smashable(Kind k) => k == Kind.Urn || k == Kind.Crate || k == Kind.Cask || k == Kind.BoneHeap;
 
@@ -60,14 +60,19 @@ namespace Deepbound.World
                 fcap.radius = 0.4f; fcap.height = 1.3f; fcap.center = new Vector3(0f, 0.65f, 0f);
                 health.InvalidateBody();
             }
+            if (Type.Value == Kind.GreatUrn || Type.Value == Kind.RitualBrazier || Type.Value == Kind.HealPylon || Type.Value == Kind.CrackedPillar) gameObject.AddComponent<HitWobble>();
             if (Type.Value == Kind.Rubble) SetUpRubble();
             if (Type.Value == Kind.Masonry) SetUpMasonry();
+            if (Type.Value == Kind.WarBanner) SetUpWarBanner();
+            if (Type.Value == Kind.GibbetChain) SetUpGibbet();
+            if (Type.Value == Kind.AlchemyBowl) SetUpBowl();
             if (!IsServer) return;
             int players = Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count);
             float tier = DungeonDirector.Tier(DungeonDirector.Layout != null ? DungeonDirector.Layout.Depth : 0);
-            health.ServerSetMax(Type.Value == Kind.Rubble ? RubbleMax(players, tier) : Type.Value == Kind.Masonry ? MasonryMax(players, tier) : Smashable(Type.Value) || Type.Value == Kind.OilJar ? 1f : Type.Value == Kind.FireBowl ? 12f : Type.Value == Kind.CrackedPillar ? PillarHealth + 30f * tier
+            health.ServerSetMax(Type.Value == Kind.Rubble ? RubbleMax(players, tier) : Type.Value == Kind.Masonry ? MasonryMax(players, tier) : Type.Value == Kind.WarBanner ? BannerMax(players, tier) : Smashable(Type.Value) || Type.Value == Kind.OilJar ? 1f : Type.Value == Kind.FireBowl ? 12f : Type.Value == Kind.CrackedPillar ? PillarHealth + 30f * tier
                 : Type.Value == Kind.GreatUrn ? GreatUrnHealth + 12f * tier : Type.Value == Kind.RitualBrazier ? 60f + 20f * tier
                 : Type.Value == Kind.HealPylon ? (140f + 70f * tier) * (1f + 0.4f * (players - 1)) : 10f, refill: true);
+            if (Type.Value == Kind.GibbetChain || Type.Value == Kind.AlchemyBowl) health.ServerSetMax(1f, refill: true);
             health.Died += _ => ServerBreak();
             health.DamagedServer += (lost, by) => lastHitBy = by;
 
@@ -82,6 +87,9 @@ namespace Deepbound.World
 
         private void Update()
         {
+            if (Type.Value == Kind.WarBanner) { TickWarBanner(); return; }
+            if (Type.Value == Kind.GibbetChain) { TickGibbet(); return; }
+            if (Type.Value == Kind.AlchemyBowl) TickBowl();
             if (Type.Value != Kind.HealPylon || broken) return;
             var boss = Enemies.BossBrain.Active;
 
@@ -178,6 +186,12 @@ namespace Deepbound.World
             {
                 RubbleFallRpc();
                 NetworkObject.Despawn();
+                return;
+            }
+            if (ServerBreakWorkroom()) return;
+            if (Type.Value == Kind.WarBanner)
+            {
+                ServerBreakWarBanner();
                 return;
             }
             if (Type.Value == Kind.Masonry)
@@ -461,6 +475,15 @@ namespace Deepbound.World
                     return;
                 case Kind.Masonry:
                     BuildMasonry();
+                    return;
+                case Kind.WarBanner:
+                    BuildWarBanner();
+                    return;
+                case Kind.GibbetChain:
+                    BuildGibbet();
+                    return;
+                case Kind.AlchemyBowl:
+                    BuildBowl();
                     return;
                 case Kind.Crate:
                     if (Model(pick % 2 == 0 ? "wooden_crate_01" : "wooden_crate_02", 0.62f + (pick % 3) * 0.06f) != null) return;

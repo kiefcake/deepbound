@@ -636,7 +636,7 @@ namespace Deepbound.Art
             return core.GetComponent<Renderer>();
         }
 
-        public enum SkeletonKind { Warrior, King, Archer, Gravewarden, Lich, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, Slime }
+        public enum SkeletonKind { Warrior, King, Archer, Gravewarden, Lich, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, Slime, SirenHusk, StandardBearer, Flagellant, AbyssalSplitter, Reliquary }
 
         public static int SkeletonVariant;
 
@@ -650,8 +650,9 @@ namespace Deepbound.Art
             if (kind == SkeletonKind.Unsung) return BuildUnsung(root);
             if (kind == SkeletonKind.Entling) return BuildEntling(root);
             if (kind == SkeletonKind.Slime) return BuildSlime(root);
+            if (kind == SkeletonKind.AbyssalSplitter) return BuildAbyssalSplitter(root);
             bool king = kind == SkeletonKind.King;
-            float s = king ? 1.75f : kind == SkeletonKind.Gravewarden ? 2.0f : kind == SkeletonKind.Lich ? 1.45f : kind == SkeletonKind.Cardinal ? 1.7f
+            float s = king ? 1.75f : kind == SkeletonKind.Gravewarden ? 2.0f : kind == SkeletonKind.Lich ? 1.45f : kind == SkeletonKind.Cardinal ? 1.7f : kind == SkeletonKind.Reliquary ? 1.75f
                 : kind == SkeletonKind.Brute ? 1.45f : kind == SkeletonKind.Plaguebearer ? 1.15f : kind == SkeletonKind.Ghoul ? 0.92f : kind == SkeletonKind.Necromancer ? 1.05f : 1f;
 
             var visual = MeshKit.Pivot(root, "SkeletonVisual", Vector3.zero);
@@ -661,6 +662,7 @@ namespace Deepbound.Art
                 : kind == SkeletonKind.Gravewarden ? new Color(1f, 0.55f, 0.15f)
                 : kind == SkeletonKind.Lich ? new Color(0.3f, 1f, 0.7f)
                 : kind == SkeletonKind.Cardinal ? new Color(0.8f, 0.55f, 0.22f)
+                : kind == SkeletonKind.Reliquary ? new Color(1f, 0.82f, 0.4f)
                 : kind == SkeletonKind.Ghoul || kind == SkeletonKind.Plaguebearer ? new Color(0.6f, 1f, 0.2f)
                 : kind == SkeletonKind.FrostWight ? new Color(0.55f, 0.85f, 1f)
                 : kind == SkeletonKind.Hexer ? new Color(0.7f, 0.3f, 1f)
@@ -1106,6 +1108,22 @@ namespace Deepbound.Art
                 }
                 var bell = MeshKit.Part(chanter, "ChanterBell", MeshKit.Cylinder(0.025f, 0.045f, 0.05f, 8), Mat.Bone, new Vector3(0f, 0.35f, 0f));
                 rig.StrideLength = 1.05f;
+            }
+            else if (kind == SkeletonKind.SirenHusk)
+            {
+                BuildSirenHusk(rig, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+            }
+            else if (kind == SkeletonKind.StandardBearer)
+            {
+                BuildStandardBearer(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+            }
+            else if (kind == SkeletonKind.Reliquary)
+            {
+                BuildReliquary(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+            }
+            else if (kind == SkeletonKind.Flagellant)
+            {
+                BuildFlagellant(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
             }
             else if (kind == SkeletonKind.Ghoul)
             {

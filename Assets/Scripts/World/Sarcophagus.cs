@@ -19,7 +19,7 @@ namespace Deepbound.World
         private int players = 1, depth, roomId = -1;
         private float wakeAt = -1f, rattleUntil;
         private Transform lid;
-        private float open;
+        private float open, openVel;
 
         public bool HasOccupant => occupantPrefab != null;
 
@@ -65,7 +65,7 @@ namespace Deepbound.World
 
         private void Update()
         {
-            open = Mathf.MoveTowards(open, Opened.Value ? 1f : 0f, Time.deltaTime * 2.5f);
+            Spring.Step(ref open, ref openVel, Opened.Value ? 1f : 0f, 40f, 7f, Time.deltaTime);
             if (lid != null)
             {
                 lid.localPosition = new Vector3(0.7f * open, 0.9f - 0.6f * open, 0f);

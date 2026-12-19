@@ -53,6 +53,7 @@ namespace Deepbound.Art
             WeakPoint.Add(rig.Head, new Vector3(0f, 0f, 0.43f), 0.12f, AbyssViolet);
             rig.GlowRenderers = new[] { iris.GetComponent<Renderer>() };
             rig.StrideLength = 0.9f;
+            rig.Soft = true;
             return rig;
         }
     }

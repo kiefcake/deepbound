@@ -939,16 +939,16 @@ namespace Deepbound.World
 
         private static void BuildSigns(MeshKit.Batcher d, Transform lights)
         {
-            SignArt.Hang(lights, d, MerchantSpot + Vector3.right * 1.65f + Vector3.up * 2.75f, Vector3.right, "Merchant", SignArt.Icon.Potion);
-            SignArt.Hang(lights, d, AnvilSpot + S(0.8f, 0f, 0f) + Vector3.right * 0.2f + Vector3.up * 2.75f, Vector3.right, "Smith", SignArt.Icon.Anvil);
-            SignArt.Hang(lights, d, TailorSpot + TailorFacing * 2.6f + Vector3.up * 2.75f, TailorFacing, "Tailor", SignArt.Icon.Needle);
+            SignArt.Hang(lights, MerchantSpot + Vector3.right * 1.65f + Vector3.up * 2.75f, Vector3.right, "Merchant", SignArt.Icon.Potion);
+            SignArt.Hang(lights, AnvilSpot + S(0.8f, 0f, 0f) + Vector3.right * 0.2f + Vector3.up * 2.75f, Vector3.right, "Smith", SignArt.Icon.Anvil);
+            SignArt.Hang(lights, TailorSpot + TailorFacing * 2.6f + Vector3.up * 2.75f, TailorFacing, "Tailor", SignArt.Icon.Needle);
             SignArt.Post(lights, d, YardSpot + new Vector3(2.0f, 0f, 1.8f), Vector3.back, Vector3.right, "Drills", SignArt.Icon.Sword);
             var runeFront = new Vector3(-1f, 0f, -0.25f).normalized;
             var runeSide = Vector3.Cross(Vector3.up, runeFront);
             SignArt.Post(lights, d, RunewrightSpot + runeFront * 2.8f + runeSide * 1.7f, -runeSide, runeFront, "Runes", SignArt.Icon.Rune);
             SignArt.Post(lights, d, ShrineSpot + new Vector3(-2.4f, 0f, -2.5f), Vector3.forward, Vector3.left, "Shrine", SignArt.Icon.Candle);
             SignArt.Flat(lights, d, TavernCenter + new Vector3(TavernHalfX + 0.24f, 2.86f, 0f), Vector3.right, "Tavern", SignArt.Icon.Mug, 1.3f);
-            SignArt.Hang(lights, d, TentMouth + new Vector3(-0.25f, TentWall + 0.06f, 0f), Vector3.left, "Games", SignArt.Icon.Dice);
+            SignArt.Hang(lights, TentMouth + new Vector3(-0.25f, TentWall + 0.06f, 0f), Vector3.left, "Games", SignArt.Icon.Dice);
             SignArt.Flat(lights, d, BountySpot + new Vector3(0.07f, 2.42f, 0f), BountyFacing, "Quests", SignArt.Icon.Scroll, 1.3f);
             SignArt.Flat(lights, d, GongSpot + new Vector3(0.3f, 4.02f, 0f), GongFacing, "Might", SignArt.Icon.Bell, 1.2f);
             SignArt.Flat(lights, d, Origin + S(10f, 0f, 11f) + new Vector3(-0.07f, 2.2f, -3.4f), Vector3.left, "Archery", SignArt.Icon.Target, 0.95f);

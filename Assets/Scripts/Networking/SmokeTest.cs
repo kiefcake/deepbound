@@ -54,7 +54,7 @@ namespace Deepbound.Networking
             World.Centrepieces.Off = true;
             StartCoroutine(Sequence(seconds));
 
-            Invoke(nameof(Timeout), seconds * 19f);
+            Invoke(nameof(Timeout), seconds * 25f);
         }
 
         private void Timeout()
@@ -683,9 +683,12 @@ namespace Deepbound.Networking
                         Log("gaoler gallows", "far foe chained " + GaolerKit.IsChained(hc), GaolerKit.IsChained(hc));
 
                         float pitBefore = hc.Current.Value;
+                        var pitRig = hc.GetComponentInChildren<Deepbound.Art.HumanoidRig>();
+                        float pitRigY = pitRig != null ? pitRig.transform.position.y : 0f;
                         gk.ServerOubliette(hc.transform.position);
                         yield return new WaitForSeconds(GaolerKit.OublietteDelay + 0.5f);
                         Log("gaoler oubliette", "pit dealt " + (pitBefore - hc.Current.Value).ToString("F0"), hc.Current.Value < pitBefore);
+                        Log("gaoler pit drop", pitRig != null ? "rig sank " + (pitRigY - pitRig.transform.position.y).ToString("F2") : "foe gone", pitRig == null || pitRig.transform.position.y < pitRigY - 0.5f);
                         foreach (var g in new[] { ga, gb, gc }) if (g != null && g.IsSpawned) g.NetworkObject.Despawn();
                     }
                     else
@@ -693,6 +696,7 @@ namespace Deepbound.Networking
                         Log("gaoler shackle", "foes did not spawn", false);
                         Log("gaoler gallows", "foes did not spawn", false);
                         Log("gaoler oubliette", "foes did not spawn", false);
+                        Log("gaoler pit drop", "foes did not spawn", false);
                     }
                     me.GetComponent<Health>().ServerSetFraction(1f);
                 }
@@ -2609,6 +2613,116 @@ namespace Deepbound.Networking
                         }
                         else Log("slime splits", "no slime", false);
 
+                        {
+                            var lhp = local.GetComponent<Health>();
+                            var fwd0 = local.transform.forward;
+                            var siren = dd.ServerDebugSpawn("siren", local.transform.position + fwd0 * 9f, false) as SirenHuskBrain;
+                            if (siren != null)
+                            {
+                                yield return new WaitForSeconds(0.3f);
+                                float d0 = Vector3.Distance(local.transform.position, siren.transform.position);
+                                siren.ServerDebugSing();
+                                float dMin = d0;
+                                for (float s = 0f; s < 1.6f; s += 0.1f)
+                                {
+                                    lhp.ServerSetFraction(1f);
+                                    dMin = Mathf.Min(dMin, Vector3.Distance(local.transform.position, siren.transform.position));
+                                    yield return new WaitForSeconds(0.1f);
+                                }
+                                bool sang = siren.Singing && siren.Rig != null && siren.Rig.Current == Art.RigAction.Sing, pulled = dMin < d0 - 0.4f;
+                                siren.GetComponent<Health>().ServerDamage(siren.GetComponent<Health>().Max.Value * 0.12f, local.transform.position, local.NetworkObjectId);
+                                yield return new WaitForSeconds(0.2f);
+                                bool broke = !siren.Singing && siren.IsStunned && siren.Broken == 1;
+                                Log("siren lure", "sang " + sang + ", pulled " + (d0 - dMin).ToString("F1") + " m, hit broke the song " + broke, sang && pulled && broke);
+                                siren.GetComponent<Health>().ServerDamage(1e6f, siren.transform.position);
+                            }
+                            else Log("siren lure", "no siren", false);
+
+                            var bearer = dd.ServerDebugSpawn("bearer", local.transform.position + fwd0 * 12f, false, true) as StandardBearerBrain;
+                            if (bearer != null)
+                            {
+                                yield return new WaitForSeconds(0.3f);
+                                bearer.ServerDebugPlant();
+                                yield return new WaitForSeconds(1.6f);
+                                var banner = bearer.Banner;
+                                bool stands = bearer.BannerStands && banner != null && banner.IsWarBanner;
+                                var ally = stands ? dd.ServerDebugSpawn("skeleton", banner.transform.position + bearer.transform.right * 2f, false, false) : null;
+                                yield return new WaitForSeconds(0.9f);
+                                bool buffed = ally != null && ally.Bannered && Mathf.Abs(ally.DamageScale - EnemyBrain.BannerDamage) < 0.01f;
+                                if (stands) banner.Health.ServerDamage(1e6f, banner.transform.position, local.NetworkObjectId);
+                                yield return new WaitForSeconds(0.2f);
+                                bool staggered = bearer.IsStunned && !bearer.BannerStands;
+                                yield return new WaitForSeconds(1.2f);
+                                bool lifted = ally != null && !ally.Bannered;
+                                Log("banner bearer", "banner stood " + stands + ", ally buffed x" + (ally != null ? ally.DamageScale.ToString("F2") : "-") + " " + buffed + ", bearer staggered " + staggered + ", buff lifted " + lifted, stands && buffed && staggered && lifted);
+                                if (ally != null) ally.GetComponent<Health>().ServerDamage(1e6f, ally.transform.position);
+                                bearer.GetComponent<Health>().ServerDamage(1e6f, bearer.transform.position);
+                            }
+                            else Log("banner bearer", "no bearer", false);
+
+                            var flag = dd.ServerDebugSpawn("flagellant", local.transform.position + fwd0 * 6f, false) as FlagellantBrain;
+                            if (flag != null)
+                            {
+                                var fh = flag.GetComponent<Health>();
+                                for (int i = 0; i < 3; i++) { fh.ServerDamage(1f, local.transform.position, local.NetworkObjectId); yield return null; }
+                                int three = flag.Stacks.Value;
+                                float scale3 = flag.DamageScale;
+                                flag.ServerStun(0.5f);
+                                yield return null;
+                                bool cleared = flag.Stacks.Value == 0;
+                                flag.ServerDebugStacks(FlagellantBrain.MaxRage);
+                                for (float s = 0f; s < 4f && flag.Frenzies == 0; s += 0.1f) { lhp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                                bool lashed = flag.Frenzies > 0;
+                                for (float s = 0f; s < 3f && flag.Lashing; s += 0.1f) { lhp.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                                Log("flagellant rage", three + " stacks x" + scale3.ToString("F2") + ", stun cleared " + cleared + ", triple lash " + lashed + ", spent " + (flag.Stacks.Value == 0),
+                                    three == 3 && Mathf.Abs(scale3 - (1f + 3f * FlagellantBrain.RagePerStack)) < 0.01f && cleared && lashed && flag.Stacks.Value == 0);
+                                fh.ServerDamage(1e6f, flag.transform.position);
+                            }
+                            else Log("flagellant rage", "no flagellant", false);
+                            lhp.ServerSetFraction(1f);
+
+                            var oldSplit = new System.Collections.Generic.HashSet<AbyssalSplitterBrain>(EnemyBrain.All.OfType<AbyssalSplitterBrain>());
+                            System.Collections.Generic.List<AbyssalSplitterBrain> Fresh() => EnemyBrain.All.OfType<AbyssalSplitterBrain>().Where(s => s != null && !s.IsDead && !oldSplit.Contains(s)).ToList();
+                            var blob = dd.ServerDebugSpawn("splitter", local.transform.position + fwd0 * 14f, false, true) as AbyssalSplitterBrain;
+                            if (blob != null)
+                            {
+                                yield return new WaitForSeconds(0.3f);
+                                float bigMax = blob.GetComponent<Health>().Max.Value;
+                                blob.GetComponent<Health>().ServerDamage(1e6f, blob.transform.position);
+                                yield return new WaitForSeconds(0.4f);
+                                var kids = Fresh();
+                                float kidMax = kids.Count > 0 ? kids[0].GetComponent<Health>().Max.Value : 0f;
+                                bool smaller = kids.Count == 2 && kids.All(k => k.Splitling.Value) && Mathf.Abs(kidMax / bigMax - AbyssalSplitterBrain.SplitlingHealth) < 0.05f;
+                                foreach (var k in kids) k.ServerStun(30f);
+                                if (kids.Count > 0) kids[0].GetComponent<Health>().ServerDamage(1e6f, kids[0].transform.position);
+                                yield return new WaitForSeconds(0.3f);
+                                int afterKill = Fresh().Count;
+                                foreach (var k in Fresh()) k.GetComponent<Health>().ServerDamage(1e6f, k.transform.position);
+
+                                var twin = dd.ServerDebugSpawn("splitter", local.transform.position + fwd0 * 14f, false, true) as AbyssalSplitterBrain;
+                                bool merged = false; float mergedFrac = 0f;
+                                if (twin != null)
+                                {
+                                    yield return new WaitForSeconds(0.3f);
+                                    twin.GetComponent<Health>().ServerDamage(1e6f, twin.transform.position);
+                                    yield return new WaitForSeconds(0.4f);
+                                    var pair = Fresh();
+                                    if (pair.Count == 2)
+                                    {
+                                        pair[1].ServerDebugPlace(pair[0].transform.position + Vector3.right * 0.5f);
+                                        yield return new WaitForSeconds(0.8f);
+                                        var one = Fresh();
+                                        merged = one.Count == 1 && !one[0].Splitling.Value;
+                                        mergedFrac = merged ? one[0].GetComponent<Health>().Fraction : 0f;
+                                    }
+                                    foreach (var k in Fresh()) k.GetComponent<Health>().ServerDamage(1e6f, k.transform.position);
+                                }
+                                Log("splitter splits", "two splitlings at " + (kidMax / Mathf.Max(1f, bigMax)).ToString("F2") + " health " + smaller + ", splitling death spawns " + (afterKill - 1) + " more, re-merged " + merged + " at " + (mergedFrac * 100f).ToString("F0") + "%",
+                                    smaller && afterKill == 1 && merged && Mathf.Abs(mergedFrac - AbyssalSplitterBrain.MergeHealth) < 0.05f);
+                            }
+                            else Log("splitter splits", "no splitter", false);
+                        }
+
                         var lurkRoom = DungeonDirector.Layout.StartRoom;
                         var lurk = dd.ServerDebugSpawn("lurker", lurkRoom.Center + new Vector3(lurkRoom.Size.x * 0.25f, 0.1f, lurkRoom.Size.y * 0.25f), true) as LurkerBrain;
                         if (lurk != null)
@@ -3730,7 +3844,7 @@ namespace Deepbound.Networking
 
                             var mechProg = local.GetComponent<PlayerProgress>();
                             {
-                                var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall };
+                                var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall, RoomFeature.FloodgateLock, RoomFeature.GibbetCages, RoomFeature.AlchemistWorkshop, RoomFeature.GhoulKennel };
                                 bool rooms = true, quiet = true, mazeOk = true, beams = true;
                                 foreach (var ft in mechanicFeatures)
                                 {
@@ -3756,7 +3870,7 @@ namespace Deepbound.Networking
                                     if (seen == 0) rooms = false;
                                 }
                                 DungeonLayout.ForcedMechanicRoom = RoomFeature.None;
-                                Log("mechanic rooms", "pillory, mine, maze, bloodwell and clockwork build on forced seeds: " + rooms + ", no stray foes " + quiet + ", mine beams " + beams + ", maze solvable " + mazeOk, rooms && quiet && beams && mazeOk);
+                                Log("mechanic rooms", "pillory, mine, maze, bloodwell, clockwork, floodgate, gibbets, workshop and kennel build on forced seeds: " + rooms + ", no stray foes " + quiet + ", mine beams " + beams + ", maze solvable " + mazeOk, rooms && quiet && beams && mazeOk);
                             }
 
                             {
@@ -3820,6 +3934,141 @@ namespace Deepbound.Networking
                                 for (int i = 0; i < 1000; i++) if (ClockworkHall.Sweeping(2, i * ClockworkHall.Period * 4f / 1000f)) sweeping++;
                                 float share = sweeping / 1000f;
                                 Log("clockwork blades", "arm hits " + onArm + ", beside and beyond it safe " + offArm + ", sweeping " + Mathf.RoundToInt(share * 100f) + "% of the beat", onArm && offArm && share > 0.2f && share < 0.4f);
+                            }
+
+                            {
+                                var wf = local.transform.forward;
+                                var wr = local.transform.right;
+                                var wh = local.GetComponent<Health>();
+                                var wbase = local.transform.position + wf * 9f;
+                                var valve = dd.SpawnFloodgate(9990, local.transform.position + wf * 1.5f, wbase, new System.Collections.Generic.List<Vector3> { wbase + wr * 3f, wbase - wr * 3f, wbase + wf * 3f });
+                                yield return new WaitForSeconds(0.3f);
+                                valve.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(1f);
+                                bool channelling = valve.ChannelStart.Value >= 0 && valve.DrainFraction > 0f && valve.DrainFraction < 1f;
+                                wh.Unavoidable().ServerDamage(3f, local.transform.position);
+                                yield return new WaitForSeconds(0.3f);
+                                bool interrupted = valve.ChannelStart.Value < 0 && !valve.Spent.Value;
+                                int chestsBefore = Interactable.All.Count(i => i is Chest);
+                                valve.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(SideShrine.ValveSeconds + 0.7f);
+                                int drowned = dd.LastDrowned.Count(b => b != null && b.IsSpawned);
+                                bool chestShown = Interactable.All.Count(i => i is Chest) == chestsBefore + 1;
+                                Log("floodgate drain", "channel runs " + channelling + ", a hit breaks it " + interrupted + ", drained " + valve.Spent.Value + ", chest revealed " + chestShown + ", " + drowned + " drowned woke",
+                                    channelling && interrupted && valve.Spent.Value && chestShown && drowned >= DungeonDirector.SiltMin && drowned <= 3);
+                                foreach (var b in dd.LastDrowned) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
+                                foreach (var spawnedChest in Interactable.All.Where(x => x is Chest && Vector3.Distance(x.transform.position, wbase) < 6f).ToList()) spawnedChest.NetworkObject.Despawn();
+                                wh.ServerHeal(wh.Max.Value);
+                                valve.NetworkObject.Despawn();
+                            }
+
+                            {
+                                var gf = local.transform.forward;
+                                var gr = local.transform.right;
+                                var gbase = local.transform.position + gf * 8f;
+                                var chains = new System.Collections.Generic.List<Breakable>();
+                                for (int i = 0; i < 3; i++) chains.Add(dd.ServerSpawnGibbet(gbase + gr * (i - 1) * 3.4f, i, i));
+                                yield return new WaitForSeconds(0.3f);
+                                bool heights = Breakable.GibbetBottom(0) < Breakable.GibbetBottom(1) && Breakable.GibbetBottom(1) < Breakable.GibbetBottom(2) && Breakable.GibbetBottom(2) + Breakable.GibbetCageHeight < Breakable.GibbetCeiling;
+                                int dropsBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length;
+                                int foesBefore = EnemyBrain.All.Count;
+                                chains[0].GetComponent<Health>().ServerDamage(5f, gbase);
+                                yield return new WaitForSeconds(Breakable.GibbetFall(0) + 0.4f);
+                                bool lootFell = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length > dropsBefore;
+                                bool onlyOne = EnemyBrain.All.Count == foesBefore && chains[1].GetComponent<Health>().IsAlive;
+                                chains[1].GetComponent<Health>().ServerDamage(5f, gbase);
+                                yield return new WaitForSeconds(Breakable.GibbetFall(1) + 0.3f);
+                                var prisoner = EnemyBrain.All.Skip(foesBefore).FirstOrDefault(b => b != null);
+                                bool caged = prisoner != null && prisoner.IsStunned;
+                                int thanksBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length;
+                                yield return new WaitForSeconds(DungeonDirector.PrisonerThanks + 0.5f);
+                                bool thanked = (prisoner == null || !prisoner.IsSpawned) && FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length > thanksBefore;
+                                int mimicsBefore = EnemyBrain.All.Count(b => b is MimicBrain);
+                                chains[2].GetComponent<Health>().ServerDamage(5f, gbase);
+                                yield return new WaitForSeconds(Breakable.GibbetFall(2) + 0.4f);
+                                var mimics = EnemyBrain.All.Where(b => b is MimicBrain).ToList();
+                                bool ambush = mimics.Count == mimicsBefore + 1;
+                                Log("gibbet cage drop", "heights distinct " + heights + ", loot cage dropped " + lootFell + " alone " + onlyOne + ", prisoner held " + caged + " and thanked " + thanked + ", mimic ambush " + ambush,
+                                    heights && lootFell && onlyOne && caged && thanked && ambush);
+                                foreach (var b in mimics) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
+                                foreach (var c in chains) if (c != null && c.IsSpawned) c.NetworkObject.Despawn();
+                                local.GetComponent<Health>().ServerHeal(local.GetComponent<Health>().Max.Value);
+                            }
+
+                            {
+                                var af = local.transform.forward;
+                                var ar = local.transform.right;
+                                var abase = local.transform.position + af * 9f;
+                                dd.SpawnWorkshop(9991, abase, abase - ar * 3.4f, abase + ar * 3.4f);
+                                dd.SpawnWorkshop(9992, abase + af * 6f, abase + af * 6f - ar * 3.4f, abase + af * 6f + ar * 3.4f);
+                                yield return new WaitForSeconds(0.3f);
+                                var vatsOf = new System.Func<int, System.Collections.Generic.List<SideShrine>>(g => SideShrine.All.Where(s => s != null && s.Type.Value == SideShrine.Kind.Vat && s.Group.Value == g).OrderBy(s => s.Choice.Value).ToList());
+                                var bowlOf = new System.Func<int, Breakable>(g => FindObjectsByType<Breakable>(FindObjectsSortMode.None).FirstOrDefault(x => x.Type.Value == Breakable.Kind.AlchemyBowl && x.WorkGroup == g && x.IsSpawned));
+                                var good = vatsOf(9991);
+                                int potionsBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length + local.GetComponent<Flasks>().Count(Flasks.Kind.Frost) + local.GetComponent<Flasks>().Count(Flasks.Kind.Holy);
+                                good[0].ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.2f);
+                                bool oneBrew = good[0].Coins.Value == 1 && bowlOf(9991) != null;
+                                good[1].ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.5f);
+                                int potionsAfter = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length + local.GetComponent<Flasks>().Count(Flasks.Kind.Frost) + local.GetComponent<Flasks>().Count(Flasks.Kind.Holy);
+                                bool rewarded = potionsAfter > potionsBefore && bowlOf(9991) == null && good.All(v => v.Spent.Value);
+
+                                var bad = vatsOf(9992);
+                                var brewFoe = dd.ServerDebugSpawn("skeleton", abase + af * 6f + af * 0.5f, false, true);
+                                yield return new WaitForSeconds(0.3f);
+                                float brewFoeHp = brewFoe != null ? brewFoe.GetComponent<Health>().Current.Value : 0f;
+                                bad[0].ServerDebugUse(mechProg);
+                                bad[0].ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.4f);
+                                bool telegraphed = bowlOf(9992) != null && !bad[0].Spent.Value;
+                                yield return new WaitForSeconds(DungeonDirector.FlameDelay + 0.5f);
+                                bool exploded = bowlOf(9992) == null && bad.All(v => v.Spent.Value) && brewFoe != null && (!brewFoe.GetComponent<Health>().IsAlive || brewFoe.GetComponent<Health>().Current.Value < brewFoeHp);
+
+                                dd.SpawnWorkshop(9993, abase - af * 6f, abase - af * 6f - ar * 3.4f, abase - af * 6f + ar * 3.4f);
+                                yield return new WaitForSeconds(0.3f);
+                                var hitBowl = bowlOf(9993);
+                                hitBowl.GetComponent<Health>().ServerDamage(5f, abase);
+                                yield return new WaitForSeconds(DungeonDirector.FlameDelay + 0.5f);
+                                bool hitBoom = bowlOf(9993) == null && vatsOf(9993).All(v => v.Spent.Value);
+                                Log("alchemist mix", "one brew held " + oneBrew + ", both poured reward " + rewarded + ", same vat twice telegraphs " + telegraphed + " then blasts " + exploded + ", hitting the bowl blasts " + hitBoom,
+                                    oneBrew && rewarded && telegraphed && exploded && hitBoom);
+                                if (brewFoe != null && brewFoe.IsSpawned) brewFoe.NetworkObject.Despawn();
+                                foreach (var s in SideShrine.All.Where(s => s != null && s.Type.Value == SideShrine.Kind.Vat && s.Group.Value >= 9991 && s.Group.Value <= 9993).ToList()) s.NetworkObject.Despawn();
+                            }
+
+                            {
+                                var kf = local.transform.forward;
+                                var kr = local.transform.right;
+                                var kbase = local.transform.position + kf * 12f;
+                                var pens = new System.Collections.Generic.List<Vector3> { kbase - kr * 4f, kbase, kbase + kr * 4f };
+                                var lever = dd.ServerDebugKennel(local.transform.position + kf * 1.5f, pens, kbase);
+                                yield return new WaitForSeconds(0.5f);
+                                var pack = dd.KennelGhouls(9998);
+                                foreach (var g in pack)
+                                {
+                                    if (g == null) continue;
+                                    var gface = kbase - g.transform.position;
+                                    g.ServerDebugHold(gface, 30f);
+                                    g.ServerRest(gface, RestPose.Sleep);
+                                }
+                                yield return new WaitForSeconds(0.3f);
+                                int asleep = pack.Count(g => g != null && g.Resting.Value == RestPose.Sleep);
+                                yield return new WaitForSeconds(1.2f);
+                                int stillAsleep = pack.Count(g => g != null && g.IsResting);
+                                pack[0].GetComponent<Health>().ServerDamage(1f, pens[0]);
+                                yield return new WaitForSeconds(1.2f);
+                                int awake = pack.Count(g => g != null && g.IsSpawned && !g.IsResting);
+                                int dropsBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length;
+                                lever.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.2f);
+                                foreach (var g in pack) if (g != null && g.IsSpawned) g.GetComponent<Health>().ServerDamage(1000000f, g.transform.position);
+                                yield return new WaitForSeconds(DungeonDirector.KennelBeat * 3f);
+                                bool paid = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length >= dropsBefore + 6;
+                                Log("ghoul kennel", asleep + " ghouls asleep, quiet keeps " + stillAsleep + ", one struck wakes " + awake + ", lever " + lever.Spent.Value + ", a cleared kennel pays " + paid,
+                                    pack.Count == 3 && asleep == 3 && stillAsleep == 3 && awake == 3 && lever.Spent.Value && paid);
+                                foreach (var g in pack) if (g != null && g.IsSpawned) g.NetworkObject.Despawn();
+                                lever.NetworkObject.Despawn();
                             }
 
                             {
@@ -7190,6 +7439,91 @@ namespace Deepbound.Networking
                 Log("cinder pit", "in pit " + inPit + ", theme " + pitTheme + ", lava pools " + pools + ", burns " + burned + ", lord " + (vh != null ? vh.DisplayName : "none") + ", stages " + stages + ", seekers burst " + burst,
                     inPit && pitTheme == "The Cinder Pit" && pools > 0 && burned && vh != null && stages >= 1 && burst >= 1);
                 pd.ServerDebugStartFloor(depthBefore);
+                yield return new WaitForSeconds(2.5f);
+            }
+
+            if (net.IsServer && local != null)
+            {
+                var dsDir = DungeonDirector.Instance;
+                var dsHp = local.GetComponent<Health>();
+                var dsMotor = local.GetComponent<FirstPersonMotor>();
+                int dsDepthWas = Mathf.Max(0, dsDir.Floor.Value.y);
+                string dsWhy = "";
+                bool dsAll = true;
+                foreach (int dsDepth in new[] { 1, 3, 5, 7 })
+                {
+                    dsDir.ServerDebugStartFloor(dsDepth);
+                    yield return new WaitForSeconds(2.5f);
+                    var dsBoss = BossBrain.Active;
+                    bool dsOk = false;
+                    string dsName = "none";
+                    if (dsBoss != null && dsBoss.HasDesperation)
+                    {
+                        dsName = dsBoss.DisplayName;
+                        dsBoss.Dormant = false;
+                        dsMotor.Teleport(dsBoss.transform.position + Flat3(dsBoss.transform.forward).normalized * 9f + Vector3.up * 0.1f, Quaternion.LookRotation(-Flat3(dsBoss.transform.forward)));
+                        yield return new WaitForSeconds(0.3f);
+                        int dsZones0 = dsBoss.ZonesResolved;
+                        bool dsPre = dsBoss.DesperationFired;
+                        bool dsForced = dsBoss.ServerDebugDesperation();
+                        for (float t = 0f; t < 14f && dsBoss.DesperationCasts == 0; t += 0.2f) { dsHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                        bool dsCast = dsBoss.DesperationCasts == 1;
+                        for (float t = 0f; t < 9f && (dsBoss.GimmickRunning || t < 0.4f); t += 0.2f) { dsHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                        dsOk = !dsPre && dsForced && dsCast && dsBoss.ZonesResolved > dsZones0 && !dsBoss.GimmickRunning;
+                        dsName += " cast " + dsCast + " zones " + (dsBoss.ZonesResolved - dsZones0);
+                    }
+                    dsWhy += dsName + (dsOk ? " ok" : " FAILED") + ", ";
+                    dsAll &= dsOk;
+                }
+                dsHp.ServerSetFraction(1f);
+                Log("boss desperation", dsWhy + "each master fires its move once below 8% and its zones resolve", dsAll);
+                dsDir.ServerDebugStartFloor(dsDepthWas);
+                yield return new WaitForSeconds(2.5f);
+            }
+
+            if (net.IsServer && local != null)
+            {
+                var rlDir = DungeonDirector.Instance;
+                var rlHp = local.GetComponent<Health>();
+                int rlDepthWas = Mathf.Max(0, rlDir.Floor.Value.y);
+                rlDir.ServerDebugReliquary();
+                yield return new WaitForSeconds(2.5f);
+                var rl = BossBrain.Active as ReliquaryBrain;
+                bool rlOk = false;
+                string rlWhy = "no reliquary boss";
+                if (rl != null)
+                {
+                    rl.Dormant = false;
+                    local.GetComponent<FirstPersonMotor>().Teleport(rl.transform.position + Flat3(rl.transform.forward).normalized * 7f + Vector3.up * 0.1f, Quaternion.LookRotation(-Flat3(rl.transform.forward)));
+                    for (float t = 0f; t < 3f && rl.CasesStanding < 3; t += 0.2f) { rlHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                    int rlStanding = rl.CasesStanding;
+                    var rlFrontAt = rl.transform.position + rl.transform.forward * 3f;
+                    float rlGuarded = rl.FrontFactor(rlFrontAt), rlBehind = rl.FrontFactor(rl.transform.position - rl.transform.forward * 3f);
+                    bool rlPulse = rl.ServerDebugPulse();
+                    for (float t = 0f; t < ReliquaryBrain.PulseTell + 1.2f && rl.PulsesCast == 0; t += 0.2f) { rlHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                    bool rlHealed = rl.PulsesCast >= 1;
+                    bool rlHymn = rl.ServerDebugHymn();
+                    for (float t = 0f; t < ReliquaryBrain.HymnTell + 1.5f && rl.HymnsSung == 0; t += 0.2f) { rlHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                    bool rlSang = rl.HymnsSung >= 1;
+                    bool rlBrokeWard = rl.ServerDebugBreakCase(ReliquaryCase.Slot.Ward);
+                    yield return new WaitForSeconds(0.4f);
+                    bool rlWardGone = !rl.Has(ReliquaryCase.Slot.Ward) && Mathf.Approximately(rl.FrontFactor(rlFrontAt), 1f) && rl.CasesStanding == rlStanding - 1 && rl.Punished;
+                    bool rlBrokeMercy = rl.ServerDebugBreakCase(ReliquaryCase.Slot.Mercy);
+                    yield return new WaitForSeconds(0.4f);
+                    bool rlMercyGone = !rl.Has(ReliquaryCase.Slot.Mercy) && !rl.ServerDebugPulse();
+                    rl.Health.ServerSetFraction(0.49f);
+                    for (float t = 0f; t < 7f && rl.Form.Value == 0; t += 0.2f) { rlHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                    bool rlFused = rl.Form.Value == 1 && rl.CasesStanding == 0 && rl.Has(ReliquaryCase.Slot.Hymn);
+                    rl.Health.ServerDamage(BossBrain.KillDamage, rl.transform.position, local.NetworkObjectId);
+                    yield return new WaitForSeconds(1.2f);
+                    bool rlRelic = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Any(d => d.Kind.Value == LootKind.Relic);
+                    rlWhy = "cases " + rlStanding + ", guard " + rlGuarded.ToString("F2") + " front / " + rlBehind.ToString("F2") + " behind, pulse " + rlPulse + " healed " + rlHealed + ", hymn " + rlHymn + " sung " + rlSang
+                        + ", ward case broke " + rlBrokeWard + " gone " + rlWardGone + ", mercy case broke " + rlBrokeMercy + " gone " + rlMercyGone + ", fused " + rlFused + ", relic dropped " + rlRelic;
+                    rlOk = rlStanding == 3 && rlGuarded < 0.99f && Mathf.Approximately(rlBehind, 1f) && rlPulse && rlHealed && rlHymn && rlSang && rlBrokeWard && rlWardGone && rlBrokeMercy && rlMercyGone && rlFused && rlRelic;
+                }
+                rlHp.ServerSetFraction(1f);
+                Log("reliquary cases", rlWhy, rlOk);
+                rlDir.ServerDebugStartFloor(rlDepthWas);
                 yield return new WaitForSeconds(2.5f);
             }
 

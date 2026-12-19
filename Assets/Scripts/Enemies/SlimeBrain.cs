@@ -20,8 +20,6 @@ namespace Deepbound.Enemies
         public readonly NetworkVariable<byte> Stage = new NetworkVariable<byte>();
 
         private int shownStage;
-        private Transform body;
-        private float wobble;
 
         public float StageSize => StageScale[Mathf.Clamp(Stage.Value, 0, Stages - 1)];
         public bool CanSplit => Stage.Value < Stages - 1;
@@ -32,8 +30,6 @@ namespace Deepbound.Enemies
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
-            body = Rig != null ? Rig.Torso : null;
-            wobble = Random.Range(0f, 10f);
             Stage.OnValueChanged += (_, now) => ShowStage(now);
             ShowStage(Stage.Value);
         }
@@ -96,16 +92,6 @@ namespace Deepbound.Enemies
             if (IsServer && CanSplit) World.DungeonDirector.Instance?.ServerSplitSlime(this);
             BurstRpc(transform.position, StageSize);
             base.OnDied(h);
-        }
-
-        private void LateUpdate()
-        {
-            if (body == null || IsDead) return;
-            float moving = agent != null && agent.enabled ? Mathf.Clamp01(agent.velocity.magnitude / 2f) : 0f;
-            if (!IsServer) moving = 0.6f;
-            wobble += Time.deltaTime * (5f + 5f * moving);
-            float squash = Recovering ? 0f : Mathf.Sin(wobble) * (0.05f + 0.09f * moving);
-            body.localScale = new Vector3(1f - squash * 0.6f, 1f + squash, 1f - squash * 0.6f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

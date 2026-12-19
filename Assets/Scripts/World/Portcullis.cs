@@ -11,6 +11,7 @@ namespace Deepbound.World
     public class Portcullis : NetworkBehaviour
     {
         public const float PickSeconds = 14f, RogueHands = 1.5f, PickReach = 2.4f, PickTick = 0.25f, PickHeldFor = 0.45f, PickOpenSeconds = 5f, PickDecay = 0.02f;
+        private const float FallGravity = 26f, BounceMinSpeed = 1.2f, BounceRestitution = 0.22f, RiseSpeed = 1.2f, ShakeReach = 0.035f;
 
         public readonly NetworkVariable<bool> Closed = new NetworkVariable<bool>();
         public readonly NetworkVariable<bool> Pickable = new NetworkVariable<bool>();
@@ -20,7 +21,7 @@ namespace Deepbound.World
 
         private readonly Dictionary<ulong, (float at, float hands)> pickers = new Dictionary<ulong, (float, float)>();
         private Transform bars, padlock;
-        private float drop, reopenAt = -1f, nextTick, nextClick;
+        private float drop, dropVel, shake, reopenAt = -1f, nextTick, nextClick;
         private bool wantClosed;
         private BoxCollider block;
         private NavMeshObstacle obstacle;
@@ -109,11 +110,39 @@ namespace Deepbound.World
 
         private void Update()
         {
-            drop = Mathf.MoveTowards(drop, Closed.Value ? 1f : 0f, Time.deltaTime * (Closed.Value ? 6f : 1.2f));
-            if (bars != null) bars.localPosition = new Vector3(0f, Mathf.Lerp(DungeonLayout.CorridorHeight, 0f, drop), 0f);
-            if (padlock != null) padlock.gameObject.SetActive(CanPick && drop > 0.95f);
+            MoveBars();
+            if (bars != null) bars.localPosition = new Vector3(Mathf.Sin(Time.time * 61f) * ShakeReach * shake, Mathf.Lerp(DungeonLayout.CorridorHeight, 0f, drop), 0f);
+            if (padlock != null)
+            {
+                padlock.gameObject.SetActive(CanPick && drop > 0.95f);
+                padlock.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 9f) * 14f * shake);
+            }
             if (IsServer) ServerTick();
             LocalTick();
+        }
+
+        private void MoveBars()
+        {
+            float dt = Time.deltaTime;
+            shake = Mathf.MoveTowards(shake, 0f, dt * 1.8f);
+            if (Closed.Value)
+            {
+                if (drop >= 1f && dropVel == 0f) return;
+                dropVel += FallGravity * dt;
+                drop += dropVel * dt;
+                if (drop < 1f) return;
+                drop = 1f;
+                bool lands = dropVel > BounceMinSpeed;
+                if (lands) shake = Mathf.Clamp01(dropVel / 7f);
+                dropVel = lands ? -dropVel * BounceRestitution : 0f;
+                return;
+            }
+            dropVel = 0f;
+            if (drop <= 0f) return;
+            float ease = Mathf.Min(Mathf.Min(1f, (1f - drop) * 8f + 0.25f), drop * 6f + 0.2f);
+            float stutter = 0.8f + 0.2f * Mathf.Sin(Time.time * 19f);
+            drop = Mathf.MoveTowards(drop, 0f, dt * RiseSpeed * ease * stutter);
+            shake = Mathf.Max(shake, 0.12f);
         }
 
         private void ServerTick()

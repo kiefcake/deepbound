@@ -30,9 +30,9 @@ namespace Deepbound.Enemies
             _ => RestPose.None,
         };
 
-        public bool ServerRest(Vector3 face)
+        public bool ServerRest(Vector3 face, RestPose forced = RestPose.None)
         {
-            var pose = RestFor;
+            var pose = forced != RestPose.None ? forced : RestFor;
             if (!IsServer || IsDead || pose == RestPose.None || IsBoss || Elite.Value || IsChampion || OnPatrol || !Searcher) return false;
             face.y = 0f;
             if (face.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(face);
@@ -45,12 +45,14 @@ namespace Deepbound.Enemies
 
         private void Rise()
         {
+            bool woken = Resting.Value == RestPose.Sleep;
             Resting.Value = RestPose.None;
+            if (woken) PlayActionRpc(RigAction.Alarm, RiseSeconds);
             busyUntil = Mathf.Max(busyUntil, Time.time + RiseSeconds);
             Rises++;
         }
 
-        private float RestSight => IsResting ? RestSightHalfAngle : SightHalfAngle;
+        private float RestSight => Resting.Value == RestPose.Sleep ? -1f : IsResting ? RestSightHalfAngle : SightHalfAngle;
 
         private float RestSense => IsResting ? RestSenseRadius : SenseRadius;
 
@@ -59,9 +61,9 @@ namespace Deepbound.Enemies
             var pose = IsDead ? RestPose.None : Resting.Value;
             if (pose != RestPose.None)
             {
-                var e = pose == RestPose.Sit ? Emote.Sit : Emote.Kneel;
+                var e = pose == RestPose.Sit ? Emote.Sit : pose == RestPose.Sleep ? Emote.Sleep : Emote.Kneel;
                 if (Rig.EmoteNow != e || !Rig.Emoting) Rig.PlayEmote(e, RestHold);
-                Rig.GlancePitch = pose == RestPose.Sit ? SitBow : pose == RestPose.Kneel ? PrayBow : FeedBow;
+                Rig.GlancePitch = pose == RestPose.Sit ? SitBow : pose == RestPose.Kneel ? PrayBow : pose == RestPose.Sleep ? 0f : FeedBow;
                 Rig.HeadBob = pose == RestPose.Feed ? FeedGnaw : 0f;
                 if (pose == RestPose.Feed && carcass == null) carcass = BuildCarcass();
                 restShown = true;
