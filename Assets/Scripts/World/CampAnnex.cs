@@ -9,6 +9,8 @@ namespace Deepbound.World
         public static readonly Vector3 Centre = Lobby.Origin + new Vector3(29.4f, 0f, -17f);
         public static readonly Vector3 LawnCentre = Lobby.Origin + new Vector3(33.5f, 0f, -19.5f);
         public const float LawnX = 11.5f, LawnZ = 9.5f;
+        private const int TowerStepA = 2, TowerStepB = 8;
+        public static readonly float[] TowerDegrees = { ArcFrom + TowerStepA * ArcStep, ArcFrom + TowerStepB * ArcStep };
         private static readonly Color Grass = new Color(0.21f, 0.34f, 0.14f);
 
         public static bool InGap(float degrees) => Mathf.Abs(Mathf.DeltaAngle(degrees, GapCentre)) <= GapHalf;
@@ -37,7 +39,9 @@ namespace Deepbound.World
                 if (i % 2 == 1) d.AddBox(mid - dir * (thick * 0.5f + 0.5f) + Vector3.up * wallHeight * 0.35f, new Vector3(1f, wallHeight * 0.7f, 1f), Mat.StoneWall, rot);
                 if (i % 2 == 1 && deg > ArcFrom + 1f && deg < ArcTo - 1f)
                     Props.WallTorch(lights, Centre + dir * (WallRadius - 0.05f) + Vector3.up * 3.4f, -dir, false, new Color(1f, 0.6f, 0.3f));
-                if (i % 4 == 2)
+                if (i == TowerStepA || i == TowerStepB)
+                    Lobby.AddTower(Centre + dir * (WallRadius + 0.6f), dir, s, d, lights, true);
+                else if (i % 4 == 2)
                     Props.Banner(lights, Centre + dir * (WallRadius - 0.05f) + Vector3.up * 7.2f, -dir, i % 8 == 2 ? new Color(0.45f, 0.08f, 0.08f) : new Color(0.12f, 0.12f, 0.3f));
             }
         }

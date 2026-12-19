@@ -2637,7 +2637,7 @@ namespace Deepbound.Networking
                                 siren.GetComponent<Health>().ServerDamage(siren.GetComponent<Health>().Max.Value * 0.12f, local.transform.position, local.NetworkObjectId);
                                 yield return new WaitForSeconds(0.2f);
                                 bool broke = !siren.Singing && siren.IsStunned && siren.Broken == 1;
-                                Log("siren lure", "sang " + sang + ", pulled " + (d0 - dMin).ToString("F1") + " m, hit broke the song " + broke, sang && pulled && broke);
+                                Log("siren lure", "sang " + sang + ", pulled " + (d0 - dMin).ToString("F1") + " m from " + d0.ToString("F1") + " m, clear line " + CombatQuery.ClearLine(siren.Mouth, local.GetComponent<Health>()) + ", hit broke the song " + broke, sang && pulled && broke);
                                 siren.GetComponent<Health>().ServerDamage(1e6f, siren.transform.position);
                             }
                             else Log("siren lure", "no siren", false);
@@ -2695,6 +2695,7 @@ namespace Deepbound.Networking
                                 blob.GetComponent<Health>().ServerDamage(1e6f, blob.transform.position);
                                 yield return new WaitForSeconds(0.4f);
                                 var kids = Fresh();
+                                string splitWhy = "blob dead " + blob.IsDead + ", fresh " + kids.Count + ", splitlings " + kids.Count(k => k.Splitling.Value);
                                 float kidMax = kids.Count > 0 ? kids[0].GetComponent<Health>().Max.Value : 0f;
                                 bool smaller = kids.Count == 2 && kids.All(k => k.Splitling.Value) && Mathf.Abs(kidMax / bigMax - AbyssalSplitterBrain.SplitlingHealth) < 0.05f;
                                 foreach (var k in kids) k.ServerStun(30f);
@@ -2721,7 +2722,7 @@ namespace Deepbound.Networking
                                     }
                                     foreach (var k in Fresh()) k.GetComponent<Health>().ServerDamage(1e6f, k.transform.position);
                                 }
-                                Log("splitter splits", "two splitlings at " + (kidMax / Mathf.Max(1f, bigMax)).ToString("F2") + " health " + smaller + ", splitling death spawns " + (afterKill - 1) + " more, re-merged " + merged + " at " + (mergedFrac * 100f).ToString("F0") + "%",
+                                Log("splitter splits", "two splitlings at " + (kidMax / Mathf.Max(1f, bigMax)).ToString("F2") + " health " + smaller + " (" + splitWhy + ")" + ", splitling death spawns " + (afterKill - 1) + " more, re-merged " + merged + " at " + (mergedFrac * 100f).ToString("F0") + "%",
                                     smaller && afterKill == 1 && merged && Mathf.Abs(mergedFrac - AbyssalSplitterBrain.MergeHealth) < 0.05f);
                             }
                             else Log("splitter splits", "no splitter", false);

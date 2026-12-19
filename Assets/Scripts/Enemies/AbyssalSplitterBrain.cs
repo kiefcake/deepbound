@@ -24,7 +24,7 @@ namespace Deepbound.Enemies
 
         public bool Merged { get; set; }
 
-        public void ServerMarkSplitling() => Splitling.Value = true;
+        public static bool SpawningSplitling;
 
         public void ServerPair(AbyssalSplitterBrain other)
         {
@@ -45,6 +45,7 @@ namespace Deepbound.Enemies
 
         public override void OnNetworkSpawn()
         {
+            if (IsServer && SpawningSplitling) Splitling.Value = true;
             base.OnNetworkSpawn();
             Rig?.Play(RigAction.Wobble, SpawnWobble);
             if (!Splitling.Value) return;

@@ -27,8 +27,9 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
   curtain wall between the east and south-east towers with a round wall bay, grass lawn, willow, bench, path,
   flowers and ferns. The old pond spot is bare plaza again. The tall wooden poles beside the tent are the string-light
   poles and the cream board near the shrine is the back of the Shrine sign: both kept. Every stall awning has a solid
-  box and the tent walls and roof are solid (smoke "tent and pond solid"). Still open: the minimap draws the annex as
-  a plain rect; the annex wall has no towers; the dock lantern glass reads cream at close range.
+  box and the tent walls and roof are solid (smoke "tent and pond solid"). Still open: the dock lantern glass reads cream at close range.
+  NEEDS A -camptour RENDER CHECK: the minimap now draws the round bay, its wall arc and towers, and the lawn and pond as ellipses;
+  two towers (`Lobby.AddTower`, shared with the curtain wall) stand on the annex arc 40 degrees in from each joint.
 - [ ] Pond and clutter pass (rendered with `-camptour -tourquick`, which now also shoots `pond_*` from the dock, the shore,
   the road and the banks): the well is replaced by the pond. REMOVED as purposeless or in the way: the well and its
   torch; the two six-metre banner poles that flanked it; three hay bales, two barrels and a lone plank box by the gate

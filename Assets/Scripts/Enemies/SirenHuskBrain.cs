@@ -34,7 +34,7 @@ namespace Deepbound.Enemies
             return true;
         }
 
-        private Vector3 Mouth => transform.position + Vector3.up * 1.5f;
+        public Vector3 Mouth => transform.position + Vector3.up * 1.5f;
 
         private void BeginSong()
         {

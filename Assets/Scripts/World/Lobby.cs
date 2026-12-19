@@ -325,6 +325,10 @@ namespace Deepbound.World
             s.Add(MeshKit.Cylinder(Radius + 2f, Radius + 2f, 0.4f, 48), Mat.Flagstone, Matrix4x4.Translate(o + Vector3.down * 0.4f));
         }
 
+        private static Mesh towerCone;
+
+        private static Mesh TowerCone => towerCone != null ? towerCone : towerCone = MeshKit.Lathe("towerCone", new[] { new Vector2(0f, 0f), new Vector2(3.4f, 0f), new Vector2(0f, 6.5f) }, 12);
+
         private static void BuildCurtainWall(Vector3 o, MeshKit.Batcher s, MeshKit.Batcher d, Transform lights)
         {
             const int segments = 40;
@@ -346,24 +350,22 @@ namespace Deepbound.World
                 if (i % 4 == 2) d.AddBox(mid - dir * (WallThick / 2f + 0.5f) + Vector3.up * WallHeight * 0.35f, new Vector3(1f, WallHeight * 0.7f, 1f), Mat.StoneWall, rot);
             }
 
-            var cone = MeshKit.Lathe("towerCone", new[] { new Vector2(0f, 0f), new Vector2(3.4f, 0f), new Vector2(0f, 6.5f) }, 12);
             for (int i = 0; i < 6; i++)
             {
-                float deg = i * 60f;
-                float a = deg * Mathf.Deg2Rad;
+                float a = i * 60f * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                var p = o + dir * (Radius + 0.6f);
-                s.Add(MeshKit.Cylinder(2.8f, 2.6f, 15f, 14), Mat.StoneWall, Matrix4x4.Translate(p));
-                d.Add(MeshKit.Cylinder(3.1f, 3.1f, 0.6f, 14), Mat.StoneWall, Matrix4x4.Translate(p + Vector3.up * 15f));
-                d.Add(cone, Mat.Dark, Matrix4x4.Translate(p + Vector3.up * 15.6f));
-
-                for (int k = 0; k < 2; k++)
-                {
-                    var w = p - dir * 2.65f + Vector3.up * (6f + k * 4.5f);
-                    d.AddBox(w, new Vector3(0.3f, 1.2f, 0.12f), Mat.Flame, Quaternion.LookRotation(dir));
-                }
-                Props.WallTorch(lights, p - dir * 2.75f + Vector3.up * 3f, -dir, i % 3 == 0, Fire);
+                AddTower(o + dir * (Radius + 0.6f), dir, s, d, lights, i % 3 == 0);
             }
+        }
+
+        public static void AddTower(Vector3 p, Vector3 dir, MeshKit.Batcher s, MeshKit.Batcher d, Transform lights, bool lit)
+        {
+            s.Add(MeshKit.Cylinder(2.8f, 2.6f, 15f, 14), Mat.StoneWall, Matrix4x4.Translate(p));
+            d.Add(MeshKit.Cylinder(3.1f, 3.1f, 0.6f, 14), Mat.StoneWall, Matrix4x4.Translate(p + Vector3.up * 15f));
+            d.Add(TowerCone, Mat.Dark, Matrix4x4.Translate(p + Vector3.up * 15.6f));
+            for (int k = 0; k < 2; k++)
+                d.AddBox(p - dir * 2.65f + Vector3.up * (6f + k * 4.5f), new Vector3(0.3f, 1.2f, 0.12f), Mat.Flame, Quaternion.LookRotation(dir));
+            Props.WallTorch(lights, p - dir * 2.75f + Vector3.up * 3f, -dir, lit, Fire);
         }
 
         private static void BuildKeep(Vector3 o, MeshKit.Batcher s, MeshKit.Batcher d, Transform lights)

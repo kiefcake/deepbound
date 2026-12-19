@@ -20,8 +20,9 @@ namespace Deepbound.World
                 var spot = DropSpots.Stand(at, at + side * (i == 0 ? 1f : -1f) * AbyssalSplitterBrain.SplitSpread, 0.25f, 0.5f);
                 var obj = Instantiate(splitterPrefab, spot, Quaternion.LookRotation(parent.transform.forward));
                 var child = obj.GetComponent<AbyssalSplitterBrain>();
-                child.ServerMarkSplitling();
-                obj.Spawn(destroyWithScene: true);
+                AbyssalSplitterBrain.SpawningSplitling = true;
+                try { obj.Spawn(destroyWithScene: true); }
+                finally { AbyssalSplitterBrain.SpawningSplitling = false; }
                 child.ServerScale(parent.ScaledPlayers, parent.Depth);
                 child.ServerAggroNearest();
                 spawned.Add(obj);

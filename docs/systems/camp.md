@@ -54,7 +54,7 @@ failing costs favour. Rewards gold, embers, sigils, signature relics on special 
 - Pastimes: pond fishing, the knife board, bell peal (a blessing for the next floor), arm wrestling (Big Gorm, or
   delver against delver), the gong Test of Might, the training dummies and archery range.
 - THE GARDEN ANNEX (`World/CampAnnex`): the curtain wall is open between the east and south-east towers
-  (`CampAnnex.InGap`) and a 17.5 m round bay of wall, ground and lawn bulges out from it. A stepping-stone path from
+  (`CampAnnex.InGap`) and a 17.5 m round bay of wall, ground and lawn bulges out from it, with two towers (`Lobby.AddTower`) on the arc. The minimap draws the bay, arc, lawn and pond. A stepping-stone path from
   the plaza leads to the pond.
 - THE POND (`World/PondBuilder`, `World/CampPond`, `Lobby.PondSpot`): an ellipse of calm dark water (6.4 x 4.8 m) in the
   annex lawn with a mossy rim of stones, cattail reeds, lily pads with flowers, stepping stones, a plank dock with piles
