@@ -19,6 +19,9 @@ namespace Deepbound.World
                 case RoomFeature.GibbetCages: DressGibbet(room, f, b, lights); break;
                 case RoomFeature.AlchemistWorkshop: DressWorkshop(room, f, b, lights); break;
                 case RoomFeature.GhoulKennel: DressKennel(room, f, structure, b, lights); break;
+                case RoomFeature.OssuaryLift: DressLift(room, f, structure, b, lights); break;
+                case RoomFeature.WardingBell: DressWardingBell(room, f, b, lights); break;
+                case RoomFeature.ScryingPool: DressScryingPool(room, f, b, lights); break;
             }
         }
 

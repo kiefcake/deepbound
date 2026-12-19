@@ -215,7 +215,7 @@ namespace Deepbound.World
                 case RoomFeature.Treasury: case RoomFeature.Beggar: case RoomFeature.Proving: case RoomFeature.Armoury: case RoomFeature.Mirror: case RoomFeature.Oath: case RoomFeature.Statues: case RoomFeature.Chimes: case RoomFeature.Mirrors: case RoomFeature.Scales: case RoomFeature.Draught: case RoomFeature.Crucible:
                     DressSpecial(room, dressing, lights, rng); return;
                 case RoomFeature.PilloryYard: case RoomFeature.CollapsedMine: case RoomFeature.OssuaryMaze: case RoomFeature.BloodwellAltar: case RoomFeature.ClockworkHall:
-                case RoomFeature.FloodgateLock: case RoomFeature.GibbetCages: case RoomFeature.AlchemistWorkshop: case RoomFeature.GhoulKennel:
+                case RoomFeature.FloodgateLock: case RoomFeature.GibbetCages: case RoomFeature.AlchemistWorkshop: case RoomFeature.GhoulKennel: case RoomFeature.OssuaryLift: case RoomFeature.WardingBell: case RoomFeature.ScryingPool:
                     DressMechanicRoom(room, structure, dressing, lights, rng); return;
                 case RoomFeature.Panoply: DressSpecial(room, dressing, lights, rng); DressPanoply(room, dressing, lights); return;
 

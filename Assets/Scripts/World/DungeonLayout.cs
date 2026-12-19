@@ -5,7 +5,7 @@ namespace Deepbound.World
 {
     public enum RoomKind { Start, Combat, Side, Boss }
 
-    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield, Sinkhole, PilloryYard, CollapsedMine, OssuaryMaze, BloodwellAltar, ClockworkHall, FloodgateLock, GibbetCages, AlchemistWorkshop, GhoulKennel }
+    public enum RoomFeature { None, GreatHall, Chasm, Crypt, Vault, Fountain, Gallery, SunkenCourt, Cistern, Pendulums, Ritual, Library, Pyre, Gauntlet, Treasury, Beggar, Proving, Armoury, Mirror, Terrace, Ziggurat, Oath, Lightless, Panoply, Statues, Chimes, Mirrors, Scales, Draught, Mezzanine, Belfry, Undercroft, Ruin, Rampart, Crucible, Descent, Stairwell, Undervault, Underward, Annex, Lavafield, Sinkhole, PilloryYard, CollapsedMine, OssuaryMaze, BloodwellAltar, ClockworkHall, FloodgateLock, GibbetCages, AlchemistWorkshop, GhoulKennel, OssuaryLift, WardingBell, ScryingPool }
 
     public enum BossArena : byte { Colonnade = 0, Dais = 1, Ruins = 2 }
 
@@ -143,7 +143,7 @@ namespace Deepbound.World
 
         public Vector3? PeddlerSpot;
 
-        public const float CellarDrop = 14f, CellarSize = 9f, CellarHeight = 3.6f;
+        public const float CellarDrop = 14f, CellarSize = 9f, CellarHeight = 3.6f, LiftDrop = 12f, LiftAlcove = 6.4f, LiftAlcoveHeight = 3.4f;
         public static float CellarChance(int depth) => depth < 1 ? 0f : 0.45f;
 
         public bool InCellar(Vector3 p)

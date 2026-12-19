@@ -840,6 +840,7 @@ namespace Deepbound.World
             AssignKeys(Layout);
             if (!Practice.Value && !tutorial) BeginContract(Layout.Depth);
 
+            Scried.Value = false;
             foreach (var p in PlayerLife.All)
             {
                 p.ServerRevive(1f);

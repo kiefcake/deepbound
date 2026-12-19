@@ -60,6 +60,9 @@ namespace Deepbound.World
                 case RoomFeature.AlchemistWorkshop when spots.Count >= 3 && sideShrinePrefab != null && breakablePrefab != null:
                     SpawnWorkshop(room.Id, spots[0], spots[1], spots[2]);
                     break;
+                case RoomFeature.OssuaryLift: SetupLift(room); break;
+                case RoomFeature.WardingBell: SetupWardingBell(room); break;
+                case RoomFeature.ScryingPool: SetupScrying(room); break;
                 case RoomFeature.GhoulKennel when spots.Count >= 6 && sideShrinePrefab != null && ghoulPrefab != null:
                     SpawnKennel(room.Id, spots[0], spots.GetRange(1, 4), room.Center);
                     if (chestPrefab != null)

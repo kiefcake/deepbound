@@ -54,7 +54,7 @@ namespace Deepbound.Networking
             World.Centrepieces.Off = true;
             StartCoroutine(Sequence(seconds));
 
-            Invoke(nameof(Timeout), seconds * 25f);
+            Invoke(nameof(Timeout), seconds * 26f);
         }
 
         private void Timeout()
@@ -3963,7 +3963,7 @@ namespace Deepbound.Networking
 
                             var mechProg = local.GetComponent<PlayerProgress>();
                             {
-                                var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall, RoomFeature.FloodgateLock, RoomFeature.GibbetCages, RoomFeature.AlchemistWorkshop, RoomFeature.GhoulKennel };
+                                var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall, RoomFeature.FloodgateLock, RoomFeature.GibbetCages, RoomFeature.AlchemistWorkshop, RoomFeature.GhoulKennel, RoomFeature.OssuaryLift, RoomFeature.WardingBell, RoomFeature.ScryingPool };
                                 bool rooms = true, quiet = true, mazeOk = true, beams = true;
                                 foreach (var ft in mechanicFeatures)
                                 {
@@ -3989,7 +3989,7 @@ namespace Deepbound.Networking
                                     if (seen == 0) rooms = false;
                                 }
                                 DungeonLayout.ForcedMechanicRoom = RoomFeature.None;
-                                Log("mechanic rooms", "pillory, mine, maze, bloodwell, clockwork, floodgate, gibbets, workshop and kennel build on forced seeds: " + rooms + ", no stray foes " + quiet + ", mine beams " + beams + ", maze solvable " + mazeOk, rooms && quiet && beams && mazeOk);
+                                Log("mechanic rooms", "pillory, mine, maze, bloodwell, clockwork, floodgate, gibbets, workshop, kennel, lift, bell and pool build on forced seeds: " + rooms + ", no stray foes " + quiet + ", mine beams " + beams + ", maze solvable " + mazeOk, rooms && quiet && beams && mazeOk);
                             }
 
                             {
@@ -4188,6 +4188,84 @@ namespace Deepbound.Networking
                                     pack.Count == 3 && asleep == 3 && stillAsleep == 3 && awake == 3 && lever.Spent.Value && paid);
                                 foreach (var g in pack) if (g != null && g.IsSpawned) g.NetworkObject.Despawn();
                                 lever.NetworkObject.Despawn();
+                            }
+
+                            {
+                                var tf = local.transform.forward;
+                                var twinch = local.transform.position + tf * 1.5f;
+                                var tdeck = twinch + tf * 6f;
+                                var talcove = tdeck + Vector3.down * DungeonLayout.LiftDrop;
+                                var crank = dd.ServerDebugLift(twinch, tdeck, talcove);
+                                yield return new WaitForSeconds(0.4f);
+                                crank.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.4f);
+                                bool turning = crank.ChannelStart.Value >= 0 && crank.CrankFraction > 0f;
+                                yield return new WaitForSeconds(DungeonDirector.LiftFirstWave + 1f);
+                                var liftFoes = dd.LiftFoes(9990);
+                                bool arrived = liftFoes != null && liftFoes.Count > 0;
+                                if (arrived) foreach (var b in liftFoes) if (b != null && b.IsSpawned) b.ServerStun(30f);
+                                yield return new WaitForSeconds(SideShrine.WinchSeconds);
+                                bool emptyHeld = !dd.LiftDescended(9990) && !crank.Spent.Value && crank.ChannelStart.Value < 0;
+                                local.RescueRpc(tdeck + Vector3.up * 0.15f);
+                                yield return new WaitForSeconds(0.3f);
+                                bool dropped = dd.ServerLiftDescend(9990);
+                                yield return new WaitForSeconds(0.25f);
+                                bool below = local.transform.position.y < tdeck.y - DungeonLayout.LiftDrop / 2f;
+                                bool loot = FindObjectsByType<Chest>(FindObjectsSortMode.None).Any(c => new Vector2(c.transform.position.x - talcove.x, c.transform.position.z - talcove.z).magnitude < 4f && c.transform.position.y < tdeck.y - 6f);
+                                local.RescueRpc(twinch + Vector3.up * 0.3f);
+                                yield return new WaitForSeconds(0.3f);
+                                Log("ossuary lift", "crank runs " + turning + ", foes arrive at the winch " + arrived + ", an empty deck stays up " + emptyHeld + ", riders drop " + dropped + " below " + below + ", loot waits in the alcove " + loot,
+                                    turning && arrived && emptyHeld && dropped && below && loot);
+                                if (liftFoes != null) foreach (var b in liftFoes) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
+                                foreach (var s in SideShrine.All.Where(s => s != null && s.Group.Value == 9990 && (s.Type.Value == SideShrine.Kind.Winch || s.Type.Value == SideShrine.Kind.LiftDeck)).ToList()) s.NetworkObject.Despawn();
+                                foreach (var c in FindObjectsByType<Chest>(FindObjectsSortMode.None).Where(c => c.transform.position.y < tdeck.y - 6f).ToList()) c.NetworkObject.Despawn();
+                                foreach (var h in FindObjectsByType<CellarHatch>(FindObjectsSortMode.None).Where(h => h.transform.position.y < tdeck.y - 6f).ToList()) h.NetworkObject.Despawn();
+                                local.GetComponent<Health>().ServerHeal(local.GetComponent<Health>().Max.Value);
+                            }
+
+                            {
+                                var wf = local.transform.forward;
+                                var wr = local.transform.right;
+                                var bellAt = local.transform.position + wf * 8f;
+                                var doorSpots = new System.Collections.Generic.List<Vector3> { bellAt - wr * 7f, bellAt + wr * 7f };
+                                var bell = dd.ServerDebugWard(bellAt, bellAt + wr * 2.2f, doorSpots);
+                                var sleeper = dd.ServerDebugSpawn("skeleton", bellAt + wf * 2.5f, false, true);
+                                yield return new WaitForSeconds(0.4f);
+                                bell.GetComponent<Health>().ServerDamage(5f, bellAt + wf * 2f);
+                                yield return new WaitForSeconds(0.3f);
+                                bool stunned = sleeper != null && sleeper.IsStunned;
+                                bool ropeSpent = SideShrine.All.Any(s => s != null && s.Type.Value == SideShrine.Kind.WardRope && s.Group.Value == 9989 && s.Spent.Value);
+                                int dropsBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length;
+                                yield return new WaitForSeconds(DungeonDirector.WardDelay + 0.8f);
+                                var wave = dd.WardWaveFoes(9989);
+                                bool answered = wave != null && wave.Count >= 2 && wave.Any(b => b != null && doorSpots.Any(d => Vector3.Distance(b.transform.position, d) < 6f));
+                                yield return new WaitForSeconds(3f);
+                                if (wave != null) foreach (var b in wave) if (b != null && b.IsSpawned) b.GetComponent<Health>().ServerDamage(1000000f, b.transform.position);
+                                yield return new WaitForSeconds(1.2f);
+                                bool paid = dd.WardPaid(9989) && FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length >= dropsBefore + 5;
+                                Log("bell of warding", "a hit rings it and stuns the room " + stunned + ", rope spent " + ropeSpent + ", the doorways answer " + answered + ", a cleared wave pays " + paid,
+                                    stunned && ropeSpent && answered && paid);
+                                if (wave != null) foreach (var b in wave) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
+                                if (sleeper != null && sleeper.IsSpawned) sleeper.NetworkObject.Despawn();
+                                foreach (var s in SideShrine.All.Where(s => s != null && s.Group.Value == 9989).ToList()) s.NetworkObject.Despawn();
+                                if (bell != null && bell.IsSpawned) bell.NetworkObject.Despawn();
+                            }
+
+                            {
+                                var sf = local.transform.forward;
+                                mechProg.MapRevealed.Value = false;
+                                var pool = dd.ServerDebugScry(local.transform.position + sf * 2f);
+                                yield return new WaitForSeconds(0.3f);
+                                pool.ServerDebugUse(mechProg);
+                                yield return new WaitForSeconds(0.4f);
+                                var risen = dd.ScryAmbushers(9988);
+                                bool charted = mechProg.MapRevealed.Value && dd.Scried.Value;
+                                bool ambush = risen != null && risen.Count >= 1 && risen[0] != null && risen[0].Elite.Value && risen[0].Entrance.Value == (byte)EnemyBrain.EntranceKind.Floor;
+                                Log("scrying pool", "the floor is charted " + charted + ", an elite rises from the water " + ambush + ", the pool is spent " + pool.Spent.Value, charted && ambush && pool.Spent.Value);
+                                mechProg.MapRevealed.Value = false;
+                                dd.Scried.Value = false;
+                                if (risen != null) foreach (var b in risen) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
+                                pool.NetworkObject.Despawn();
                             }
 
                             {

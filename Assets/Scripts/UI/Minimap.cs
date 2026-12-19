@@ -389,6 +389,9 @@ namespace Deepbound.UI
 
             if (reliquaries != null) foreach (var rq in reliquaries) if (rq != null && Visible(layout, rq.transform.position)) Pinned(ToMap(rq.transform.position), size, MapIcons.Id.Cross, new Color(1f, 0.86f, 0.45f), px);
             var dir = DungeonDirector.Instance;
+            if (dir != null && dir.Scried.Value)
+                foreach (var carrier in Enemies.EnemyBrain.All)
+                    if (carrier != null && !carrier.IsDead && carrier.CarriedKey.Value != 0) MapIcons.Draw(MapIcons.Id.Gem, ToMap(carrier.transform.position), carrier.CarriedKey.Value == (byte)KeyKind.Gilded ? new Color(1f, 0.82f, 0.35f) : carrier.CarriedKey.Value == (byte)KeyKind.Iron ? new Color(0.7f, 0.8f, 0.95f) : new Color(0.92f, 0.88f, 0.75f), px);
             if (dir != null && dir.Phase.Value == RunPhase.FloorCleared) Pinned(ToMap(DungeonDirector.ExitPosition), size, MapIcons.Id.Exit, new Color(0.78f, 0.58f, 1f), px);
 
             foreach (var p in PlayerLife.All)

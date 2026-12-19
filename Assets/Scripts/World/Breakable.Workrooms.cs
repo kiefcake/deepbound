@@ -55,6 +55,9 @@ namespace Deepbound.World
                 case Kind.AlchemyBowl:
                     DungeonDirector.Instance?.ServerAlchemyBoil(WorkGroup);
                     return true;
+                case Kind.WardBell:
+                    DungeonDirector.Instance?.ServerRingWard(WorkGroup);
+                    return true;
             }
             return false;
         }

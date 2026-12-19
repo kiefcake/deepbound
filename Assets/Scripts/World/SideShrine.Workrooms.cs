@@ -32,7 +32,7 @@ namespace Deepbound.World
                 case Kind.Vat: return (Coins.Value > 0 ? "Pour more of the " : "Pour the ") + VatNames[Mathf.Abs(Choice.Value) % VatNames.Length] + " vat into the bowl";
                 case Kind.Lever: return "Pull the lever  (opens every pen)";
             }
-            return null;
+            return TeamPrompt(who);
         }
 
         private void ServerWorkroomUse(PlayerProgress who)
@@ -50,6 +50,9 @@ namespace Deepbound.World
                     Spent.Value = true;
                     director?.ServerKennelOpen(Group.Value);
                     RoomFxRpc(8, who.name);
+                    break;
+                default:
+                    ServerTeamUse(who, director);
                     break;
             }
         }
@@ -132,6 +135,9 @@ namespace Deepbound.World
                     Sfx.Play(Sound.Slam, at, 0.8f, 0.6f);
                     UI.GameHud.Feed(who + " throws the kennel lever", new Color(0.95f, 0.6f, 0.4f));
                     break;
+                default:
+                    TeamFx(what, who, at);
+                    break;
             }
         }
 
@@ -164,6 +170,9 @@ namespace Deepbound.World
                             Vfx.Embers(transform.TransformPoint(liquid.localPosition), 2, VatColor(Choice.Value), 1.3f, 0.03f, 0.6f);
                         }
                     }
+                    break;
+                default:
+                    TeamUpdate();
                     break;
             }
         }
@@ -212,6 +221,9 @@ namespace Deepbound.World
                     glow = AddLight(new Color(1f, 0.55f, 0.3f), 4f, 1.6f);
                     break;
                 }
+                default:
+                    BuildTeamVisual();
+                    break;
             }
         }
     }
