@@ -636,7 +636,7 @@ namespace Deepbound.Art
             return core.GetComponent<Renderer>();
         }
 
-        public enum SkeletonKind { Warrior, King, Archer, Gravewarden, Lich, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, Slime, SirenHusk, StandardBearer, Flagellant, AbyssalSplitter, Reliquary, Lanternwight, ChainWarden }
+        public enum SkeletonKind { Warrior, King, Archer, Gravewarden, Lich, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, Slime, SirenHusk, StandardBearer, Flagellant, AbyssalSplitter, Reliquary, Lanternwight, ChainWarden, Stalker }
 
         public static int SkeletonVariant;
 
@@ -652,7 +652,7 @@ namespace Deepbound.Art
             if (kind == SkeletonKind.Slime) return BuildSlime(root);
             if (kind == SkeletonKind.AbyssalSplitter) return BuildAbyssalSplitter(root);
             bool king = kind == SkeletonKind.King;
-            float s = king ? 1.75f : kind == SkeletonKind.Gravewarden ? 2.0f : kind == SkeletonKind.Lich ? 1.45f : kind == SkeletonKind.Cardinal ? 1.7f : kind == SkeletonKind.Reliquary ? 1.75f
+            float s = king ? 1.75f : kind == SkeletonKind.Gravewarden ? 2.0f : kind == SkeletonKind.Lich ? 1.45f : kind == SkeletonKind.Cardinal ? 1.7f : kind == SkeletonKind.Reliquary ? 1.75f : kind == SkeletonKind.Stalker ? 1.55f
                 : kind == SkeletonKind.Brute ? 1.45f : kind == SkeletonKind.ChainWarden ? 1.4f : kind == SkeletonKind.Plaguebearer ? 1.15f : kind == SkeletonKind.Ghoul ? 0.92f : kind == SkeletonKind.Necromancer ? 1.05f : 1f;
 
             var visual = MeshKit.Pivot(root, "SkeletonVisual", Vector3.zero);
@@ -1124,6 +1124,10 @@ namespace Deepbound.Art
             else if (kind == SkeletonKind.ChainWarden)
             {
                 BuildChainWarden(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+            }
+            else if (kind == SkeletonKind.Stalker)
+            {
+                BuildStalker(rig, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
             }
             else if (kind == SkeletonKind.Reliquary)
             {

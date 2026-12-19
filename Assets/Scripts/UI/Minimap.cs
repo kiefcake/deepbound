@@ -355,7 +355,7 @@ namespace Deepbound.UI
                 if (Vector3.Distance(hp.transform.position, player.transform.position) > RadarRange * (me0 != null && me0.ClassId.Value == Classes.ClassId.Ranger ? 1.6f : 1f)) continue;
                 if (hp.TryGetComponent<Enemies.GargoyleBrain>(out var stone) && !stone.Woken.Value) continue;
                 if (hp.TryGetComponent<Enemies.LurkerBrain>(out var clinging) && clinging.Hanging.Value) continue;
-                if (hp.GetComponent<Enemies.BossBrain>() != null) continue;
+                if (hp.GetComponent<Enemies.BossBrain>() != null || hp.GetComponent<Enemies.StalkerBrain>() != null) continue;
                 var at = ToMap(hp.transform.position);
                 bool elite = hp.TryGetComponent<Enemies.EnemyBrain>(out var brain) && brain.Elite.Value;
                 float s = elite ? 11f : 8f;
@@ -366,7 +366,7 @@ namespace Deepbound.UI
             }
 
             foreach (var eb in Enemies.EnemyBrain.All)
-                if (eb != null && !eb.IsDead && eb.Hunting.Value) Pinned(ToMap(eb.transform.position), size, MapIcons.Id.Skull, new Color(1f, 0.55f, 0.2f), px * 0.8f);
+                if (eb != null && !eb.IsDead && eb.Hunting.Value && !(eb is Enemies.StalkerBrain)) Pinned(ToMap(eb.transform.position), size, MapIcons.Id.Skull, new Color(1f, 0.55f, 0.2f), px * 0.8f);
             foreach (var rift in SoulRift.All)
                 if (rift != null && Vector3.Distance(rift.transform.position, player.transform.position) < RadarRange * 1.5f) MapIcons.Draw(MapIcons.Id.Gem, ToMap(rift.transform.position), new Color(0.65f, 0.35f, 1f), px);
             var bossNow = Enemies.BossBrain.Active;

@@ -119,6 +119,8 @@ numbers (None 0, Gilded 1, Swarm 2, LongNight 6, BoneChoir 8, Quicksilver 10).
 Ossuary restless bones (stamp piles before they rise), Drowned tide and mire, Throne soul lanterns, Cathedral bell
 shockwave (jump it), Abyss The Silence (lights dim).
 
+The Stalker, a roaming optional mini-boss that hunts the most isolated player, is described in enemies.md.
+
 ## The Tallyman (`World/Tallyman.cs`, `DungeonDirector.Tallyman.cs`)
 A skeletal collector in a long coat, a wound linen turban with a gold jewel and a crimson plume, and a grey beard.
 A bell tolls 120 s before he comes (7 min + 20 s a room after the floor begins; sooner on Torment and endless laps).

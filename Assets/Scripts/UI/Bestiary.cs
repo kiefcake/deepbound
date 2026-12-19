@@ -38,6 +38,7 @@ namespace Deepbound.UI
             new Entry { Type = "StandardBearerBrain", Name = "Standard-Bearer", Text = "Plants a banner that gives nearby foes 25% more damage while he hides behind them. Smash the banner to stagger him." },
             new Entry { Type = "FlagellantBrain", Name = "Flagellant", Text = "Every blow taken feeds his rage: faster and harder, until a triple lash. A stun clears it." },
             new Entry { Type = "LanternwightBrain", Name = "Lanternwight", Text = "Foes in its lamplight cannot be ambushed and take a quarter less from anyone outside the light. Knock the lantern off its pole; stand on it to keep it dark." },
+            new Entry { Type = "StalkerBrain", Name = "The Stalker", Text = "Roams a floor on its own, announced by dragging steps and a low drone. Seizes the player furthest from the party and hauls them into the dark. Hit it to break the hold. Wounds it takes are kept when it withdraws." },
             new Entry { Type = "ChainWardenBrain", Name = "Chain Warden", Text = "Hooks the farthest player and reels them in for a heavy slam. Shoot the chain or stagger the warden to snap it." },
             new Entry { Type = "AbyssalSplitterBrain", Name = "Abyssal Splitter", Text = "Splits into two Splitlings on death. Splitlings that meet within six seconds merge again, so kill them apart." },
             new Entry { Type = "SlimeBrain", Name = "Grave Ooze", Text = "A mound of jelly full of old bones. Kill it and it SPLITS in two, twice over. The largest poisons what it touches; the glowing core is a weak point." },

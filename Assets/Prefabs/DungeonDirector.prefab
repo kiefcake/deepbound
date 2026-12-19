@@ -132,6 +132,7 @@ MonoBehaviour:
   slimePrefab: {fileID: 2158603756826051782, guid: 0791bc19a2794494f9240edc1f5013ad, type: 3}
   lurkerPrefab: {fileID: 1946111507831955097, guid: 6736364123bd2a1458ee42351dc0de30, type: 3}
   splitterPrefab: {fileID: 5164440949886191470, guid: 98382300318de614fbffa04ba978baf1, type: 3}
+  stalkerPrefab: {fileID: 4296739012291740382, guid: 5a52c799d77672b479403208df584c59, type: 3}
   tallymanPrefab: {fileID: 219130841370759467, guid: 38df321217aacd44fa6b98aeb2245b02, type: 3}
   triptychPrefab: {fileID: 2275513694662443679, guid: 9bc4f2392cdd90742a8fa2eaaf202804, type: 3}
   wardStonePrefab: {fileID: 8074536728931620599, guid: 5af7e00f14be1ae479d575c8c577f85d, type: 3}

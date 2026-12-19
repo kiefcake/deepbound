@@ -453,12 +453,12 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject[] bossPrefabs;
 
         private System.Collections.Generic.IEnumerable<NetworkObject> AllEnemyPrefabNetworkObjects() => new[] { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab };
+                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab, stalkerPrefab };
 
         public System.Collections.Generic.IEnumerable<EnemyBrain> AllEnemyPrefabs()
         {
             var all = new System.Collections.Generic.List<NetworkObject> { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, mournerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab };
+                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, mournerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab, stalkerPrefab };
             if (bossPrefabs != null) all.AddRange(bossPrefabs);
             if (wardenPrefabs != null) all.AddRange(wardenPrefabs);
             if (lairPrefabs != null) all.AddRange(lairPrefabs);
@@ -816,6 +816,7 @@ namespace Deepbound.World
             foreach (var p in PlayerLife.All) if (p != null) p.Seat.Value = -1;
             Hallowed.Value = false;
             ResetTally();
+            ResetStalker();
             ResetRoomClears();
             ResetEruptions();
             RollFloorEvent(depth);
@@ -1649,6 +1650,7 @@ namespace Deepbound.World
                     TickLava();
                     TickMoltenLava();
                     TickTally(now);
+                    TickStalker();
                     if (TickPractice(now)) break;
                     if (TickTutorial(now)) break;
                     if (PartyWiped())

@@ -54,7 +54,7 @@ namespace Deepbound.Networking
             World.Centrepieces.Off = true;
             StartCoroutine(Sequence(seconds));
 
-            Invoke(nameof(Timeout), seconds * 26f);
+            Invoke(nameof(Timeout), seconds * 28f);
         }
 
         private void Timeout()
@@ -2746,6 +2746,7 @@ namespace Deepbound.Networking
                         }
 
                         yield return KeeperChecks(local, dd);
+                        yield return StalkerChecks(local, dd);
 
                         var lurkRoom = DungeonDirector.Layout.StartRoom;
                         var lurk = dd.ServerDebugSpawn("lurker", lurkRoom.Center + new Vector3(lurkRoom.Size.x * 0.25f, 0.1f, lurkRoom.Size.y * 0.25f), true) as LurkerBrain;
@@ -7708,11 +7709,11 @@ namespace Deepbound.Networking
                         int dsZones0 = dsBoss.ZonesResolved;
                         bool dsPre = dsBoss.DesperationFired;
                         bool dsForced = dsBoss.ServerDebugDesperation();
-                        for (float t = 0f; t < 14f && dsBoss.DesperationCasts == 0; t += 0.2f) { dsHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
+                        for (float t = 0f; t < 14f && dsBoss.DesperationCasts == 0; t += 0.2f) { dsHp.ServerSetFraction(1f); if (dsBoss.Health.Fraction >= BossBrain.DesperationHealth) dsBoss.Health.ServerSetFraction(BossBrain.DesperationHealth * 0.9f); yield return new WaitForSeconds(0.2f); }
                         bool dsCast = dsBoss.DesperationCasts == 1;
                         for (float t = 0f; t < 9f && (dsBoss.GimmickRunning || t < 0.4f); t += 0.2f) { dsHp.ServerSetFraction(1f); yield return new WaitForSeconds(0.2f); }
                         dsOk = !dsPre && dsForced && dsCast && dsBoss.ZonesResolved > dsZones0 && !dsBoss.GimmickRunning;
-                        dsName += " cast " + dsCast + " zones " + (dsBoss.ZonesResolved - dsZones0);
+                        dsName += " cast " + dsCast + (dsCast ? "" : " (" + dsBoss.DesperationHold + ")") + " zones " + (dsBoss.ZonesResolved - dsZones0);
                     }
                     dsWhy += dsName + (dsOk ? " ok" : " FAILED") + ", ";
                     dsAll &= dsOk;

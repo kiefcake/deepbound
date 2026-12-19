@@ -71,11 +71,13 @@ namespace Deepbound.Art
         Hook = 61,
         Haul = 62,
         Scramble = 63,
+        Breach = 64,
+        Withdraw = 65,
     }
 
     public enum Emote : byte { None = 0, Wave = 1, Cheer = 2, Bow = 3, Laugh = 4, Dance = 5, Point = 6, Beckon = 7, Sit = 8, Salute = 9, Kneel = 10, Shrug = 11, Clap = 12, Sleep = 13 }
 
-    public enum GaitKind : byte { Plain = 0, Lurch = 1, Stomp = 2, Glide = 3, Shamble = 4 }
+    public enum GaitKind : byte { Plain = 0, Lurch = 1, Stomp = 2, Glide = 3, Shamble = 4, Knuckle = 5 }
 
     public enum BondKind : byte { None = 0, Hauling = 1, Pinning = 2, Dragged = 3, Pinned = 4 }
 
@@ -143,6 +145,8 @@ namespace Deepbound.Art
             {
                 case CharacterArt.SkeletonKind.Ghoul:
                     return GaitKind.Lurch;
+                case CharacterArt.SkeletonKind.Stalker:
+                    return GaitKind.Knuckle;
                 case CharacterArt.SkeletonKind.Brute: case CharacterArt.SkeletonKind.Gravewarden: case CharacterArt.SkeletonKind.Unsung: case CharacterArt.SkeletonKind.Entling: case CharacterArt.SkeletonKind.ChainWarden:
                     return GaitKind.Stomp;
                 case CharacterArt.SkeletonKind.Wraith: case CharacterArt.SkeletonKind.Lich: case CharacterArt.SkeletonKind.Necromancer: case CharacterArt.SkeletonKind.Cardinal:
@@ -1005,6 +1009,34 @@ namespace Deepbound.Art
                     break;
                 }
 
+                case RigAction.Breach:
+                {
+                    float brUnfold = Ease(Mathf.Clamp01(t * 1.15f)), brCurl = 1f - brUnfold, brTremor = Mathf.Sin(Time.time * 31f);
+                    armR = Vector3.Lerp(armR, new Vector3(-60f, -20f, 70f), brCurl);
+                    armL = Vector3.Lerp(armL, new Vector3(-60f, 20f, -70f), brCurl);
+                    torso += new Vector3(62f * brCurl + 3f * brTremor * brCurl, 0f, 0f);
+                    head += new Vector3(-48f * brCurl, 10f * brTremor * brCurl, 0f);
+                    legL += new Vector3(-30f, 0f, 0f) * brCurl;
+                    legR += new Vector3(-30f, 0f, 0f) * brCurl;
+                    hipsOffset += new Vector3(0f, -0.34f, 0f) * brCurl;
+                    glow = 1f + 2.5f * brCurl;
+                    break;
+                }
+
+                case RigAction.Withdraw:
+                {
+                    float wdFold = Ease(Mathf.Clamp01(t / 0.6f)), wdTremor = Mathf.Sin(Time.time * 27f);
+                    armR = Vector3.Lerp(armR, new Vector3(-130f, 25f, -35f), wdFold);
+                    armL = Vector3.Lerp(armL, new Vector3(-130f, -25f, 35f), wdFold);
+                    torso += new Vector3(58f + 3f * wdTremor, 0f, 0f) * wdFold;
+                    head += new Vector3(40f, 8f * wdTremor, 0f) * wdFold;
+                    legL += new Vector3(-36f, 0f, 0f) * wdFold;
+                    legR += new Vector3(-36f, 0f, 0f) * wdFold;
+                    hipsOffset += new Vector3(0f, -0.38f, 0f) * wdFold;
+                    glow = 1f - 0.7f * wdFold;
+                    break;
+                }
+
                 case RigAction.Hook:
                 {
                     float hkCoil = Ease(Mathf.Clamp01(t / 0.7f)), hkFling = Ease(Mathf.Clamp01((t - 0.7f) / 0.12f)), hkRec = Ease(Mathf.Clamp01((t - 0.86f) / 0.14f)), hkHold = 1f - hkRec;
@@ -1429,6 +1461,14 @@ namespace Deepbound.Art
                     armR += new Vector3(28f + 6f * Mathf.Sin(Time.time * 2f), 0f, 10f) * w;
                     armL += new Vector3(28f - 6f * Mathf.Sin(Time.time * 2f), 0f, -10f) * w;
                     hips += new Vector3(0f, -bob * 0.85f + (0.08f + 0.05f * Mathf.Sin(Time.time * 1.7f + seed * 4f)) * w, 0f);
+                    break;
+                case GaitKind.Knuckle:
+                    legK *= 0.7f;
+                    armR.x = Mathf.Lerp(armR.x, -50f + 30f * sine, w);
+                    armL.x = Mathf.Lerp(armL.x, -50f - 30f * sine, w);
+                    torso += new Vector3(46f, 0f, 7f * sine) * w;
+                    head += new Vector3(-40f, 6f * half, 0f) * w;
+                    hips += new Vector3(0f, -0.2f * w - 0.05f * Mathf.Abs(sine) * w, 0.04f * w);
                     break;
                 case GaitKind.Shamble:
                     legR.x *= 0.75f;

@@ -76,6 +76,7 @@ namespace Deepbound.EditorTools
             var splitter = BuildEnemyPrefab("AbyssalSplitter", EnemyType.AbyssalSplitter, loot);
             var lanternwight = BuildEnemyPrefab("Lanternwight", EnemyType.Lanternwight, loot);
             var chainWarden = BuildEnemyPrefab("ChainWarden", EnemyType.ChainWarden, loot);
+            var stalker = BuildEnemyPrefab("Stalker", EnemyType.Stalker, loot);
 
             var wardens = new GameObject[5];
             for (int a = 0; a < wardens.Length; a++) wardens[a] = BuildEnemyPrefab("Warden" + a, EnemyType.Warden, loot, a);
@@ -199,6 +200,7 @@ namespace Deepbound.EditorTools
             dso.FindProperty("splitterPrefab").objectReferenceValue = splitter.GetComponent<NetworkObject>();
             dso.FindProperty("lanternwightPrefab").objectReferenceValue = lanternwight.GetComponent<NetworkObject>();
             dso.FindProperty("chainWardenPrefab").objectReferenceValue = chainWarden.GetComponent<NetworkObject>();
+            dso.FindProperty("stalkerPrefab").objectReferenceValue = stalker.GetComponent<NetworkObject>();
             var wardenList = dso.FindProperty("wardenPrefabs");
             wardenList.arraySize = wardens.Length;
             for (int a = 0; a < wardens.Length; a++) wardenList.GetArrayElementAtIndex(a).objectReferenceValue = wardens[a].GetComponent<NetworkObject>();
@@ -363,7 +365,7 @@ namespace Deepbound.EditorTools
             return SavePrefab(root, "Player");
         }
 
-        private enum EnemyType { Skeleton, Archer, Gravewarden, TideLich, HollowKing, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Warden, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, MotherMarrow, LanternFisher, TwiceCrowned, MirrorNun, Vharoth, Slime, Lurker, Imp, Fiend, Sunderer, Tormentor, SirenHusk, StandardBearer, Flagellant, AbyssalSplitter, Reliquary, Lanternwight, ChainWarden }
+        private enum EnemyType { Skeleton, Archer, Gravewarden, TideLich, HollowKing, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Warden, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, MotherMarrow, LanternFisher, TwiceCrowned, MirrorNun, Vharoth, Slime, Lurker, Imp, Fiend, Sunderer, Tormentor, SirenHusk, StandardBearer, Flagellant, AbyssalSplitter, Reliquary, Lanternwight, ChainWarden, Stalker }
 
         private static readonly Art.CharacterArt.SkeletonKind[] WardenKinds =
         {
@@ -448,6 +450,7 @@ namespace Deepbound.EditorTools
                 case EnemyType.AbyssalSplitter: brain = root.AddComponent<AbyssalSplitterBrain>(); break;
                 case EnemyType.Lanternwight: brain = root.AddComponent<LanternwightBrain>(); break;
                 case EnemyType.ChainWarden: brain = root.AddComponent<ChainWardenBrain>(); break;
+                case EnemyType.Stalker: brain = root.AddComponent<StalkerBrain>(); break;
                 case EnemyType.MotherMarrow: brain = root.AddComponent<MotherMarrowBrain>(); break;
                 case EnemyType.LanternFisher: brain = root.AddComponent<LanternFisherBrain>(); break;
                 case EnemyType.TwiceCrowned: brain = root.AddComponent<TwiceCrownedBrain>(); break;
@@ -664,6 +667,11 @@ namespace Deepbound.EditorTools
                     Kind(Art.CharacterArt.SkeletonKind.Lanternwight);
                     Set("maxHealth", 130f); Set("damage", 12f); Set("defense", 0f); Set("moveSpeed", 3.1f);
                     Set("attackRange", 2.3f); Set("windup", 0.7f); Set("recovery", 1.2f); Set("aggroRange", 17f);
+                    break;
+                case EnemyType.Stalker:
+                    Kind(Art.CharacterArt.SkeletonKind.Stalker);
+                    Set("maxHealth", 700f); Set("damage", 22f); Set("defense", 4f); Set("moveSpeed", 3.7f);
+                    Set("attackRange", 2.8f); Set("windup", 0.75f); Set("recovery", 1.1f); Set("aggroRange", 30f);
                     break;
                 case EnemyType.ChainWarden:
                     Kind(Art.CharacterArt.SkeletonKind.ChainWarden);

@@ -23,6 +23,10 @@ namespace Deepbound.Enemies
         public bool DesperationFired => desperationSpent;
         public int DesperationCasts { get; private set; }
 
+        public string DesperationHold => desperationSpent ? "spent" : health.Fraction >= DesperationHealth ? "health " + health.Fraction.ToString("F2")
+            : gatesPassed < GateCount ? "gates " + gatesPassed + "/" + GateCount : pendingGate >= 0 ? "gate pending" : Dormant ? "dormant" : InEntrance ? "entrance" : Immune ? "immune"
+            : IsStunned ? "stunned" : Broken.Value ? "broken" : Punished ? "punished" : Dashing ? "dashing" : !TacticsFree ? "busy" : target == null ? "no target" : "begin refused";
+
         public bool ServerDebugDesperation()
         {
             if (!IsServer || IsDead || !HasDesperation) return false;

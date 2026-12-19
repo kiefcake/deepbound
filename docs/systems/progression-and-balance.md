@@ -154,6 +154,7 @@ Wyrmbone Repeater, Widow's Fang, Gravebell Maul, Pilgrim's Censer, Saint Ennor's
   (see models.md). `Dyes` indices are append-only. MERCH trinkets (`Item.Merch`, price in `Item.Gold`) are sold only
   at the Tally Goods stall in camp for run gold and are then owned for good; tests hold them in memory
   (`Cosmetics.ResetTestMerch`).
+- The Stalker deed ("Ended the Stalker") is earned by every player when it dies.
 - Deeds and records are shown in the Hall of Records; the First Expedition (four remains, one per act) is a deed thread.
 
 ## Removed in the simplify pass (2026-12-10)

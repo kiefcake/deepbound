@@ -64,7 +64,11 @@ namespace Deepbound.Networking
                 bool dark = !LanternwightBrain.Shelters(guest.transform.position) && !guest.LanternGuarded;
                 float c0 = gh.Current.Value;
                 gh.ServerDamage(5f, outside, local.NetworkObjectId);
-                bool darkFull = Mathf.Abs((c0 - gh.Current.Value) - full) < 0.05f;
+                float darkOut = c0 - gh.Current.Value;
+                float d0 = gh.Current.Value;
+                gh.ServerDamage(5f, guest.transform.position + Vector3.up, local.NetworkObjectId);
+                float darkIn = d0 - gh.Current.Value;
+                bool darkFull = darkIn > 0.1f && Mathf.Abs(darkOut - darkIn) < 0.05f;
 
                 local.RescueRpc(wight.DropAt.Value + Vector3.up * 0.1f);
                 yield return new WaitForSeconds(LanternwightBrain.RelightSeconds + 0.8f);
@@ -127,10 +131,13 @@ namespace Deepbound.Networking
                 local.RescueRpc(home);
             }
 
-            var ahead = home + fwd * 12f;
-            var coffer = ahead;
-            var plateA = home + fwd * 7f;
-            var plateB = home + fwd * 17f;
+            var lane = home;
+            if (UnityEngine.AI.NavMesh.SamplePosition(home, out var laneStart, 2f, UnityEngine.AI.NavMesh.AllAreas)) lane = laneStart.position;
+            float reach = UnityEngine.AI.NavMesh.Raycast(lane, lane + fwd * 18f, out var laneHit, UnityEngine.AI.NavMesh.AllAreas) ? laneHit.distance : 18f;
+            float span = Mathf.Clamp(reach - 1f, 8f, 17f) / 17f;
+            var coffer = lane + fwd * 12f * span;
+            var plateA = lane + fwd * 7f * span;
+            var plateB = lane + fwd * 17f * span;
             var slide = (plateB - plateA).normalized;
             var brazier = plateB - slide * SideShrine.VaultShove;
             var vault = dd.ServerDebugVault(coffer, plateA, plateB, brazier, new List<Vector3> { home + fwd * 3f });

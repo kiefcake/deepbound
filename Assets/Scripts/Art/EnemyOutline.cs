@@ -54,6 +54,7 @@ namespace Deepbound.Art
             { "FiendBrain", new Color(1f, 0.32f, 0.05f) },
             { "SundererBrain", new Color(1f, 0.58f, 0.25f) },
             { "TormentorBrain", new Color(1f, 0.25f, 0.4f) },
+            { "StalkerBrain", new Color(0.8f, 0.3f, 0.2f) },
         };
 
         private static readonly string[] SkipMaterials = { Mat.Glow, Mat.Telegraph, Mat.Smoke, Mat.Flame, Mat.Water };
