@@ -22,16 +22,22 @@ Every kit sits on the player prefab; only the one matching `PlayerProgress.Class
 Every class has one blue bar, MANA (`IClassKit.ResourceName` "Mana", `Flasks.ManaColor`), that refills over time and
 is spent by that class's actions. The bar carries a short `ResourceHint`.
 - Knight: refills (12 + VIT/4 a second, paused 0.8 s after a blocked blow and while blocking); each blocked blow costs
-  11 (DEF mastery x0.7); empty, the guard drops. Sprinting is free.
-- Mage and Cleric: refill from MP/WIS (`ManaRegenScale`, MP mastery x1.25); Mage spells cost mana, Firebolt is free;
-  the Cleric's beam drains it and pauses the refill.
-- Rogue: 22 a second; Fan of Knives 30, the Widow's Fang 6; daggers are free.
-- Ranger: 3 a second plus 7 per landed arrow (+5 on a full draw), the Repeater 2.5, Hunter's Larder 15; full =
-  Deadeye, which empties it.
+  11 (DEF mastery x0.7); empty, the guard drops. Shield Bash 20, War Cry 30, so a turtled guard and the abilities
+  compete for one bar. Sprinting is free.
+- Mage (WELLSPRING, the user 2026-12-23: "wizard can never run out of mana"): no cast is ever refused. Frostbolt 20,
+  Tidal Wave 18 and Meteor 50 drain the bar to a floor of 0; Firebolt is free. Refill is 3 + 0.15 per WIS a second
+  (`ManaRegenScale`). BRIMMING: at 80% or more, the next Frostbolt, Wave or Meteor deals 30% more and flashes a blue
+  ring at the feet (`MageKit.BrimRpc`), so mana is a rhythm to manage, not a gate.
+- Cleric: refills from MP/WIS; the beam drains it and pauses the refill; Consecrate 42, Aegis 60.
+- Rogue: 22 a second; Fan of Knives 30, Shadowstep 20 (the free Double Step costs none), Smoke 35, the Widow's Fang 6;
+  daggers are free.
+- Ranger: 5 a second plus 7 per landed arrow (+5 on a full draw); Snare Shot 15 (the free follow-up net costs none),
+  Volley 30, the Repeater 2.5, Hunter's Larder 15; full = Deadeye, which empties it, so casting trades against Deadeye.
 - Flagellant: 3 a second plus damage dealt and taken; Scourge grants 30; Penitent Leap spends it all for bonus damage
   (Blood Rain heals allies with what was spent). It is no longer a damage bonus.
 - Gaoler: 7 a second, local to the owner like the Rogue's; Hook 20, Shackle 25, Gallows 30; lash hits restore 4. Its heirloom is the Bailiff's Grapnel (a 9 m line that drags foes closer); alternates are Ball and Chain (slam) and Gibbet Hook (piercing bolt). `GaolerKit` tracks chained enemies server-side (`MarkChained`, `IsChained`), which feeds Turnkey and the Keeper path.
-- Plague Doctor: refills from WIS while not throwing; vials and Expunge cost it; Blighted kills and Expunge restore it.
+- Plague Doctor: refills from WIS while not throwing; vials, Expunge, Miasma 25 and Plague Mask 30 cost it; Blighted
+  kills and Expunge restore it.
 - There is no mana potion (class draughts were removed 2026-11-22; `Flasks.Kind.Mana` stays in the synced enum but is never dropped, sold or crafted).
 
 ## Weapon paths and ability ranks (`Classes/WeaponPaths.cs`, `PathTriads.cs`, `AbilityRanks.cs`, `AbilityKit.cs`)
@@ -53,6 +59,20 @@ movement), Cataclysm, Dawnbreak (pillar that revives, stuns and heals), Death Fr
 crosshair, through walls), The Red Litany (6 s whirl, ends in AMEN), Patient Zero (a plague carrier that coughs and
 jumps on death). CONVERGENCE: two players' ultimates within 4 s and 20 m burst at their midpoint and give the party
 Bloodlust.
+
+ULTIMATE RANKS (`Classes/UltimateRanks.cs`, `PlayerProgress.Ultimate.cs`, effects in `Ultimates.Ranks.cs`): the
+ultimate ranks 1-3 at Ysolde's stones (third tab) for 2 then 3 sigils. Each rank charges it 15% faster
+(`UltChargeRate`) and offers a 1-of-2 behaviour choice (`UltRank`, `UltChoice` bits), locked for the run:
+| Class | Rank 2 | Rank 3 |
+|---|---|---|
+| Knight | Second Wind (allies inside heal 30%) / Warlord's Charge (hurl and stun within 7 m) | Last Stand (downed allies inside rise at 40%) / Martyr's Pole (the banner explodes when it falls) |
+| Mage | Ashfall (craters burn 4 s) / Glacial Cataclysm (freeze 1.5 s, chill) | Seven Stars (two more meteors) / Rekindling (kills return 12% charge) |
+| Cleric | High Noon (50% wider) / Searing Dawn (triple burn, half heal) | Ascension (25% shields) / Judgement Day (a lance each second on the healthiest foe) |
+| Rogue | Shadow Flurry (two 40% follow-ups) / Fan of Shadows (half damage within 4 m) | Execution (double below 40%) / Phantom Chain (leaps on a kill, twice) |
+| Ranger | Venom Wyrms (bleed) / Rending Bite (Mark on first bite) | Third Wyrm / Wyrm's Return (the wyrms fly back) |
+| Flagellant | Scourged Choir (allies Bloodlust 10 s) / Rapture (drag in before the Crash) | Double Amen (a wider second Crash) / Penance Shared (the Crash heals allies 20%) |
+| Plague Doctor | Pandemic (two neighbours blighted at full stacks) / Quarantine (Zero stunned 2.5 s) | Mass Grave (Zero bursts on death) / Physician's Gift (20% shields) |
+| Gaoler | Iron Maiden (pit bleeds) / Gravity of Guilt (drag in before it opens) | Second Sentence (opens again) / Hangman (Mark 8 s) |
 
 ## Combos (`Classes/Combos.cs`)
 Shatter (fire on chill), Exposed (stunned +25%), Distracted (taunted +15%), Blessed (in Consecrate +20%), Aegis Burst,

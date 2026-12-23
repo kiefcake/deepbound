@@ -35,6 +35,11 @@ open, the gate is a barrier).
   markup.
 - SMITHY stations, used by looking and pressing F: ANVIL (temper, path, edges), GRINDSTONE (hone a +10 blade), FORGE
   hearth (scrap pack gear for embers). Each sparks or flares on every peer.
+- UPGRADES (U, `Bind.Upgrades`; the user 2026-12-23: "upgrading in the town has become tedious"): anywhere in camp, U
+  opens the anvil with a fourth tab, STONES, that switches to Ysolde's ranks (and her panel links back), so tempering,
+  paths, edges, hones and Q/E/ultimate ranks need no walk. The server accepts them camp-wide (`Anvil.Reach`,
+  `AtRunewright` true in the lobby). Scrapping pack gear and buying still happen at the stall. Walking up still works
+  and still plays the station's sparks.
 - Crafting (`Progression/Crafting.cs`): parts (bone, cloth, iron) from the dungeon make items at camp.
 
 ## Quests (`World/DungeonDirector.Bounties.cs`, `QuestDungeon.cs`)

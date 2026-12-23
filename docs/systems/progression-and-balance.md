@@ -14,6 +14,7 @@ Every upgrade answers one question; if two answer the same one, one of them chan
 | Weapon Path (+2, mastered at +4) | Hobb's anvil | with the level | How your weapon attacks |
 | Edges (+5, +7, +9) | Hobb's anvil | with the level | Conditional damage or defence |
 | Ability ranks (Q and E, 1..5) | Ysolde's stones | sigils | What your abilities do: a behaviour choice per rank |
+| Ultimate ranks (1..3) | Ysolde's stones | sigils (2, 3) | What your ultimate does, and faster charge |
 | Relics (eight carried) | triptychs, shrine, altars | found, gold | Rule changers and synergy pairs |
 | Gear and sets | drops, Hobb, Silas | gold | Defensive identity; a set bonus for a matched armour + charm |
 | Masteries (six drills in one stat) | Brann's yard | gold | A reward for committing to one stat |
@@ -32,7 +33,8 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
   agree; every offer = one BLADE + one GUARD + one any). Blade: Momentum, Cleaver, Lone Wolf, Opportunist,
   Desperation, Quickening, Second Wind. Guard: Bastion (+10% max health), Ironhide (+15% DEF), Retribution,
   Lifeblood, Stalwart; Bastion and Ironhide are percentages applied in `ApplyToHealth`, so they scale with the run.
-  An open edge slot blocks tempering until chosen.
+  An open edge slot blocks tempering until chosen. "Temper to +N" spends for every level the purse allows and stops at
+  the next path or edge choice (`TemperAllRpc`).
 - Past +10, hones (`Anvil.MaxHones` 5) add +3% attack each for rising embers and gold.
 - Hobb also SCRAPS pack gear for embers (`AtAnvil` gates it). Gear picked up goes to the pack (or onto an empty worn
   slot). With the pack full, F opens a PACK FULL picker: the chosen pack item is left on the ground in its place
@@ -41,7 +43,7 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
 ## Sigils and ability ranks (`Classes/AbilityRanks.cs`, Ysolde's stones)
 - Ysolde (`FolkId.Ysolde`, the standing stones at `Lobby.RunewrightSpot`, G) ranks Q and E from 1 to 5
   (`AbilityRanks.MaxRank`) for sigils, melts spare sigils into embers once both are rank 5, and sells the Sigil. Her
-  panel has two tabs (Q, E). Every rank offers a 1-of-2 behaviour choice (`RankChoice` bits) plus potency and cooldown
+  panel has three tabs (Q, E, Ultimate; see player-and-classes.md). Every rank offers a 1-of-2 behaviour choice (`RankChoice` bits) plus potency and cooldown
   steps. Sigils: champions `ChampionSigilChance` 0.75 per player, elites and chests a few percent.
 
 ## Relics (`Loot/Relics.cs`, `Art/RelicArt.cs`, `World/Triptych.cs`)

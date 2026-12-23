@@ -1571,9 +1571,14 @@ namespace Deepbound.UI
                 else if (near) { shopOpen = !shopOpen; forgeOpen = false; runeOpen = false; shopVendor = stall.Value; }
             }
             if (keyboard != null && Binds.Down(Bind.Inventory) && !shopOpen && !forgeOpen && !runeOpen && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open) invOpen = !invOpen;
+            if (keyboard != null && Binds.Down(Bind.Upgrades) && CampWide && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open && !Dialogue.Open)
+            {
+                if (forgeOpen || runeOpen) forgeOpen = runeOpen = false;
+                else OpenForge();
+            }
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) { shopOpen = forgeOpen = invOpen = runeOpen = false; replaceDrop = null; }
             if (ReplaceOpen && (life.Downed.Value || Vector3.Distance(player.transform.position, replaceDrop.transform.position) > replaceDrop.Range + 1.5f)) replaceDrop = null;
-            if (runeOpen && !NearVendor(Shop.Vendor.Runewright)) runeOpen = false;
+            if (runeOpen && !CampWide && !NearVendor(Shop.Vendor.Runewright)) runeOpen = false;
 
             if (lift && !near && anvil == null && !MenuOpen &&
                 PlayerLife.DownedNear(player.transform.position, life) == null && !PlayerLife.IsDragging(player.NetworkObjectId) &&
@@ -1586,7 +1591,7 @@ namespace Deepbound.UI
                 else Feed("Only Hobb scraps gear: carry it to his anvil at camp (or take it into your pack with F).", new Color(1f, 0.75f, 0.45f));
             }
             if (shopOpen && !NearVendor(shopVendor)) shopOpen = false;
-            if (anvil == null) forgeOpen = false;
+            if (anvil == null && !CampWide) forgeOpen = false;
             bool inspect = keyboard != null && keyboard.leftAltKey.isPressed && !life.Downed.Value;
             MenuOpen = shopOpen || forgeOpen || invOpen || runeOpen || ReplaceOpen || DevMenu.Open || inspect || BlackjackTable.LocalOpen || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen || CharacterSelect.Open || PauseMenu.Open || Wardrobe.Open || Dialogue.Open;
             InventoryOpen = invOpen;
@@ -2986,13 +2991,17 @@ namespace Deepbound.UI
 
         private Anvil NearAnvil() => life.Downed.Value ? null : Anvil.Near(player.transform.position);
 
+        private bool CampWide => DungeonDirector.InLobby && !life.Downed.Value;
+
+        private Anvil ForgeAnvil() => forgeOpen && CampWide ? Anvil.Reach(player.transform.position) : NearAnvil();
+
         private int grindConfirm = -1;
 
         private Rect GrindConfirmRect(float w, float h) => new Rect(w / 2f - 230f, h / 2f - 85f, 460f, 170f);
 
         private void DrawForge(float w, float h)
         {
-            if (grindConfirm >= 0 && (!forgeOpen || shopOpen || NearAnvil() == null)) grindConfirm = -1;
+            if (grindConfirm >= 0 && (!forgeOpen || shopOpen || ForgeAnvil() == null)) grindConfirm = -1;
             if (grindConfirm < 0) { DrawForgePanel(w, h); return; }
 
             var box = GrindConfirmRect(w, h);
@@ -3020,9 +3029,24 @@ namespace Deepbound.UI
             GUI.Button(no, "Keep it");
         }
 
+        private int TemperReach(int level, int path)
+        {
+            int embers = progress.Embers.Value, gold = progress.Gold.Value, lv = level;
+            while (lv < Anvil.MaxLevel && embers >= Anvil.Cost(lv) && gold >= Anvil.GoldCost(lv))
+            {
+                embers -= Anvil.Cost(lv);
+                gold -= Anvil.GoldCost(lv);
+                lv++;
+                if ((lv >= WeaponPaths.PathLevel && path == 0) || Edges.SlotAt(lv) >= 0) break;
+            }
+            return lv;
+        }
+
+        private static readonly string[] ForgeTabNames = { "ANVIL: temper", "GRINDSTONE: hone", "FORGE: scrap", "STONES: ranks" };
+
         private void DrawForgePanel(float w, float h)
         {
-            if (NearAnvil() == null || shopOpen) return;
+            if (ForgeAnvil() == null || shopOpen) return;
             if (!forgeOpen)
             {
                 if (Dialogue.Aimed != null || Dialogue.Open || CampStations.LocalAimed != null) return;
@@ -3048,13 +3072,18 @@ namespace Deepbound.UI
             if (Shop.Position(Shop.Vendor.Smith) != null && GUI.Button(new Rect(x + 170, y0 + 10, 170, 24), "Hobb's wares (buy)"))
             { forgeOpen = false; shopOpen = true; shopVendor = Shop.Vendor.Smith; }
             GUI.Label(new Rect(x + pw - 300, y0 + 12, 284, 24), progress.Sigils.Value + (progress.Sigils.Value == 1 ? " sigil    " : " sigils    ") + progress.Embers.Value + " embers", UiSkin.Derive(label, ember, align: TextAnchor.UpperRight));
-            string[] tabNames = { "ANVIL: temper", "GRINDSTONE: hone", "FORGE: scrap" };
-            for (int t = 0; t < 3; t++)
+            int tabCount = DungeonDirector.InLobby ? 4 : 3;
+            float tabW = (pw - 32f - 8f * (tabCount - 1)) / tabCount;
+            for (int t = 0; t < tabCount; t++)
             {
-                var tr = new Rect(x + 16 + t * 208, y0 + 42, 200, 24);
+                var tr = new Rect(x + 16 + t * (tabW + 8f), y0 + 42, tabW, 24);
                 bool sel = (int)forgeTab == t;
                 if (sel) Rect(tr.x - 2, tr.y - 2, tr.width + 4, tr.height + 4, ember);
-                if (GUI.Button(tr, tabNames[t]) && !sel) forgeTab = (ForgeTab)t;
+                if (GUI.Button(tr, ForgeTabNames[t]) && !sel)
+                {
+                    if (t == 3) OpenRunes();
+                    else forgeTab = (ForgeTab)t;
+                }
             }
 
             if (forgeTab == ForgeTab.Anvil)
@@ -3084,7 +3113,7 @@ namespace Deepbound.UI
                       (level + 1 == WeaponPaths.MasteryLevel && path != 0 ? ", path mastery" : "") +
                       (level + 1 == Anvil.AscendedLevel ? ", ASCENDED (+10% dmg)" : "") +
                       (level + 1 == Anvil.MasterworkLevel ? ", MASTERWORK (+8% crit)" : "");
-                GUI.Label(new Rect(x + 16, y + 80, leftW - 32, 20), UiSkin.Fit(next, UiSkin.Derive(small, small.normal.textColor, wrap: false), leftW - 32), UiSkin.Derive(small, small.normal.textColor, wrap: false));
+                GUI.Label(new Rect(x + 16, y + 80, leftW - 240, 20), UiSkin.Fit(next, UiSkin.Derive(small, small.normal.textColor, wrap: false), leftW - 240), UiSkin.Derive(small, small.normal.textColor, wrap: false));
                 int goldCost = Anvil.GoldCost(level);
                 if (honing)
                 {
@@ -3094,6 +3123,9 @@ namespace Deepbound.UI
                 {
                     GUI.enabled = reason == null;
                     if (GUI.Button(new Rect(x + leftW - 216, y + 46, 200, 30), reason ?? ("Temper  (" + Anvil.Cost(level) + " embers" + (goldCost > 0 ? ", " + goldCost + "g)" : ")")))) progress.TemperRpc();
+                    int reach = TemperReach(level, path);
+                    GUI.enabled = reason == null && reach > level + 1;
+                    if (GUI.Button(new Rect(x + leftW - 216, y + 80, 200, 22), reach > level + 1 ? "Temper to +" + reach : "Temper as far as affordable")) progress.TemperAllRpc();
                     GUI.enabled = true;
                 }
 
@@ -3175,8 +3207,8 @@ namespace Deepbound.UI
 
             if (forgeTab == ForgeTab.Grindstone) DrawGrindTab(x, y0 + 74, pw, weapon);
             else if (forgeTab == ForgeTab.Hearth) DrawHearthTab(x, y0 + 74, pw, ember);
-            else GUI.Label(new Rect(x + 16, y0 + ph - 50, pw - 32, 20), "Sigils and ability ranks are Ysolde's work: find her at the standing stones.", UiSkin.Derive(small, new Color(0.6f, 0.85f, 1f), wrap: false));
-            GUI.Label(new Rect(x + pw - 216, y0 + ph - 26, 200, 20), "F or Esc to close", UiSkin.Derive(small, new Color(0.6f, 0.58f, 0.55f), align: TextAnchor.UpperRight));
+            else GUI.Label(new Rect(x + 16, y0 + ph - 50, pw - 32, 20), (DungeonDirector.InLobby ? "Ability and ultimate ranks are on the STONES tab." : "Ability and ultimate ranks are Ysolde's work at camp."), UiSkin.Derive(small, new Color(0.6f, 0.85f, 1f), wrap: false));
+            GUI.Label(new Rect(x + pw - 216, y0 + ph - 26, 200, 20), DungeonDirector.InLobby ? Binds.Live(Bind.Upgrades) + ", F or Esc to close" : "F or Esc to close", UiSkin.Derive(small, new Color(0.6f, 0.58f, 0.55f), align: TextAnchor.UpperRight));
             if (!string.IsNullOrEmpty(GUI.tooltip)) GUI.Label(new Rect(x + 16, y0 + ph - 26, pw - 250, 20), GUI.tooltip, UiSkin.Derive(small, Gold));
         }
 
@@ -3235,21 +3267,24 @@ namespace Deepbound.UI
             var section = UiSkin.Derive(small, small.normal.textColor, fontSize: 13, fontStyle: FontStyle.Bold, wrap: false, slot: 125);
             var body = UiSkin.Derive(small, small.normal.textColor, fontSize: 13, wrap: true, slot: 126);
             GUI.Label(new Rect(x + 20, y + 14, 300, 28), "YSOLDE'S STONES", head);
+            if (DungeonDirector.InLobby && GUI.Button(new Rect(x + pw - 740, y + 14, 190, 28), "Hobb's anvil  (" + Binds.Live(Bind.Upgrades) + ")")) OpenForge();
             GUI.Label(new Rect(x + pw - 340, y + 16, 320, 24), progress.Sigils.Value + (progress.Sigils.Value == 1 ? " sigil      " : " sigils      ") + progress.Embers.Value + " embers",
                 UiSkin.Derive(label, blue, fontSize: 16, align: TextAnchor.MiddleRight));
             if (GUI.Button(new Rect(x + pw - 540, y + 14, 180, 28), "Buy a Sigil")) { runeOpen = false; shopOpen = true; shopVendor = Shop.Vendor.Runewright; }
 
             var sig = LootInfo.SigilColor;
             {
-                float tabW = (pw - 40f - 8f) / 2f, tabY = y + 52f;
-                for (int t = 0; t < 2; t++)
+                float tabW = (pw - 40f - 16f) / 3f, tabY = y + 52f;
+                for (int t = 0; t < 3; t++)
                 {
                     var tr = new Rect(x + 20 + t * (tabW + 8f), tabY, tabW, 34f);
                     bool sel = ysTab == t;
                     var sl = t == 0 ? AbilitySlot.Q : AbilitySlot.E;
-                    int rk = progress.Rank(sl);
-                    bool ready = rk < AbilityRanks.MaxRank && progress.Sigils.Value >= AbilityRanks.SigilCost(rk);
-                    string name = Binds.Live(t == 0 ? Bind.AbilityQ : Bind.AbilityE) + "   " + ClassDefinition.AbilityName(id, sl).ToUpperInvariant() + "   " + rk + "/" + AbilityRanks.MaxRank;
+                    int rk = t == 2 ? progress.UltRank.Value : progress.Rank(sl);
+                    int mx = t == 2 ? UltimateRanks.MaxRank : AbilityRanks.MaxRank;
+                    bool ready = rk < mx && progress.Sigils.Value >= (t == 2 ? UltimateRanks.SigilCost(rk) : AbilityRanks.SigilCost(rk));
+                    string title = t == 2 ? Ultimates.Name(id) : ClassDefinition.AbilityName(id, sl);
+                    string name = Binds.Live(t == 0 ? Bind.AbilityQ : t == 1 ? Bind.AbilityE : Bind.Ultimate) + "   " + title.ToUpperInvariant() + "   " + rk + "/" + mx;
                     var tc = sig;
                     Rect(tr.x, tr.y, tr.width, tr.height, new Color(tc.r, tc.g, tc.b, sel ? 0.2f : 0.06f));
                     if (sel) Rect(tr.x, tr.yMax - 3, tr.width, 3, tc);
@@ -3258,13 +3293,17 @@ namespace Deepbound.UI
                     if (GUI.Button(tr, GUIContent.none, GUIStyle.none)) { ysTab = t; ysScroll = Vector2.zero; }
                 }
             }
-            if (ysTab > 1) ysTab = 0;
+            if (ysTab > 2) ysTab = 0;
             float top = y + 98f;
             {
+                bool ult = ysTab == 2;
                 var slot = ysTab == 0 ? AbilitySlot.Q : AbilitySlot.E;
-                int rank = progress.Rank(slot);
+                int rank = ult ? progress.UltRank.Value : progress.Rank(slot);
+                int tiers = ult ? UltimateRanks.Tiers : AbilityRanks.Tiers, maxRank = ult ? UltimateRanks.MaxRank : AbilityRanks.MaxRank;
                 var intro = UiSkin.Derive(body, new Color(0.78f, 0.76f, 0.72f), fontSize: 13, slot: 127);
-                GUI.Label(new Rect(x + 20, top, pw - 40, 20), "Each rank from 2 to 5 offers a choice of two upgrades, locked for the run. Every rank also grants +15% potency and 6% cooldown reduction.", intro);
+                GUI.Label(new Rect(x + 20, top, pw - 40, 20), ult
+                    ? "Ranks 2 and 3 each offer a choice of two upgrades, locked for the run. Every rank also charges the ultimate 15% faster."
+                    : "Each rank from 2 to 5 offers a choice of two upgrades, locked for the run. Every rank also grants +15% potency and 6% cooldown reduction.", intro);
                 top += 28f;
                 float labelW = 120f, gap = 10f, cardW = (pw - 40f - labelW - gap * 2f) / 2f;
                 var nameSt = UiSkin.Derive(label, label.normal.textColor, fontSize: 15, fontStyle: FontStyle.Bold, wrap: false, slot: 128);
@@ -3272,15 +3311,15 @@ namespace Deepbound.UI
 
                 var rowH = new float[AbilityRanks.Tiers + 1];
                 float total = 0f;
-                for (int tier = 1; tier <= AbilityRanks.Tiers; tier++)
+                for (int tier = 1; tier <= tiers; tier++)
                 {
                     float hMax = 0f;
                     for (int k = 0; k < 2; k++)
-                        hMax = Mathf.Max(hMax, MeasureHeight(textSt, AbilityRanks.Get(id, slot, tier, k == 1).Text, cardW - 24f));
+                        hMax = Mathf.Max(hMax, MeasureHeight(textSt, RankOption(ult, id, slot, tier, k == 1).Text, cardW - 24f));
                     rowH[tier] = Mathf.Max(70f, 32f + hMax + (tier == rank ? 38f : 12f));
                     total += rowH[tier] + 8f;
                 }
-                float viewH = y + ph - 40f - top - (rank >= AbilityRanks.MaxRank ? 34f : 0f);
+                float viewH = y + ph - 40f - top - (rank >= maxRank ? 34f : 0f);
                 var view = new Rect(x + 20, top, pw - 40, viewH);
                 bool scrolls = total > viewH;
                 float innerW = pw - 40f - (scrolls ? 18f : 0f);
@@ -3288,10 +3327,10 @@ namespace Deepbound.UI
                 if (scrolls) ysScroll = GUI.BeginScrollView(view, ysScroll, new Rect(0, 0, innerW, total));
                 float ox = scrolls ? 0f : view.x, oy = scrolls ? 0f : view.y;
                 float cy = oy;
-                for (int tier = 1; tier <= AbilityRanks.Tiers; tier++)
+                for (int tier = 1; tier <= tiers; tier++)
                 {
                     bool done = tier < rank, now = tier == rank, later = tier > rank;
-                    int cost = AbilityRanks.SigilCost(tier);
+                    int cost = ult ? UltimateRanks.SigilCost(tier) : AbilityRanks.SigilCost(tier);
                     bool can = now && progress.Sigils.Value >= cost;
                     float rh = rowH[tier];
 
@@ -3301,11 +3340,11 @@ namespace Deepbound.UI
                     GUI.Label(new Rect(ox, cy + 28, labelW, 18), status, UiSkin.Derive(small, now && can ? sig : new Color(1f, 1f, 1f, 0.55f), fontSize: 12, wrap: false));
                     if (!done) GUI.Label(new Rect(ox, cy + 46, labelW, 18), cost + (cost == 1 ? " sigil" : " sigils"), UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.4f), fontSize: 12, wrap: false));
 
-                    if (tier < AbilityRanks.Tiers) Rect(ox + 8, cy + rh - 6, 2, 14, new Color(sig.r, sig.g, sig.b, done ? 0.6f : 0.15f));
+                    if (tier < tiers) Rect(ox + 8, cy + rh - 6, 2, 14, new Color(sig.r, sig.g, sig.b, done ? 0.6f : 0.15f));
                     for (int k = 0; k < 2; k++)
                     {
-                        var o = AbilityRanks.Get(id, slot, tier, k == 1);
-                        bool taken = done && progress.B(slot, tier) == (k == 1);
+                        var o = RankOption(ult, id, slot, tier, k == 1);
+                        bool taken = done && (ult ? progress.UltB(tier) : progress.B(slot, tier)) == (k == 1);
                         bool passed = done && !taken;
                         var card = new Rect(ox + labelW + gap + k * (cardW + gap), cy, cardW, rh);
                         float bgA = taken ? 0.16f : now ? 0.09f : passed ? 0.02f : 0.04f;
@@ -3321,22 +3360,29 @@ namespace Deepbound.UI
                         if (now)
                         {
                             GUI.enabled = can;
-                            if (GUI.Button(new Rect(card.x + 10, card.yMax - 34, card.width - 20, 26), can ? "Take " + o.Name + "  (" + cost + (cost == 1 ? " sigil)" : " sigils)") : "Needs " + cost + (cost == 1 ? " sigil" : " sigils"))) progress.EmpowerRpc((byte)slot, k == 1);
+                            if (GUI.Button(new Rect(card.x + 10, card.yMax - 34, card.width - 20, 26), can ? "Take " + o.Name + "  (" + cost + (cost == 1 ? " sigil)" : " sigils)") : "Needs " + cost + (cost == 1 ? " sigil" : " sigils")))
+                            {
+                                if (ult) progress.EmpowerUltRpc(k == 1);
+                                else progress.EmpowerRpc((byte)slot, k == 1);
+                            }
                             GUI.enabled = true;
                         }
                     }
                     cy += rh + 8f;
                 }
                 if (scrolls) GUI.EndScrollView();
-                if (rank >= AbilityRanks.MaxRank)
+                if (rank >= maxRank)
                 {
                     GUI.Label(new Rect(x + 20, y + ph - 68, pw - 360, 24), "MASTERED.", UiSkin.Derive(label, sig, fontSize: 15, fontStyle: FontStyle.Bold));
                     if (progress.Rank(AbilitySlot.Q) >= AbilityRanks.MaxRank && progress.Rank(AbilitySlot.E) >= AbilityRanks.MaxRank && progress.Sigils.Value > 0
                         && GUI.Button(new Rect(x + pw - 340, y + ph - 70, 320, 26), "Melt a spare Sigil into " + AbilityRanks.MeltEmbers + " embers")) progress.MeltSigilRpc();
                 }
             }
-            GUI.Label(new Rect(x + 20, y + ph - 26, pw - 40, 20), "F or Esc to close", UiSkin.Derive(small, new Color(0.6f, 0.58f, 0.55f)));
+            GUI.Label(new Rect(x + 20, y + ph - 26, pw - 40, 20), DungeonDirector.InLobby ? Binds.Live(Bind.Upgrades) + ", F or Esc to close" : "F or Esc to close", UiSkin.Derive(small, new Color(0.6f, 0.58f, 0.55f)));
         }
+
+        private static AbilityRanks.Option RankOption(bool ult, ClassId id, AbilitySlot slot, int tier, bool b) =>
+            ult ? UltimateRanks.Get(id, tier, b) : AbilityRanks.Get(id, slot, tier, b);
 
         private float[] shopRowH = new float[16];
         private static readonly string[] PracticeNames = { "Marrow", "Warden", "Drowned", "Lich", "Aldous", "King", "Choir", "Cardinal", "Gorr", "Unsung" };

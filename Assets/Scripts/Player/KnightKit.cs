@@ -26,7 +26,7 @@ namespace Deepbound.Player
         private float ReachMul => progress != null ? progress.ReachMultiplier : 1f;
         public const float BashCooldown = 7f, BashRange = 2.4f, BashDamage = 24f, BashStun = 1.6f;
         public const float WarCryCooldown = 16f, WarCryRadius = 12f, WarCryDuration = 5f;
-        public const float ManaMax = 100f;
+        public const float ManaMax = 100f, BashMana = 20f, WarCryMana = 30f;
 
         private const float BlockedHitMana = 11f;
 
@@ -207,7 +207,7 @@ namespace Deepbound.Player
 
         public ClassId Class => ClassId.Knight;
         public string ResourceName => "Mana";
-        public string ResourceHint => Mana < 15f ? "Depleted: guard unavailable" : "Spent by blocked blows";
+        public string ResourceHint => Mana < 15f ? "Depleted: guard unavailable" : "Spent by blocked blows, Bash and War Cry";
         public bool ResourceHintTeaches => Mana >= 15f;
         public Color ResourceColor => Flasks.ManaColor;
         public float Resource => Mana;
@@ -221,8 +221,8 @@ namespace Deepbound.Player
             into.Add(new AbilityView { Key = "LMB", Name = "Swing", });
             bool charging = progress != null && progress.OnPath(Classes.PathTriads.Path);
             into.Add(new AbilityView { Key = "RMB", Name = "Block", Active = Blocking.Value, HasCharge = charging, Charge = charging ? progress.ShieldCharge.Value : 0f });
-            into.Add(new AbilityView { Key = "Q", Name = "Bash", Remaining = BashReadyAt - Time.time, Cooldown = BashCooldown * progress.CooldownFor(AbilitySlot.Q) });
-            into.Add(new AbilityView { Key = "E", Name = "War Cry", Remaining = WarCryReadyAt - Time.time, Cooldown = WarCryCooldown * progress.CooldownFor(AbilitySlot.E), Active = warCryLeft > 0 });
+            into.Add(new AbilityView { Key = "Q", Name = "Bash", Remaining = BashReadyAt - Time.time, Cooldown = BashCooldown * progress.CooldownFor(AbilitySlot.Q), Unaffordable = Mana < BashMana });
+            into.Add(new AbilityView { Key = "E", Name = "War Cry", Remaining = WarCryReadyAt - Time.time, Cooldown = WarCryCooldown * progress.CooldownFor(AbilitySlot.E), Active = warCryLeft > 0, Unaffordable = Mana < WarCryMana });
         }
 
         private void Update()
@@ -271,8 +271,9 @@ namespace Deepbound.Player
                 else SwingRpc(player.AimOrigin, player.AimForward, side);
             }
 
-            if (canAct && UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= BashReadyAt)
+            if (canAct && UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= BashReadyAt && Mana >= BashMana)
             {
+                Mana -= BashMana;
                 BashReadyAt = Time.time + BashCooldown * progress.CooldownFor(AbilitySlot.Q);
                 var forward = transform.forward;
                 motor.AddImpulse(forward * (progress.B(AbilitySlot.Q, 1) ? 22f : 13f));
@@ -280,8 +281,9 @@ namespace Deepbound.Player
                 BashRpc(transform.position + Vector3.up, forward);
             }
 
-            if (canAct && UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= WarCryReadyAt)
+            if (canAct && UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= WarCryReadyAt && Mana >= WarCryMana)
             {
+                Mana -= WarCryMana;
                 WarCryReadyAt = Time.time + WarCryCooldown * progress.CooldownFor(AbilitySlot.E);
                 WarCryRpc();
             }

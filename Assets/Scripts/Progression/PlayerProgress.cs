@@ -278,7 +278,7 @@ namespace Deepbound.Progression
         public void ChooseEdgeRpc(byte edge)
         {
             RunLog.Note("action", "ChooseEdge" + " " + edge, this);
-            if (World.Anvil.Near(transform.position) == null) return;
+            if (World.Anvil.Reach(transform.position) == null) return;
             ServerChooseEdge((Edge)edge);
         }
 
@@ -308,7 +308,7 @@ namespace Deepbound.Progression
         public void RespecEdgeRpc(byte slot)
         {
             RunLog.Note("action", "RespecEdge" + " " + slot, this);
-            if (World.Anvil.Near(transform.position) == null) return;
+            if (World.Anvil.Reach(transform.position) == null) return;
             ServerRespecEdge(slot);
         }
 
@@ -353,7 +353,7 @@ namespace Deepbound.Progression
         public void HoneRpc()
         {
             RunLog.Note("action", "Hone", this);
-            var anvil = World.Anvil.Near(transform.position);
+            var anvil = World.Anvil.Reach(transform.position);
             if (anvil != null && ServerHone()) anvil.WorkFxRpc(World.Anvil.Work.Grindstone, 1f);
         }
 
@@ -646,7 +646,7 @@ namespace Deepbound.Progression
             ClassId.Value = id;
         }
         private NetworkList<float> bonuses;
-        public bool AtRunewright => Shop.InReach(Shop.Vendor.Runewright, transform.position, 1f);
+        public bool AtRunewright => World.DungeonDirector.InLobby || Shop.InReach(Shop.Vendor.Runewright, transform.position, 1f);
 
         private NetworkList<byte> relics;
 
@@ -800,7 +800,7 @@ namespace Deepbound.Progression
 
         public int RelicWealth { get { int w = relics.Count; for (int i = 0; i < relics.Count; i++) w += RelicTierAt(i); return w; } }
 
-        public int SigilWealth => RankQ.Value + RankE.Value + Sigils.Value;
+        public int SigilWealth => RankQ.Value + RankE.Value + Sigils.Value + (UltRank.Value - 1) * 2;
         public Relic RelicAt(int i) => IdOf(relics[i]);
         public int RelicTierAt(int i) => TierOf(relics[i]);
 
@@ -1335,15 +1335,26 @@ namespace Deepbound.Progression
         public void TemperRpc()
         {
             RunLog.Note("action", "Temper", this);
-            var anvil = World.Anvil.Near(transform.position);
+            var anvil = World.Anvil.Reach(transform.position);
             if (anvil != null && ServerUpgradeWeapon()) anvil.ForgeFxRpc(WeaponLevel.Value);
+        }
+
+        [Rpc(SendTo.Server)]
+        public void TemperAllRpc()
+        {
+            RunLog.Note("action", "TemperAll", this);
+            var anvil = World.Anvil.Reach(transform.position);
+            if (anvil == null) return;
+            int from = WeaponLevel.Value;
+            while (CannotTemperReason() == null && ServerUpgradeWeapon()) { }
+            if (WeaponLevel.Value > from) anvil.ForgeFxRpc(WeaponLevel.Value);
         }
 
         [Rpc(SendTo.Server)]
         public void ChoosePathRpc(byte path)
         {
             RunLog.Note("action", "ChoosePath" + " " + path, this);
-            if (World.Anvil.Near(transform.position) == null) return;
+            if (World.Anvil.Reach(transform.position) == null) return;
             if (WeaponPath.Value != 0 || WeaponLevel.Value < WeaponPaths.PathLevel || path < 1 || path > WeaponPaths.Count) return;
             WeaponPath.Value = path;
             PathChosenRpc(path);
@@ -1725,6 +1736,8 @@ namespace Deepbound.Progression
             Sigils.Value = 0;
             RankQ.Value = RankE.Value = 1;
             RankChoice.Value = 0;
+            UltRank.Value = 1;
+            UltChoice.Value = 0;
             Armor.Value = default;
             bag.Clear();
             CatPeed.Value = false;

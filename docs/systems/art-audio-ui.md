@@ -12,6 +12,13 @@ touches; git holds the history.
   Only models in use ship; spares wait in the git-ignored `ArtStash/Models/`. Credits in `docs/CREDITS.md`.
 - Enemy variants change silhouette, not colour. Avoid metallic `Mat.Gold`/`Mat.Steel` on big dim-lit props (they
   render near black under point lights); centrepieces carry their own landmark lights.
+- ACT GRADE (`Art/ActGrade`, priority 10 under the state and brightness volumes): a colour filter, white balance,
+  split toning and bloom tint per act, blended over 1.6 s on every rebuild: warm dusk in camp, neutral bone in the
+  Ossuary, teal Drowned Vaults, cold violet-blue Throne, blood-red Cathedral, violet Abyss, ember-hot molten floors.
+- `Art/AmbientDust`: faint motes tinted by the act's torch colour drift in front of the camera on dungeon floors
+  (pooled puffs, off on Low).
+- Shadows are soft (URP soft shadows, medium). Retro on Low keeps 14 m of shadows and Retro on Medium keeps SSAO: the
+  retro pass renders at 270-480 lines, so both are cheap there.
 - `Art/PresenceLight` (a shadowless warm light 3 m ahead of the camera) keeps nearby enemies from reading as black
   cut-outs. Torches animate and flicker only when seen.
 - VFX: `Art/Vfx` (rings, embers, dust, fireballs, ice, flashes) layered with Kenney CC0 sprites (`Art/FxSprite`,

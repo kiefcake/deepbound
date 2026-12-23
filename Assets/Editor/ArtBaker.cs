@@ -893,6 +893,8 @@ namespace Deepbound.EditorTools
                 so.FindProperty("m_AdditionalLightsRenderingMode").intValue = 1;
                 so.FindProperty("m_ShadowDistance").floatValue = 40f;
                 so.FindProperty("m_AdditionalLightsShadowmapResolution").intValue = 2048;
+                so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+                so.FindProperty("m_SoftShadowQuality").intValue = 2;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 pipeline.supportsHDR = true;
                 EditorUtility.SetDirty(pipeline);

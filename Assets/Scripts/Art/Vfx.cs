@@ -15,6 +15,13 @@ namespace Deepbound.Art
             pool.Push(p);
         }
 
+        public static void Prewarm(int count, Vector3 at)
+        {
+            var made = new System.Collections.Generic.List<Puff>(count);
+            for (int i = pool.Count; i < count; i++) made.Add(Spawn(Ball, Mat.Glow, at, Vector3.zero, 0.01f, 0.01f, 0f));
+            foreach (var p in made) Recycle(p);
+        }
+
         public static Puff Spawn(Mesh mesh, string mat, Vector3 at, Vector3 velocity, float life, float startScale, float endScale, Color? glow = null, float gravity = 0f, float drag = 1f)
         {
             Puff p = null;
@@ -111,6 +118,12 @@ namespace Deepbound.Art
             float a = Random.value * Mathf.PI * 2f;
             var p = feet + new Vector3(Mathf.Cos(a) * Random.Range(0.25f, 0.5f), Random.Range(0.1f, 1.5f), Mathf.Sin(a) * Random.Range(0.25f, 0.5f));
             Spawn(Cube, Mat.Glow, p, Vector3.up * Random.Range(0.3f, 0.6f) + Random.insideUnitSphere * 0.12f, Random.Range(1.2f, 2f), 0.06f, 0f, color * 1.7f, -0.1f, 0.4f);
+        }
+
+        public static void Dust(Vector3 at, Color color)
+        {
+            var drift = new Vector3(Random.Range(-0.12f, 0.12f), Random.Range(-0.04f, 0.08f), Random.Range(-0.12f, 0.12f));
+            Spawn(Cube, Mat.Glow, at, drift, Random.Range(3.5f, 6f), Random.Range(0.018f, 0.032f), 0f, color, 0f, 0.05f);
         }
 
         public static void Incense(Vector3 at)

@@ -65,6 +65,11 @@ Playtest logs carry player names: never commit them.
 - 2026-12-10: 100x faster is impossible on this hardware: an empty Unity player takes 0.76-0.80 ms a frame, so the
   ceiling is ~18-32x. The frame is IMGUI (~8 ms), rendering CPU (~11-15 ms with GPU waits) and scripts (~2-3 ms);
   the next real cut is moving the HUD off IMGUI.
+- PRELOAD (`Art/Preloader`, the user 2026-12-23: "no random lag spikes"): at boot, spread at ~6 ms a frame behind the
+  title screen, it loads and decompresses every sound effect (they are DecompressOnLoad with preload off, so the first
+  play of each used to hitch), draws every baked material once to a 128 px offscreen camera with a shadowed point light
+  (compiles the shader variants), builds and drops every `SkeletonKind` rig (fills the `MeshKit`/`Shapes` mesh caches;
+  enemy rigs are built at spawn), and stocks 240 pooled puffs. It logs `[Preload] ... in N ms`. Batch mode skips it.
 - Rules that keep it fast: OnGUI sets `useGUILayout = false` before any early return; no per-frame `new GUIStyle`;
   `UiSkin.Panel` is one baked 9-slice; the minimap skips rooms outside its frame; torches animate only when seen;
   tinted renderers keep a cached material copy for the SRP Batcher; multi-part props are merged.

@@ -23,6 +23,14 @@ namespace Deepbound.Art
             return clips;
         }
 
+        public static int Preload(Sound sound)
+        {
+            var clips = RecordedFor(sound);
+            foreach (var c in clips)
+                if (c != null && c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData();
+            return clips.Length;
+        }
+
         private static float RecordedGain(Sound s) => s == Sound.Step || s == Sound.StepSoft ? 0.35f : s == Sound.UiClick || s == Sound.UiOpen || s == Sound.UiClose || s == Sound.UiError ? 0.45f : s == Sound.Growl || s == Sound.Roar || s == Sound.MonsterDie || s == Sound.MonsterAttack ? 0.75f
             : s == Sound.Fire ? 0.6f : s == Sound.Swing ? 0.55f : s == Sound.Splash ? 0.5f : s == Sound.Shade ? 0.6f : s == Sound.Slime ? 0.7f : s == Sound.Hit || s == Sound.Hurt ? 0.7f : s == Sound.Coins || s == Sound.Purchase ? 0.6f
 

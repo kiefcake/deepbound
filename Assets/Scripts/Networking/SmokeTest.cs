@@ -5893,6 +5893,45 @@ namespace Deepbound.Networking
                         progress.RankQ.Value == 3 && progress.Sigils.Value == sigilsBefore && progress.A(Classes.AbilitySlot.Q, 1) && progress.B(Classes.AbilitySlot.Q, 2) && progress.Pick(Classes.AbilitySlot.Q, 3) == 0
                         && progress.Potency(Classes.AbilitySlot.Q) > potBefore);
 
+                    {
+                        var farSpot = Lobby.MerchantSpot + Vector3.right * 2f;
+                        var backTo = local.transform.position;
+                        motor.Teleport(farSpot + Vector3.up * 0.1f, local.transform.rotation);
+                        yield return new WaitForSeconds(0.2f);
+                        bool campWide = Anvil.Near(local.transform.position) == null && Anvil.Reach(local.transform.position) != null && progress.AtRunewright;
+                        int ultSigils = progress.Sigils.Value;
+                        float rate0 = progress.UltChargeRate;
+                        for (int i = 0; i < 5; i++) progress.ServerAddSigil();
+                        progress.EmpowerUltRpc(false);
+                        yield return new WaitForSeconds(0.2f);
+                        progress.EmpowerUltRpc(true);
+                        yield return new WaitForSeconds(0.2f);
+                        bool ranked = progress.UltRank.Value == 3 && progress.UltA(1) && progress.UltB(2) && progress.Sigils.Value == ultSigils && progress.UltChargeRate > rate0;
+                        Log("ultimate rank", "camp-wide " + campWide + ", rank " + progress.UltRank.Value + ", picks " + progress.UltPick(1) + "/" + progress.UltPick(2) + ", sigils " + ultSigils + " -> " + progress.Sigils.Value + ", charge x" + progress.UltChargeRate.ToString("F2"),
+                            campWide && ranked);
+
+                        string kitName = Ultimates.Name(progress.ClassId.Value);
+                        bool knight = progress.ClassId.Value == Classes.ClassId.Knight;
+                        bool healed = true;
+                        if (knight)
+                        {
+                            var ultHp = local.GetComponent<Health>();
+                            ultHp.ServerSetFraction(0.4f);
+                            float hp0 = ultHp.Current.Value, max0 = ultHp.Max.Value;
+                            local.GetComponent<Ultimates>().ServerDebugCast(local.transform.position);
+                            yield return new WaitForSeconds(0.3f);
+                            healed = ultHp.Current.Value >= hp0 + max0 * 0.25f;
+                            ultHp.ServerSetFraction(1f);
+                        }
+                        Log("ultimate upgrade", kitName + " option " + Classes.UltimateRanks.Get(progress.ClassId.Value, 1, false).Name + (knight ? ", healed inside the circle " + healed : ", not a knight"),
+                            healed && Classes.UltimateRanks.Get(progress.ClassId.Value, 2, true).Name.Length > 0);
+                        progress.UltRank.Value = 1;
+                        progress.UltChoice.Value = 0;
+                        local.GetComponent<Ultimates>().Charge.Value = 0f;
+                        motor.Teleport(backTo + Vector3.up * 0.1f, local.transform.rotation);
+                        yield return new WaitForSeconds(0.2f);
+                    }
+
                     int qBefore = progress.Rank(Classes.AbilitySlot.Q), eBefore = progress.Rank(Classes.AbilitySlot.E);
 
                     Log("warden legendaries", "names " + Gear.BaseName(GearId.MarrowgutsRib) + " / " + Gear.BaseName(GearId.GorrsHide) + ", slots " + Gear.SlotOf(GearId.AldousOath),

@@ -22,6 +22,7 @@ namespace Deepbound.Player
         public const float StackBonus = 0.15f;
         public const float MiasmaCooldown = 12f, MiasmaRadius = 4f, MiasmaSeconds = 6f, MiasmaDps = 9f;
         public const float MaskCooldown = 18f, MaskRadius = 8f, MaskHeal = 0.1f, MaskWard = 4f;
+        public const float MiasmaMana = 25f, MaskMana = 30f;
         public const float ManaMax = 100f, ManaRegen = 7f, BrewPause = 1.5f, HarvestMana = 12f, DiluteDamage = 0.6f;
         public const float ExpungeRefundPerStack = 3f, ExpungeRefundCap = 45f;
         private float lastThrowAt = -99f;
@@ -66,8 +67,8 @@ namespace Deepbound.Player
         {
             into.Add(new AbilityView { Key = "LMB", Name = "Vial", Unaffordable = Mana < VialCost });
             into.Add(new AbilityView { Key = "RMB", Name = "Expunge", Remaining = expungeReadyAt - Time.time, Cooldown = ExpungeCooldown, Unaffordable = Mana < ExpungeCost });
-            into.Add(new AbilityView { Key = "Q", Name = "Miasma", Remaining = miasmaReadyAt - Time.time, Cooldown = MiasmaCooldown * progress.CooldownFor(AbilitySlot.Q) });
-            into.Add(new AbilityView { Key = "E", Name = "Mask", Remaining = maskReadyAt - Time.time, Cooldown = MaskCooldown * progress.CooldownFor(AbilitySlot.E) });
+            into.Add(new AbilityView { Key = "Q", Name = "Miasma", Remaining = miasmaReadyAt - Time.time, Cooldown = MiasmaCooldown * progress.CooldownFor(AbilitySlot.Q), Unaffordable = Mana < MiasmaMana });
+            into.Add(new AbilityView { Key = "E", Name = "Mask", Remaining = maskReadyAt - Time.time, Cooldown = MaskCooldown * progress.CooldownFor(AbilitySlot.E), Unaffordable = Mana < MaskMana });
         }
 
         private static bool contagionHooked;
@@ -180,15 +181,17 @@ namespace Deepbound.Player
                 ExpungeRpc();
             }
 
-            if (UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= miasmaReadyAt)
+            if (UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= miasmaReadyAt && Mana >= MiasmaMana)
             {
+                Mana -= MiasmaMana;
                 miasmaReadyAt = Time.time + MiasmaCooldown * progress.CooldownFor(AbilitySlot.Q);
                 player.Gesture(RigAction.Cast, 0.45f);
                 MiasmaRpc(AimGround(18f * RangeMul));
             }
 
-            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= maskReadyAt)
+            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= maskReadyAt && Mana >= MaskMana)
             {
+                Mana -= MaskMana;
                 maskReadyAt = Time.time + MaskCooldown * progress.CooldownFor(AbilitySlot.E);
                 MaskRpc();
             }
@@ -218,7 +221,7 @@ namespace Deepbound.Player
         [Rpc(SendTo.Owner)]
         private void HarvestRpc(float amount) => Mana = Mathf.Min(ManaMax, Mana + amount);
 
-        public string ResourceHint => Mana >= VialCost ? "Vials apply Blight  ·  Blighted kills and Expunge restore mana" : "Depleted: vials will not Blight";
+        public string ResourceHint => Mana >= VialCost ? "Spent by vials, Miasma and Mask  ·  Blighted kills and Expunge restore it" : "Depleted: vials will not Blight";
         public bool ResourceHintTeaches => Mana >= VialCost;
 
         public const float PuffInterval = 0.18f, PuffCost = 3f, PuffReach = 5f, PuffArc = 40f, PuffDamage = 5f, PuffDryReach = 0.5f;

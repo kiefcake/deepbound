@@ -304,6 +304,7 @@ namespace Deepbound.UI
         }
 
         private static float? baseShadowDistance;
+        private const float LowRetroShadows = 14f;
 
         public static void ApplyGraphics()
         {
@@ -328,7 +329,7 @@ namespace Deepbound.UI
                     urp.fsrSharpness = 0.75f;
                 }
                 catch {  }
-                urp.shadowDistance = q == 0 ? 0f : q == 1 ? Mathf.Min(baseShadowDistance.Value, 25f) : baseShadowDistance.Value;
+                urp.shadowDistance = q == 0 ? (Retro ? LowRetroShadows : 0f) : q == 1 ? Mathf.Min(baseShadowDistance.Value, 25f) : baseShadowDistance.Value;
 
                 try
                 {
@@ -337,7 +338,7 @@ namespace Deepbound.UI
                         System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                     if (renderer != null && prop != null && prop.GetValue(renderer) is System.Collections.Generic.List<UnityEngine.Rendering.Universal.ScriptableRendererFeature> features)
                         foreach (var f in features)
-                            if (f != null && f.GetType().Name.Contains("ScreenSpaceAmbientOcclusion")) f.SetActive(q == 2);
+                            if (f != null && f.GetType().Name.Contains("ScreenSpaceAmbientOcclusion")) f.SetActive(q == 2 || (Retro && q == 1));
                 }
                 catch {  }
             }

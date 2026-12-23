@@ -15,7 +15,7 @@ namespace Deepbound.Player
         public const float StabInterval = 0.26f, StabRange = 2.2f, StabArc = 75f, StabDamage = 13f;
         public const float StabWeight = 0.45f, StabShove = 2.4f;
 
-        public string ResourceHint => LocalBehind ? "Ambush: +50% damage" : "Mana fuels thrown knives";
+        public string ResourceHint => LocalBehind ? "Ambush: +50% damage" : "Spent by knives, Shadowstep and Smoke";
         public bool ResourceHintTeaches => !LocalBehind;
         public const float FanCooldown = 1.8f, FanMana = 30f, FanDamage = 15f, FanSpeed = 30f, FanRange = 14f, FanGravity = 6f;
         public float AttackRange => StabRange * (progress != null ? progress.ReachMultiplier : 1f);
@@ -25,7 +25,7 @@ namespace Deepbound.Player
         public const float SmokeCooldown = 18f, SmokeSeconds = 7f;
         public const float AmbushMultiplier = 1.5f, OpenerMultiplier = 2f, OpenerStun = 1.2f;
         public const float BossAmbushMultiplier = 1.3f, BossAssassinMultiplier = 1.6f;
-        public const float ManaMax = 100f, ManaRegen = 22f;
+        public const float ManaMax = 100f, ManaRegen = 22f, StepMana = 20f, SmokeMana = 35f;
 
         public const float DashRange = 7f, DashCooldownShare = 0.5f, AmbushWindow = 1.5f, BehindAngle = 110f;
 
@@ -93,8 +93,8 @@ namespace Deepbound.Player
             float cd = progress.CooldownMultiplier;
             into.Add(new AbilityView { Key = "LMB", Name = "Daggers" });
             into.Add(new AbilityView { Key = "RMB", Name = "Knives", Remaining = fanReadyAt - Time.time, Cooldown = FanCooldown, Unaffordable = Mana < FanMana });
-            into.Add(new AbilityView { Key = "Q", Name = "Shadowstep", Remaining = stepReadyAt - Time.time, Cooldown = StepCooldown * progress.CooldownFor(AbilitySlot.Q) });
-            into.Add(new AbilityView { Key = "E", Name = "Smoke", Remaining = smokeReadyAt - Time.time, Cooldown = SmokeCooldown * progress.CooldownFor(AbilitySlot.E), Active = life.Hidden.Value });
+            into.Add(new AbilityView { Key = "Q", Name = "Shadowstep", Remaining = stepReadyAt - Time.time, Cooldown = StepCooldown * progress.CooldownFor(AbilitySlot.Q), Unaffordable = Mana < StepMana && Time.time >= freeStepUntil });
+            into.Add(new AbilityView { Key = "E", Name = "Smoke", Remaining = smokeReadyAt - Time.time, Cooldown = SmokeCooldown * progress.CooldownFor(AbilitySlot.E), Active = life.Hidden.Value, Unaffordable = Mana < SmokeMana });
         }
 
         public override void OnNetworkSpawn()
@@ -235,17 +235,19 @@ namespace Deepbound.Player
             }
 
             bool freeStep = Time.time < freeStepUntil;
-            if (UI.Binds.Down(UI.Bind.AbilityQ) && (Time.time >= stepReadyAt || freeStep))
+            if (UI.Binds.Down(UI.Bind.AbilityQ) && (freeStep || (Time.time >= stepReadyAt && Mana >= StepMana)))
             {
                 bool stepped = false;
                 if (TryShadowstep()) { if (!freeStep) stepReadyAt = Time.time + StepCooldown * progress.CooldownFor(AbilitySlot.Q); stepped = true; }
                 else if (TryShadowDash()) { if (!freeStep) stepReadyAt = Time.time + StepCooldown * DashCooldownShare * progress.CooldownFor(AbilitySlot.Q); stepped = true; }
 
+                if (stepped && !freeStep) Mana -= StepMana;
                 if (stepped) freeStepUntil = freeStep ? 0f : progress.B(AbilitySlot.Q, 1) ? Time.time + FreeStepWindow : 0f;
             }
 
-            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= smokeReadyAt)
+            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= smokeReadyAt && Mana >= SmokeMana)
             {
+                Mana -= SmokeMana;
                 smokeReadyAt = Time.time + SmokeCooldown * progress.CooldownFor(AbilitySlot.E);
                 SmokeRpc();
             }

@@ -37,6 +37,15 @@ namespace Deepbound.World
             return null;
         }
 
+        public static Anvil Reach(Vector3 at)
+        {
+            var near = Near(at);
+            if (near != null || !DungeonDirector.InLobby) return near;
+            foreach (var a in All)
+                if (a != null && Vector3.Distance(a.transform.position, Lobby.AnvilSpot) < 2f) return a;
+            return null;
+        }
+
         public enum Work : byte { Anvil, Grindstone, Hearth }
 
         [Rpc(SendTo.ClientsAndHost)]

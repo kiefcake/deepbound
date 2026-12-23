@@ -13,7 +13,7 @@ using UnityEngine.InputSystem;
 
 namespace Deepbound.Player
 {
-    public class Ultimates : NetworkBehaviour
+    public partial class Ultimates : NetworkBehaviour
     {
         public const float ChargeMax = 100f;
 
@@ -212,6 +212,7 @@ namespace Deepbound.Player
             if (progress.Wears(GearId.RosaryOfAsh)) amount *= 1.35f;
             amount *= WisdomCharge(progress);
             amount *= DungeonDirector.OmenUltCharge;
+            amount *= progress.UltChargeRate;
 
             if (progress.ClassId.Value == ClassId.Rogue) amount *= RogueChargeScale;
             Charge.Value = Mathf.Min(ChargeMax, Charge.Value + amount);
@@ -326,12 +327,12 @@ namespace Deepbound.Player
             switch (cls)
             {
                 case ClassId.Mage: StartCoroutine(Cataclysm(aim, att)); break;
-                case ClassId.Cleric: StartCoroutine(Dawnbreak(transform.position, att)); break;
+                case ClassId.Cleric: StartCoroutine(Dawnbreak(transform.position, att)); ServerClericRanks(transform.position, DawnRadius * DawnScale); break;
                 case ClassId.Rogue: DeathFromShadow(targetId, att); break;
                 case ClassId.Ranger: StartCoroutine(TwinWyrms(aim, att)); break;
-                case ClassId.Flagellant: GetComponent<FlagellantKit>().ServerLitany(); break;
-                case ClassId.PlagueDoctor: GetComponent<PlagueDoctorKit>().ServerBlackDeath(aim); break;
-                case ClassId.Gaoler: GetComponent<GaolerKit>().ServerOubliette(aim); break;
+                case ClassId.Flagellant: GetComponent<FlagellantKit>().ServerLitany(); ServerFlagellantRanks(); break;
+                case ClassId.PlagueDoctor: ServerPlagueRanks(GetComponent<PlagueDoctorKit>().ServerPatientZero(aim)); break;
+                case ClassId.Gaoler: GetComponent<GaolerKit>().ServerOubliette(aim); ServerGaolerRanks(aim); break;
                 default:
                     var at = transform.position;
                     banners.Add(new Banner { At = at, Until = Time.time + BannerSeconds });
@@ -340,6 +341,7 @@ namespace Deepbound.Player
                         if (pl != null && !pl.Downed.Value && Vector3.Distance(pl.transform.position, at) <= BannerVigorReach && pl.TryGetComponent<PlayerProgress>(out var vp))
                             vp.ServerBannerVigor(BannerVigor, BannerSeconds);
                     BannerFxRpc(at);
+                    ServerKnightRanks(at);
                     break;
             }
             CastFxRpc((byte)cls);
@@ -354,9 +356,10 @@ namespace Deepbound.Player
         private IEnumerator Cataclysm(Vector3 center, float att)
         {
             var spots = new List<Vector3> { center };
-            for (int i = 0; i < 4; i++)
+            int ring = progress.UltA(2) ? 6 : 4;
+            for (int i = 0; i < ring; i++)
             {
-                var p = center + Quaternion.Euler(0f, i * 90f + Random.Range(-25f, 25f), 0f) * Vector3.forward * Random.Range(2.5f, 4.5f);
+                var p = center + Quaternion.Euler(0f, i * (360f / ring) + Random.Range(-25f, 25f), 0f) * Vector3.forward * Random.Range(2.5f, 4.5f);
                 if (UnityEngine.AI.NavMesh.SamplePosition(p, out var hit, 3f, UnityEngine.AI.NavMesh.AllAreas)) p = hit.position;
                 spots.Add(p);
             }
@@ -378,7 +381,9 @@ namespace Deepbound.Player
                         push.y = 0f;
                         cc.ServerKnockback(push.normalized * 6f);
                     }
+                    ServerMageHit(foe);
                 }
+                ServerMageCrater(spots[i]);
                 MeteorImpactRpc(spots[i]);
                 yield return new WaitForSeconds(0.4f);
             }
@@ -388,18 +393,21 @@ namespace Deepbound.Player
 
         private IEnumerator Dawnbreak(Vector3 at, float att)
         {
-            DawnFxRpc(at, DawnRadius, DawnSeconds);
+            float radius = DawnRadius * DawnScale;
+            bool searing = progress.UltB(1);
+            float heal = DawnHeal * (searing ? 0.5f : 1f), burn = DawnBurn * (searing ? SearingBurn : 1f);
+            DawnFxRpc(at, radius, DawnSeconds);
             foreach (var ally in PlayerLife.All)
-                if (ally != null && ally.Downed.Value && !ally.Soul.Value && Flat(ally.transform.position - at) <= DawnRadius) ally.ServerRevive(DawnRevive);
-            foreach (var foe in CombatQuery.Circle(at, DawnRadius, Team.Enemies))
+                if (ally != null && ally.Downed.Value && !ally.Soul.Value && Flat(ally.transform.position - at) <= radius) ally.ServerRevive(DawnRevive);
+            foreach (var foe in CombatQuery.Circle(at, radius, Team.Enemies))
                 if (foe.TryGetComponent<ICrowdControl>(out var cc)) cc.ServerStun(DawnStun);
             for (float t = 0f; t < DawnSeconds; t += DawnTick)
             {
                 foreach (var ally in PlayerLife.All)
-                    if (ally != null && !ally.Downed.Value && ally.Health.IsAlive && Flat(ally.transform.position - at) <= DawnRadius)
-                        ClericKit.Bless(ally.Health, ally.Health.Max.Value * DawnHeal, NetworkObjectId);
-                foreach (var foe in CombatQuery.Circle(at, DawnRadius, Team.Enemies))
-                    foe.Tag("Dawnbreak").Ticking().ServerDamage(DawnBurn * att * DawnTick * 2f, at, NetworkObjectId);
+                    if (ally != null && !ally.Downed.Value && ally.Health.IsAlive && Flat(ally.transform.position - at) <= radius)
+                        ClericKit.Bless(ally.Health, ally.Health.Max.Value * heal, NetworkObjectId);
+                foreach (var foe in CombatQuery.Circle(at, radius, Team.Enemies))
+                    foe.Tag("Dawnbreak").Ticking().ServerDamage(burn * att * DawnTick * 2f, at, NetworkObjectId);
                 yield return new WaitForSeconds(DawnTick);
             }
         }
@@ -419,9 +427,11 @@ namespace Deepbound.Player
         {
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out var obj) || !obj.TryGetComponent<Health>(out var target) || !target.IsAlive) return;
             if (Vector3.Distance(target.transform.position, transform.position) > 24f) return;
-            target.Tag("Ultimates").ServerDamage(150f * att * Combos.TryShatter(target, progress), target.transform.position - target.transform.forward, NetworkObjectId);
+            float strike = RogueStrike(target, 150f * att);
+            target.Tag("Ultimates").ServerDamage(strike * Combos.TryShatter(target, progress), target.transform.position - target.transform.forward, NetworkObjectId);
             if (target.TryGetComponent<ICrowdControl>(out var cc)) cc.ServerStun(1.8f);
             StrikeFxRpc(target.Center);
+            ServerRogueRanks(target, 150f * att);
         }
 
         public const float WyrmSpeed = 15f, WyrmRange = 44f, WyrmRadius = 2.3f, WyrmLength = 6f, WyrmTick = 0.2f, WyrmWindup = 0.35f;
@@ -445,6 +455,13 @@ namespace Deepbound.Player
         private IEnumerator TwinWyrms(Vector3 aim, float att)
         {
             var (origin, dir) = WyrmLine(transform.position, transform.forward, aim);
+            if (progress.UltA(2)) AbilityKit.Later(this, ThirdWyrmDelay, () => StartCoroutine(WyrmFlight(origin, dir, att * 0.7f)));
+            yield return WyrmFlight(origin, dir, att);
+            if (progress.UltB(2)) yield return WyrmFlight(origin + dir * WyrmRange, -dir, att * 0.7f);
+        }
+
+        private IEnumerator WyrmFlight(Vector3 origin, Vector3 dir, float att)
+        {
             WyrmFxRpc(origin, dir);
             yield return new WaitForSeconds(WyrmWindup);
             var bitten = new HashSet<Health>();
@@ -462,7 +479,7 @@ namespace Deepbound.Player
 
                     bool first = bitten.Add(h);
                     h.Tag("Ultimates").ServerDamage((first ? WyrmBite : WyrmGnaw) * att, b, NetworkObjectId);
-                    if (h.IsAlive) h.ServerChill(2f);
+                    if (h.IsAlive) { h.ServerChill(2f); ServerWyrmBite(h, first); }
                 }
                 yield return new WaitForSeconds(WyrmTick);
             }

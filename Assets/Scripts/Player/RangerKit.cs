@@ -29,11 +29,11 @@ namespace Deepbound.Player
         public const int VolleyWaves = 6;
         public const float ManaMax = 100f;
 
-        public const float ManaPerHit = 7f, ManaFullDraw = 5f, ManaRegen = 3f, DeadeyeDamage = 2.2f;
+        public const float ManaPerHit = 7f, ManaFullDraw = 5f, ManaRegen = 5f, DeadeyeDamage = 2.2f, SnareMana = 15f, VolleyMana = 30f;
         private float nextDeadeyeGlint;
         private bool deadeyeWasReady;
         public bool DeadeyeReady => Mana >= ManaMax - 0.5f;
-        public string ResourceHint => DeadeyeReady ? "Deadeye ready: release a full draw" : "Fills over time and from landed arrows  ·  Full: Deadeye";
+        public string ResourceHint => DeadeyeReady ? "Deadeye ready: release a full draw" : "Fills from landed arrows, spent by Snare and Volley  ·  Full: Deadeye";
         public bool ResourceHintTeaches => !DeadeyeReady;
 
         [Rpc(SendTo.Owner)]
@@ -85,8 +85,8 @@ namespace Deepbound.Player
             float cd = progress.CooldownMultiplier;
             into.Add(new AbilityView { Key = "LMB", Name = "Longbow", Active = drawStart >= 0f });
             into.Add(new AbilityView { Key = "RMB", Name = "Disengage", Remaining = disengageReadyAt - Time.time, Cooldown = DisengageCooldown * cd, });
-            into.Add(new AbilityView { Key = "Q", Name = "Snare Shot", Remaining = snareReadyAt - Time.time, Cooldown = SnareCooldownNow });
-            into.Add(new AbilityView { Key = "E", Name = "Volley", Remaining = volleyReadyAt - Time.time, Cooldown = VolleyCooldown * progress.CooldownFor(AbilitySlot.E), Active = DeadeyeReady });
+            into.Add(new AbilityView { Key = "Q", Name = "Snare Shot", Remaining = snareReadyAt - Time.time, Cooldown = SnareCooldownNow, Unaffordable = Mana < SnareMana && Time.time >= freeNetUntil });
+            into.Add(new AbilityView { Key = "E", Name = "Volley", Remaining = volleyReadyAt - Time.time, Cooldown = VolleyCooldown * progress.CooldownFor(AbilitySlot.E), Active = DeadeyeReady, Unaffordable = Mana < VolleyMana });
         }
 
         private void Update()
@@ -150,11 +150,12 @@ namespace Deepbound.Player
             }
 
             bool freeNet = Time.time < freeNetUntil;
-            if (UI.Binds.Down(UI.Bind.AbilityQ) && (Time.time >= snareReadyAt || freeNet))
+            if (UI.Binds.Down(UI.Bind.AbilityQ) && (freeNet || (Time.time >= snareReadyAt && Mana >= SnareMana)))
             {
                 if (freeNet) freeNetUntil = 0f;
                 else
                 {
+                    Mana -= SnareMana;
                     snareReadyAt = Time.time + SnareCooldownNow;
 
                     if (progress.B(AbilitySlot.Q, 2)) freeNetUntil = Time.time + FreeNetWindow;
@@ -163,8 +164,9 @@ namespace Deepbound.Player
                 SnareRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward);
             }
 
-            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= volleyReadyAt && TryAimFloor(30f, out var volleyAt))
+            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= volleyReadyAt && Mana >= VolleyMana && TryAimFloor(30f, out var volleyAt))
             {
+                Mana -= VolleyMana;
                 volleyReadyAt = Time.time + VolleyCooldown * progress.CooldownFor(AbilitySlot.E);
                 player.Gesture(RigAction.Draw, 0.5f);
                 VolleyRpc(volleyAt);

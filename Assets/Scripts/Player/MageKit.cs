@@ -22,7 +22,7 @@ namespace Deepbound.Player
 
         public const float WaveWetDamage = 1.6f, WaveWetStun = 1f;
         public const float MeteorCooldown = 14f, MeteorMana = 50f, MeteorDelay = 1.3f, MeteorRadius = 3.6f, MeteorDamage = 60f;
-        public const float ShatterMultiplier = 1.75f;
+        public const float ShatterMultiplier = 1.75f, BrimAt = 0.8f, BrimDamage = 1.3f;
 
         public const float FireboltRange = 20f, FrostboltRange = 22f, MeteorAimRange = 24f;
         public float AttackRange => FireboltRange * (progress != null ? progress.RangeMultiplier : 1f);
@@ -45,6 +45,8 @@ namespace Deepbound.Player
         public float Mana { get; private set; }
         private float nextCast, waveReadyAt, meteorReadyAt, frostReadyAt;
         private bool manaInitialised;
+        private float brimNext = 1f, waveBrim = 1f;
+        public bool Brimming => Mana >= ManaMax * BrimAt;
 
         private struct PendingMeteor { public Vector3 At, From; public float When, Radius, Scale; public bool Mini; }
         private readonly List<PendingMeteor> meteors = new List<PendingMeteor>();
@@ -61,11 +63,11 @@ namespace Deepbound.Player
 
         private bool Active => progress.ClassId.Value == ClassId.Mage;
         private float ManaMax => progress.Value(StatType.MP);
-        private float ManaRegen => (1.5f + progress.Value(StatType.WIS) * 0.09f) * progress.ManaRegenScale;
+        private float ManaRegen => (3f + progress.Value(StatType.WIS) * 0.15f) * progress.ManaRegenScale;
 
         public ClassId Class => ClassId.Mage;
         public string ResourceName => "Mana";
-        public string ResourceHint => "Spent by Frostbolt and spells";
+        public string ResourceHint => Brimming ? "Brimming: your next spell deals 30% more" : "Spells never fail  ·  refill above 80% to Brim";
         public bool ResourceHintTeaches => true;
         public Color ResourceColor => Flasks.ManaColor;
         public float Resource => Mana;
@@ -77,10 +79,10 @@ namespace Deepbound.Player
 
         public void FillAbilities(List<AbilityView> into)
         {
-            into.Add(new AbilityView { Key = "LMB", Name = PrimaryName, Unaffordable = Mana < FireboltMana });
-            into.Add(new AbilityView { Key = "RMB", Name = "Frostbolt", Unaffordable = Mana < FrostboltMana, Remaining = frostReadyAt - Time.time, Cooldown = FrostboltCooldown * progress.AttackTimeMultiplier });
-            into.Add(new AbilityView { Key = "Q", Name = "Tidal Wave", Remaining = waveReadyAt - Time.time, Cooldown = WaveCooldown * progress.CooldownFor(AbilitySlot.Q), Unaffordable = Mana < WaveMana });
-            into.Add(new AbilityView { Key = "E", Name = "Meteor", Remaining = meteorReadyAt - Time.time, Cooldown = MeteorCooldown * progress.CooldownFor(AbilitySlot.E), Unaffordable = Mana < MeteorMana });
+            into.Add(new AbilityView { Key = "LMB", Name = PrimaryName, });
+            into.Add(new AbilityView { Key = "RMB", Name = "Frostbolt", Active = Brimming, Remaining = frostReadyAt - Time.time, Cooldown = FrostboltCooldown * progress.AttackTimeMultiplier });
+            into.Add(new AbilityView { Key = "Q", Name = "Tidal Wave", Remaining = waveReadyAt - Time.time, Cooldown = WaveCooldown * progress.CooldownFor(AbilitySlot.Q) });
+            into.Add(new AbilityView { Key = "E", Name = "Meteor", Remaining = meteorReadyAt - Time.time, Cooldown = MeteorCooldown * progress.CooldownFor(AbilitySlot.E) });
         }
 
         private void Update()
@@ -101,36 +103,35 @@ namespace Deepbound.Player
             float rate = progress.AttackTimeMultiplier;
 
             bool orrery = progress.HeirloomDrawn && OrreryTick(rate);
-            if (!orrery && UI.Binds.PrimaryHeld && Time.time >= nextCast && Mana >= FireboltMana && progress.OnPath(1))
+            if (!orrery && UI.Binds.PrimaryHeld && Time.time >= nextCast && progress.OnPath(1))
             {
                 nextCast = Time.time + FlameInterval * rate;
                 if (Time.time - lastFlameAnim > 0.4f) { player.ViewModelCast(false); lastFlameAnim = Time.time; }
                 FlameRpc(player.AimOrigin + player.AimForward * 0.5f, player.AimForward);
             }
-            else if (!orrery && UI.Binds.PrimaryHeld && Time.time >= nextCast && Mana >= FireboltMana)
+            else if (!orrery && UI.Binds.PrimaryHeld && Time.time >= nextCast)
             {
-                Mana -= FireboltMana;
                 nextCast = Time.time + FireboltInterval * rate;
                 player.ViewModelCast(false);
                 BoltRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, false);
             }
 
-            else if (UI.Binds.SecondaryHeld && Time.time >= nextCast && Time.time >= frostReadyAt && Mana >= FrostboltMana)
+            else if (UI.Binds.SecondaryHeld && Time.time >= nextCast && Time.time >= frostReadyAt)
             {
-                Mana -= FrostboltMana;
+                Spend(FrostboltMana);
                 nextCast = Time.time + FrostboltInterval * rate;
                 frostReadyAt = Time.time + FrostboltCooldown * rate;
                 player.ViewModelCast(true);
                 BoltRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, true);
             }
 
-            if (UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= waveReadyAt && Mana >= WaveMana)
+            if (UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= waveReadyAt)
             {
                 var dir = player.AimForward;
                 dir.y = 0f;
                 if (dir.sqrMagnitude > 0.01f)
                 {
-                    Mana -= WaveMana;
+                    Spend(WaveMana);
                     waveReadyAt = Time.time + WaveCooldown * progress.CooldownFor(AbilitySlot.Q);
                     player.Gesture(RigAction.Thrust, 0.5f);
                     player.AddShake(0.1f);
@@ -138,14 +139,43 @@ namespace Deepbound.Player
                 }
             }
 
-            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= meteorReadyAt && Mana >= MeteorMana &&
+            if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= meteorReadyAt &&
                 TryAimGround(out var spot))
             {
-                Mana -= MeteorMana;
+                Spend(MeteorMana);
                 meteorReadyAt = Time.time + MeteorCooldown * progress.CooldownFor(AbilitySlot.E);
                 player.Gesture(RigAction.Summon, 0.7f);
                 MeteorRpc(spot);
             }
+        }
+
+        private void Spend(float cost)
+        {
+            if (Brimming) BrimRpc();
+            Mana = Mathf.Max(0f, Mana - cost);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void BrimRpc()
+        {
+            brimNext = BrimDamage;
+            BrimFxRpc();
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void BrimFxRpc()
+        {
+            var at = transform.position + Vector3.up * 1.3f + transform.forward * 0.5f;
+            Vfx.Ring(transform.position + Vector3.up * 0.05f, 1.4f, Flasks.ManaColor, 0.35f);
+            Vfx.Flash(at, Flasks.ManaColor, 1.4f, 4f, 0.25f);
+            Sfx.Play(Sound.Relic, at, 0.45f, 1.3f);
+        }
+
+        private float TakeBrim()
+        {
+            float b = brimNext;
+            brimNext = 1f;
+            return b;
         }
 
         private bool TryAimGround(out Vector3 spot) => player.TryAimFloor(MeteorAimRange * RangeMul, out spot);
@@ -290,6 +320,7 @@ namespace Deepbound.Player
             var casterPos = transform.position;
             if (frost)
             {
+                att *= TakeBrim();
                 Arrows.ServerFire(origin, direction, 0f, Team.Enemies, me, FrostboltSpeed, h =>
                 {
                     h.Tag("Frostbolt").ServerDamage(FrostboltDamage * att, casterPos, me);
@@ -332,7 +363,8 @@ namespace Deepbound.Player
             if (!life.CanAct || Vector3.Distance(spot, transform.position) > MeteorAimRange * RangeMul + 3f) return;
             spot = Vfx.Settle(spot);
             var from = transform.position;
-            meteors.Add(new PendingMeteor { At = spot, From = from, When = Time.time + MeteorDelay, Radius = MeteorRadius, Scale = 1f });
+            float brim = TakeBrim();
+            meteors.Add(new PendingMeteor { At = spot, From = from, When = Time.time + MeteorDelay, Radius = MeteorRadius, Scale = brim });
             Enemies.AiDanger.Mark(spot, MeteorRadius + 0.6f, MeteorDelay + 0.2f);
 
             bool twin = progress.A(AbilitySlot.E, 2);
@@ -369,6 +401,7 @@ namespace Deepbound.Player
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f) return;
             direction.Normalize();
+            waveBrim = TakeBrim();
             bool wet = WaveWet;
             float length = WaveLength * RangeMul;
 
@@ -443,7 +476,7 @@ namespace Deepbound.Player
 
         private System.Collections.IEnumerator RollWave(Vector3 from, Vector3 dir, bool wet, float length, bool ring, bool first)
         {
-            float damage = WaveDamage * progress.AttackMultiplier * progress.Potency(AbilitySlot.Q) * (wet ? WaveWetDamage : 1f);
+            float damage = WaveDamage * progress.AttackMultiplier * progress.Potency(AbilitySlot.Q) * waveBrim * (wet ? WaveWetDamage : 1f);
             float stun = wet ? WaveWetStun : WaveStun;
 
             bool cold = progress.A(AbilitySlot.Q, 2);
