@@ -23,13 +23,14 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
 
 ## Open
 
-- [ ] Garden annex (second pond pass, rendered): the pond moved out of the courtyard into `CampAnnex`, an opening in the
-  curtain wall between the east and south-east towers with a round wall bay, grass lawn, willow, bench, path,
-  flowers and ferns. The old pond spot is bare plaza again. The tall wooden poles beside the tent are the string-light
-  poles and the cream board near the shrine is the back of the Shrine sign: both kept. Every stall awning has a solid
-  box and the tent walls and roof are solid (smoke "tent and pond solid"). Still open: the dock lantern glass reads cream at close range.
-  NEEDS A -camptour RENDER CHECK: the minimap now draws the round bay, its wall arc and towers, and the lawn and pond as ellipses;
-  two towers (`Lobby.AddTower`, shared with the curtain wall) stand on the annex arc 40 degrees in from each joint.
+- [ ] Pond in the courtyard (third pond pass, rendered with `-camptour -tourquick`): the user called the wall annex "the worst
+  location possible", so the annex is gone (the curtain wall is whole) and the pond sits at `Lobby.PondSpot` (10.8, -6.8)
+  east of the central road, between the road lamps (x 4.3), the shrine and its braziers (x 19+) and the gaming tent
+  (z -13). It is smaller (5.4 x 4.2 m) on its own lawn; the dock starts at the road edge. Seen on the plan and in
+  `pond_from_fire`, `pond_from_road`, the dock and bank shots: in view from the fire and the road, nothing overlaps.
+  Fixed after the render: the willow strands hung across the whole pond and the dock like a thicket of poles (fewer,
+  shorter, crown pulled back to the bank; not re-rendered yet). Still open: the dock lantern glass reads cream at close
+  range; check that folk and the cat path around the fence rather than along the road edge.
 - [ ] Pond and clutter pass (rendered with `-camptour -tourquick`, which now also shoots `pond_*` from the dock, the shore,
   the road and the banks): the well is replaced by the pond. REMOVED as purposeless or in the way: the well and its
   torch; the two six-metre banner poles that flanked it; three hay bales, two barrels and a lone plank box by the gate
@@ -37,7 +38,7 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
   beside the road, `CampMemory`, with Ysolde's line about it). The gaming tent walls and inside roof now have colliders
   (`TentWall*` boxes 0.5 m thick, taller than the cloth; `TentRoofInside` mesh) so nobody jumps through. Still to check at
   ground level (the quick tour skips the walk grid): fish ripples and the cast on a live `-shots` run (`pastime_*_pond_*`),
-  the cat route across the dock side, the lone festoon pole west of the old pond spot (it carries the string lights; kept), and any clutter near the
+  the lone festoon pole by the fire road (it carries the string lights; kept), and any clutter near the
   tailor and bounty board that the plan sheets do not show.
 - [ ] Playtest batch 1, placed by numbers and not yet rendered: the Tally Goods stall at `Lobby.TallyStallSpot`
   (S(-6.6, 0, 8.2), facing +X; check against folk rounds, braziers and lantern poles and add a footprint), its effigy

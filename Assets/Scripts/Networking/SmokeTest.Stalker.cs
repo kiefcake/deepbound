@@ -60,6 +60,7 @@ namespace Deepbound.Networking
                 for (float t = 0f; t < 16f && wounded != null && wounded.IsSpawned; t += 0.1f)
                 {
                     life.Health.ServerHeal(1e6f);
+                    before = woundedHealth.Fraction;
                     yield return new WaitForSeconds(0.1f);
                 }
                 bool gone = wounded == null || !wounded.IsSpawned;

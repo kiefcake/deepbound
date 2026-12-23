@@ -32,6 +32,11 @@ game is too over complex"): deepen what exists before adding anything new.
 - Be honest in reports: say what was not tested or not seen.
 
 ## Backlog (top first)
+0. **Quality audit the user ordered on 2026-12-19 ("check everything else you've done and redo all your lazy shit")**:
+   - Enemy art: `-gallery <dir> -galpart L [-linekinds A,B]` (`Networking/SmokeTest.Lineup.cs`) stands every `SkeletonKind` beside a plain Warrior. Rebuilt on flesh bodies: Stalker, Siren Husk, Flagellant, Lanternwight, Ghoul (and Plaguebearer), Hoarder, Bone Piper, Frost Wight. Warrior, Archer, King, Shieldbearer, Brute, Bellringer and the robed casters are the skeleton faction by design.
+   - The act garb (`ActGarb.*`) on the new flesh Ghoul has not been rendered yet: shoot acts 1-4 (`-galpart o`) and refit any garb placed for the skull.
+   - Diagnose two checks that failed in 2 of 4 runs on 2026-12-23 (never twice in a row): lanternwight light ("dark foes take full False") and ore cart crush ("crushed the cartFoe False"). Add a log of why before changing behaviour.
+   - Then audit the rest of the round for shortcuts: the three team rooms (Ossuary Lift, Bell of Warding, Scrying Pool), Pressure Vault, Lanternwight and Chain Warden behaviour, relics 36-45, and the animation passes.
 1. **Dungeon flow**: run `-navcheck` (3 seeds) after every layout or dressing change and fix what it names; a fresh
    bot run would refresh `docs/BOT_FINDINGS.md` (its CURRENT list predates the 2026-12-06/10 route fixes).
 2. **Combat feel**: every enemy attack already runs through the shared wind-up (pose, glow ramp, tremble, voice)

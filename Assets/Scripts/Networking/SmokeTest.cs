@@ -7563,6 +7563,7 @@ namespace Deepbound.Networking
                     var watcher = hd.ServerDebugSpawn("skeleton", seeAt, false, true);
                     var mate = watcher != null ? hd.ServerDebugSpawn("skeleton", seeAt + Vector3.Cross(Vector3.up, hfwd) * 3f, false, true) : null;
                     bool blindBack = false, wary = false, noticed = false, gazed = false, mateWaited = false, mateJoined = false, sawFall = false;
+                    string fallBlock = "";
                     float noticeTime = 0f;
                     if (watcher != null && mate != null)
                     {
@@ -7587,16 +7588,30 @@ namespace Deepbound.Networking
                         watcher.ServerStun(2f);
                         mate.ServerStun(2f);
                         watcher.ServerDebugPlace(seeAt);
-                        mate.ServerDebugPlace(seeAt + Vector3.Cross(Vector3.up, hfwd) * 2.5f);
+                        var side = Vector3.Cross(Vector3.up, hfwd);
+                        var bodyAt = seeAt + (watcher.GetComponent<Health>().Center - watcher.transform.position);
+                        var mateAt = seeAt + side * 2.5f;
+                        foreach (var offset in new[] { side * 2.5f, -side * 2.5f, side * 1.8f, -side * 1.8f, hfwd * 2.5f, -hfwd * 2.5f })
+                        {
+                            var spot = seeAt + offset;
+                            if (!UnityEngine.AI.NavMesh.SamplePosition(spot, out var onMesh, 0.6f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                            if (Physics.Linecast(onMesh.position + Vector3.up * 1.5f, bodyAt, out var block, ~0, QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<Health>() == null) continue;
+                            mateAt = onMesh.position;
+                            break;
+                        }
+                        mate.ServerDebugPlace(mateAt);
                         yield return new WaitForSeconds(0.1f);
                         int seen0 = mate.CorpsesSeen;
+                        var mateEye = mate.transform.position + Vector3.up * 1.5f;
+                        var deadAt = watcher.GetComponent<Health>().Center;
+                        if (Physics.Linecast(mateEye, deadAt, out var sight, ~0, QueryTriggerInteraction.Ignore) && sight.collider.GetComponentInParent<Health>() == null) fallBlock = sight.collider.name;
                         watcher.GetComponent<Health>().ServerDamage(1e6f, watcher.transform.position);
                         yield return null;
                         sawFall = mate.CorpsesSeen == seen0 + 1;
                     }
                     foreach (var e in new[] { watcher, mate }) if (e != null && !e.IsDead) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
                     hhp.ServerSetFraction(1f);
-                    Log("enemy senses", "blind behind " + blindBack + ", wary first " + wary + ", noticed " + noticed + " after " + noticeTime.ToString("0.00") + " s, watches you " + gazed + ", pack mate waited " + mateWaited + " then joined " + mateJoined + ", saw its fellow fall " + sawFall,
+                    Log("enemy senses", "blind behind " + blindBack + ", wary first " + wary + ", noticed " + noticed + " after " + noticeTime.ToString("0.00") + " s, watches you " + gazed + ", pack mate waited " + mateWaited + " then joined " + mateJoined + ", saw its fellow fall " + sawFall + (fallBlock.Length > 0 ? " (sight blocked by " + fallBlock + ")" : ""),
                         blindBack && wary && noticed && noticeTime > 0.25f && gazed && mateWaited && mateJoined && sawFall);
                 }
                 yield return new WaitForSeconds(1f);
@@ -12618,6 +12633,8 @@ namespace Deepbound.Networking
             }
             if (part.Contains("j")) yield return ArtShots(dir, local, motor, dd);
             if (part.Contains("J")) yield return RelicShots(dir, local, motor, dd);
+            if (part.Contains("i")) yield return KeeperShots(dir, local, motor, dd);
+            if (part.Contains("L")) yield return LineupShots(dir);
             int go = System.Array.IndexOf(cl, "-galonly");
             if (part.Contains("o")) yield return ModelLineup(dir, go >= 0 && go + 1 < cl.Length ? cl[go + 1] : "piece wall pet foe trinket");
             Debug.Log("[Gallery] done");

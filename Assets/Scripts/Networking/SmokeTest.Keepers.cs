@@ -157,11 +157,19 @@ namespace Deepbound.Networking
                 cart.ServerDebugUse(prog);
                 yield return new WaitForSeconds(0.6f);
                 pushed = (cart.Slide.Value - plateB).sqrMagnitude < 0.25f;
+                foreach (var b in dd.VaultFoes(vaultGroup)?.ToList() ?? new List<EnemyBrain>()) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
                 local.RescueRpc(plateA + Vector3.up * 0.1f);
-                yield return new WaitForSeconds(SideShrine.VaultHold + 1.5f);
+                for (float t = 0f; t < SideShrine.VaultHold + 1.5f && !dd.VaultOpened(vaultGroup); t += 0.25f)
+                {
+                    life.Health.ServerSetFraction(1f);
+                    yield return new WaitForSeconds(0.25f);
+                }
             }
             bool open = dd.VaultOpened(vaultGroup);
-            Log("pressure vault", "one plate alone leaves it shut " + shut + ", " + trickled + " foes trickled in, the brazier shoves onto the far plate " + pushed + " (navmesh " + onMesh + ")" + ", both plates open the coffer " + open, shut && trickled >= 1 && pushed && open);
+            float offPlate = Vector3.Distance(Flat3(local.transform.position), Flat3(plateA));
+            Log("pressure vault", "one plate alone leaves it shut " + shut + ", " + trickled + " foes trickled in, the brazier shoves onto the far plate " + pushed + " (navmesh " + onMesh + ")" + ", both plates open the coffer " + open
+                + (open ? "" : " (held " + vault.VaultHeld.Value.ToString("F1") + " s, you " + offPlate.ToString("F1") + " m from the plate, brazier " + (cart != null ? Vector3.Distance(Flat3(cart.Slide.Value), Flat3(plateB)).ToString("F1") : "-") + " m from its plate)"),
+                shut && trickled >= 1 && pushed && open);
             foreach (var s in SideShrine.All.ToList()) if (s != null && s.IsSpawned && s.Group.Value == vaultGroup) s.NetworkObject.Despawn();
             foreach (var b in dd.VaultFoes(vaultGroup)?.ToList() ?? new List<EnemyBrain>()) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
             local.RescueRpc(home);

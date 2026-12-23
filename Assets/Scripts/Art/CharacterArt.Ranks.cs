@@ -14,65 +14,77 @@ namespace Deepbound.Art
         private static readonly Color WeltRed = new Color(1f, 0.16f, 0.08f);
         private static readonly Color VoidViolet = new Color(0.72f, 0.3f, 1f);
 
-        private static void BuildSirenHusk(HumanoidRig rig, Renderer eyeL, Renderer eyeR)
+        private static void BuildSirenHusk(HumanoidRig rig)
         {
-            foreach (var r in rig.GetComponentsInChildren<Renderer>())
-                if (ArtLibrary.Is(r.sharedMaterial, Mat.Bone)) ArtLibrary.Tint(r, SirenTide);
+            FleshBody(rig, new FleshLook { Skin = SirenTide, Girth = 1.25f, Belly = 1f, Limb = 1.15f, Claws = true });
+            var bloat = SirenTide * 0.78f;
+            var barnacle = new Color(0.72f, 0.7f, 0.62f);
 
-            var gown = MeshKit.Part(rig.Hips, "Gown", MeshKit.Lathe("sirenGown", new[]
+            Tinted(rig.Hips, "Gown", MeshKit.Lathe("sirenGown", new[]
             {
-                new Vector2(0.46f, -0.92f), new Vector2(0.36f, -0.55f), new Vector2(0.24f, -0.1f), new Vector2(0.19f, 0.1f),
-            }, 10, true, 300f), Mat.Cloth, Vector3.zero, new Vector3(0f, 30f, 0f));
-            ArtLibrary.Tint(gown.GetComponent<Renderer>(), new Color(0.14f, 0.26f, 0.24f));
+                new Vector2(0.44f, -0.92f), new Vector2(0.34f, -0.55f), new Vector2(0.25f, -0.14f), new Vector2(0.21f, 0.06f),
+            }, 10, true, 230f), Mat.Cloth, new Color(0.14f, 0.26f, 0.24f), Vector3.zero, new Vector3(0f, 65f, 0f));
             for (int i = 0; i < 6; i++)
             {
                 float a = i * 60f + 20f;
-                var rag = MeshKit.Part(rig.Hips, "Rag", MeshKit.Box(new Vector3(0.1f, 0.36f + (i % 3) * 0.1f, 0.012f)), Mat.Cloth,
+                Tinted(rig.Hips, "Rag", MeshKit.Box(new Vector3(0.1f, 0.36f + (i % 3) * 0.1f, 0.012f)), Mat.Cloth, new Color(0.1f, 0.2f, 0.18f),
                     Quaternion.Euler(0f, a, 0f) * new Vector3(0f, -0.95f, 0.4f), new Vector3(8f, a, 0f));
-                ArtLibrary.Tint(rag.GetComponent<Renderer>(), new Color(0.1f, 0.2f, 0.18f));
             }
 
-            var hair = new Color(0.07f, 0.12f, 0.1f);
-            for (int i = 0; i < 11; i++)
+            for (int i = 0; i < 14; i++)
             {
-                float x = -0.14f + i * 0.028f;
-                float len = 0.8f + (i % 4) * 0.14f;
-                var strand = MeshKit.Part(rig.Head, "Hair", MeshKit.Box(new Vector3(0.03f, len, 0.012f)), Mat.Cloth,
-                    new Vector3(x, 0.02f - len * 0.5f, -0.13f - Mathf.Abs(x) * 0.25f), new Vector3(6f, 0f, x * 25f));
-                ArtLibrary.Tint(strand.GetComponent<Renderer>(), hair * (0.9f + 0.06f * (i % 3)));
+                var at = new Vector3((i % 2 == 0 ? -1f : 1f) * (0.12f + (i % 3) * 0.05f), 0.28f + (i * 0.037f % 0.32f), (i % 4 < 2 ? -0.11f : 0.1f));
+                Tinted(rig.Torso, "Barnacle", MeshKit.Lathe("barnacle", new[] { new Vector2(0.03f, 0f), new Vector2(0.024f, 0.025f), new Vector2(0.012f, 0.035f) }, 6), Mat.Bone, barnacle * (0.85f + 0.05f * (i % 3)),
+                    at, new Vector3(at.z > 0f ? 80f : -80f, 0f, at.x * 160f), Vector3.one * (0.8f + 0.25f * (i % 3)));
             }
             foreach (float side in new[] { -1f, 1f })
-            {
-                var lock_ = MeshKit.Part(rig.Head, "Lock", MeshKit.Box(new Vector3(0.035f, 0.55f, 0.012f)), Mat.Cloth, new Vector3(side * 0.12f, -0.2f, 0.06f), new Vector3(-4f, 0f, side * 5f));
-                ArtLibrary.Tint(lock_.GetComponent<Renderer>(), hair);
-            }
+                for (int k = 0; k < 4; k++)
+                    Tinted(rig.Torso, "ShoulderBarnacle", MeshKit.Lathe("barnacle", new[] { new Vector2(0.03f, 0f), new Vector2(0.024f, 0.025f), new Vector2(0.012f, 0.035f) }, 6), Mat.Bone, barnacle,
+                        new Vector3(side * (0.2f + k * 0.03f), 0.63f, -0.04f + k * 0.03f), new Vector3(0f, 0f, side * -20f), Vector3.one * (1.2f - k * 0.15f));
 
-            var jaw = MeshKit.Part(rig.Head, "LanternJaw", MeshKit.Box(new Vector3(0.15f, 0.26f, 0.13f)), Mat.Bone, new Vector3(0f, -0.2f, 0.07f), new Vector3(-12f, 0f, 0f));
-            ArtLibrary.Tint(jaw.GetComponent<Renderer>(), SirenTide * 0.9f);
-            for (int i = 0; i < 5; i++)
+            var head = rig.Head;
+            Tinted(head, "Dome", MeshKit.Ball(0.17f, 12, 9), Mat.Bone, bloat, new Vector3(0f, 0.12f, -0.02f), Vector3.zero, new Vector3(1.15f, 0.85f, 1.05f));
+            Tinted(head, "UpperLip", MeshKit.Box(new Vector3(0.3f, 0.05f, 0.2f)), Mat.Bone, bloat * 0.9f, new Vector3(0f, 0.04f, 0.1f), new Vector3(-6f, 0f, 0f));
+            Tinted(head, "Underbite", MeshKit.Lathe("sirenJaw", new[]
             {
-                var fang = MeshKit.Part(rig.Head, "Fang", MeshKit.Lathe("sirenFang", new[] { new Vector2(0.01f, 0f), new Vector2(0f, 0.07f) }, 4), Mat.Bone,
-                    new Vector3(-0.05f + i * 0.025f, -0.1f, 0.13f), new Vector3(180f, 0f, 0f));
-                ArtLibrary.Tint(fang.GetComponent<Renderer>(), new Color(0.82f, 0.86f, 0.78f));
-            }
-            for (int i = 0; i < 4; i++)
+                new Vector2(0f, 0f), new Vector2(0.17f, 0.03f), new Vector2(0.19f, 0.12f), new Vector2(0.15f, 0.22f), new Vector2(0f, 0.26f),
+            }, 10, true, 180f), Mat.Bone, SirenTide * 0.95f, new Vector3(0f, -0.06f, -0.04f), new Vector3(-100f, 90f, 0f), new Vector3(1f, 1f, 0.45f));
+            Tinted(head, "Gullet", MeshKit.Box(new Vector3(0.24f, 0.08f, 0.16f)), Mat.Dark, new Color(0.04f, 0.06f, 0.06f), new Vector3(0f, -0.01f, 0.1f));
+            for (int i = 0; i < 9; i++)
             {
-                float t = i / 3f;
-                MeshKit.Part(rig.Head, "Stalk", MeshKit.Cylinder(0.011f, 0.009f, 0.1f, 5), Mat.Bone,
-                    new Vector3(0f, 0.2f + 0.08f * Mathf.Sin(t * 2.2f), 0.06f + t * 0.3f), new Vector3(70f - t * 90f, 0f, 0f));
+                float x = -0.13f + i * 0.0325f;
+                Tinted(head, "LowFang", MeshKit.Lathe("sirenFang", new[] { new Vector2(0.011f, 0f), new Vector2(0.005f, 0.05f), new Vector2(0f, 0.1f) }, 4), Mat.Bone, new Color(0.86f, 0.88f, 0.8f),
+                    new Vector3(x, -0.04f, 0.15f + 0.03f * Mathf.Cos(x * 9f)), new Vector3(-12f, 0f, x * 40f), Vector3.one * (1.2f - Mathf.Abs(x) * 2f));
+                if (i % 2 == 0)
+                    Tinted(head, "TopFang", MeshKit.Lathe("sirenFang", new[] { new Vector2(0.011f, 0f), new Vector2(0.005f, 0.05f), new Vector2(0f, 0.1f) }, 4), Mat.Bone, new Color(0.86f, 0.88f, 0.8f),
+                        new Vector3(x, 0.03f, 0.18f), new Vector3(170f, 0f, -x * 30f), Vector3.one * 0.8f);
             }
-            var bulb = MeshKit.Part(rig.Head, "LureBulb", MeshKit.Ball(0.055f, 8, 6), Mat.Glow, new Vector3(0f, 0.2f, 0.44f));
-            ArtLibrary.SetGlow(bulb.GetComponent<Renderer>(), SirenLure * 1.4f);
-            WeakPoint.Add(rig.Head, new Vector3(0f, 0.2f, 0.44f), 0.09f, SirenLure);
+            var eyeL = Lit(head, "DeadEyeL", MeshKit.Ball(0.022f, 6, 4), new Color(0.75f, 0.85f, 0.8f) * 0.35f, new Vector3(-0.15f, 0.16f, 0.09f));
+            var eyeR = Lit(head, "DeadEyeR", MeshKit.Ball(0.022f, 6, 4), new Color(0.75f, 0.85f, 0.8f) * 0.35f, new Vector3(0.15f, 0.16f, 0.09f));
 
+            for (int i = 0; i < 6; i++)
+            {
+                float t = i / 5f;
+                Tinted(head, "Stalk", MeshKit.Cylinder(0.014f, 0.011f, 0.11f, 5), Mat.Bone, bloat,
+                    new Vector3(0f, 0.27f + 0.12f * Mathf.Sin(t * 2.4f), -0.02f + t * 0.42f), new Vector3(70f - t * 110f, 0f, 0f));
+            }
+            var bulb = Lit(head, "LureBulb", MeshKit.Ball(0.06f, 8, 6), SirenLure, new Vector3(0f, 0.25f, 0.46f));
+            WeakPoint.Add(head, new Vector3(0f, 0.25f, 0.46f), 0.09f, SirenLure);
+
+            var hair = new Color(0.07f, 0.12f, 0.1f);
+            for (int i = 0; i < 13; i++)
+            {
+                float a = (-110f + i * 18f) * Mathf.Deg2Rad;
+                float len = 0.7f + (i % 4) * 0.15f;
+                Tinted(head, "Kelp", MeshKit.Box(new Vector3(0.035f, len, 0.012f)), Mat.Cloth, hair * (0.9f + 0.06f * (i % 3)),
+                    new Vector3(Mathf.Sin(a) * 0.18f, 0.12f - len * 0.5f, -Mathf.Cos(a) * 0.15f - 0.04f), new Vector3(6f, 0f, Mathf.Sin(a) * 6f));
+            }
             foreach (var arm in new[] { rig.ArmL, rig.ArmR })
                 for (int k = 0; k < 2; k++)
-                {
-                    var kelp = MeshKit.Part(arm, "Kelp", MeshKit.Box(new Vector3(0.05f, 0.46f, 0.01f)), Mat.Cloth, new Vector3((k - 0.5f) * 0.05f, -0.42f, 0.04f), new Vector3(0f, k * 40f, k * 8f));
-                    ArtLibrary.Tint(kelp.GetComponent<Renderer>(), new Color(0.18f, 0.32f, 0.2f));
-                }
-            rig.Torso.localRotation = Quaternion.Euler(10f, 0f, 0f) * rig.Torso.localRotation;
-            rig.GlowRenderers = new[] { eyeL, eyeR, bulb.GetComponent<Renderer>() };
+                    Tinted(arm, "Kelp", MeshKit.Box(new Vector3(0.05f, 0.46f, 0.01f)), Mat.Cloth, new Color(0.18f, 0.32f, 0.2f), new Vector3((k - 0.5f) * 0.06f, -0.42f, 0.05f), new Vector3(0f, k * 40f, k * 8f));
+
+            rig.Torso.localRotation = Quaternion.Euler(12f, 0f, 0f) * rig.Torso.localRotation;
+            rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>(), bulb.GetComponent<Renderer>() };
             rig.StrideLength = 1.1f;
         }
 
@@ -99,32 +111,61 @@ namespace Deepbound.Art
             rig.StrideLength = 1.05f;
         }
 
-        private static void BuildFlagellant(HumanoidRig rig, Transform grip, Renderer eyeL, Renderer eyeR)
+        private static void BuildFlagellant(HumanoidRig rig, Transform grip)
         {
+            var skin = new Color(0.66f, 0.5f, 0.42f);
+            FleshBody(rig, new FleshLook { Skin = skin, Girth = 1.05f, Limb = 1.1f });
             var ash = new Color(0.3f, 0.26f, 0.22f);
-            var robe = MeshKit.Part(rig.Hips, "Robe", MeshKit.Lathe("flagRobe", new[]
+            var iron = new Color(0.34f, 0.32f, 0.3f);
+            var scab = new Color(0.36f, 0.12f, 0.1f);
+
+            Tinted(rig.Hips, "Skirt", MeshKit.Lathe("flagSkirt", new[]
             {
-                new Vector2(0.4f, -0.92f), new Vector2(0.31f, -0.5f), new Vector2(0.23f, -0.05f), new Vector2(0.2f, 0.1f),
-            }, 9, true, 320f), Mat.Cloth, Vector3.zero, new Vector3(0f, 20f, 0f));
-            ArtLibrary.Tint(robe.GetComponent<Renderer>(), ash);
-            ArtLibrary.Tint(MeshKit.Part(rig.Hips, "Rope", MeshKit.Cylinder(0.215f, 0.215f, 0.045f, 9), Mat.Leather, new Vector3(0f, 0.02f, 0f)).GetComponent<Renderer>(), new Color(0.46f, 0.36f, 0.22f));
-            var hood = MeshKit.Part(rig.Head, "Hood", MeshKit.Lathe("flagHood", new[]
+                new Vector2(0.36f, -0.62f), new Vector2(0.28f, -0.3f), new Vector2(0.2f, 0.02f), new Vector2(0.18f, 0.1f),
+            }, 9), Mat.Cloth, ash, Vector3.zero, new Vector3(0f, 20f, 0f));
+            Tinted(rig.Hips, "Rope", MeshKit.Cylinder(0.2f, 0.2f, 0.045f, 9), Mat.Leather, new Color(0.46f, 0.36f, 0.22f), new Vector3(0f, 0.06f, 0f));
+            Tinted(rig.Hips, "RopeEnd", MeshKit.Box(new Vector3(0.025f, 0.42f, 0.025f)), Mat.Leather, new Color(0.46f, 0.36f, 0.22f), new Vector3(0.12f, -0.15f, 0.16f), new Vector3(0f, 0f, 6f));
+
+            for (int i = 0; i < 9; i++)
             {
-                new Vector2(0.17f, -0.05f), new Vector2(0.19f, 0.1f), new Vector2(0.12f, 0.26f), new Vector2(0.05f, 0.4f), new Vector2(0f, 0.46f),
-            }, 9, true, 280f), Mat.Cloth, new Vector3(0f, 0.03f, -0.01f), new Vector3(0f, 40f, 0f));
-            ArtLibrary.Tint(hood.GetComponent<Renderer>(), ash * 0.8f);
-            for (int i = 0; i < 7; i++)
-            {
-                float a = i * 51.4f;
-                var thorn = MeshKit.Part(rig.Head, "Thorn", MeshKit.Lathe("flagThorn", new[] { new Vector2(0.012f, 0f), new Vector2(0f, 0.07f) }, 4), Mat.Steel,
-                    new Vector3(0f, 0.17f, 0f) + Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 0.15f), new Vector3(-35f, a, 0f));
-                ArtLibrary.Tint(thorn.GetComponent<Renderer>(), new Color(0.35f, 0.3f, 0.3f));
+                float y = 0.2f + i * 0.045f;
+                Tinted(rig.Torso, "Scar", MeshKit.Box(new Vector3(0.26f - Mathf.Abs(i - 4) * 0.015f, 0.012f, 0.012f)), Mat.Bone, scab,
+                    new Vector3(0f, y, -0.145f), new Vector3(0f, 0f, (i % 2 == 0 ? 1f : -1f) * (18f + i * 3f)));
             }
-            for (int i = 0; i < 2; i++)
+            Tinted(rig.Torso, "Sash", MeshKit.Box(new Vector3(0.07f, 0.66f, 0.03f)), Mat.Cloth, ash * 0.8f, new Vector3(0.02f, 0.33f, 0.13f), new Vector3(0f, 0f, -38f));
+            Tinted(rig.Torso, "SashBack", MeshKit.Box(new Vector3(0.07f, 0.66f, 0.03f)), Mat.Cloth, ash * 0.8f, new Vector3(0.02f, 0.33f, -0.13f), new Vector3(0f, 0f, 38f));
+
+            var head = rig.Head;
+            Tinted(head, "Scalp", MeshKit.Ball(0.13f, 10, 8), Mat.Bone, skin * 0.9f, new Vector3(0f, 0.12f, -0.02f), Vector3.zero, new Vector3(0.95f, 1.05f, 1.05f));
+            Tinted(head, "Mask", MeshKit.Lathe("penitentMask", new[]
             {
-                var bind = MeshKit.Part(rig.ArmR, "Binding", MeshKit.Cylinder(0.05f, 0.05f, 0.04f, 6), Mat.Cloth, new Vector3(0f, -0.2f - i * 0.18f, 0f));
-                ArtLibrary.Tint(bind.GetComponent<Renderer>(), new Color(0.62f, 0.58f, 0.5f));
+                new Vector2(0.14f, -0.02f), new Vector2(0.145f, 0.12f), new Vector2(0.13f, 0.24f), new Vector2(0.06f, 0.29f), new Vector2(0f, 0.3f),
+            }, 12, true, 200f), Mat.Steel, iron, new Vector3(0f, 0f, -0.01f), new Vector3(0f, 80f, 0f), new Vector3(1f, 1f, 1.05f));
+            Tinted(head, "SlitV", MeshKit.Box(new Vector3(0.022f, 0.16f, 0.03f)), Mat.Dark, new Color(0.03f, 0.03f, 0.03f), new Vector3(0f, 0.13f, 0.14f));
+            Tinted(head, "SlitH", MeshKit.Box(new Vector3(0.14f, 0.022f, 0.03f)), Mat.Dark, new Color(0.03f, 0.03f, 0.03f), new Vector3(0f, 0.16f, 0.138f));
+            var eyeL = Lit(head, "EyeL", MeshKit.Ball(0.01f, 5, 4), WeltRed * 0.8f, new Vector3(-0.035f, 0.16f, 0.13f));
+            var eyeR = Lit(head, "EyeR", MeshKit.Ball(0.01f, 5, 4), WeltRed * 0.8f, new Vector3(0.035f, 0.16f, 0.13f));
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (-60f + i * 24f) * Mathf.Deg2Rad;
+                Tinted(head, "Rivet", MeshKit.Ball(0.012f, 5, 4), Mat.Steel, iron * 1.3f, new Vector3(Mathf.Sin(a) * 0.145f, 0.02f, Mathf.Cos(a) * 0.15f));
             }
+            Tinted(head, "Band", MeshKit.Cylinder(0.15f, 0.15f, 0.03f, 12), Mat.Steel, iron * 0.85f, new Vector3(0f, 0.2f, -0.01f), Vector3.zero, new Vector3(1f, 1f, 1.05f));
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * 40f;
+                Tinted(head, "Thorn", MeshKit.Lathe("flagThorn", new[] { new Vector2(0.012f, 0f), new Vector2(0f, 0.08f) }, 4), Mat.Steel, new Color(0.35f, 0.3f, 0.3f),
+                    new Vector3(0f, 0.21f, -0.01f) + Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 0.15f), new Vector3(-55f, a, 0f));
+            }
+            Tinted(head, "Cowl", MeshKit.Lathe("flagCowl", new[]
+            {
+                new Vector2(0.2f, -0.1f), new Vector2(0.19f, 0.06f), new Vector2(0.15f, 0.16f),
+            }, 9, true, 200f), Mat.Cloth, ash * 0.8f, new Vector3(0f, -0.04f, -0.02f), new Vector3(0f, -100f, 0f));
+
+            for (int i = 0; i < 3; i++)
+                Tinted(rig.ArmR, "Binding", MeshKit.Cylinder(0.05f, 0.05f, 0.04f, 6), Mat.Cloth, new Color(0.62f, 0.58f, 0.5f), new Vector3(0f, -0.38f - i * 0.08f, 0f));
+            for (int i = 0; i < 3; i++)
+                Tinted(rig.ArmL, "Binding", MeshKit.Cylinder(0.05f, 0.05f, 0.04f, 6), Mat.Cloth, new Color(0.62f, 0.58f, 0.5f), new Vector3(0f, -0.4f - i * 0.08f, 0f));
 
             MeshKit.Part(grip, "Handle", MeshKit.Cylinder(0.025f, 0.022f, 0.3f, 6), Mat.Wood, new Vector3(0f, -0.1f, 0f));
             MeshKit.Part(grip, "Pommel", MeshKit.Ball(0.035f, 6, 4), Mat.Steel, new Vector3(0f, -0.11f, 0f));
@@ -136,16 +177,16 @@ namespace Deepbound.Art
                 MeshKit.Part(grip, "Stud", MeshKit.Ball(0.026f, 5, 4), Mat.Steel, new Vector3(x * 1.8f, 0.22f + lift * 0.004f, 0.62f));
             }
 
-            var glow = new List<Renderer> { eyeL, eyeR };
+            var glow = new List<Renderer> { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
             for (int g = 0; g < RageWeltGroups; g++)
             {
                 var welts = MeshKit.Pivot(rig.Torso, RageWeltsName + g, Vector3.zero);
                 for (int k = 0; k < 3; k++)
                 {
                     float side = (g + k) % 2 == 0 ? 1f : -1f;
-                    float y = 0.18f + ((g * 3 + k) * 0.07f % 0.4f);
-                    float z = (g + k) % 3 == 0 ? 0.13f : -0.12f;
-                    var welt = MeshKit.Part(welts, "Welt", MeshKit.Box(new Vector3(0.012f, 0.22f, 0.01f)), Mat.Glow, new Vector3(side * (0.03f + 0.04f * k), y, z), new Vector3(0f, 0f, side * (24f + 10f * k)));
+                    float y = 0.2f + ((g * 3 + k) * 0.07f % 0.38f);
+                    float z = (g + k) % 3 == 0 ? 0.135f : -0.14f;
+                    var welt = MeshKit.Part(welts, "Welt", MeshKit.Box(new Vector3(0.014f, 0.22f, 0.012f)), Mat.Glow, new Vector3(side * (0.03f + 0.04f * k), y, z), new Vector3(0f, 0f, side * (24f + 10f * k)));
                     ArtLibrary.SetGlow(welt.GetComponent<Renderer>(), WeltRed * 1.1f);
                     glow.Add(welt.GetComponent<Renderer>());
                 }

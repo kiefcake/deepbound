@@ -8,7 +8,7 @@ namespace Deepbound.Enemies
 {
     public class ChainWardenBrain : EnemyBrain
     {
-        public const float HookReach = 14f, HookMin = 4f, HookEvery = 9f, FirstHook = 3f, HookWindup = 0.9f, ReelSeconds = 1.2f, ReelStop = 2f, ReelTick = 0.1f, MaxPull = 24f;
+        public const float HookReach = 14f, HookMin = 4f, HookEvery = 9f, FirstHook = 3f, HookWindup = 0.9f, ReelSeconds = 1.2f, ReelStop = 2f, ReelGrace = 0.6f, ReelTick = 0.1f, MaxPull = 24f;
         public const float SlamRadius = 3.4f, StaggerFraction = 0.08f, SnapStagger = 1.4f, SnapRecoil = 0.7f;
 
         private Transform hand;
@@ -122,7 +122,9 @@ namespace Deepbound.Enemies
                 PlayActionRpc(RigAction.Haul, ReelSeconds);
                 ReelRpc(transform.position, ReelSeconds);
             }
-            if (Time.time >= reelEnd)
+            var flat = victim.transform.position - transform.position;
+            flat.y = 0f;
+            if (Time.time >= reelEnd && (flat.magnitude <= ReelStop + 0.6f || Time.time >= reelEnd + ReelGrace))
             {
                 Slam();
                 return;
@@ -133,7 +135,7 @@ namespace Deepbound.Enemies
             pull.y = 0f;
             float gap = pull.magnitude;
             if (!victim.TryGetComponent<KnockbackReceiver>(out var kb)) return;
-            float speed = gap <= ReelStop ? 0f : Mathf.Min(MaxPull, (gap - ReelStop) / Mathf.Max(0.15f, reelEnd - Time.time) + 2f);
+            float speed = gap <= ReelStop ? 0f : Mathf.Min(MaxPull, (gap - ReelStop) / Mathf.Max(0.1f, reelEnd - Time.time) + 2f);
             kb.PullRpc(gap > 0.01f ? pull / gap * speed : Vector3.zero);
             pulling = true;
         }

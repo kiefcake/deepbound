@@ -766,19 +766,7 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.Hoarder)
             {
-                rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
-                WeakPoint.Add(rig.Torso, new Vector3(0.05f, 0.62f, -0.5f), 0.12f, new Color(1f, 0.82f, 0.3f));
-                var sack = MeshKit.Part(rig.Torso, "Sack", MeshKit.Ball(0.36f, 10, 8), Mat.Cloth, new Vector3(0.05f, 0.55f, -0.32f), new Vector3(10f, 0f, 15f), new Vector3(1f, 1.15f, 0.9f));
-                ArtLibrary.Tint(sack.GetComponent<Renderer>(), new Color(0.45f, 0.32f, 0.16f));
-                MeshKit.Part(rig.Torso, "SackTie", MeshKit.Cylinder(0.08f, 0.06f, 0.15f, 6), Mat.Leather, new Vector3(0.12f, 0.92f, -0.25f), new Vector3(30f, 0f, 20f));
-                for (int i = 0; i < 6; i++)
-                {
-                    var coin = MeshKit.Part(rig.Torso, "Coin" + i, MeshKit.Cylinder(0.05f, 0.05f, 0.012f, 8), Mat.Gold,
-                        new Vector3(-0.15f + i * 0.07f, 0.85f + (i % 2) * 0.05f, -0.2f - (i % 3) * 0.05f), new Vector3(70f, i * 30f, 0f));
-                }
-                MeshKit.Part(rig.Head, "Crown", MeshKit.Cylinder(0.11f, 0.12f, 0.05f, 8), Mat.Gold, new Vector3(0.02f, 0.23f, 0f), new Vector3(0f, 0f, 12f));
-                MeshKit.Part(rig.ArmR, "Pouch", MeshKit.Ball(0.1f, 6, 4), Mat.Leather, new Vector3(0f, -0.65f, 0.05f));
-                rig.StrideLength = 1.6f;
+                BuildHoarder(rig);
             }
             else if (kind == SkeletonKind.Shieldbearer)
             {
@@ -861,7 +849,7 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.Plaguebearer)
             {
-                BuildGhoul(rig, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+                BuildGhoul(rig);
                 foreach (var r in rig.GetComponentsInChildren<Renderer>())
                     if (r.sharedMaterial != null && r.sharedMaterial.name.Contains("Bone")) ArtLibrary.Tint(r, new Color(0.45f, 0.6f, 0.32f));
 
@@ -892,25 +880,7 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.FrostWight)
             {
-                rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
-                foreach (var r in rig.GetComponentsInChildren<Renderer>())
-                    if (r.sharedMaterial != null && r.sharedMaterial.name.Contains("Bone")) ArtLibrary.Tint(r, new Color(0.75f, 0.88f, 1f));
-                for (int i = 0; i < 5; i++)
-                {
-                    float a = -50f + i * 25f;
-                    var shard = MeshKit.Part(rig.Head, "IceShard" + i, MeshKit.Lathe("iceShard", new[] { new Vector2(0.03f, 0f), new Vector2(0f, 0.18f + (i % 2) * 0.08f) }, 4), Mat.Glow,
-                        new Vector3(0f, 0.24f, 0f) + Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 0.09f), new Vector3(15f, a, 0f));
-                    ArtLibrary.SetGlow(shard.GetComponent<Renderer>(), new Color(0.5f, 0.8f, 1f) * 0.9f);
-                }
-                MeshKit.Part(grip, "Handle", MeshKit.Cylinder(0.02f, 0.02f, 0.14f, 5), Mat.Leather, new Vector3(0f, -0.05f, 0f));
-                var iceBlade = MeshKit.Part(grip, "IceBlade", MeshKit.Box(new Vector3(0.07f, 0.75f, 0.02f)), Mat.Glow, new Vector3(0f, 0.42f, 0f));
-                ArtLibrary.SetGlow(iceBlade.GetComponent<Renderer>(), new Color(0.45f, 0.75f, 1f) * 0.8f);
-                foreach (float sx in new[] { -1f, 1f })
-                {
-                    var frost = MeshKit.Part(rig.Torso, "FrostMantle", MeshKit.Box(new Vector3(0.16f, 0.06f, 0.2f)), Mat.Glow, new Vector3(sx * 0.2f, 0.6f, 0f), new Vector3(0f, 0f, sx * 20f));
-                    ArtLibrary.SetGlow(frost.GetComponent<Renderer>(), new Color(0.55f, 0.85f, 1f) * 0.6f);
-                }
-                rig.StrideLength = 1.2f;
+                BuildFrostWight(rig, grip);
             }
             else if (kind == SkeletonKind.Hexer)
             {
@@ -1077,41 +1047,11 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.BonePiper)
             {
-                var soul = new Color(0.4f, 1f, 0.9f);
-                rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
-                GothicKit.Cloak(rig.Torso, new Color(0.2f, 0.3f, 0.3f), 0.75f, 0.12f, null, tattered: true);
-                var felt = new Color(0.16f, 0.13f, 0.12f);
-                ArtLibrary.Tint(MeshKit.Part(rig.Head, "HatBrim", MeshKit.Cylinder(0.27f, 0.27f, 0.018f, 16), Mat.Leather, new Vector3(0f, 0.2f, 0f), new Vector3(-6f, 0f, 4f)).GetComponent<Renderer>(), felt);
-                ArtLibrary.Tint(MeshKit.Part(rig.Head, "HatCrown", MeshKit.Cylinder(0.13f, 0.1f, 0.13f, 12), Mat.Leather, new Vector3(0f, 0.27f, 0f), new Vector3(-6f, 0f, 4f)).GetComponent<Renderer>(), felt);
-                ArtLibrary.Tint(MeshKit.Part(rig.Head, "HatBand", MeshKit.Cylinder(0.132f, 0.128f, 0.025f, 12), Mat.Cloth, new Vector3(0f, 0.225f, 0f), new Vector3(-6f, 0f, 4f)).GetComponent<Renderer>(), new Color(0.15f, 0.45f, 0.42f));
-                ArtLibrary.Tint(MeshKit.Part(rig.Head, "Feather", MeshKit.Box(new Vector3(0.03f, 0.26f, 0.008f)), Mat.Cloth, new Vector3(0.12f, 0.33f, -0.04f), new Vector3(-25f, 20f, -30f)).GetComponent<Renderer>(), new Color(0.88f, 0.9f, 0.86f));
-
-                var bag = MeshKit.Part(rig.Torso, "PipeBag", MeshKit.Ball(0.17f, 10, 8), Mat.Leather, new Vector3(-0.22f, 0.36f, 0.06f), new Vector3(0f, 0f, 15f), new Vector3(0.8f, 1f, 1.1f));
-                ArtLibrary.Tint(bag.GetComponent<Renderer>(), new Color(0.36f, 0.26f, 0.2f));
-                WeakPoint.Add(rig.Torso, new Vector3(-0.24f, 0.36f, 0.14f), 0.08f, soul);
-                for (int i = 0; i < 3; i++)
-                {
-                    float len = 0.42f + i * 0.12f;
-                    var drone = MeshKit.Pivot(rig.Torso, "Drone" + i, new Vector3(-0.2f + i * 0.035f, 0.44f, 0.02f - i * 0.03f), new Vector3(-28f - i * 6f, 0f, 12f - i * 6f));
-                    MeshKit.Part(drone, "DroneBone", MeshKit.Cylinder(0.018f, 0.014f, len, 6), Mat.Bone, new Vector3(0f, len * 0.5f, 0f));
-                    MeshKit.Part(drone, "DroneKnob", MeshKit.Ball(0.03f, 6, 4), Mat.Bone, new Vector3(0f, len, 0f));
-                    var mouth = MeshKit.Part(drone, "DroneGlow", MeshKit.Ball(0.018f, 6, 4), Mat.Glow, new Vector3(0f, len + 0.025f, 0f));
-                    ArtLibrary.SetGlow(mouth.GetComponent<Renderer>(), soul * 1.2f);
-                }
-
-                var chanter = MeshKit.Pivot(rig.Head, "Chanter", new Vector3(0f, 0.03f, 0.13f), new Vector3(58f, 0f, 0f));
-                MeshKit.Part(chanter, "ChanterBone", MeshKit.Cylinder(0.016f, 0.024f, 0.34f, 6), Mat.Bone, new Vector3(0f, 0.17f, 0f));
-                for (int i = 0; i < 4; i++)
-                {
-                    var hole = MeshKit.Part(chanter, "Hole", MeshKit.Ball(0.009f, 5, 3), Mat.Glow, new Vector3(0f, 0.1f + i * 0.055f, 0.02f));
-                    ArtLibrary.SetGlow(hole.GetComponent<Renderer>(), soul * 1.3f);
-                }
-                var bell = MeshKit.Part(chanter, "ChanterBell", MeshKit.Cylinder(0.025f, 0.045f, 0.05f, 8), Mat.Bone, new Vector3(0f, 0.35f, 0f));
-                rig.StrideLength = 1.05f;
+                BuildBonePiper(rig);
             }
             else if (kind == SkeletonKind.SirenHusk)
             {
-                BuildSirenHusk(rig, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+                BuildSirenHusk(rig);
             }
             else if (kind == SkeletonKind.StandardBearer)
             {
@@ -1119,7 +1059,7 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.Lanternwight)
             {
-                BuildLanternwight(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+                BuildLanternwight(rig, grip);
             }
             else if (kind == SkeletonKind.ChainWarden)
             {
@@ -1127,7 +1067,7 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.Stalker)
             {
-                BuildStalker(rig, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+                BuildStalker(rig);
             }
             else if (kind == SkeletonKind.Reliquary)
             {
@@ -1135,11 +1075,11 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.Flagellant)
             {
-                BuildFlagellant(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+                BuildFlagellant(rig, grip);
             }
             else if (kind == SkeletonKind.Ghoul)
             {
-                BuildGhoul(rig, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+                BuildGhoul(rig);
             }
             else if (kind == SkeletonKind.Brute)
             {
@@ -1402,57 +1342,6 @@ namespace Deepbound.Art
                     r *= 0.78f;
                 }
             }
-        }
-
-        private static void BuildGhoul(HumanoidRig rig, Renderer eyeL, Renderer eyeR)
-        {
-            var flesh = new Color(0.55f, 0.62f, 0.5f);
-            foreach (var r in rig.GetComponentsInChildren<Renderer>())
-            {
-                if (ArtLibrary.Is(r.sharedMaterial, Mat.Bone)) ArtLibrary.Tint(r, flesh);
-            }
-            for (int i = 0; i < 2; i++)
-            {
-                var arm = i == 0 ? rig.ArmL : rig.ArmR;
-                for (int c = 0; c < 3; c++)
-                {
-                    var claw = MeshKit.Part(arm, "Claw" + c, MeshKit.Lathe("ghoulClaw", new[] { new Vector2(0.018f, 0f), new Vector2(0.012f, 0.12f), new Vector2(0f, 0.26f) }, 4), Mat.Bone,
-                        new Vector3(-0.03f + c * 0.03f, -0.66f, 0.03f), new Vector3(150f + c * 6f, 0f, (c - 1) * 10f));
-                    ArtLibrary.Tint(claw.GetComponent<Renderer>(), new Color(0.24f, 0.22f, 0.17f));
-                }
-            }
-
-            var hide = new Color(0.34f, 0.4f, 0.29f);
-            var t = rig.Torso;
-            if (t != null)
-            {
-                ArtLibrary.Tint(MeshKit.Part(t, "Hide", MeshKit.Lathe("ghoulHide", new[]
-                {
-                    new Vector2(0.12f, 0.02f), new Vector2(0.16f, 0.2f), new Vector2(0.18f, 0.38f), new Vector2(0.16f, 0.5f), new Vector2(0.08f, 0.56f),
-                }, 10, true, 290f), Mat.Leather, new Vector3(0f, 0f, -0.01f), new Vector3(0f, 35f, 0f), new Vector3(1.05f, 1f, 0.85f)).GetComponent<Renderer>(), hide);
-
-                ArtLibrary.Tint(MeshKit.Part(t, "Hump", MeshKit.Ball(0.17f, 10, 8), Mat.Leather, new Vector3(0f, 0.56f, -0.12f), Vector3.zero, new Vector3(1.45f, 1.05f, 1f)).GetComponent<Renderer>(), hide * 0.9f);
-
-                ArtLibrary.Tint(MeshKit.Part(t, "Gut", MeshKit.Ball(0.13f, 10, 8), Mat.Leather, new Vector3(0f, 0.1f, 0.03f), Vector3.zero, new Vector3(1.05f, 0.85f, 0.95f)).GetComponent<Renderer>(), hide * 1.08f);
-                for (int k = 0; k < 6; k++)
-                    ArtLibrary.Tint(MeshKit.Part(t, "SpineKnob", MeshKit.Ball(0.032f - k * 0.002f, 6, 4), Mat.Bone, new Vector3(0f, 0.56f - k * 0.09f, -0.2f + k * 0.012f - (k == 1 ? 0.05f : 0f))).GetComponent<Renderer>(), flesh * 1.15f);
-                foreach (float side in new[] { -1f, 1f })
-                    ArtLibrary.Tint(MeshKit.Part(t, "Blade", MeshKit.Box(new Vector3(0.13f, 0.17f, 0.025f)), Mat.Bone, new Vector3(side * 0.11f, 0.4f, -0.17f), new Vector3(-20f, side * 25f, side * 12f)).GetComponent<Renderer>(), flesh);
-            }
-            if (rig.Head != null)
-                for (int k = 0; k < 11; k++)
-                {
-                    float a = (-120f + k * 24f) * Mathf.Deg2Rad;
-                    ArtLibrary.Tint(MeshKit.Part(rig.Head, "Hair", MeshKit.Box(new Vector3(0.018f, 0.24f + (k % 3) * 0.06f, 0.012f)), Mat.Cloth,
-                        new Vector3(Mathf.Sin(a) * 0.1f, 0.06f - (k % 3) * 0.03f, -Mathf.Cos(a) * 0.08f - 0.02f), new Vector3(-12f, 0f, Mathf.Sin(a) * 8f)).GetComponent<Renderer>(), new Color(0.1f, 0.1f, 0.09f));
-                }
-            var rags = MeshKit.Part(rig.Hips, "Rags", MeshKit.Lathe("ghoulRags", new[]
-            {
-                new Vector2(0.18f, -0.35f), new Vector2(0.17f, 0f), new Vector2(0.15f, 0.06f),
-            }, 7), Mat.Cloth, Vector3.zero);
-            ArtLibrary.Tint(rags.GetComponent<Renderer>(), new Color(0.25f, 0.22f, 0.18f));
-            rig.GlowRenderers = new[] { eyeL, eyeR };
-            rig.StrideLength = 1.0f;
         }
 
         private static void BuildBrute(HumanoidRig rig, Transform grip, Renderer eyeL, Renderer eyeR)

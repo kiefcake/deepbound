@@ -5,11 +5,11 @@ namespace Deepbound.World
 {
     public static class PondBuilder
     {
-        public const float RadiusX = 6.4f, RadiusZ = 4.8f, DockWidth = 1.9f, DeckTop = 0.2f, FenceScale = 1.1f, FenceHeight = 2.5f, RailHeight = 1.8f;
+        public const float RadiusX = 5.4f, RadiusZ = 4.2f, LawnX = 7.4f, LawnZ = 5.8f, DockWidth = 1.9f, DeckTop = 0.2f, FenceScale = 1.1f, FenceHeight = 2.5f, RailHeight = 1.8f;
         private const int FenceSegments = 48, Rocks = 60;
         private const float GapDegrees = 13f;
 
-        private static readonly Color Reed = new Color(0.3f, 0.36f, 0.15f), Moss = new Color(0.16f, 0.3f, 0.12f), Silt = new Color(0.05f, 0.075f, 0.08f);
+        private static readonly Color Reed = new Color(0.3f, 0.36f, 0.15f), Moss = new Color(0.16f, 0.3f, 0.12f), Silt = new Color(0.05f, 0.075f, 0.08f), Grass = new Color(0.21f, 0.34f, 0.14f);
 
         private static Mesh water;
         private static Material calm;
@@ -71,6 +71,7 @@ namespace Deepbound.World
             var water = MeshKit.Part(pond, "PondWater", WaterSurface(), Mat.Water, c + Vector3.up * Lobby.PondSurface, default, new Vector3(RadiusX, 1f, RadiusZ));
             water.GetComponent<Renderer>().sharedMaterial = CalmWater();
 
+            BuildLawn(pond, c);
             BuildBank(decor, c, R);
             BuildReeds(decor, c, R);
             BuildLilies(decor, c, R);
@@ -78,7 +79,6 @@ namespace Deepbound.World
             BuildLanterns(pond, decor);
             BuildWillow(decor, c, R);
             BuildBench(decor);
-            BuildPath(decor, R);
             BuildPlants(decor, c, R);
             BuildSolids(pond);
 
@@ -93,6 +93,43 @@ namespace Deepbound.World
 
             decor.Build(pond, "PondDecor", collide: false);
             pond.gameObject.AddComponent<CampPond>().Build(c, RadiusX, RadiusZ, Lobby.PondSurface, rng.Next());
+        }
+
+        private static void BuildLawn(Transform pond, Vector3 c)
+        {
+            var rng = new System.Random(88);
+            var lawn = MeshKit.Part(pond, "PondLawn", LawnMesh(c, LawnX, LawnZ, 0.09f, rng, 56), Mat.Cloth, Vector3.up * 0.012f);
+            ArtLibrary.Tint(lawn.GetComponent<Renderer>(), Grass);
+            for (int k = 0; k < 4; k++)
+            {
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                var at = c + new Vector3(Mathf.Cos(a) * LawnX * 0.7f, 0f, Mathf.Sin(a) * LawnZ * 0.7f);
+                var patch = MeshKit.Part(pond, "PondMoss" + k, LawnMesh(at, 1.2f + (float)rng.NextDouble() * 1.2f, 1f + (float)rng.NextDouble(), 0.2f, rng, 20), Mat.Cloth, Vector3.up * 0.02f);
+                ArtLibrary.Tint(patch.GetComponent<Renderer>(), Color.Lerp(new Color(0.1f, 0.2f, 0.08f), new Color(0.2f, 0.32f, 0.12f), (float)rng.NextDouble()));
+            }
+        }
+
+        private static Mesh LawnMesh(Vector3 centre, float radiusX, float radiusZ, float wobble, System.Random rng, int rim)
+        {
+            var verts = new Vector3[rim + 1];
+            var uvs = new Vector2[rim + 1];
+            var tris = new int[rim * 3];
+            float phaseA = (float)rng.NextDouble() * 6.28f, phaseB = (float)rng.NextDouble() * 6.28f;
+            for (int i = 0; i < rim; i++)
+            {
+                float a = i * Mathf.PI * 2f / rim;
+                float w = 1f + wobble * Mathf.Sin(a * 3f + phaseA) + wobble * 0.6f * Mathf.Sin(a * 5f + phaseB);
+                verts[i + 1] = new Vector3(Mathf.Cos(a) * radiusX * w, 0f, Mathf.Sin(a) * radiusZ * w);
+                uvs[i + 1] = new Vector2(verts[i + 1].x, verts[i + 1].z) * 0.5f;
+                tris[i * 3] = 0;
+                tris[i * 3 + 1] = (i + 1) % rim + 1;
+                tris[i * 3 + 2] = i + 1;
+            }
+            for (int i = 0; i < verts.Length; i++) verts[i] += centre;
+            var mesh = new Mesh { name = "pondLawn", vertices = verts, uv = uvs, triangles = tris };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private static void BuildBank(MeshKit.Batcher d, Vector3 c, System.Func<float, float, float> r)
@@ -236,9 +273,7 @@ namespace Deepbound.World
                 d.AddBox(lampBase + new Vector3(-0.38f, 0.95f, (yaw > 0f ? 0.12f : -0.1f)), new Vector3(0.025f, 1.9f, 0.025f), Mat.Wood, new Color(0.34f, 0.24f, 0.15f), Quaternion.Euler(yaw, 0f, lean));
         }
 
-        private static readonly Vector2 WillowAt = new Vector2(6.4f, 4.9f), BenchAt = new Vector2(-1.5f, 6.6f);
-        private static readonly Vector2[] PathWaypoints = { new Vector2(21.5f, -12.3f), new Vector2(24f, -14.5f), new Vector2(25.8f, -17f), new Vector2(26.6f, -19.3f) };
-        private static readonly System.Collections.Generic.List<Vector3> PathStones = new System.Collections.Generic.List<Vector3>();
+        private static readonly Vector2 WillowAt = new Vector2(4.4f, 3.6f), BenchAt = new Vector2(-1.2f, 5.3f);
 
         private static void BuildWillow(MeshKit.Batcher d, Vector3 c, System.Func<float, float, float> r)
         {
@@ -257,7 +292,7 @@ namespace Deepbound.World
                 var limb = Quaternion.FromToRotation(Vector3.up, (out4 + Vector3.up * 0.55f).normalized);
                 d.Add(MeshKit.Cylinder(0.14f, 0.07f, 2.2f, 6), bark, Matrix4x4.TRS(top - Vector3.up * 0.25f, limb, Vector3.one));
             }
-            var crown = top + toPond * 1.7f + Vector3.up * 1.2f;
+            var crown = top + toPond * 0.9f + Vector3.up * 1.2f;
             var ball = MeshKit.Ball(0.5f, 8, 6);
             for (int k = 0; k < 7; k++)
             {
@@ -267,11 +302,11 @@ namespace Deepbound.World
                 d.Add(ball, Tinted(Mat.Cloth, tint), Matrix4x4.TRS(at, Quaternion.Euler(0f, r(0f, 360f), 0f), new Vector3(r(2.2f, 3f), r(1.1f, 1.5f), r(2.2f, 3f))));
             }
             var strand = MeshKit.Cylinder(0.024f, 0.006f, 1f, 4);
-            for (int k = 0; k < 120; k++)
+            for (int k = 0; k < 70; k++)
             {
-                float a = r(0f, 6.28f), rho = Mathf.Sqrt(r(0.1f, 1f)) * 2.6f;
+                float a = r(0f, 6.28f), rho = Mathf.Sqrt(r(0.1f, 1f)) * 2.4f;
                 var from = crown + new Vector3(Mathf.Cos(a) * rho, -0.35f - rho * 0.12f, Mathf.Sin(a) * rho * 0.9f);
-                float bottom = c.y + r(0.45f, 1.1f);
+                float bottom = c.y + r(1.7f, 2.6f);
                 float len = from.y - bottom;
                 if (len < 0.8f) continue;
                 var tint = Color.Lerp(new Color(0.22f, 0.38f, 0.14f), new Color(0.34f, 0.5f, 0.2f), r(0f, 1f));
@@ -282,7 +317,7 @@ namespace Deepbound.World
 
         private static void BuildLanterns(Transform pond, MeshKit.Batcher d)
         {
-            foreach (var off in new[] { new Vector2(-8.3f, 3.6f), new Vector2(3.6f, -6.9f), new Vector2(-3.6f, 6.2f), new Vector2(8.4f, -1.6f) })
+            foreach (var off in new[] { new Vector2(-6.4f, 3f), new Vector2(2f, -5f), new Vector2(-3f, 5f), new Vector2(6.4f, -1.6f) })
             {
                 var at = Lobby.PondSpot + new Vector3(off.x, 0f, off.y);
                 d.Add(MeshKit.Cylinder(0.16f, 0.12f, 1.2f, 8), Tinted(Mat.StoneWall, new Color(0.6f, 0.58f, 0.54f)), Matrix4x4.Translate(at));
@@ -317,25 +352,6 @@ namespace Deepbound.World
             }
         }
 
-        private static void BuildPath(MeshKit.Batcher d, System.Func<float, float, float> r)
-        {
-            PathStones.Clear();
-            var slab = MeshKit.Ball(0.5f, 8, 4);
-            var o = Lobby.Origin;
-            for (int i = 0; i + 1 < PathWaypoints.Length; i++)
-            {
-                var a = o + new Vector3(PathWaypoints[i].x, 0f, PathWaypoints[i].y);
-                var b = o + new Vector3(PathWaypoints[i + 1].x, 0f, PathWaypoints[i + 1].y);
-                int count = Mathf.Max(1, Mathf.RoundToInt(Vector3.Distance(a, b) / 1.3f));
-                for (int k = 0; k < count; k++)
-                {
-                    var at = Vector3.Lerp(a, b, (k + 0.5f) / count) + new Vector3(r(-0.2f, 0.2f), 0f, r(-0.2f, 0.2f));
-                    PathStones.Add(at);
-                    d.Add(slab, Tinted(Mat.StoneWall, Color.Lerp(new Color(0.55f, 0.54f, 0.5f), new Color(0.75f, 0.72f, 0.66f), r(0f, 1f))), Matrix4x4.TRS(at + Vector3.up * 0.015f, Quaternion.Euler(0f, r(0f, 360f), 0f), new Vector3(r(0.8f, 1.1f), 0.06f, r(0.7f, 0.95f))));
-                }
-            }
-        }
-
         private static bool Blocked(Vector3 at, Vector3 c)
         {
             var d = at - c;
@@ -344,14 +360,13 @@ namespace Deepbound.World
             if (d.x < -0.5f && Mathf.Abs(d.z) < 1.7f) return true;
             if ((new Vector2(d.x, d.z) - WillowAt).sqrMagnitude < 1.3f * 1.3f) return true;
             if (Mathf.Abs(d.x - BenchAt.x) < 1.4f && Mathf.Abs(d.z - BenchAt.y) < 0.9f) return true;
-            foreach (var p in PathStones) if ((p - at).sqrMagnitude < 0.8f * 0.8f) return true;
             return false;
         }
 
         private static Vector3 LawnPoint(System.Func<float, float, float> r, float scale)
         {
             float a = r(0f, 6.28f), k = Mathf.Sqrt(r(0.05f, 1f)) * scale;
-            return CampAnnex.LawnCentre + new Vector3(Mathf.Cos(a) * CampAnnex.LawnX * k, 0f, Mathf.Sin(a) * CampAnnex.LawnZ * k);
+            return Lobby.PondSpot + new Vector3(Mathf.Cos(a) * LawnX * k, 0f, Mathf.Sin(a) * LawnZ * k);
         }
 
         private static void BuildPlants(MeshKit.Batcher d, Vector3 c, System.Func<float, float, float> r)

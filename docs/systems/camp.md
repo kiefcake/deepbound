@@ -6,7 +6,7 @@ holds the history. Rule: never place props by numbers alone; run `-camptour` and
 
 ## Layout (`World/Lobby.cs`)
 A round curtain wall with six towers, a gatehouse onto a dark pine road (Corwin's carriage), a gothic keep, a market
-square (Silas and Hobb on the trade row west, the garden annex with the pond and dock in the south-east), Brann's training yard, Ysolde's standing stones, the shrine
+square (Silas and Hobb on the trade row west, the pond and dock east of the central road), Brann's training yard, Ysolde's standing stones, the shrine
 and Aldric, the tailor shop with a live mirror, the Gutted Lantern tavern, the gaming tent, the bounty board, the Hall
 of Records slab, the Omen Stone, the spawn fire with log seats, the Tally Goods stall. Every literal position goes
 through `Lobby.S(x,y,z)` (`Radius` 35, `Spread` 1.35). `Lobby.Footprints` + smoke "camp props clear" catch clutter that
@@ -53,14 +53,13 @@ failing costs favour. Rewards gold, embers, sigils, signature relics on special 
   with a lone player), the LOCKSMITH'S COFFER (pick three locks for rising prizes).
 - Pastimes: pond fishing, the knife board, bell peal (a blessing for the next floor), arm wrestling (Big Gorm, or
   delver against delver), the gong Test of Might, the training dummies and archery range.
-- THE GARDEN ANNEX (`World/CampAnnex`): the curtain wall is open between the east and south-east towers
-  (`CampAnnex.InGap`) and a 17.5 m round bay of wall, ground and lawn bulges out from it, with two towers (`Lobby.AddTower`) on the arc. The minimap draws the bay, arc, lawn and pond. A stepping-stone path from
-  the plaza leads to the pond.
-- THE POND (`World/PondBuilder`, `World/CampPond`, `Lobby.PondSpot`): an ellipse of calm dark water (6.4 x 4.8 m) in the
-  annex lawn with a mossy rim of stones, cattail reeds, lily pads with flowers, stepping stones, a plank dock with piles
-  and rope rails, a lantern post, a bucket and crate, a weeping willow leaning over the water, a bench facing it, ferns,
-  wildflowers, grass tufts, four garden lanterns and a cool moon light. The water uses a calmer clone of the Water
-  material (low bump, gentle highlights).
+- THE POND (`World/PondBuilder`, `World/CampPond`, `Lobby.PondSpot`): in the open courtyard east of the central road,
+  between the spawn fire road and the shrine, so it is in view from the fire. An ellipse of calm dark water
+  (`RadiusX` 5.4 x `RadiusZ` 4.2 m) on its own lawn (`PondLawn`, `LawnX` 7.4 x `LawnZ` 5.8 m) with a mossy rim of stones,
+  cattail reeds, lily pads with flowers, a plank dock that starts at the road edge and runs east to the middle, rope
+  rails, a lantern post, a bucket and crate, a weeping willow on the north-east bank, a bench on the north bank facing
+  the water, ferns, wildflowers, grass tufts, four garden lanterns and a cool moon light. The water uses a calmer clone
+  of the Water material (low bump, gentle highlights). The curtain wall is whole: the old garden annex outside it is gone.
   `CampPond` swims six dark and koi-coloured fish under the surface, sends a ripple ring now and then and drifts
   fireflies (only within 34 m of the camera). An invisible fence (`PondFence`, 2.5 m) rings the water, the dock has
   `DockRail` sides and an end, the deck (`Deck`, 0.2 m, steppable) is the only way in, so nobody wades in or jumps out.

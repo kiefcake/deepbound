@@ -87,10 +87,10 @@ namespace Deepbound.World
         public static readonly Vector3 RecordsSpot = BountySpot + new Vector3(0f, 0f, -3.4f);
         public static readonly Vector3 BountyFacing = Vector3.right;
 
-        public static readonly Vector3 PondSpot = Origin + new Vector3(34.9f, 0f, -20f);
+        public static readonly Vector3 PondSpot = Origin + new Vector3(10.8f, 0f, -6.8f);
         public const float PondSurface = 0.075f;
         public static readonly Vector3 DockSpot = PondSpot + new Vector3(-0.8f, PondBuilder.DeckTop, 0f);
-        public static readonly Vector3 PondShore = PondSpot + new Vector3(-8f, 0f, 3f);
+        public static readonly Vector3 PondShore = PondSpot + new Vector3(-6.8f, 0f, 2.6f);
         private static readonly Vector2[] FloatOffsets = { new Vector2(3.4f, -2.2f), new Vector2(4.5f, -0.7f), new Vector2(4.5f, 0.9f), new Vector2(3.4f, 2.4f) };
         public static Vector3 FloatSpot(int slot) => PondSpot + new Vector3(FloatOffsets[slot].x, PondSurface, FloatOffsets[slot].y);
 
@@ -234,7 +234,6 @@ namespace Deepbound.World
 
             BuildGround(o, structure, dressing);
             BuildCurtainWall(o, structure, dressing, lights);
-            CampAnnex.Build(root.transform, structure, dressing, lights);
             BuildKeep(o, structure, dressing, lights);
             BuildGatehouse(o, structure, dressing, lights);
             BuildRoad(o, dressing, lights);
@@ -337,7 +336,7 @@ namespace Deepbound.World
             {
                 float deg = i * 360f / segments;
 
-                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 7f || CampAnnex.InGap(deg)) continue;
+                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 7f) continue;
                 float a = deg * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 var rot = Quaternion.LookRotation(dir);
@@ -514,7 +513,7 @@ namespace Deepbound.World
             for (int i = 0; i < 8; i++)
             {
                 float deg = 22.5f + i * 45f;
-                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 20f || CampAnnex.InGap(deg)) continue;
+                if (Mathf.Abs(Mathf.DeltaAngle(deg, 90f)) < 20f) continue;
                 float a = deg * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 Props.WallTorch(lights, o + dir * (Radius - 0.05f) + Vector3.up * 3.4f, -dir, false, Fire);

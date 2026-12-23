@@ -5,9 +5,9 @@ namespace Deepbound.Art
 {
     public class HookChain : MonoBehaviour
     {
-        private const int Links = 16;
+        private const int Links = 26;
         private static readonly Dictionary<Transform, HookChain> On = new Dictionary<Transform, HookChain>();
-        private static readonly Color Iron = new Color(0.34f, 0.3f, 0.28f);
+        private static readonly Color Iron = new Color(0.17f, 0.15f, 0.14f);
 
         private Transform from, to, hook;
         private float born, throwSeconds;
@@ -24,10 +24,10 @@ namespace Deepbound.Art
             chain.throwSeconds = Mathf.Max(0.05f, throwSeconds);
             for (int i = 0; i < Links; i++)
             {
-                var link = MeshKit.Part(go.transform, "Link", MeshKit.Box(i % 2 == 0 ? new Vector3(0.1f, 0.05f, 0.16f) : new Vector3(0.05f, 0.1f, 0.16f)), Mat.Steel, Vector3.zero);
+                var link = MeshKit.Part(go.transform, "Link", MeshKit.Box(i % 2 == 0 ? new Vector3(0.15f, 0.07f, 0.24f) : new Vector3(0.07f, 0.15f, 0.24f)), Mat.Steel, Vector3.zero);
                 ArtLibrary.Tint(link.GetComponent<Renderer>(), Iron);
-                var core = MeshKit.Part(link.transform, "Core", MeshKit.Box(new Vector3(0.03f, 0.03f, 0.18f)), Mat.Glow, Vector3.zero);
-                ArtLibrary.SetGlow(core.GetComponent<Renderer>(), new Color(1f, 0.2f, 0.08f) * 0.9f);
+                var core = MeshKit.Part(link.transform, "Core", MeshKit.Box(new Vector3(0.05f, 0.05f, 0.27f)), Mat.Glow, Vector3.zero);
+                ArtLibrary.SetGlow(core.GetComponent<Renderer>(), new Color(1f, 0.2f, 0.08f) * 1.3f);
                 core.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 chain.links[i] = link.transform;
             }

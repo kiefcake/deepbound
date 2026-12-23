@@ -1463,13 +1463,18 @@ namespace Deepbound.Art
                     hips += new Vector3(0f, -bob * 0.85f + (0.08f + 0.05f * Mathf.Sin(Time.time * 1.7f + seed * 4f)) * w, 0f);
                     break;
                 case GaitKind.Knuckle:
+                {
+                    float hunch = Mathf.Max(w, 0.7f);
                     legK *= 0.7f;
-                    armR.x = Mathf.Lerp(armR.x, -50f + 30f * sine, w);
-                    armL.x = Mathf.Lerp(armL.x, -50f - 30f * sine, w);
-                    torso += new Vector3(46f, 0f, 7f * sine) * w;
-                    head += new Vector3(-40f, 6f * half, 0f) * w;
-                    hips += new Vector3(0f, -0.2f * w - 0.05f * Mathf.Abs(sine) * w, 0.04f * w);
+                    armR.x = Mathf.Lerp(armR.x, -50f + 30f * sine * w, hunch);
+                    armL.x = Mathf.Lerp(armL.x, -50f - 30f * sine * w, hunch);
+                    armR.z += 6f * hunch;
+                    armL.z -= 6f * hunch;
+                    torso += new Vector3(46f * hunch, 0f, 7f * sine * w);
+                    head += new Vector3(-40f * hunch, 6f * half * w + 4f * Mathf.Sin(Time.time * 0.7f + seed * 3f) * (1f - w), 0f);
+                    hips += new Vector3(0f, -0.2f * hunch - 0.05f * Mathf.Abs(sine) * w, 0.04f * hunch);
                     break;
+                }
                 case GaitKind.Shamble:
                     legR.x *= 0.75f;
                     torso += new Vector3(7f, 0f, 5f * sine) * w;

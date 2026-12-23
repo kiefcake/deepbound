@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Deepbound.Classes;
 using Deepbound.Combat;
@@ -277,6 +278,179 @@ namespace Deepbound.Networking
                 qp.ServerResetWeapons();
                 qp.ClassId.Value = classWas;
                 NetworkPlayer.DebugShowHands = false;
+            }
+
+            life.VeiledUntil = 0f;
+            Destroy(key.gameObject);
+            Destroy(cam.gameObject);
+            dd.ServerDebugCamp();
+            yield return new WaitForSeconds(3f);
+        }
+
+        private IEnumerator KeeperShots(string dir, NetworkPlayer local, FirstPersonMotor motor, DungeonDirector dd)
+        {
+            var life = local.GetComponent<PlayerLife>();
+            var key = new GameObject("KeeperKey").AddComponent<Light>();
+            key.type = LightType.Point;
+            key.range = 14f;
+            key.intensity = 1.6f;
+            key.color = new Color(1f, 0.85f, 0.7f);
+            var cam = new GameObject("KeeperCam").AddComponent<Camera>();
+            cam.depth = 50f;
+            cam.fieldOfView = 55f;
+            cam.nearClipPlane = 0.05f;
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().renderPostProcessing = true;
+            cam.enabled = false;
+
+            IEnumerator View(string name, Vector3 focus, Vector3 from, float wait = 0.3f)
+            {
+                var toCam = from - focus;
+                foreach (var hit in Physics.RaycastAll(focus, toCam.normalized, toCam.magnitude, ~(1 << 2), QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+                {
+                    if (hit.collider.GetComponentInParent<EnemyBrain>() != null || hit.collider.GetComponentInParent<NetworkPlayer>() != null) continue;
+                    from = focus + toCam.normalized * Mathf.Max(hit.distance - 0.4f, 1.2f);
+                    break;
+                }
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(focus - from));
+                key.transform.position = from + Vector3.up * 1.2f;
+                cam.enabled = true;
+                yield return new WaitForSeconds(wait);
+                yield return Shot(dir, name);
+                cam.enabled = false;
+            }
+
+            Vector3 Side(Vector3 at, Vector3 toward, float dist, float yaw, float height) =>
+                at + Quaternion.Euler(0f, yaw, 0f) * Flat3(toward).normalized * dist + Vector3.up * height;
+
+            dd.ServerDebugStartFloor(1);
+            yield return new WaitForSeconds(4f);
+            foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(f => f != null && f.IsSpawned && !f.IsDead && (f.transform.position - local.transform.position).sqrMagnitude < 2500f))
+                foe.NetworkObject.Despawn();
+            NetworkPlayer.DebugShowHands = false;
+            var home = local.transform.position;
+            var fwd = OpenLane(home, local.transform.forward, 18f);
+            var right = Vector3.Cross(Vector3.up, fwd);
+            life.VeiledUntil = Time.time + 900f;
+
+            var wight = dd.ServerDebugSpawn("lanternwight", home + fwd * 9f, false, true) as LanternwightBrain;
+            if (wight != null)
+            {
+                wight.ServerDebugHold(-fwd, 900f);
+                yield return new WaitForSeconds(1f);
+                var c = wight.transform.position + Vector3.up * 1.2f;
+                yield return View("i_wight_lit_front", c, Side(c, -fwd, 5.5f, 0f, 0.4f));
+                yield return View("i_wight_lit_side", c, Side(c, -fwd, 4f, 35f, 0.3f));
+                yield return View("i_wight_lit_far", c, Side(c, -fwd, 11f, 25f, 0.6f));
+                motor.Teleport(wight.transform.position - fwd * 7f + Vector3.up * 0.1f, Quaternion.LookRotation(fwd));
+                motor.SetPitch(2f);
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot(dir, "i_wight_lit_fps");
+                wight.ServerDebugDouse();
+                yield return new WaitForSeconds(0.9f);
+                yield return Shot(dir, "i_wight_doused_fps");
+                yield return View("i_wight_doused_front", c, Side(c, -fwd, 5.5f, 0f, 0.4f));
+                var pool = wight.DropAt.Value + Vector3.up * 0.4f;
+                yield return View("i_wight_lantern_dropped", pool, Side(pool, -fwd, 3.5f, 40f, 1.4f), 0.2f);
+                yield return View("i_wight_doused_side", c, Side(c, -fwd, 4f, 35f, 0.3f));
+                local.RescueRpc(home);
+                if (wight.IsSpawned) wight.NetworkObject.Despawn();
+                yield return new WaitForSeconds(0.4f);
+            }
+
+            var warden = dd.ServerDebugSpawn("warden", home + fwd * 8f, false, true) as ChainWardenBrain;
+            if (warden != null)
+            {
+                warden.ServerDebugHold(-fwd, 900f);
+                yield return new WaitForSeconds(1f);
+                var c = warden.transform.position + Vector3.up * 1.3f;
+                yield return View("i_warden_front", c, Side(c, -fwd, 6.5f, 0f, 0.4f));
+                yield return View("i_warden_side", c, Side(c, -fwd, 5f, 40f, 0.3f));
+                yield return View("i_warden_back", c, Side(c, fwd, 4.5f, 0f, 0.8f));
+                yield return View("i_warden_far", c, Side(c, -fwd, 12f, 30f, 0.8f));
+                motor.Teleport(home + Vector3.up * 0.1f, Quaternion.LookRotation(fwd));
+                motor.SetPitch(2f);
+                life.VeiledUntil = 0f;
+                warden.ServerDebugHook(life);
+                var wardenAt = warden.transform.position;
+                var mid = Vector3.Lerp(home, wardenAt, 0.5f) + Vector3.up * 1.3f;
+                var broad = home - fwd * 3.5f + right * 0.9f + Vector3.up * 1.9f;
+                yield return new WaitForSeconds(0.45f);
+                yield return View("i_warden_windup", wardenAt + Vector3.up * 1.3f, Side(wardenAt + Vector3.up * 1.3f, -fwd, 6f, 60f, 0.3f), 0.05f);
+                yield return new WaitForSeconds(ChainWardenBrain.HookWindup - 0.5f);
+                yield return View("i_warden_chain_wide", mid, broad, 0.15f);
+                yield return Shot(dir, "i_warden_chain_fps");
+                yield return new WaitForSeconds(0.35f);
+                yield return View("i_warden_reel_wide", Vector3.Lerp(local.transform.position, warden.transform.position, 0.5f) + Vector3.up * 1.3f, broad, 0.05f);
+                yield return Shot(dir, "i_warden_reel_fps");
+                yield return new WaitForSeconds(ChainWardenBrain.ReelSeconds + 0.8f);
+                local.RescueRpc(home);
+                if (warden.IsSpawned) warden.NetworkObject.Despawn();
+                yield return new WaitForSeconds(0.4f);
+            }
+
+            life.VeiledUntil = Time.time + 900f;
+            var hunter = dd.ServerDebugStalker(home + fwd * 9f);
+            if (hunter != null)
+            {
+                hunter.ServerDebugHold(-fwd, 900f);
+                yield return new WaitForSeconds(1f);
+                var c = hunter.transform.position + Vector3.up * 1.4f;
+                yield return View("i_stalker_front", c, Side(c, -fwd, 3.6f, 0f, 0.2f));
+                var chest = hunter.transform.position + Vector3.up * 1.1f;
+                yield return View("i_stalker_heart", chest, Side(chest, -fwd, 2.6f, 15f, 0.3f));
+                yield return View("i_stalker_side", c, Side(c, -fwd, 5f, 40f, 0f));
+                yield return View("i_stalker_back", c, Side(c, fwd, 4.5f, 0f, 0.5f));
+                yield return View("i_stalker_far", c, Side(c, -fwd, 13f, 20f, 0.4f));
+                motor.Teleport(hunter.transform.position - fwd * 8f + Vector3.up * 0.1f, Quaternion.LookRotation(fwd));
+                motor.SetPitch(0f);
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot(dir, "i_stalker_fps");
+                for (int i = 0; i < 4; i++)
+                {
+                    hunter.Rig?.Play(Art.RigAction.Breach, StalkerBrain.BreachSeconds);
+                    yield return new WaitForSeconds(0.2f + i * 0.35f);
+                    yield return View("i_stalker_breach_" + i, c, Side(c, -fwd, 4.5f, 30f, 0.4f), 0.02f);
+                    yield return new WaitForSeconds(StalkerBrain.BreachSeconds);
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    hunter.Rig?.Play(Art.RigAction.Withdraw, StalkerBrain.VanishSeconds);
+                    yield return new WaitForSeconds(0.15f + i * 0.3f);
+                    yield return View("i_stalker_withdraw_" + i, c, Side(c, -fwd, 4.5f, -30f, 0.4f), 0.02f);
+                    yield return new WaitForSeconds(StalkerBrain.VanishSeconds);
+                }
+                if (hunter.IsSpawned) hunter.NetworkObject.Despawn();
+                yield return new WaitForSeconds(0.4f);
+            }
+
+            {
+                var lane = home;
+                if (UnityEngine.AI.NavMesh.SamplePosition(home, out var laneStart, 2f, UnityEngine.AI.NavMesh.AllAreas)) lane = laneStart.position;
+                float reach = UnityEngine.AI.NavMesh.Raycast(lane, lane + fwd * 18f, out var laneHit, UnityEngine.AI.NavMesh.AllAreas) ? laneHit.distance : 18f;
+                float span = Mathf.Clamp(reach - 1f, 8f, 17f) / 17f;
+                var coffer = lane + fwd * 12f * span;
+                var plateA = lane + fwd * 7f * span;
+                var plateB = lane + fwd * 17f * span;
+                var slide = (plateB - plateA).normalized;
+                var brazier = plateB - slide * SideShrine.VaultShove;
+                dd.ServerDebugVault(coffer, plateA, plateB, brazier, new List<Vector3> { home + fwd * 3f });
+                yield return new WaitForSeconds(1f);
+                var c = Vector3.Lerp(plateA, plateB, 0.5f) + Vector3.up * 0.6f;
+                motor.Teleport(home - fwd * 2f + Vector3.up * 0.1f, Quaternion.LookRotation(fwd));
+                motor.SetPitch(14f);
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot(dir, "i_vault_fps");
+                yield return View("i_vault_wide", c, c + right * 9f + Vector3.up * 4f, 0.2f);
+                yield return View("i_vault_high", c, c - fwd * 7f + Vector3.up * 6f, 0.2f);
+                yield return View("i_vault_coffer", coffer + Vector3.up * 0.5f, coffer - fwd * 3.5f + right * 1.5f + Vector3.up * 1.6f, 0.2f);
+                yield return View("i_vault_brazier", brazier + Vector3.up * 0.7f, brazier - fwd * 3f + right * 1.5f + Vector3.up * 1.5f, 0.2f);
+                yield return View("i_vault_plate", plateA, plateA - fwd * 2.8f + right * 0.8f + Vector3.up * 1.6f, 0.2f);
+                local.RescueRpc(plateA + Vector3.up * 0.1f);
+                yield return new WaitForSeconds(1.5f);
+                yield return View("i_vault_held", c, c + right * 9f + Vector3.up * 4f, 0.2f);
+                foreach (var s in SideShrine.All.ToList()) if (s != null && s.IsSpawned && s.Group.Value == 9987) s.NetworkObject.Despawn();
+                foreach (var b in dd.VaultFoes(9987)?.ToList() ?? new List<EnemyBrain>()) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
             }
 
             life.VeiledUntil = 0f;

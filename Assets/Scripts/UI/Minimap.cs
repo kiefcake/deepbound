@@ -516,8 +516,7 @@ namespace Deepbound.UI
             }
 
             UiSkin.Rect(WorldRect(o + new Vector3(0f, 0f, R * 0.35f), 6f, R * 1.3f), Cobble * 0.9f);
-            FillEllipse(ToMap(CampAnnex.Centre), CampAnnex.WallRadius * scale, CampAnnex.WallRadius * scale, Cobble * 0.9f);
-            FillEllipse(ToMap(CampAnnex.LawnCentre), CampAnnex.LawnX * scale, CampAnnex.LawnZ * scale, Grass);
+            FillEllipse(ToMap(Lobby.PondSpot), PondBuilder.LawnX * scale, PondBuilder.LawnZ * scale, Grass);
             FillEllipse(ToMap(Lobby.PondSpot), PondBuilder.RadiusX * scale, PondBuilder.RadiusZ * scale, new Color(0.2f, 0.42f, 0.52f));
 
             float wallPx = Mathf.Max(2.5f, 1.4f * scale);
@@ -530,19 +529,7 @@ namespace Deepbound.UI
                 var p = ToMap(o + dir * (R + 0.6f));
                 UiSkin.Rect(new Rect(p.x - wallPx / 2f, p.y - wallPx / 2f, wallPx, wallPx), Wall);
             }
-            for (float deg = CampAnnex.ArcFrom; deg <= CampAnnex.ArcTo + 0.01f; deg += CampAnnex.ArcStep / 4f)
-            {
-                float a = deg * Mathf.Deg2Rad;
-                var p = ToMap(CampAnnex.Centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (CampAnnex.WallRadius + 0.6f));
-                UiSkin.Rect(new Rect(p.x - wallPx / 2f, p.y - wallPx / 2f, wallPx, wallPx), Wall);
-            }
             float towerPx = Mathf.Max(6f, 3.2f * scale);
-            foreach (float deg in CampAnnex.TowerDegrees)
-            {
-                float a = deg * Mathf.Deg2Rad;
-                var p = ToMap(CampAnnex.Centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (CampAnnex.WallRadius + 0.6f));
-                UiSkin.Rect(new Rect(p.x - towerPx / 2f, p.y - towerPx / 2f, towerPx, towerPx), Wall * 0.85f);
-            }
             for (int t = 0; t < 6; t++)
             {
                 float a = t * 60f * Mathf.Deg2Rad;
