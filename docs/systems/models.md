@@ -12,6 +12,15 @@ The user set it on reviewing the first batch: "you are being lazy in this task b
 - A target count counts distinct silhouettes.
 - A model is done when its `-galpart o` renders have been looked at and it reads well in them.
 
+## Item bar (relics, curios, keys)
+
+Set by the user on 2026-12-24 ("the items look like shit, increase standards by 3"). Relic, curio and key models are held items seen up close on triptychs, shelves and the floor, so they carry about three times the detail of a set piece:
+
+- Smooth primitives only, from `Art/ItemKit.cs`: `Orb` (20x14), `Tube` (bevelled, at least 20 sides), `Torus` (32x10), `Slab` (rounded-edge box), smoothed `Lathe` profiles, `Gem` (faceted crown and pavilion), `Cabochon`, `Thorn`. No raw `MeshKit.Box`, `Ball` or `Cylinder` in item art.
+- Crafted detail on top of the base shape: claw-set gems (`ItemKit.Setting`), filigree bands with curls and beads, rivet rings, engraved bands, chains, tassels and a soft `Halo` around the glow. Each relic's extra detail lives in `RelicArt.Adorn.cs`, each curio's in `CharacterArt.CurioAdorn.cs`.
+- Glow goes in small, set pieces (stones, veins, flames) inside metal, glass or bone, never as the whole object.
+- Judged in `-gallery -galpart I` beside the previous render before it lands.
+
 ## The "model library" check
 
 Smoke "model library" (in `tools/run_tests.py` REQUIRED) builds every model off-site and expects `SetPieceKits * (SetPiecesPerKit + WallPiecesPerKit) + Cosmetics.Pets.Length - 1 + 6 kinds * 4 acts + TrinketArt.Count` = 36 + 36 + 15 + 24 + 24 = 135. It requires at least one renderer per model; per enemy kind x act at least 4 transforms named `Garb...` spread over at least 2 regions (head = under `rig.Head`, held = under Grip/BowGrip/TowerShield, arms, body); per trinket at least 3 parts, each within 0.6 m of the body's axis and 0.15-2.6 m up. The batch's new models are 36 set pieces + 36 wall pieces + 4 pets + 24 trinkets + 24 garbs = 124. Each new family joins this check and the gallery.

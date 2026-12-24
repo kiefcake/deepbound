@@ -135,7 +135,7 @@ namespace Deepbound.Networking
                 {
                     var at = brute.transform.position + brute.transform.forward * 5.5f + Vector3.up * 0.1f;
                     motor.Teleport(at, Quaternion.LookRotation(Flat3(brute.transform.position - at)));
-                    motor.SetPitch(14f);
+                    motor.SetPitch(22f);
                     Telegraph.ShowCone(brute.transform.position + Vector3.up * 0.05f, Flat3(at - brute.transform.position).normalized, 100f, 6.5f, 9f, brute);
                     key.transform.position = at + Vector3.up * 3.5f;
                     yield return new WaitForSeconds(1f);
@@ -438,7 +438,7 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(1f);
                 var c = Vector3.Lerp(plateA, plateB, 0.5f) + Vector3.up * 0.6f;
                 motor.Teleport(home - fwd * 2f + Vector3.up * 0.1f, Quaternion.LookRotation(fwd));
-                motor.SetPitch(14f);
+                motor.SetPitch(22f);
                 yield return new WaitForSeconds(0.5f);
                 yield return Shot(dir, "i_vault_fps");
                 yield return View("i_vault_wide", c, c + right * 9f + Vector3.up * 4f, 0.2f);
@@ -502,7 +502,7 @@ namespace Deepbound.Networking
             lamp.transform.localPosition = new Vector3(0f, 6f, 4f);
             lamp.type = LightType.Point; lamp.range = 18f; lamp.intensity = 1.2f;
             motor.Teleport(stage.transform.position + Vector3.up * 0.1f, Quaternion.identity);
-            motor.SetPitch(14f);
+            motor.SetPitch(22f);
             yield return new WaitForSeconds(0.6f);
             var eye = Art.ViewCamera.Current.transform;
             var single = new System.Collections.Generic.HashSet<Art.UltRankFx.Kind>
@@ -520,6 +520,72 @@ namespace Deepbound.Networking
                 yield return Shot(dir, "U_" + kind);
                 yield return new WaitForSeconds(1.2f);
             }
+            motor.SetPitch(0f);
+            Destroy(stage);
+            dd.ServerDebugCamp();
+            yield return new WaitForSeconds(3f);
+        }
+
+        private IEnumerator ItemShowcase(string dir, FirstPersonMotor motor, DungeonDirector dd)
+        {
+            dd.ServerDebugStartFloor(1);
+            yield return new WaitForSeconds(4f);
+            foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(f => f != null && f.IsSpawned && !f.IsDead)) foe.ServerStun(300f);
+            var stage = new GameObject("ItemStage");
+            stage.transform.position = new Vector3(4000f, 0f, -200f);
+            var floorGo = Art.MeshKit.Part(stage.transform, "ItemStageStructure", Art.MeshKit.Box(new Vector3(8f, 1f, 8f)), Art.Mat.Flagstone, new Vector3(0f, -0.5f, 2f));
+            floorGo.AddComponent<BoxCollider>();
+            var cloth = Art.MeshKit.Part(stage.transform, "Backdrop", Art.MeshKit.Box(new Vector3(3f, 2f, 0.05f)), Art.Mat.Cloth, new Vector3(0f, 1.4f, 1.25f));
+            Art.ArtLibrary.Tint(cloth.GetComponent<Renderer>(), new Color(0.22f, 0.08f, 0.09f));
+            var shelf = Art.MeshKit.Part(stage.transform, "Shelf", Art.MeshKit.Box(new Vector3(1.6f, 0.04f, 0.4f)), Art.Mat.Wood, new Vector3(0f, 1.3f, 0.75f));
+            Art.ArtLibrary.Tint(shelf.GetComponent<Renderer>(), new Color(0.3f, 0.2f, 0.13f));
+            void Lamp(Vector3 local, Color c, float intensity, float range)
+            {
+                var l = new GameObject("ItemLamp").AddComponent<Light>();
+                l.transform.SetParent(stage.transform, false);
+                l.transform.localPosition = local;
+                l.type = LightType.Point; l.color = c; l.intensity = intensity; l.range = range; l.shadows = LightShadows.Soft;
+            }
+            Lamp(new Vector3(-0.6f, 1.9f, 0.2f), new Color(1f, 0.88f, 0.7f), 2.2f, 3f);
+            Lamp(new Vector3(0.7f, 1.6f, 0.1f), new Color(0.6f, 0.7f, 1f), 1.1f, 3f);
+            Lamp(new Vector3(0.2f, 1.75f, 1.0f), new Color(1f, 0.8f, 0.6f), 0.9f, 1.1f);
+            motor.Teleport(stage.transform.position + new Vector3(0f, 0.1f, 0.12f), Quaternion.identity);
+            motor.SetPitch(22f);
+            yield return new WaitForSeconds(0.8f);
+            var items = new System.Collections.Generic.List<System.Action<Transform>>();
+            var names = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < Loot.Relics.Count; i++)
+            {
+                var r = (Loot.Relic)i;
+                items.Add(slot => Art.RelicArt.Build(slot, r, 1.6f));
+                names.Add(r.ToString());
+            }
+            for (int i = 1; i <= 7; i++)
+            {
+                var c = (Loot.Curio)i;
+                items.Add(slot => Art.CharacterArt.BuildCurio(slot, c, 1.3f));
+                names.Add(c.ToString());
+            }
+            const int perShot = 3;
+            for (int s = 0; s * perShot < items.Count; s++)
+            {
+                var row = new GameObject("ItemRow").transform;
+                row.position = stage.transform.position + new Vector3(0f, 1.36f, 0.7f);
+                for (int k = 0; k < perShot && s * perShot + k < items.Count; k++)
+                {
+                    var slot = Art.MeshKit.Pivot(row, "Slot" + k, new Vector3((k - 1f) * 0.27f, 0f, 0f), new Vector3(0f, 155f, 0f));
+                    items[s * perShot + k](slot);
+                    var rends = slot.GetComponentsInChildren<Renderer>();
+                    if (rends.Length == 0) continue;
+                    var b = rends[0].bounds;
+                    foreach (var rend in rends) b.Encapsulate(rend.bounds);
+                    slot.position += Vector3.up * (stage.transform.position.y + 1.322f - b.min.y);
+                }
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "I_items_" + s.ToString("00"));
+                Destroy(row.gameObject);
+            }
+            Debug.Log("[Gallery] items: " + string.Join(", ", names));
             motor.SetPitch(0f);
             Destroy(stage);
             dd.ServerDebugCamp();

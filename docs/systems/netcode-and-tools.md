@@ -49,7 +49,7 @@ Edit the paragraph a change touches; git holds the history.
 ## Shots and galleries (windowed, only while the user is not playing)
 `-shots <ABS dir>` (title, menus, floors, enemies, HUD), `-gallery -galpart <letters>` (a: abilities, b: relics and
 curios, e: enemies, f: projectiles, h: echoes, j: new foes (siren, bearer, flagellant, splitter and splitlings), core halo, crush cone, seize tethers, Gaoler and Oubliette, Reliquary and its cases, rack weapons in hand (`SmokeTest.ArtShots.cs`, free camera framed on bounds), m: lava/devils/rubble, n: enemy poses, q: heirlooms and keys, v/w/u/x:
-rooms and kits, z: arena shifts, J: the ten newest relic models, U: every ultimate-option visual (`UltRankShots`)), `-bosstest <dir>`, `-camptour <dir>`, `-talkshots <dir>`, `-ixshots <dir>`,
+rooms and kits, z: arena shifts, J: the ten newest relic models, U: every ultimate-option visual (`UltRankShots`), I: every relic and curio three to a shot on a lit shelf, seated on their own bases (`ItemShowcase`)), `-bosstest <dir>`, `-camptour <dir>`, `-talkshots <dir>`, `-ixshots <dir>`,
 `-portraits <dir>`. Read the PNGs; a feature is not done until it has been seen.
 
 ## Run logs (`Progression/RunLog.cs`, `tools/run_report.py`)

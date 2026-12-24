@@ -55,7 +55,7 @@ Currencies: gold (camp shops, drills), embers (tempering and hones only, spent a
 - Every random relic site raises a TRIPTYCH: three distinct relics, look at one and press F to take it (F on nothing
   takes `BestFor`: synergy > new > empower > feed); the HUD card names what it would do. The Gilded Skull (only from the
   Bone Hoarder), set-down relics, the shop, the crucible and the blood altar give a single relic.
-- Each relic has its own model; procs flash its HUD chip (`ServerRelicFired`). Synergy pairs (`Relics.Synergies`):
+- Each relic has its own model (see the item bar in `docs/systems/models.md`); procs flash its HUD chip (`ServerRelicFired`). Synergy pairs (`Relics.Synergies`):
   Deep Winter, Bloodbound, Storm Caller, Reaper, Undying, War Band, Cold Steel, Last Light, Reborn in Flame.
 - Relic rolls are scaled by `Relics.DropRate` 0.75 (loot tables, room-clear triptychs, chests, side shrines).
 - Duelist's Ribbon (+25% to an enemy with no other enemy within 5 m), Hound's Collar (+35% to enemies above 80%),

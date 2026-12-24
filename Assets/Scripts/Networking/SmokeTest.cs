@@ -12703,6 +12703,7 @@ namespace Deepbound.Networking
             if (part.Contains("j")) yield return ArtShots(dir, local, motor, dd);
             if (part.Contains("J")) yield return RelicShots(dir, local, motor, dd);
             if (part.Contains("U")) yield return UltRankShots(dir, motor, dd);
+            if (part.Contains("I")) yield return ItemShowcase(dir, motor, dd);
             if (part.Contains("i")) yield return KeeperShots(dir, local, motor, dd);
             if (part.Contains("L")) yield return LineupShots(dir);
             int go = System.Array.IndexOf(cl, "-galonly");
