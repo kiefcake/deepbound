@@ -74,6 +74,24 @@ ultimate ranks 1-3 at Ysolde's stones (third tab) for 2 then 3 sigils. Each rank
 | Plague Doctor | Pandemic (two neighbours blighted at full stacks) / Quarantine (Zero stunned 2.5 s) | Mass Grave (Zero bursts on death) / Physician's Gift (20% shields) |
 | Gaoler | Iron Maiden (pit bleeds) / Gravity of Guilt (drag in before it opens) | Second Sentence (opens again) / Hangman (Mark 8 s) |
 
+Every option has its own visual (`Art/UltRankFx.cs`, sent by `Ultimates.RankFxRpc`):
+- Knight: Second Wind lifts green motes and a gold cross over each healed ally. Warlord's Charge sends a steel
+  shockwave and floor cracks. Last Stand raises a gold column at each risen ally. Martyr's Pole goes off as a fireball
+  with a scorched crater and screen shake.
+- Mage: Glacial Cataclysm raises ice spikes and snowflakes. Seven Stars draws gold constellation lines between the
+  meteor spots. Rekindling streaks an ember from each kill back to the Mage.
+- Cleric: High Noon hangs a sun disc over the circle. Searing Dawn cracks the floor with embers. Ascension sets a teal
+  cross and bubbles on each shielded ally. Judgement Day drops a lance and a holy cross on its target.
+- Rogue: Shadow Flurry leaves triple cross-cuts. Fan of Shadows throws ten rings of violet shards. Execution flashes a
+  crimson X. Phantom Chain tears through shadow to the next target.
+- Ranger: Venom Wyrms bubbles poison. Rending Bite puts the hunter's mark on the bitten foe.
+- Flagellant: Scourged Choir raises a blood column on each ally. Rapture hooks a chain to every dragged foe. Double
+  Amen cracks a crater. Penance Shared raises a rose cross over each ally.
+- Plague Doctor: Pandemic creeps veins to the neighbour. Quarantine draws a green circle and smoke. Mass Grave bursts
+  a festering pool. Physician's Gift wraps each ally in bubbles.
+- Gaoler: Iron Maiden raises rusted spikes. Gravity of Guilt chains every dragged foe. Hangman hangs a rope and a red
+  glint over each marked foe.
+
 ## Combos (`Classes/Combos.cs`)
 Shatter (fire on chill), Exposed (stunned +25%), Distracted (taunted +15%), Blessed (in Consecrate +20%), Aegis Burst,
 Thermal Shock (fire then chill), Purge (Cleric on Blight x1.25), Plague Crash (Flagellant crash spreads Blight),

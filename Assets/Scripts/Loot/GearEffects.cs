@@ -89,7 +89,7 @@ namespace Deepbound.Loot
                 m *= 1f + RelicProcs.CoreBonus * p.RelicPower(Relic.RegicidePin);
                 if (p.ServerRelicFired(Relic.RegicidePin)) p.RelicBurstFxRpc((byte)Relic.RegicidePin, target.Center, 1.4f);
             }
-            m *= Player.Ultimates.OutgoingMultiplier(p);
+            m *= Player.Ultimates.OutgoingMultiplier(p) * MythicRelics.Outgoing(target, p);
             if (p.TryGetComponent<Player.Emotes>(out var em) && em.Brothers) m *= 1.1f;
             if (Player.Teamwork.InLastStand(p.GetComponent<Player.PlayerLife>())) m *= Player.Teamwork.LastStandDamage;
             if (p.TryGetComponent<Player.PlayerDebuffs>(out var curse))

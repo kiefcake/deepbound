@@ -1,9 +1,12 @@
 using System.Collections.Generic;
+using Deepbound.Art;
 using Deepbound.Classes;
 using Deepbound.Combat;
 using Deepbound.Progression;
+using Unity.Netcode;
 using UnityEngine;
 using Fx = Deepbound.Progression.PlayerProgress.FxKind;
+using R = Deepbound.Art.UltRankFx.Kind;
 
 namespace Deepbound.Player
 {
@@ -20,11 +23,25 @@ namespace Deepbound.Player
 
         private float RankAtt => progress.AttackMultiplier;
 
+        [Rpc(SendTo.ClientsAndHost)]
+        private void RankFxRpc(R kind, Vector3 a, Vector3 b, float r) => UltRankFx.Play(kind, a, b, r);
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void RendFxRpc(ulong id, Vector3 at)
+        {
+            if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out var obj)) UltRankFx.Rending(obj.transform, at);
+        }
+
+        private void Fx1(R kind, Vector3 a, float r = 0f) => RankFxRpc(kind, a, a, r);
+
         private void ServerKnightRanks(Vector3 at)
         {
             if (progress.UltA(1))
                 foreach (var ally in CombatQuery.Circle(at, BannerRadius, Team.Players))
+                {
                     ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * SecondWindHeal);
+                    Fx1(R.SecondWind, ally.transform.position);
+                }
             if (progress.UltB(1))
             {
                 foreach (var foe in CombatQuery.Circle(at, ChargeRadius, Team.Enemies))
@@ -33,16 +50,16 @@ namespace Deepbound.Player
                     if (!AbilityKit.IsBoss(foe)) AbilityKit.Push(foe, away.normalized * 9f + Vector3.up * 2f);
                     AbilityKit.Stun(foe, 1f);
                 }
-                progress.AbilityBurstRpc(at, ChargeRadius, Fx.Steel);
+                Fx1(R.WarlordsCharge, at, ChargeRadius);
             }
             if (progress.UltA(2))
                 foreach (var pl in PlayerLife.All)
-                    if (pl != null && pl.Downed.Value && !pl.Soul.Value && Flat(pl.transform.position - at) <= BannerRadius) pl.ServerRevive(LastStandHealth);
+                    if (pl != null && pl.Downed.Value && !pl.Soul.Value && Flat(pl.transform.position - at) <= BannerRadius) { pl.ServerRevive(LastStandHealth); Fx1(R.LastStand, pl.transform.position); }
             if (progress.UltB(2))
                 AbilityKit.Later(this, BannerSeconds, () =>
                 {
                     AbilityKit.Blast(at, BannerRadius, MartyrDamage * RankAtt, NetworkObjectId, "Martyr's Pole", h => AbilityKit.Stun(h, 1.5f));
-                    progress.AbilityBurstRpc(at, BannerRadius, Fx.Fire);
+                    Fx1(R.MartyrsPole, at, BannerRadius);
                 });
         }
 
@@ -57,7 +74,7 @@ namespace Deepbound.Player
                         foe.Tag("Ashfall").Ticking().ServerDamage(AshDamage * RankAtt, at, NetworkObjectId);
                 });
             }
-            if (progress.UltB(1)) progress.AbilityBurstRpc(at, MageKit.MeteorRadius, Fx.Frost);
+            if (progress.UltB(1)) Fx1(R.Glacial, at, MageKit.MeteorRadius);
         }
 
         private void ServerMageHit(Health foe)
@@ -67,16 +84,25 @@ namespace Deepbound.Player
                 foe.ServerChill(4f);
                 AbilityKit.Stun(foe, GlacialFreeze);
             }
-            if (progress.UltB(2) && !foe.IsAlive) Charge.Value = Mathf.Min(ChargeMax, Charge.Value + RekindleCharge);
+            if (progress.UltB(2) && !foe.IsAlive)
+            {
+                Charge.Value = Mathf.Min(ChargeMax, Charge.Value + RekindleCharge);
+                RankFxRpc(R.Rekindle, foe.Center, transform.position + Vector3.up * 1.4f, 0f);
+            }
         }
 
         private float DawnScale => progress.ClassId.Value == ClassId.Cleric && progress.UltA(1) ? NoonScale : 1f;
 
         private void ServerClericRanks(Vector3 at, float radius)
         {
+            if (progress.UltA(1)) Fx1(R.HighNoon, at, radius);
+            if (progress.UltB(1)) Fx1(R.SearingDawn, at, radius);
             if (progress.UltA(2))
                 foreach (var ally in CombatQuery.Circle(at, radius, Team.Players))
+                {
                     ally.ServerShield(ally.Max.Value * AscensionShield, 6f);
+                    Fx1(R.Ascension, ally.transform.position);
+                }
             if (progress.UltB(2))
                 AbilityKit.Repeat(this, DawnSeconds, 1f, () =>
                 {
@@ -85,13 +111,17 @@ namespace Deepbound.Player
                         if (foe.IsAlive && (best == null || foe.Current.Value > best.Current.Value)) best = foe;
                     if (best == null) return;
                     best.Tag("Judgement Day").ServerDamage(JudgementDamage * RankAtt, best.transform.position + Vector3.up * 4f, NetworkObjectId);
-                    progress.AbilityBurstRpc(best.transform.position, 1.4f, Fx.Holy);
+                    Fx1(R.Judgement, best.transform.position);
                 });
         }
 
         private float RogueStrike(Health target, float damage)
         {
-            if (progress.UltA(2) && target.Current.Value < target.Max.Value * ExecuteBelow) damage *= 2f;
+            if (progress.UltA(2) && target.Current.Value < target.Max.Value * ExecuteBelow)
+            {
+                damage *= 2f;
+                Fx1(R.Execution, target.Center);
+            }
             return damage;
         }
 
@@ -104,13 +134,13 @@ namespace Deepbound.Player
                     {
                         if (target == null || !target.IsAlive) return;
                         target.Tag("Shadow Flurry").ServerDamage(damage * FlurryShare, target.transform.position - target.transform.forward, NetworkObjectId);
-                        StrikeFxRpc(target.Center);
+                        Fx1(R.Flurry, target.Center);
                     });
             if (progress.UltB(1))
             {
                 foreach (var foe in CombatQuery.Circle(at, FanRadius, Team.Enemies))
                     if (foe != target) foe.Tag("Fan of Shadows").ServerDamage(damage * 0.5f, at, NetworkObjectId);
-                progress.AbilityBurstRpc(at, FanRadius, Fx.Shadow);
+                Fx1(R.FanOfShadows, at, FanRadius);
             }
             if (progress.UltB(2) && !target.IsAlive) StartCoroutine(PhantomChain(target, damage));
         }
@@ -125,7 +155,7 @@ namespace Deepbound.Player
                 var next = AbilityKit.Nearest(at, ChainReach, skip);
                 if (next == null) yield break;
                 skip.Add(next);
-                progress.AbilityLinkRpc(at + Vector3.up, next.Center, Fx.Shadow);
+                RankFxRpc(R.PhantomChain, at + Vector3.up, next.Center, 0f);
                 next.Tag("Phantom Chain").ServerDamage(RogueStrike(next, damage * ChainShare), at, NetworkObjectId);
                 StrikeFxRpc(next.Center);
                 if (next.IsAlive) yield break;
@@ -135,8 +165,16 @@ namespace Deepbound.Player
 
         private void ServerWyrmBite(Health h, bool first)
         {
-            if (progress.UltA(1)) AbilityKit.Bleed(this, h, VenomDps * RankAtt, VenomSeconds, NetworkObjectId, "Venom Wyrms");
-            if (progress.UltB(1) && first) h.ServerMark(RendMark);
+            if (progress.UltA(1))
+            {
+                AbilityKit.Bleed(this, h, VenomDps * RankAtt, VenomSeconds, NetworkObjectId, "Venom Wyrms");
+                if (first) Fx1(R.Venom, h.Center);
+            }
+            if (progress.UltB(1) && first)
+            {
+                h.ServerMark(RendMark);
+                RendFxRpc(h.NetworkObjectId, h.Center);
+            }
         }
 
         private void ServerFlagellantRanks()
@@ -146,16 +184,21 @@ namespace Deepbound.Player
                 double until = NetworkManager.ServerTime.Time + ChoirSeconds;
                 foreach (var p in PlayerLife.All)
                     if (p != null && !p.Downed.Value && Vector3.Distance(p.transform.position, transform.position) <= ChoirReach && p.TryGetComponent<PlayerProgress>(out var pp))
+                    {
                         pp.BloodlustEnds.Value = System.Math.Max(pp.BloodlustEnds.Value, until);
-                progress.AbilityBurstRpc(transform.position, ChoirReach * 0.5f, Fx.Blood);
+                        Fx1(R.Choir, p.transform.position);
+                    }
             }
             float crash = FlagellantKit.LitanySeconds;
             if (progress.UltB(1))
                 AbilityKit.Later(this, crash - 0.35f, () =>
                 {
                     foreach (var foe in CombatQuery.Circle(transform.position, RaptureReach, Team.Enemies))
-                        if (!AbilityKit.IsBoss(foe)) AbilityKit.PullTo(foe, transform.position, 1.1f);
-                    progress.AbilityBurstRpc(transform.position, RaptureReach * 0.5f, Fx.Shadow);
+                    {
+                        if (AbilityKit.IsBoss(foe)) continue;
+                        AbilityKit.PullTo(foe, transform.position, 1.1f);
+                        RankFxRpc(R.Rapture, transform.position + Vector3.up * 1.2f, foe.Center, 0f);
+                    }
                 });
             if (progress.UltA(2))
                 AbilityKit.Later(this, crash + AmenEcho, () =>
@@ -163,14 +206,16 @@ namespace Deepbound.Player
                     if (!health.IsAlive) return;
                     float dmg = FlagellantKit.SwingDamage * FlagellantKit.AmenMultiplier * RankAtt;
                     AbilityKit.Blast(transform.position, FlagellantKit.AmenRadius * 1.5f, dmg, NetworkObjectId, "Double Amen", h => AbilityKit.Stun(h, FlagellantKit.AmenStun));
-                    progress.AbilityBurstRpc(transform.position, FlagellantKit.AmenRadius * 1.5f, Fx.Blood);
+                    Fx1(R.DoubleAmen, transform.position, FlagellantKit.AmenRadius * 1.5f);
                 });
             if (progress.UltB(2))
                 AbilityKit.Later(this, crash, () =>
                 {
                     foreach (var ally in CombatQuery.Circle(transform.position, ChoirReach, Team.Players))
+                    {
                         ally.HealedBy(NetworkObjectId).ServerHeal(ally.Max.Value * PenanceHeal);
-                    progress.AbilityBurstRpc(transform.position, ChoirReach * 0.4f, Fx.Holy);
+                        Fx1(R.Penance, ally.transform.position);
+                    }
                 });
         }
 
@@ -178,7 +223,10 @@ namespace Deepbound.Player
         {
             if (progress.UltB(2))
                 foreach (var ally in CombatQuery.Circle(transform.position, PlagueDoctorKit.ZeroHealRadius, Team.Players))
+                {
                     ally.ServerShield(ally.Max.Value * GiftShield, 8f);
+                    Fx1(R.Gift, ally.transform.position);
+                }
             if (zero == null) return;
             if (progress.UltA(1))
             {
@@ -188,11 +236,15 @@ namespace Deepbound.Player
                     if (foe == zero || !foe.IsAlive || spread >= 2) continue;
                     foe.ServerBlight(PlagueDoctorKit.ZeroSeconds, PlagueDoctorKit.BlightDps * RankAtt, NetworkObjectId);
                     foe.ServerFesterFull();
-                    progress.AbilityLinkRpc(zero.Center, foe.Center, Fx.Poison);
+                    RankFxRpc(R.Pandemic, zero.Center, foe.Center, 0f);
                     spread++;
                 }
             }
-            if (progress.UltB(1)) AbilityKit.Stun(zero, QuarantineStun);
+            if (progress.UltB(1))
+            {
+                AbilityKit.Stun(zero, QuarantineStun);
+                Fx1(R.Quarantine, zero.transform.position);
+            }
             if (progress.UltA(2)) StartCoroutine(MassGrave(zero));
         }
 
@@ -211,7 +263,7 @@ namespace Deepbound.Player
                 foe.ServerBlight(GraveSeconds, PlagueDoctorKit.BlightDps * RankAtt, NetworkObjectId);
                 foe.ServerFesterFull();
             }
-            progress.AbilityBurstRpc(at, GraveRadius, Fx.Poison);
+            Fx1(R.MassGrave, at, GraveRadius);
         }
 
         private void ServerGaolerRanks(Vector3 at)
@@ -221,16 +273,24 @@ namespace Deepbound.Player
                 AbilityKit.Later(this, delay - 0.35f, () =>
                 {
                     foreach (var foe in CombatQuery.Circle(at, GuiltReach, Team.Enemies))
-                        if (!AbilityKit.IsBoss(foe)) AbilityKit.PullTo(foe, at, 1.1f);
-                    progress.AbilityBurstRpc(at, GuiltReach * 0.5f, Fx.Shadow);
+                    {
+                        if (AbilityKit.IsBoss(foe)) continue;
+                        AbilityKit.PullTo(foe, at, 1.1f);
+                        RankFxRpc(R.Guilt, at, foe.transform.position, 0f);
+                    }
                 });
             if (progress.UltA(1) || progress.UltB(2))
                 AbilityKit.Later(this, delay + 0.05f, () =>
                 {
+                    if (progress.UltA(1)) Fx1(R.IronMaiden, at, GaolerKit.OublietteRadius);
                     foreach (var foe in CombatQuery.Circle(at, GaolerKit.OublietteRadius, Team.Enemies))
                     {
                         if (progress.UltA(1)) AbilityKit.Bleed(this, foe, MaidenDps * RankAtt, 5f, NetworkObjectId, "Iron Maiden");
-                        if (progress.UltB(2)) foe.ServerMark(HangmanMark);
+                        if (progress.UltB(2))
+                        {
+                            foe.ServerMark(HangmanMark);
+                            Fx1(R.Hangman, foe.transform.position);
+                        }
                     }
                 });
             if (progress.UltA(2) && TryGetComponent<GaolerKit>(out var gaoler))

@@ -181,7 +181,7 @@ namespace Deepbound.Art
                 float r = radius * Random.Range(0.45f, 0.95f);
                 var p = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
                 var s = Spawn(Spike, Mat.Glow, p, Vector3.zero, 0.9f, Random.Range(0.6f, 1.1f), 0.05f, ice * 1.4f);
-                s.transform.rotation = Quaternion.LookRotation(Vector3.up, -new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a))) * Quaternion.Euler(-90f + Random.Range(-25f, 10f), 0f, 0f);
+                s.transform.rotation = Quaternion.LookRotation(Vector3.up, -new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a))) * Quaternion.Euler(90f + Random.Range(-10f, 25f), 0f, 0f);
             }
         }
 

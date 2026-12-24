@@ -48,6 +48,8 @@ namespace Deepbound.Progression
         public static float Range(Vendor v) => World.DungeonDirector.InLobby ? World.FolkPlaces.TalkRange(PlayerProgress.VendorFolk(v)) + 0.6f
             : v == Vendor.Merchant ? MerchantRange : StallRange;
 
+        public static bool Remote(Vendor v) => v == Vendor.Smith || v == Vendor.Yard || v == Vendor.Runewright;
+
         public static bool InReach(Vendor v, UnityEngine.Vector3 at, float slack = 0f)
         {
             var p = Position(v);

@@ -345,7 +345,6 @@ namespace Deepbound.Progression
             if (Hones.Value >= World.Anvil.MaxHones) return "Honed to the limit";
             if (OpenEdgeSlot >= 0) return "Choose an edge first";
             if (Embers.Value < World.Anvil.HoneEmbers(Hones.Value)) return "Not enough embers";
-            if (Gold.Value < World.Anvil.HoneGold(Hones.Value)) return "Not enough gold";
             return null;
         }
 
@@ -361,7 +360,6 @@ namespace Deepbound.Progression
         {
             if (!IsServer || CannotHoneReason() != null) return false;
             Embers.Value -= World.Anvil.HoneEmbers(Hones.Value);
-            Gold.Value -= World.Anvil.HoneGold(Hones.Value);
             Hones.Value++;
             HonedRpc(Hones.Value);
             return true;
@@ -1012,7 +1010,7 @@ namespace Deepbound.Progression
                     ServerRelicFired(Relic.ThornedMail);
                 }
             }
-            if (damage > 0f) damage *= RelicProcs.BondTaken(this);
+            if (damage > 0f) damage *= RelicProcs.BondTaken(this) * MythicRelics.Taken(this);
             return damage;
         }
 
@@ -1327,7 +1325,6 @@ namespace Deepbound.Progression
             if (WeaponLevel.Value >= WeaponPaths.PathLevel && WeaponPath.Value == 0) return "Choose a path first";
             if (OpenEdgeSlot >= 0) return "Choose an edge first";
             if (Embers.Value < World.Anvil.Cost(WeaponLevel.Value)) return "Not enough embers";
-            if (Gold.Value < World.Anvil.GoldCost(WeaponLevel.Value)) return "Not enough gold";
             return null;
         }
 
@@ -1391,15 +1388,9 @@ namespace Deepbound.Progression
         public bool ServerUpgradeWeapon()
         {
             if (!IsServer || CannotTemperReason() != null) return false;
-            int cost = World.Anvil.Cost(WeaponLevel.Value), gold = World.Anvil.GoldCost(WeaponLevel.Value);
-            if (Embers.Value < cost || Gold.Value < gold) return false;
+            int cost = World.Anvil.Cost(WeaponLevel.Value);
+            if (Embers.Value < cost) return false;
             Embers.Value -= cost;
-            Gold.Value -= gold;
-            if (gold > 0 && HasRelic(Relic.PilgrimsPurse))
-            {
-                Embers.Value += gold / 10;
-                ServerRelicFired(Relic.PilgrimsPurse);
-            }
             WeaponLevel.Value++;
             ServerAddBonus(StatType.ATT, ClassDefinition.WeaponAttPerLevel);
             ServerAddBonus(StatType.DEX, ClassDefinition.WeaponDexPerLevel);
@@ -1414,7 +1405,7 @@ namespace Deepbound.Progression
             UI.GameHud.Feed(name + " tempered their " + weapon + " to +" + level, LootInfo.EmberColor);
             if (level == WeaponPaths.MasteryLevel && WeaponPath.Value != 0)
                 UI.GameHud.Feed(WeaponPaths.Name(ClassId.Value, WeaponPath.Value) + " mastery: " + WeaponPaths.Mastery(ClassId.Value, WeaponPath.Value), LootInfo.EmberColor);
-            if (Edges.SlotAt(level) >= 0 && IsOwner) UI.GameHud.Feed("An EDGE opens in your " + weapon + " at +" + level + ": forge one of three at the anvil", Edges.Color(Edge.Momentum));
+            if (Edges.SlotAt(level) >= 0 && IsOwner) UI.GameHud.Feed("An EDGE opens in your " + weapon + " at +" + level + ": choose one of three at the anvil (" + UI.Binds.Live(UI.Bind.Upgrades) + " in camp)", Edges.Color(Edge.Momentum));
             if (level == World.Anvil.AscendedLevel) UI.GameHud.Feed(name + "'s " + weapon + " is ASCENDED: +10% damage", new Color(1f, 0.85f, 0.45f));
             if (level == World.Anvil.MasterworkLevel) UI.GameHud.Feed(name + "'s " + weapon + " is a MASTERWORK: +8% critical chance", new Color(1f, 0.92f, 0.7f));
         }
@@ -1560,9 +1551,17 @@ namespace Deepbound.Progression
         }
 
         [Rpc(SendTo.Server)]
+        public void BuyMaxRpc(Shop.Vendor vendor, int index)
+        {
+            var items = Shop.For(OwnerClientId, vendor);
+            if (index < 0 || index >= items.Length || items[index].Kind != Shop.ItemKind.Drill) return;
+            for (int guard = 0; guard < 16 && CannotBuyReason(vendor, index) == null; guard++) BuyRpc(vendor, index);
+        }
+
+        [Rpc(SendTo.Server)]
         public void BuyRpc(Shop.Vendor vendor, int index)
         {
-            if (!Shop.InReach(vendor, transform.position, 1f)) return;
+            if (!Shop.InReach(vendor, transform.position, 1f) && !(World.DungeonDirector.InLobby && Shop.Remote(vendor))) return;
             if (CannotBuyReason(vendor, index) != null) return;
 
             var item = Shop.For(OwnerClientId, vendor)[index];

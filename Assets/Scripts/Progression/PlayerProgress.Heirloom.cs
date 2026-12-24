@@ -31,6 +31,8 @@ namespace Deepbound.Progression
 
         private void Update()
         {
+            if (IsServer) ServerAutoForgeTick();
+            MythicTick();
             if (!IsOwner) return;
             if (seenEquipped != EquippedItem.Value)
             {
@@ -123,8 +125,10 @@ namespace Deepbound.Progression
         {
             int id = Weapons.IdOf(item);
             var glow = Weapons.Glow(id);
-            UI.GameHud.ShowTitleCard(Weapons.RarityName(Weapons.RarityOf(item)).ToUpperInvariant() + " WEAPON", Weapons.Name(id), glow);
-            UI.GameHud.Pickup("weapon" + item, 1, " " + Weapons.Label(item), glow, Weapons.Describe(id) + " " + UI.Binds.Live(UI.Bind.Heirloom) + " cycles weapons.");
+            var mark = Weapons.MarkOf(item);
+            if (mark != WeaponMark.None) glow = Weapons.MarkColor(mark);
+            UI.GameHud.ShowTitleCard(mark != WeaponMark.None ? "MYTHIC WEAPON" : Weapons.RarityName(Weapons.RarityOf(item)).ToUpperInvariant() + " WEAPON", Weapons.Label(item), glow);
+            UI.GameHud.Pickup("weapon" + item, 1, " " + Weapons.Label(item), glow, Weapons.Describe(id) + (mark != WeaponMark.None ? " " + Weapons.MarkDescribe(mark) : "") + " " + UI.Binds.Live(UI.Bind.Heirloom) + " cycles weapons.");
         }
 
         [Rpc(SendTo.Server)]

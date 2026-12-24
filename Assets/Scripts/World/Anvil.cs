@@ -17,10 +17,8 @@ namespace Deepbound.World
         public const int MaxHones = 5;
         public const float HoneDamage = 0.03f;
 
-        public static int HoneEmbers(int hones) => 150 + 50 * hones;
-        public static int HoneGold(int hones) => 200 + 100 * hones;
+        public static int HoneEmbers(int hones) => 220 + 80 * hones;
 
-        public static int GoldCost(int level) => level >= 5 && level < MaxLevel ? 60 + 40 * (level - 5) : 0;
 
         public static readonly List<Anvil> All = new List<Anvil>();
 

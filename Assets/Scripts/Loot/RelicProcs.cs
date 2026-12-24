@@ -22,6 +22,7 @@ namespace Deepbound.Loot
         {
             Relic.QuickdrawTassel, Relic.WellspringCup, Relic.DancersTether, Relic.LifelineRope, Relic.HangmansHook,
             Relic.RegicidePin, Relic.TrophyHook, Relic.BombersBandolier, Relic.MagpiesRing, Relic.BondLocket,
+            Relic.GamblersBones, Relic.HourglassOfRuin, Relic.DominoSkull, Relic.WispLantern, Relic.MartyrsThorns, Relic.LodestoneHeart,
         };
 
         private static readonly Dictionary<ulong, int> EliteKills = new Dictionary<ulong, int>();

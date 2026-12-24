@@ -449,9 +449,10 @@ namespace Deepbound.Loot
             {
                 int weaponId = Weapons.IdOf((ushort)Amount.Value);
                 var tilt = MeshKit.Pivot(visual, "Tilt", Vector3.zero, new Vector3(0f, 0f, 80f));
-                if (Weapons.Get(weaponId) != null) Art.CharacterArt.BuildWeaponModel(tilt, weaponId, 1.1f);
+                var mark = Weapons.MarkOf((ushort)Amount.Value);
+                if (Weapons.Get(weaponId) != null) Art.CharacterArt.BuildWeaponModel(tilt, weaponId, 1.1f, mark);
                 else MeshKit.Part(tilt, "Relic", MeshKit.Box(new Vector3(0.08f, 0.8f, 0.08f)), Mat.Gold, Vector3.zero);
-                AddLight(Weapons.Glow(weaponId), 2.4f);
+                AddLight(mark != WeaponMark.None ? Weapons.MarkColor(mark) : Weapons.Glow(weaponId), mark != WeaponMark.None ? 3.2f : 2.4f);
                 return;
             }
 

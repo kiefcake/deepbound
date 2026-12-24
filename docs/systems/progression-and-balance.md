@@ -10,7 +10,7 @@ Every upgrade answers one question; if two answer the same one, one of them chan
 | System | Where | Paid with | Its one job |
 |---|---|---|---|
 | Stats (drills, gear stats) | Brann's yard, drops | gold | Your body: health, defence, speed, attack rate, regeneration, ultimate charge |
-| Weapon level (temper +1..+10, hones) | Hobb's anvil | embers, gold | How hard your weapon hits |
+| Weapon level (temper +1..+10, hones) | automatic in camp | embers | How hard your weapon hits |
 | Weapon Path (+2, mastered at +4) | Hobb's anvil | with the level | How your weapon attacks |
 | Edges (+5, +7, +9) | Hobb's anvil | with the level | Conditional damage or defence |
 | Ability ranks (Q and E, 1..5) | Ysolde's stones | sigils | What your abilities do: a behaviour choice per rank |
@@ -22,7 +22,7 @@ Every upgrade answers one question; if two answer the same one, one of them chan
 | Found weapons (3 per class) | boss caskets, gilded coffers, elites | found | Equippable from a 3-slot rack; replace the class's primary attack |
 | Legacy (Renown) | pause menu | Renown | Between runs: conveniences and an heirloom relic, never raw power |
 
-Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (ability ranks), crafting parts, Renown
+Currencies: gold (camp shops, drills), embers (tempering and hones only, spent automatically in camp), sigils (ability ranks), crafting parts, Renown
 (between runs). Everything but cosmetics, deeds, feats, records and journal pages resets when a run ends.
 
 ## Weapon, edges, hones (`Progression/Edges.cs`, `World/Anvil`)
@@ -33,9 +33,10 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
   agree; every offer = one BLADE + one GUARD + one any). Blade: Momentum, Cleaver, Lone Wolf, Opportunist,
   Desperation, Quickening, Second Wind. Guard: Bastion (+10% max health), Ironhide (+15% DEF), Retribution,
   Lifeblood, Stalwart; Bastion and Ironhide are percentages applied in `ApplyToHealth`, so they scale with the run.
-  An open edge slot blocks tempering until chosen. "Temper to +N" spends for every level the purse allows and stops at
+  An open edge slot blocks tempering until chosen. In camp the server auto-forges (see camp.md UPGRADES); "Temper to
+  +N" does the same by hand. Both stop at
   the next path or edge choice (`TemperAllRpc`).
-- Past +10, hones (`Anvil.MaxHones` 5) add +3% attack each for rising embers and gold.
+- Past +10, hones (`Anvil.MaxHones` 5) add +3% attack each, for 220 + 80 embers per hone already made.
 - Hobb also SCRAPS pack gear for embers (`AtAnvil` gates it). Gear picked up goes to the pack (or onto an empty worn
   slot). With the pack full, F opens a PACK FULL picker: the chosen pack item is left on the ground in its place
   (`GearDrop.ReplaceRpc` -> `PlayerProgress.ServerSwapBag`).
@@ -75,6 +76,16 @@ Currencies: gold (camp shops, drills), embers (tempering, hones), sigils (abilit
   - Regicide Pin (Rare): +30% to room cores; felling one heals allies within 16 m by 12%.
   - Trophy Hook (Epic): every second elite or champion kill drops a Health Potion.
   - Bond Locket (Epic, party only): 12% less damage taken with an ally within 8 m; allies near you take 6% less.
+- MYTHIC relics (`Loot/MythicRelics.cs`, `PlayerProgress.Mythic.cs`; weight 0.07, tiers do not scale them). Each
+  changes how you fight and carries its own cost:
+  - Gambler's Bones: every hit deals 20%-250% of its damage, skewed low; rolls of x1.8 or more pop a gold number.
+  - Hourglass of Ruin: you deal 60% more damage and take 60% more.
+  - Domino Skull: your kills burst for 20% of the dead foe's maximum health within 3.5 m. Bursts chain up to six deep,
+    and bosses are immune.
+  - Wisp Lantern: a wisp orbits you and strikes the nearest enemy within 12 m every 2 s for 18 x attack. Everything else
+    you do deals 10% less.
+  - Martyr's Thorns: health you lose hits enemies within 6 m for three times as much. You take 20% more damage.
+  - Lodestone Heart: every 6 s, your next hit drags non-boss enemies within 8 m to its target and stuns them for 0.8 s.
 - `Relics.PartyOnly` never rolls solo; `Relics.NotRandom` (Gilded Skull, Cinder Crown in tests) never rolls at random.
 - The RELIC CRUCIBLE room melts a player's weakest relic into a different one a tier higher, once per player.
 
@@ -109,7 +120,14 @@ drop on the floor.
 Alternates fire from `ServerAltFire` by shape (damage = `def.Damage` x attack multiplier): Wrap (Ironbound Flail,
 Rotwood Cane), Thrust (Warden's Halberd, Gutter Rapier), Cleave (Cat-o'-Nine), Slam (Sunhammer), Bolt (Votive Lamp,
 which also heals allies in the line), Beam (Cinder Rod), Motes (Grimoire of Motes, homing), Lob (Barbed Hook-Chain,
-Bile Flask), Fan (Throwing Knives), Arrow (Hunter's Shortbow, Siege Crossbow, piercing). Heirlooms: Ember Orrery,
+Bile Flask), Fan (Throwing Knives), Arrow (Hunter's Shortbow, Siege Crossbow, piercing).
+MYTHIC WEAPONS: an Exalted roll has a 30% chance (`Weapons.MarkChance`) of a MARK, packed at bits 10-11 of the item
+(`Weapons.MarkOf/WithMark`; rarity is bits 8-9). The mark replaces the rarity in the name, sets the title card to
+MYTHIC WEAPON and works while that weapon is drawn (`MythicRelics`):
+- Thundering: every 4th hit calls the Thunder Sigil's chained lightning.
+- Ravenous: each kill adds 10% damage, up to 50%. The bonus fades 4 s after the last kill, and each kill pulls a red
+  streak into you and plays a heartbeat.
+- Splitting: every hit also strikes the nearest other enemy within 6 m for half damage. Heirlooms: Ember Orrery,
 Wyrmbone Repeater, Widow's Fang, Gravebell Maul, Pilgrim's Censer, Saint Ennor's Thornwhip, Miasma Bellows. Models in
 `CharacterArt.Weapons.cs` (view model, third-person prop, floor pickup). Each shape has its own motion (see
 `NetworkPlayer.WeaponMotion` in player-and-classes.md); the swing is timed so the hit lands at the weapon's windup.

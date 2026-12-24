@@ -901,7 +901,7 @@ namespace Deepbound.Networking
                 }
                 if (why != null)
                 {
-                    L("temper +" + prog.WeaponLevel.Value + " -> +" + (prog.WeaponLevel.Value + 1) + ": " + why + " (needs " + Anvil.Cost(prog.WeaponLevel.Value) + " embers, " + Anvil.GoldCost(prog.WeaponLevel.Value) + " gold; has " + prog.Embers.Value + ", " + prog.Gold.Value + ")");
+                    L("temper +" + prog.WeaponLevel.Value + " -> +" + (prog.WeaponLevel.Value + 1) + ": " + why + " (needs " + Anvil.Cost(prog.WeaponLevel.Value) + " embers; has " + prog.Embers.Value + ")");
                     break;
                 }
                 prog.TemperRpc();
@@ -933,7 +933,7 @@ namespace Deepbound.Networking
             {
                 var stock = Shop.For(me.OwnerClientId, Shop.Vendor.Runewright);
                 int idx = System.Array.FindIndex(stock, it => it.Kind == Shop.ItemKind.Sigil);
-                for (int i = 0; i < 3 && idx >= 0 && prog.Gold.Value >= stock[idx].Price + GoldReserve + 60; i++)
+                for (int i = 0; i < 3 && idx >= 0 && prog.Gold.Value >= stock[idx].Price + 60; i++)
                 {
                     int g0 = prog.Gold.Value;
                     prog.BuyRpc(Shop.Vendor.Runewright, idx);
@@ -968,7 +968,6 @@ namespace Deepbound.Networking
             }
         }
 
-        private int GoldReserve => prog.WeaponLevel.Value < Anvil.MaxLevel ? Anvil.GoldCost(prog.WeaponLevel.Value) : prog.Hones.Value < Anvil.MaxHones ? Anvil.HoneGold(prog.Hones.Value) : 0;
 
         private IEnumerator WalkToVendor(Shop.Vendor v)
         {
@@ -987,7 +986,7 @@ namespace Deepbound.Networking
                 var stock = Shop.For(me.OwnerClientId, Shop.Vendor.Smith);
                 int idx = System.Array.FindIndex(stock, it => it.Kind == Shop.ItemKind.Embers && it.Amount >= Anvil.Cost(prog.WeaponLevel.Value) - prog.Embers.Value);
                 if (idx < 0) idx = System.Array.FindLastIndex(stock, it => it.Kind == Shop.ItemKind.Embers);
-                if (idx < 0 || prog.Gold.Value < stock[idx].Price + GoldReserve + 40) break;
+                if (idx < 0 || prog.Gold.Value < stock[idx].Price + 40) break;
                 if (!walked) { walked = true; yield return WalkToVendor(Shop.Vendor.Smith); }
                 int g0 = prog.Gold.Value;
                 prog.BuyRpc(Shop.Vendor.Smith, idx);
@@ -1001,7 +1000,7 @@ namespace Deepbound.Networking
         {
             var stock = Shop.For(me.OwnerClientId, Shop.Vendor.Merchant);
             int idx = System.Array.FindIndex(stock, it => it.Name != null && it.Name.Contains(name));
-            for (int i = 0; i < 5 && idx >= 0 && flasks.Count(kind) < upTo && prog.Gold.Value >= stock[idx].Price + GoldReserve; i++)
+            for (int i = 0; i < 5 && idx >= 0 && flasks.Count(kind) < upTo && prog.Gold.Value >= stock[idx].Price; i++)
             {
                 int g0 = prog.Gold.Value;
                 prog.BuyRpc(Shop.Vendor.Merchant, idx);
@@ -1020,7 +1019,7 @@ namespace Deepbound.Networking
             {
                 if (stock[i].Kind != Shop.ItemKind.Gear || stock[i].Gear.IsEmpty) continue;
                 float d = GearScore(stock[i].Gear) - GearScore(prog.Equipped(Gear.SlotOf(stock[i].Gear.Kind)));
-                if (d > gain && prog.CannotBuyReason(vendor, i) == null && prog.Gold.Value >= stock[i].Price + GoldReserve + 40) { gain = d; best = i; }
+                if (d > gain && prog.CannotBuyReason(vendor, i) == null && prog.Gold.Value >= stock[i].Price + 40) { gain = d; best = i; }
             }
             if (best < 0) yield break;
             int g0 = prog.Gold.Value;
@@ -1041,19 +1040,19 @@ namespace Deepbound.Networking
 
         private IEnumerator Provision()
         {
-            if (flasks != null && prog.Gold.Value > GoldReserve + 20)
+            if (flasks != null && prog.Gold.Value > 20)
             {
                 yield return WalkToVendor(Shop.Vendor.Merchant);
                 yield return BuyPotions(Flasks.Kind.Health, "Health", 5);
                 yield return BuyPotions(Flasks.Kind.Frost, "Frost", 2);
                 yield return BuyBetterGear(Shop.Vendor.Merchant);
-                if (flasks.RareHeld == Progression.RareItem.None) yield return SpendAt(Shop.Vendor.Merchant, Lobby.MerchantSpot, it => it.Kind == Shop.ItemKind.Rare, 1, GoldReserve + 120);
+                if (flasks.RareHeld == Progression.RareItem.None) yield return SpendAt(Shop.Vendor.Merchant, Lobby.MerchantSpot, it => it.Kind == Shop.ItemKind.Rare, 1, 120);
             }
             yield return WalkToVendor(Shop.Vendor.Smith);
             yield return BuyBetterGear(Shop.Vendor.Smith);
-            yield return SpendAt(Shop.Vendor.Shrine, Lobby.ShrineSpot, it => it.Kind == Shop.ItemKind.Relic, 2, GoldReserve + 40);
-            yield return SpendAt(Shop.Vendor.Yard, Lobby.YardSpot, it => it.Kind == Shop.ItemKind.Drill && (it.Stat != StatType.MP || cls == Classes.ClassId.Mage), 8, GoldReserve + 40);
-            yield return SpendAt(Shop.Vendor.Shrine, Lobby.ShrineSpot, it => it.Kind == Shop.ItemKind.Blessing, 1, GoldReserve + 20);
+            yield return SpendAt(Shop.Vendor.Shrine, Lobby.ShrineSpot, it => it.Kind == Shop.ItemKind.Relic, 2, 40);
+            yield return SpendAt(Shop.Vendor.Yard, Lobby.YardSpot, it => it.Kind == Shop.ItemKind.Drill && (it.Stat != StatType.MP || cls == Classes.ClassId.Mage), 8, 40);
+            yield return SpendAt(Shop.Vendor.Shrine, Lobby.ShrineSpot, it => it.Kind == Shop.ItemKind.Blessing, 1, 20);
         }
 
         private string KitLine()

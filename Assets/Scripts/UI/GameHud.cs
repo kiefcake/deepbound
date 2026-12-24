@@ -466,6 +466,16 @@ namespace Deepbound.UI
         private void DrawCampReadouts(float w, float h)
         {
             if (!DungeonDirector.InLobby) return;
+            int pending = progress.PendingChoices;
+            if (pending > 0 && !MenuOpen && !Dialogue.Open)
+            {
+                var sig = LootInfo.SigilColor;
+                string text = Binds.Live(Bind.Upgrades) + "   " + (pending == 1 ? "AN UPGRADE CHOICE IS WAITING" : pending + " UPGRADE CHOICES ARE WAITING");
+                var r = new Rect(w / 2f - 190, 64, 380, 28);
+                Rect(r.x, r.y, r.width, r.height, new Color(0.03f, 0.04f, 0.07f, 0.82f));
+                Rect(r.x, r.yMax - 2, r.width, 2, new Color(sig.r, sig.g, sig.b, 0.5f + 0.4f * Mathf.Sin(Time.time * 3f)));
+                GUI.Label(r, text, UiSkin.Derive(center, sig, fontStyle: FontStyle.Bold, slot: 131));
+            }
             dummyHits.RemoveAll(x => Time.time - x.time > 4f);
             if (dummyHits.Count > 0)
             {
@@ -1520,6 +1530,17 @@ namespace Deepbound.UI
         }
         public void OpenRunes() { runeOpen = true; shopOpen = forgeOpen = invOpen = false; panelOpenedAt = Time.time; }
 
+        private void OpenUpgrades()
+        {
+            if (progress.WeaponChoicePending || progress.PendingChoices == 0) { OpenForge(); return; }
+            OpenRunes();
+            int q = progress.Rank(AbilitySlot.Q), e = progress.Rank(AbilitySlot.E);
+            ysTab = q < AbilityRanks.MaxRank && progress.Sigils.Value >= AbilityRanks.SigilCost(q) ? 0
+                : e < AbilityRanks.MaxRank && progress.Sigils.Value >= AbilityRanks.SigilCost(e) ? 1 : 2;
+        }
+
+        private void OpenYard() { shopOpen = true; shopVendor = Shop.Vendor.Yard; forgeOpen = runeOpen = invOpen = false; panelOpenedAt = Time.time; }
+
         private void Update()
         {
             bool panel = shopOpen || forgeOpen || invOpen || runeOpen;
@@ -1573,8 +1594,8 @@ namespace Deepbound.UI
             if (keyboard != null && Binds.Down(Bind.Inventory) && !shopOpen && !forgeOpen && !runeOpen && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open) invOpen = !invOpen;
             if (keyboard != null && Binds.Down(Bind.Upgrades) && CampWide && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open && !Dialogue.Open)
             {
-                if (forgeOpen || runeOpen) forgeOpen = runeOpen = false;
-                else OpenForge();
+                if (forgeOpen || runeOpen || (shopOpen && Shop.Remote(shopVendor))) forgeOpen = runeOpen = shopOpen = false;
+                else OpenUpgrades();
             }
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) { shopOpen = forgeOpen = invOpen = runeOpen = false; replaceDrop = null; }
             if (ReplaceOpen && (life.Downed.Value || Vector3.Distance(player.transform.position, replaceDrop.transform.position) > replaceDrop.Range + 1.5f)) replaceDrop = null;
@@ -1590,7 +1611,7 @@ namespace Deepbound.UI
                 if (anvil != null) scrap.ScrapRpc(player.NetworkObject);
                 else Feed("Only Hobb scraps gear: carry it to his anvil at camp (or take it into your pack with F).", new Color(1f, 0.75f, 0.45f));
             }
-            if (shopOpen && !NearVendor(shopVendor)) shopOpen = false;
+            if (shopOpen && !NearVendor(shopVendor) && !(CampWide && Shop.Remote(shopVendor))) shopOpen = false;
             if (anvil == null && !CampWide) forgeOpen = false;
             bool inspect = keyboard != null && keyboard.leftAltKey.isPressed && !life.Downed.Value;
             MenuOpen = shopOpen || forgeOpen || invOpen || runeOpen || ReplaceOpen || DevMenu.Open || inspect || BlackjackTable.LocalOpen || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen || CharacterSelect.Open || PauseMenu.Open || Wardrobe.Open || Dialogue.Open;
@@ -3031,18 +3052,17 @@ namespace Deepbound.UI
 
         private int TemperReach(int level, int path)
         {
-            int embers = progress.Embers.Value, gold = progress.Gold.Value, lv = level;
-            while (lv < Anvil.MaxLevel && embers >= Anvil.Cost(lv) && gold >= Anvil.GoldCost(lv))
+            int embers = progress.Embers.Value, lv = level;
+            while (lv < Anvil.MaxLevel && embers >= Anvil.Cost(lv))
             {
                 embers -= Anvil.Cost(lv);
-                gold -= Anvil.GoldCost(lv);
                 lv++;
                 if ((lv >= WeaponPaths.PathLevel && path == 0) || Edges.SlotAt(lv) >= 0) break;
             }
             return lv;
         }
 
-        private static readonly string[] ForgeTabNames = { "ANVIL: temper", "GRINDSTONE: hone", "FORGE: scrap", "STONES: ranks" };
+        private static readonly string[] ForgeTabNames = { "ANVIL: choices", "GRINDSTONE: hone", "FORGE: scrap", "STONES: ranks", "YARD: drills" };
 
         private void DrawForgePanel(float w, float h)
         {
@@ -3072,7 +3092,7 @@ namespace Deepbound.UI
             if (Shop.Position(Shop.Vendor.Smith) != null && GUI.Button(new Rect(x + 170, y0 + 10, 170, 24), "Hobb's wares (buy)"))
             { forgeOpen = false; shopOpen = true; shopVendor = Shop.Vendor.Smith; }
             GUI.Label(new Rect(x + pw - 300, y0 + 12, 284, 24), progress.Sigils.Value + (progress.Sigils.Value == 1 ? " sigil    " : " sigils    ") + progress.Embers.Value + " embers", UiSkin.Derive(label, ember, align: TextAnchor.UpperRight));
-            int tabCount = DungeonDirector.InLobby ? 4 : 3;
+            int tabCount = DungeonDirector.InLobby ? 5 : 3;
             float tabW = (pw - 32f - 8f * (tabCount - 1)) / tabCount;
             for (int t = 0; t < tabCount; t++)
             {
@@ -3082,6 +3102,7 @@ namespace Deepbound.UI
                 if (GUI.Button(tr, ForgeTabNames[t]) && !sel)
                 {
                     if (t == 3) OpenRunes();
+                    else if (t == 4) OpenYard();
                     else forgeTab = (ForgeTab)t;
                 }
             }
@@ -3114,7 +3135,6 @@ namespace Deepbound.UI
                       (level + 1 == Anvil.AscendedLevel ? ", ASCENDED (+10% dmg)" : "") +
                       (level + 1 == Anvil.MasterworkLevel ? ", MASTERWORK (+8% crit)" : "");
                 GUI.Label(new Rect(x + 16, y + 80, leftW - 240, 20), UiSkin.Fit(next, UiSkin.Derive(small, small.normal.textColor, wrap: false), leftW - 240), UiSkin.Derive(small, small.normal.textColor, wrap: false));
-                int goldCost = Anvil.GoldCost(level);
                 if (honing)
                 {
                     if (GUI.Button(new Rect(x + leftW - 216, y + 46, 200, 30), "Hone it at the grindstone")) forgeTab = ForgeTab.Grindstone;
@@ -3122,7 +3142,7 @@ namespace Deepbound.UI
                 else
                 {
                     GUI.enabled = reason == null;
-                    if (GUI.Button(new Rect(x + leftW - 216, y + 46, 200, 30), reason ?? ("Temper  (" + Anvil.Cost(level) + " embers" + (goldCost > 0 ? ", " + goldCost + "g)" : ")")))) progress.TemperRpc();
+                    if (GUI.Button(new Rect(x + leftW - 216, y + 46, 200, 30), reason ?? ("Temper  (" + Anvil.Cost(level) + " embers)"))) progress.TemperRpc();
                     int reach = TemperReach(level, path);
                     GUI.enabled = reason == null && reach > level + 1;
                     if (GUI.Button(new Rect(x + leftW - 216, y + 80, 200, 22), reach > level + 1 ? "Temper to +" + reach : "Temper as far as affordable")) progress.TemperAllRpc();
@@ -3230,7 +3250,7 @@ namespace Deepbound.UI
                 GUI.Label(new Rect(x + 30 + Anvil.MaxHones * 14, cy + 4, pw - 290, 20), next, small);
                 string reason = progress.CannotHoneReason();
                 GUI.enabled = reason == null;
-                if (GUI.Button(new Rect(x + pw - 216, cy, 200, 28), reason ?? ("Hone  (" + Anvil.HoneEmbers(hones) + " embers, " + Anvil.HoneGold(hones) + "g)"))) progress.HoneRpc();
+                if (GUI.Button(new Rect(x + pw - 216, cy, 200, 28), reason ?? ("Hone  (" + Anvil.HoneEmbers(hones) + " embers)"))) progress.HoneRpc();
                 GUI.enabled = true;
             }
         }
@@ -3517,6 +3537,7 @@ namespace Deepbound.UI
                     if (reason == null) progress.BuyRpc(vendor, i);
                     else Art.Sfx.Play2D(Art.Sound.UiError, 0.8f);
                 }
+                if (item.Kind == Shop.ItemKind.Drill && reason == null && GUI.Button(new Rect(x + pw - 240, ry + 3, 60, 28), "Max")) progress.BuyMaxRpc(vendor, i);
                 GUI.enabled = true;
             }
         }

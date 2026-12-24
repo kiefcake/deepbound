@@ -488,6 +488,44 @@ namespace Deepbound.Networking
             yield return new WaitForSeconds(3f);
         }
 
+        private IEnumerator UltRankShots(string dir, FirstPersonMotor motor, DungeonDirector dd)
+        {
+            dd.ServerDebugStartFloor(1);
+            yield return new WaitForSeconds(4f);
+            foreach (var foe in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(f => f != null && f.IsSpawned && !f.IsDead)) foe.ServerStun(300f);
+            var stage = new GameObject("UltStage");
+            stage.transform.position = new Vector3(4000f, 0f, -200f);
+            var floorGo = Art.MeshKit.Part(stage.transform, "UltStageStructure", Art.MeshKit.Box(new Vector3(30f, 1f, 30f)), Art.Mat.Flagstone, new Vector3(0f, -0.5f, 8f));
+            floorGo.AddComponent<BoxCollider>();
+            var lamp = new GameObject("UltLamp").AddComponent<Light>();
+            lamp.transform.SetParent(stage.transform, false);
+            lamp.transform.localPosition = new Vector3(0f, 6f, 4f);
+            lamp.type = LightType.Point; lamp.range = 18f; lamp.intensity = 1.2f;
+            motor.Teleport(stage.transform.position + Vector3.up * 0.1f, Quaternion.identity);
+            motor.SetPitch(14f);
+            yield return new WaitForSeconds(0.6f);
+            var eye = Art.ViewCamera.Current.transform;
+            var single = new System.Collections.Generic.HashSet<Art.UltRankFx.Kind>
+            {
+                Art.UltRankFx.Kind.Flurry, Art.UltRankFx.Kind.Execution, Art.UltRankFx.Kind.PhantomChain, Art.UltRankFx.Kind.Venom,
+                Art.UltRankFx.Kind.RendingBite, Art.UltRankFx.Kind.Pandemic, Art.UltRankFx.Kind.Rekindle, Art.UltRankFx.Kind.Rapture, Art.UltRankFx.Kind.Guilt,
+            };
+            foreach (Art.UltRankFx.Kind kind in System.Enum.GetValues(typeof(Art.UltRankFx.Kind)))
+            {
+                var fwd = Flat3(eye.forward).normalized;
+                var side = Vector3.Cross(Vector3.up, fwd);
+                var at = stage.transform.position + fwd * 5.5f + (single.Contains(kind) ? Vector3.up * 1f : Vector3.zero);
+                Art.UltRankFx.Play(kind, at, at + side * 2.5f + Vector3.up * (single.Contains(kind) ? 0.3f : 1f), 4f);
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "U_" + kind);
+                yield return new WaitForSeconds(1.2f);
+            }
+            motor.SetPitch(0f);
+            Destroy(stage);
+            dd.ServerDebugCamp();
+            yield return new WaitForSeconds(3f);
+        }
+
         private static ReliquaryBrain BossActiveReliquary() => BossBrain.Active as ReliquaryBrain;
     }
 }

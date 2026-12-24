@@ -364,6 +364,8 @@ namespace Deepbound.Player
                 spots.Add(p);
             }
             for (int i = 0; i < spots.Count; i++) spots[i] = Art.Vfx.Settle(spots[i]);
+            if (progress.UltA(2))
+                for (int i = 1; i < spots.Count; i++) RankFxRpc(UltRankFx.Kind.Constellation, spots[i], spots[i % (spots.Count - 1) + 1], 0f);
             for (int i = 0; i < spots.Count; i++)
             {
                 MeteorWarnRpc(spots[i], i);

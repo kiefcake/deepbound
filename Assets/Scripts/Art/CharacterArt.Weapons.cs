@@ -43,7 +43,7 @@ namespace Deepbound.Art
             }
         }
 
-        public static void BuildWeaponModel(Transform p, int id, float scale = 1f)
+        public static void BuildWeaponModel(Transform p, int id, float scale = 1f, WeaponMark mark = WeaponMark.None)
         {
             var root = MeshKit.Pivot(p, "WeaponModel", Vector3.zero);
             root.localScale = Vector3.one * scale;
@@ -180,17 +180,22 @@ namespace Deepbound.Art
             }
             MeshKit.Pivot(root, "TipMark", new Vector3(0f, tip, 0f));
             MeshKit.Pivot(root, "EdgeMark", new Vector3(0f, edge, 0f));
+            if (mark == WeaponMark.None) return;
+            var c = Weapons.MarkColor(mark) * 1.6f;
+            for (int i = 0; i < 3; i++)
+                Lit(root, "MarkBand" + i, Ring(0.03f + 0.006f * i, 0.005f), c, new Vector3(0f, Mathf.Lerp(edge * 0.4f, edge, i / 2f), 0f), new Vector3(90f, 0f, 0f));
+            Lit(root, "MarkSpark", MeshKit.Ball(0.016f, 6, 4), c, new Vector3(0f, tip, 0f));
         }
 
-        public static Transform BuildWeaponProp(int id, Transform grip)
+        public static Transform BuildWeaponProp(int id, Transform grip, WeaponMark mark = WeaponMark.None)
         {
             var prop = MeshKit.Pivot(grip, "Heirloom", Vector3.zero);
-            BuildWeaponModel(prop, id, 0.8f);
+            BuildWeaponModel(prop, id, 0.8f, mark);
             foreach (var r in prop.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             return prop;
         }
 
-        public static ViewModel BuildWeaponViewModel(int id, Transform camera, Color teamColor)
+        public static ViewModel BuildWeaponViewModel(int id, Transform camera, Color teamColor, WeaponMark mark = WeaponMark.None)
         {
             var root = MeshKit.Pivot(camera, "ViewModel", Vector3.zero);
 
@@ -210,7 +215,7 @@ namespace Deepbound.Art
             bool levelled = (cls == ClassId.Ranger && k == 2) || (cls == ClassId.Mage && k == 1);
             var main = Gauntlet("WeaponHand", new Vector3(0.4f, -0.52f, 0.62f), new Vector3(-30f, -14f, 10f));
             var haft = MeshKit.Pivot(main, "Haft", new Vector3(0f, 0.02f, 0.02f), upright ? new Vector3(15f, 0f, -10f) : levelled ? new Vector3(74f, 0f, -6f) : new Vector3(42f, 0f, -22f));
-            BuildWeaponModel(haft, id, cls == ClassId.Knight && k == 2 ? 0.78f : 1f);
+            BuildWeaponModel(haft, id, cls == ClassId.Knight && k == 2 ? 0.78f : 1f, mark);
             Gauntlet("BraceHand", new Vector3(0.16f, -0.56f, 0.52f), new Vector3(-30f, 6f, -20f));
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return new ViewModel { Root = root, SwordPivot = main, ShieldPivot = root.Find("BraceHand"), TipR = haft.Find("WeaponModel/TipMark"), EdgeR = haft.Find("WeaponModel/EdgeMark") };

@@ -5928,6 +5928,36 @@ namespace Deepbound.Networking
                         progress.UltRank.Value = 1;
                         progress.UltChoice.Value = 0;
                         local.GetComponent<Ultimates>().Charge.Value = 0f;
+
+                        int forgeLevel = progress.WeaponLevel.Value, forgeEmbers = progress.Embers.Value, forgeGold = progress.Gold.Value;
+                        bool forgeBlocked = progress.WeaponChoicePending || forgeLevel >= Anvil.MaxLevel;
+                        progress.Gold.Value = 0;
+                        progress.ServerAddEmbers(forgeLevel < Anvil.MaxLevel ? Anvil.Cost(forgeLevel) : 0);
+                        bool forged = progress.ServerAutoForge();
+                        bool forgeOk = forgeBlocked || (forged && progress.WeaponLevel.Value == forgeLevel + 1 && progress.Gold.Value == 0);
+                        int forgedTo = progress.WeaponLevel.Value;
+                        for (int lv = progress.WeaponLevel.Value; lv > forgeLevel; lv--)
+                        {
+                            progress.ServerAddBonus(Core.StatType.ATT, -Classes.ClassDefinition.WeaponAttPerLevel);
+                            progress.ServerAddBonus(Core.StatType.DEX, -Classes.ClassDefinition.WeaponDexPerLevel);
+                        }
+                        progress.WeaponLevel.Value = forgeLevel;
+                        progress.Embers.Value = forgeEmbers;
+                        progress.Gold.Value = forgeGold;
+                        Log("auto forge", "+" + forgeLevel + " -> +" + forgedTo + " with no gold" + (forgeBlocked ? " (a choice is open)" : "") + ", pending choices " + progress.PendingChoices,
+                            forgeOk);
+
+                        var mythicFoe = Health.All.FirstOrDefault(h => h != null && h.Team == Team.Enemies && h.IsAlive);
+                        bool hadRuin = progress.HasRelic(Relic.HourglassOfRuin);
+                        progress.ServerAddRelic(Relic.HourglassOfRuin);
+                        float ruinOut = mythicFoe != null ? MythicRelics.Outgoing(mythicFoe, progress) : MythicRelics.RuinDealt;
+                        float ruinIn = MythicRelics.Taken(progress);
+                        if (!hadRuin) progress.ServerRemoveRelic(Relic.HourglassOfRuin);
+                        ushort marked = Classes.Weapons.WithMark(Classes.Weapons.Pack(Classes.Weapons.FirstId + 1, 3), Classes.WeaponMark.Splitting);
+                        bool packs = Classes.Weapons.MarkOf(marked) == Classes.WeaponMark.Splitting && Classes.Weapons.RarityOf(marked) == 3 && Classes.Weapons.IdOf(marked) == Classes.Weapons.FirstId + 1
+                            && Classes.Weapons.Label(marked).StartsWith("Splitting");
+                        Log("mythic relics", "Hourglass out x" + ruinOut.ToString("F2") + " in x" + ruinIn.ToString("F2") + ", rarity " + Relics.RarityName(Relics.Rarity(Relic.DominoSkull)) + ", mark '" + Classes.Weapons.Label(marked) + "'",
+                            Mathf.Abs(ruinOut - MythicRelics.RuinDealt) < 0.01f && Mathf.Abs(ruinIn - MythicRelics.RuinTaken) < 0.01f && Relics.Rarity(Relic.LodestoneHeart) == RelicRarity.Mythic && packs);
                         motor.Teleport(backTo + Vector3.up * 0.1f, local.transform.rotation);
                         yield return new WaitForSeconds(0.2f);
                     }
@@ -7077,7 +7107,7 @@ namespace Deepbound.Networking
                 if (tp.WeaponPath.Value == 0) tp.WeaponPath.Value = 1;
                 tp.ServerAddEmbers(3000);
                 tp.ServerAddGold(3000);
-                int goldBefore = tp.Gold.Value;
+                int goldBefore = tp.Gold.Value, embersBefore = tp.Embers.Value;
                 float multBefore = tp.AttackMultiplier;
                 int guard = 0;
                 var offered = new System.Collections.Generic.List<Progression.Edge>();
@@ -7091,8 +7121,8 @@ namespace Deepbound.Networking
                     }
                     tp.ServerUpgradeWeapon();
                 }
-                Log("anvil to +10", "level " + tp.WeaponLevel.Value + ", gold spent " + (goldBefore - tp.Gold.Value) + ", attack x" + multBefore.ToString("F2") + " -> x" + tp.AttackMultiplier.ToString("F2"),
-                    tp.WeaponLevel.Value == World.Anvil.MaxLevel && goldBefore - tp.Gold.Value > 0);
+                Log("anvil to +10", "level " + tp.WeaponLevel.Value + ", embers spent " + (embersBefore - tp.Embers.Value) + ", gold spent " + (goldBefore - tp.Gold.Value) + ", attack x" + multBefore.ToString("F2") + " -> x" + tp.AttackMultiplier.ToString("F2"),
+                    tp.WeaponLevel.Value == World.Anvil.MaxLevel && embersBefore > tp.Embers.Value && goldBefore == tp.Gold.Value);
 
                 bool edgesOk = true;
                 for (int s = 0; s < Progression.Edges.Slots; s++)
@@ -12672,6 +12702,7 @@ namespace Deepbound.Networking
             }
             if (part.Contains("j")) yield return ArtShots(dir, local, motor, dd);
             if (part.Contains("J")) yield return RelicShots(dir, local, motor, dd);
+            if (part.Contains("U")) yield return UltRankShots(dir, motor, dd);
             if (part.Contains("i")) yield return KeeperShots(dir, local, motor, dd);
             if (part.Contains("L")) yield return LineupShots(dir);
             int go = System.Array.IndexOf(cl, "-galonly");

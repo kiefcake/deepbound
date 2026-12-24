@@ -71,6 +71,8 @@ namespace Deepbound.World
                     b.AddBox(p + Vector3.up * (baseY + ph / 2f), new Vector3(0.6f, ph, 0.6f), Mat.StoneWall);
                 }
 
+                if (top >= 2.5f)
+                    b.AddBox((a + e) / 2f + n * 0.06f + Vector3.up * (top - th - 0.09f), alongX ? new Vector3(len, 0.18f, 0.24f) : new Vector3(0.24f, 0.18f, len), Mat.Wood);
                 bool posts = top < 1f;
                 for (float t = 0.6f; t < len - 0.5f; t += posts ? 2.4f : 1.2f)
                 {
@@ -89,12 +91,20 @@ namespace Deepbound.World
                 Props.Brazier(lights, new Vector3(r.center.x, top, r.center.y) + outDir * reach, theme.TorchColor, false);
             }
 
-            if (top >= 5f)
+            if (top >= 2.5f)
             {
+                bool joistsAlongX = r.width < r.height;
+                float span = joistsAlongX ? r.width : r.height, run = joistsAlongX ? r.height : r.width;
+                for (float s = 0.75f; s < run - 0.4f; s += 1.6f)
+                {
+                    var at = joistsAlongX ? new Vector3(r.center.x, top - th - 0.13f, r.yMin + s) : new Vector3(r.xMin + s, top - th - 0.13f, r.center.y);
+                    b.AddBox(at, joistsAlongX ? new Vector3(span - 0.1f, 0.26f, 0.2f) : new Vector3(0.2f, 0.26f, span - 0.1f), Mat.Wood);
+                }
                 var under = new GameObject("UnderLedge").AddComponent<Light>();
                 under.transform.SetParent(lights, false);
-                under.transform.position = new Vector3(r.center.x, top - 1.2f, r.center.y);
-                under.type = LightType.Point; under.color = theme.TorchColor; under.range = 11f; under.intensity = 1.6f; under.shadows = LightShadows.None;
+                under.transform.position = new Vector3(r.center.x, top - th - 0.9f, r.center.y);
+                under.type = LightType.Point; under.color = theme.TorchColor; under.shadows = LightShadows.None;
+                under.range = top >= 5f ? 11f : 8f; under.intensity = top >= 5f ? 1.6f : 1.1f;
             }
         }
 

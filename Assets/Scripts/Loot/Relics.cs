@@ -59,9 +59,15 @@ namespace Deepbound.Loot
         BombersBandolier = 43,
         MagpiesRing = 44,
         BondLocket = 45,
+        GamblersBones = 46,
+        HourglassOfRuin = 47,
+        DominoSkull = 48,
+        WispLantern = 49,
+        MartyrsThorns = 50,
+        LodestoneHeart = 51,
     }
 
-    public enum RelicRarity : byte { Common, Uncommon, Rare, Epic }
+    public enum RelicRarity : byte { Common, Uncommon, Rare, Epic, Mythic }
 
     public static partial class Relics
     {
@@ -82,12 +88,13 @@ namespace Deepbound.Loot
         public static int TierPercent(int tier) => Mathf.RoundToInt(TierStep * 100f * Mathf.Clamp(tier, 0, MaxTier));
         public static string TierName(int tier) => tier >= 2 ? " III" : tier == 1 ? " II" : "";
 
-        public static bool Scales(Relic r) => r != Relic.LamplightersOil;
+        public static bool Scales(Relic r) => r != Relic.LamplightersOil && !MythicRelics.IsMythic(r);
 
         public static bool PartyOnly(Relic r) => r == Relic.SharedVow || r == Relic.RallyingBell || r == Relic.ConvergentStar || r == Relic.LifelineRope || r == Relic.BondLocket;
 
         public static RelicRarity Rarity(Relic r)
         {
+            if (MythicRelics.IsMythic(r)) return RelicRarity.Mythic;
             switch (r)
             {
                 case Relic.WellspringCup:
@@ -102,7 +109,7 @@ namespace Deepbound.Loot
             }
         }
 
-        public static string RarityName(RelicRarity r) => r == RelicRarity.Epic ? "Epic" : r == RelicRarity.Rare ? "Rare" : r == RelicRarity.Uncommon ? "Uncommon" : "Common";
+        public static string RarityName(RelicRarity r) => r == RelicRarity.Mythic ? "Mythic" : r == RelicRarity.Epic ? "Epic" : r == RelicRarity.Rare ? "Rare" : r == RelicRarity.Uncommon ? "Uncommon" : "Common";
 
         public static float Weight(Relic r)
         {
@@ -111,6 +118,7 @@ namespace Deepbound.Loot
                 case RelicRarity.Uncommon: return 0.6f;
                 case RelicRarity.Rare: return 0.35f;
                 case RelicRarity.Epic: return 0.2f;
+                case RelicRarity.Mythic: return 0.07f;
                 default: return 1f;
             }
         }
@@ -167,6 +175,12 @@ namespace Deepbound.Loot
                 case Relic.BombersBandolier: return "Bomber's Bandolier";
                 case Relic.MagpiesRing: return "Magpie's Ring";
                 case Relic.BondLocket: return "Bond Locket";
+                case Relic.GamblersBones: return "Gambler's Bones";
+                case Relic.HourglassOfRuin: return "Hourglass of Ruin";
+                case Relic.DominoSkull: return "Domino Skull";
+                case Relic.WispLantern: return "Wisp Lantern";
+                case Relic.MartyrsThorns: return "Martyr's Thorns";
+                case Relic.LodestoneHeart: return "Lodestone Heart";
                 default: return r.ToString();
             }
         }
@@ -221,6 +235,12 @@ namespace Deepbound.Loot
                 case Relic.BombersBandolier: return "Thrown jars, urns and crates hit 60% harder and stun twice as long. Caltrops hit 60% harder.";
                 case Relic.MagpiesRing: return "The first curio charge and the first key you spend each floor are not used up.";
                 case Relic.BondLocket: return "Take 12% less damage while an ally is within 8 m. Allies within 8 m of you take 6% less.";
+                case Relic.GamblersBones: return "Every hit deals between 20% and 250% of its damage. Most land low; the high ones ring out.";
+                case Relic.HourglassOfRuin: return "You deal 60% more damage and take 60% more damage.";
+                case Relic.DominoSkull: return "Enemies you kill burst for 20% of their maximum health within 3.5 m. Bursts set off more bursts. Bosses are immune.";
+                case Relic.WispLantern: return "A wisp circles you and strikes the nearest enemy within 12 m every 2 s. Everything else you do deals 10% less.";
+                case Relic.MartyrsThorns: return "When you lose health, enemies within 6 m take three times as much. You take 20% more damage.";
+                case Relic.LodestoneHeart: return "Every 6 s your next hit drags enemies within 8 m to its target and stuns them for 0.8 s. Bosses resist.";
                 default: return "";
             }
         }
@@ -275,6 +295,12 @@ namespace Deepbound.Loot
                 case Relic.BombersBandolier: return new Color(1f, 0.6f, 0.2f);
                 case Relic.MagpiesRing: return new Color(0.55f, 0.7f, 0.95f);
                 case Relic.BondLocket: return new Color(1f, 0.5f, 0.65f);
+                case Relic.GamblersBones: return new Color(1f, 0.78f, 0.25f);
+                case Relic.HourglassOfRuin: return new Color(0.9f, 0.2f, 0.35f);
+                case Relic.DominoSkull: return new Color(0.92f, 0.9f, 0.8f);
+                case Relic.WispLantern: return new Color(0.45f, 0.85f, 1f);
+                case Relic.MartyrsThorns: return new Color(0.75f, 0.12f, 0.12f);
+                case Relic.LodestoneHeart: return new Color(0.6f, 0.45f, 1f);
                 default: return Color.white;
             }
         }
@@ -346,11 +372,12 @@ namespace Deepbound.Loot
             if (hooked) return;
             hooked = true;
             Health.ServerAnyDamaged += OnServerAnyDamaged;
+            MythicRelics.EnsureServerHooks();
         }
 
         private static bool resolvingProc;
 
-        public static void ResetRun() { HitCounters.Clear(); LastLightning.Clear(); RelicProcs.ResetRun(); }
+        public static void ResetRun() { HitCounters.Clear(); LastLightning.Clear(); RelicProcs.ResetRun(); MythicRelics.ResetRun(); }
 
         private static void OnServerAnyDamaged(Health target, float dealt, ulong attackerId)
         {
@@ -412,6 +439,14 @@ namespace Deepbound.Loot
                 }
                 HitCounters[attackerId] = hits;
             }
+        }
+
+        public static void ServerChainLightning(Health first, PlayerProgress caster)
+        {
+            if (resolvingProc) return;
+            resolvingProc = true;
+            try { Lightning(first, caster, caster.NetworkObjectId); }
+            finally { resolvingProc = false; }
         }
 
         private static void Lightning(Health first, PlayerProgress caster, ulong attackerId)

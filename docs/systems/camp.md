@@ -35,11 +35,23 @@ open, the gate is a barrier).
   markup.
 - SMITHY stations, used by looking and pressing F: ANVIL (temper, path, edges), GRINDSTONE (hone a +10 blade), FORGE
   hearth (scrap pack gear for embers). Each sparks or flares on every peer.
-- UPGRADES (U, `Bind.Upgrades`; the user 2026-12-23: "upgrading in the town has become tedious"): anywhere in camp, U
-  opens the anvil with a fourth tab, STONES, that switches to Ysolde's ranks (and her panel links back), so tempering,
-  paths, edges, hones and Q/E/ultimate ranks need no walk. The server accepts them camp-wide (`Anvil.Reach`,
-  `AtRunewright` true in the lobby). Scrapping pack gear and buying still happen at the stall. Walking up still works
-  and still plays the station's sparks.
+- UPGRADES (U, `Bind.Upgrades`). The user said on 2026-12-23 that "upgrading in the town has become tedious", and
+  then that fewer walks did not fix it. The root cause was a camp visit made of many small purchases (one temper, one
+  hone, one drill at a time) in two currencies. The visit now contains only choices:
+  - AUTO-FORGE (`PlayerProgress.AutoForge.cs`): while in camp, the server tempers and hones the class weapon as far as
+    the player's embers allow, every 0.5 s. It stops only at a path or edge choice. Tempering and hones cost embers only:
+    `Anvil.GoldCost` and `HoneGold` are gone, and hones cost `220 + 80 x n` embers. Gold buys drills, gear, relics and
+    potions.
+  - CHOICE BANNER: whenever a path, an edge, or an affordable Q, E or ultimate rank is waiting (`PendingChoices`), a
+    pulsing "U  N UPGRADE CHOICES ARE WAITING" strip sits under the top of the screen.
+  - U opens whatever is waiting:
+    - the anvil, for a path or edge;
+    - otherwise Ysolde's stones, on the first affordable tab.
+  - The forge has five tabs. The fourth, STONES, opens the ranks. The fifth, YARD, opens Brann's drills from anywhere in
+    camp (`Shop.Remote`: Smith, Yard and Runewright stock can be bought camp-wide). Each drill row has a "Max" button
+    (`BuyMaxRpc`) that buys that drill up to its cap or your purse.
+  - The server accepts all of this camp-wide (`Anvil.Reach`, `AtRunewright` true in the lobby). Scrapping pack gear
+    still happens at the hearth. Walking up still works and still plays the station's sparks.
 - Crafting (`Progression/Crafting.cs`): parts (bone, cloth, iron) from the dungeon make items at camp.
 
 ## Quests (`World/DungeonDirector.Bounties.cs`, `QuestDungeon.cs`)

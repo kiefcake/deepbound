@@ -38,7 +38,7 @@ game is too over complex"): deepen what exists before adding anything new.
    - Diagnose two checks that failed in 2 of 4 runs on 2026-12-23 (never twice in a row): lanternwight light ("dark foes take full False") and ore cart crush ("crushed the cartFoe False"). Add a log of why before changing behaviour.
    - Then audit the rest of the round for shortcuts: the three team rooms (Ossuary Lift, Bell of Warding, Scrying Pool), Pressure Vault, Lanternwight and Chain Warden behaviour, relics 36-45, and the animation passes.
    - The 2026-12-23 round (U-key upgrades, ultimate ranks, mana for every class, Mage Brimming, Preloader, ActGrade): render each of the 16 ultimate options in a gallery shot (`-galpart a` style) and give any that only reuse `AbilityBurstRpc` its own silhouette; check Brimming's ring reads in first person; time a floor entry with `[PerfSample]` before and after the Preloader.
-   - `-shots` 5_floor7 (The Nave): a dark beam or gallery underside sits at eye height across the nave. Check whether it blocks walking and lift it or cut it.
+   - `-shots` 5_floor7 (The Nave): the band was a 3.6 m mezzanine deck seen from under it. Decks of 2.5 m and up now have joists, an edge cornice and an under-light; re-shoot to confirm it reads as a balcony.
 1. **Dungeon flow**: run `-navcheck` (3 seeds) after every layout or dressing change and fix what it names; a fresh
    bot run would refresh `docs/BOT_FINDINGS.md` (its CURRENT list predates the 2026-12-06/10 route fixes).
 2. **Combat feel**: every enemy attack already runs through the shared wind-up (pose, glow ramp, tremble, voice)

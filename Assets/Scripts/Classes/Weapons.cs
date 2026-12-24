@@ -4,6 +4,8 @@ namespace Deepbound.Classes
 {
     public enum WeaponShape : byte { Wrap, Thrust, Cleave, Slam, Bolt, Beam, Motes, Lob, Fan, Arrow }
 
+    public enum WeaponMark : byte { None, Thundering, Ravenous, Splitting }
+
     public sealed class WeaponDef
     {
         public int Id;
@@ -58,7 +60,24 @@ namespace Deepbound.Classes
 
         public static int IdOf(ushort item) => item & 0xFF;
 
-        public static int RarityOf(ushort item) => Mathf.Min(item >> 8, RarityCount - 1);
+        public static int RarityOf(ushort item) => Mathf.Min((item >> 8) & 3, RarityCount - 1);
+
+        public const float MarkChance = 0.3f;
+
+        public static WeaponMark MarkOf(ushort item) => (WeaponMark)((item >> 10) & 3);
+
+        public static ushort WithMark(ushort item, WeaponMark mark) => (ushort)((item & 0x3FF) | ((int)mark << 10));
+
+        public static string MarkName(WeaponMark m) => m == WeaponMark.Thundering ? "Thundering" : m == WeaponMark.Ravenous ? "Ravenous" : m == WeaponMark.Splitting ? "Splitting" : "";
+
+        public static string MarkDescribe(WeaponMark m) =>
+            m == WeaponMark.Thundering ? "MYTHIC: every 4th hit calls lightning that chains to 3 enemies."
+            : m == WeaponMark.Ravenous ? "MYTHIC: each kill adds 10% damage, up to 50%; 4 s without a kill and the hunger fades."
+            : m == WeaponMark.Splitting ? "MYTHIC: every hit also strikes the nearest other enemy within 6 m for half damage."
+            : "";
+
+        public static Color MarkColor(WeaponMark m) =>
+            m == WeaponMark.Thundering ? new Color(0.55f, 0.8f, 1f) : m == WeaponMark.Ravenous ? new Color(0.95f, 0.2f, 0.15f) : new Color(0.75f, 0.55f, 1f);
 
         public static bool Fits(ushort item, ClassId cls)
         {
@@ -93,7 +112,7 @@ namespace Deepbound.Classes
             return id >= FirstId ? Heirlooms.Glow((ClassId)((id - FirstId) / PerClass)) : Heirlooms.CasketColor;
         }
 
-        public static string Label(ushort item) => RarityName(RarityOf(item)) + " " + Name(IdOf(item));
+        public static string Label(ushort item) => MarkOf(item) != WeaponMark.None ? MarkName(MarkOf(item)) + " " + Name(IdOf(item)) : RarityName(RarityOf(item)) + " " + Name(IdOf(item));
 
         public static string RarityName(int rarity) => rarityNames[Mathf.Clamp(rarity, 0, RarityCount - 1)];
 
@@ -113,7 +132,9 @@ namespace Deepbound.Classes
         public static ushort Roll(ClassId cls, int depth)
         {
             if (!Heirlooms.Has(cls)) return 0;
-            return Pack(FirstId + (int)cls * PerClass + Random.Range(0, PerClass), RollRarity(depth));
+            int rarity = RollRarity(depth);
+            var item = Pack(FirstId + (int)cls * PerClass + Random.Range(0, PerClass), rarity);
+            return rarity == RarityCount - 1 && Random.value < MarkChance ? WithMark(item, (WeaponMark)Random.Range(1, 4)) : item;
         }
 
         public static int AlternateCount => alternates.Length;

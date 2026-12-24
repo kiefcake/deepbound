@@ -243,7 +243,7 @@ namespace Deepbound.Player
                 if (hide != null)
                     foreach (var r in hide.GetComponentsInChildren<Renderer>()) r.enabled = false;
             if (hand == null) hand = MeshKit.Pivot(Rig.ArmR, "Grip", new Vector3(0f, -0.6f, 0.02f), new Vector3(80f, 0f, 0f));
-            if (progress.AltWeaponDrawn) CharacterArt.BuildWeaponProp(progress.EquippedId, hand);
+            if (progress.AltWeaponDrawn) CharacterArt.BuildWeaponProp(progress.EquippedId, hand, Classes.Weapons.MarkOf(progress.EquippedItem.Value));
             else CharacterArt.BuildHeirloomProp(cls, hand, Rig.ArmR, DressColor);
         }
 
@@ -273,7 +273,7 @@ namespace Deepbound.Player
 
             if (progress.AltWeaponDrawn)
             {
-                viewModel = CharacterArt.BuildWeaponViewModel(progress.EquippedId, playerCamera.transform, DressColor);
+                viewModel = CharacterArt.BuildWeaponViewModel(progress.EquippedId, playerCamera.transform, DressColor, Classes.Weapons.MarkOf(progress.EquippedItem.Value));
                 viewAnim = new ViewModelAnimator(viewModel);
             }
             else if (mage)
