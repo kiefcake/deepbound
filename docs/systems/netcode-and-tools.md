@@ -20,14 +20,18 @@ Edit the paragraph a change touches; git holds the history.
 - Tests never write the save (`Cosmetics/Journal/Deeds/Codex.TestMode`, `NetworkLauncher.TestRun`). `DungeonDirector.TestMode`
   turns off random spawns that would disturb checks. Two-player checks go in the early block while the client is
   connected. The watchdog quits with `FAIL watchdog` if the sequence throws.
-- FLAKES: the floor and its dressing are random and checks share one live floor, so a check can fail once. Rerun the
-  same build first; a check that fails twice in a row is real. Checks seen failing once and passing on a rerun: spike
-  plate, spike jam, flame vent, trap beat, unaware opener, loot drops, blood altar, relic crucible, new pets
-  (salamander), throwables, water ways, arena shifts (void), deadfall, boss chain and crush, lair keepers, debuff foes,
-  choir acolyte, perfect dodge, knight counter, swing turns, retreat to healer, oath plates, festering blight,
-  enemy senses, mirror shard, chalk of passage, dungeon interactables, sundered and confused, ceiling lurker,
-  dilute vials, quests on the floor. Never run a windowed game beside the tests (it caused 8 failures in one run).
-  If a hung run holds the port, use another `--port` and a fresh build folder.
+- FLAKES: zero FAIL lines is the bar. Checks share one live, randomly dressed floor, so a check can fail once and
+  pass on a rerun of the same build; a check that fails twice in its last five runs is a bug (in the game or the test)
+  to log and fix, never waved through. Known single-failure causes, each with its fix or open question: stray hits or
+  strays in range (unaware opener, throwables, reliquary, flame vent: checks now clear strays or block other blows),
+  a spot that is not what the check assumed (water ways, deadfall, ice floes, mourner: checks now probe the spot with
+  the game's own rule), pure loot chance (loot drops: victims topped up to 10), a client picking up a test key
+  (checks look at every pouch), an invulnerability window left by an earlier check (emberbound: the check now clears it),
+  a woken earlier foe hitting the carrier (throwables oil jar: the check now clears the area first). Recurring, not yet
+  diagnosed, treated as bugs: boss repositions (logs its strafe miss), debuff foes ink blinds (logs why), boss chain and
+  crush, siren lure, splitter splits and boss desperation (about half of runs), lanternwight light and ore cart
+  crush (2 of 4). New checks set up their own state in their own `SmokeTest.<Area>.cs` partial. Never run a windowed
+  game beside the tests (it caused 8 failures in one run). If a hung run holds the port, use another `--port`.
 - `python tools/compile_check.py [--warnings] [--root <worktree>]` compiles game and editor scripts in ~9 s.
 - `-classdps` (windowed) logs single-target DPS per class and path on a dummy.
 
@@ -49,7 +53,7 @@ Edit the paragraph a change touches; git holds the history.
 ## Shots and galleries (windowed, only while the user is not playing)
 `-shots <ABS dir>` (title, menus, floors, enemies, HUD), `-gallery -galpart <letters>` (a: abilities, b: relics and
 curios, e: enemies, f: projectiles, h: echoes, j: new foes (siren, bearer, flagellant, splitter and splitlings), core halo, crush cone, seize tethers, Gaoler and Oubliette, Reliquary and its cases, rack weapons in hand (`SmokeTest.ArtShots.cs`, free camera framed on bounds), m: lava/devils/rubble, n: enemy poses, q: heirlooms and keys, v/w/u/x:
-rooms and kits, z: arena shifts, J: the ten newest relic models, U: every ultimate-option visual (`UltRankShots`), I: every relic and curio three to a shot on a lit shelf, seated on their own bases (`ItemShowcase`)), `-bosstest <dir>`, `-camptour <dir>`, `-talkshots <dir>`, `-ixshots <dir>`,
+rooms and kits, z: arena shifts, J: the ten newest relic models, U: every ultimate-option visual (`UltRankShots`), I: every relic and curio three to a shot on a lit shelf, seated on their own bases (`ItemShowcase`), O: overlap audit (`SmokeTest.Spacing.cs`): floors 1-10 twice (test seeds 9100+, live seeds 9200+) and the camp, logs `[Gallery] overlaps floor N` naming every chest, prop, shrine, loot or foe inside another, inside geometry, over the void, in lava or in a doorway, plus every batched dressing box inside another and every networked solid whose merged renderer bounds meet a dressing box, and shoots the first offenders; it also logs `dressing refused floor N` (each piece the builder skipped and what it would have met) and, on the act-0 floors, shoots up to ten of those spots and each crypt (`O_clear_*`, `O_crypt_*`) (each floor is also scanned in the spawn frame, before AI moves, and logged as `spawn overlaps floor N`; lava devils are exempt. The smoke check `no overlaps` runs both scans on four seeded floors without centrepieces: every settled fault but foes', plus every spawn-frame foe fault; the gallery logs that rehearsal as `overlaps smoke floors`), D: dungeon prop close-ups, every chest, door, light, shrine, trap, breakable, side shrine and centrepiece on a lit stage (`SmokeTest.Props.cs` `PropShowcase`, `D_<name>_a`/`_b`), E: bestiary close-ups, every enemy kind, garb kind by act, devil, boss and class body front, quarter and bust (`SmokeTest.Bestiary.cs`, `-bestonly <prefixes>`), P: every class bare and wearing a full set of 8 relics (2 mythic), a curio and keys, full body, front, right, back and left, plus four trinket clash variants (`SmokeTest.Worn.cs` `WornShots`, `P_<class>_*`), W: armory on a lit stage (`SmokeTest.Armory.cs` `ArmoryShots`): both alternate weapons per class on a rack (`W_rack_<class>`, `_head`), each heirloom (`W_heirloom_<class>`), the three marks (`W_marks_*`), four rarities (`W_rarity_*`), every pet three to a shot (`W_pets_NN`), floor loot and gear drops (`W_loot_*`), each class body with its class weapon on every Weapon Path from the front, the main hand, the main hand from above, the off hand, and the main hand mid-channel with the weapon pulse held off and then on (`W_body_<class>_p0-3`, `_back`, `_main`, `_main_top`, `_off`, `_pose`, `_cast`, each logging `[Gallery] tris`), the Hollow King's halo blades (`W_halo`, `W_halo_blade`), and the first-person view of each class weapon, each path, heirloom and alternate (`W_vm_<class>_base`, `_path1-3`, `W_vm_<class>0-2`)), `-bosstest <dir>`, `-camptour <dir>`, `-talkshots <dir>`, `-ixshots <dir>`,
 `-portraits <dir>`. Read the PNGs; a feature is not done until it has been seen.
 
 ## Run logs (`Progression/RunLog.cs`, `tools/run_report.py`)
@@ -69,7 +73,10 @@ Playtest logs carry player names: never commit them.
   title screen, it loads and decompresses every sound effect (they are DecompressOnLoad with preload off, so the first
   play of each used to hitch), draws every baked material once to a 128 px offscreen camera with a shadowed point light
   (compiles the shader variants), builds and drops every `SkeletonKind` rig (fills the `MeshKit`/`Shapes` mesh caches;
-  enemy rigs are built at spawn), and stocks 240 pooled puffs. It logs `[Preload] ... in N ms`. Batch mode skips it.
+  enemy rigs are built at spawn), and stocks 240 pooled puffs. Materials are a set (the `Materials` load already walks
+  `Materials/Models`, so each is drawn once); the warm-up cube is the shared `MeshKit.Box` cache entry and is not
+  destroyed. Nothing waits on it: a floor entered mid-preload simply compiles what is still cold. It logs
+  `[Preload] ... in N ms`. Batch mode skips it. Floor-entry timing before and after (`[PerfSample]`) is still unmeasured.
 - Rules that keep it fast: OnGUI sets `useGUILayout = false` before any early return; no per-frame `new GUIStyle`;
   `UiSkin.Panel` is one baked 9-slice; the minimap skips rooms outside its frame; torches animate only when seen;
   tinted renderers keep a cached material copy for the SRP Batcher; multi-part props are merged.

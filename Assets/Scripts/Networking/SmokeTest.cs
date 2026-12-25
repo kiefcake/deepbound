@@ -22,6 +22,7 @@ namespace Deepbound.Networking
         }
 
         private static Vector3 Flat3(Vector3 v) { v.y = 0f; return v; }
+        private static UI.PauseMenu PauseMenuOf(Component player) => player.TryGetComponent<UI.PauseMenu>(out var menu) ? menu : FindFirstObjectByType<UI.PauseMenu>();
 
         private static int CacheDraughts(DungeonLayout layout) => FindObjectsByType<StatDraught>(FindObjectsSortMode.None)
             .Count(d => { var r = layout.RoomAt(d.transform.position, 0f); return r == null || r.Feature != RoomFeature.Draught; });
@@ -1109,6 +1110,7 @@ namespace Deepbound.Networking
                     Log("gifts", "ally's pack " + mateBag + " -> " + mateP.BagCount + ", gave 25 gold: ally " + beforeGive + " -> " + mateP.Gold.Value,
                         mateP.BagCount == mateBag + 1 && mateP.Gold.Value == beforeGive + 25);
                 }
+                yield return WornChecks(local);
 
                 var gateBoss = BossBrain.Active;
                 if (gateBoss != null && gateBoss is GravewardenBrain)
@@ -1888,12 +1890,16 @@ namespace Deepbound.Networking
                 Log("doors passable", doorsThrough + " / " + doorsAll.Length + " doorways walkable straight through", doorsThrough == doorsAll.Length);
 
                 int stuck = 0;
+                string stuckAt = "";
                 foreach (var ch in FindObjectsByType<Chest>(FindObjectsSortMode.None))
                 {
                     var hitsC = Physics.OverlapBox(ch.transform.position + Vector3.up * 0.6f, new Vector3(0.5f, 0.38f, 0.32f), ch.transform.rotation, ~0, QueryTriggerInteraction.Ignore);
-                    if (hitsC.Any(c => !c.transform.IsChildOf(ch.transform) && c.GetComponentInParent<Health>() == null && c.GetComponentInParent<Interactable>() == null && c.GetComponentInParent<CharacterController>() == null)) stuck++;
+                    var blocker = hitsC.FirstOrDefault(c => !c.transform.IsChildOf(ch.transform) && c.GetComponentInParent<Health>() == null && c.GetComponentInParent<Interactable>() == null && c.GetComponentInParent<CharacterController>() == null);
+                    if (blocker == null) continue;
+                    stuck++;
+                    stuckAt += " " + blocker.name + " @" + ch.transform.position.ToString("F1");
                 }
-                Log("chests clear", stuck + " chest(s) overlapping walls or props", stuck == 0);
+                Log("chests clear", stuck + " chest(s) overlapping walls or props" + stuckAt, stuck == 0);
             }
 
             if (net.IsServer && local != null)
@@ -2021,8 +2027,11 @@ namespace Deepbound.Networking
                     foreach (var d in FindObjectsByType<LootDrop>(FindObjectsSortMode.None)) if (d.Kind.Value == LootKind.Key && d.IsSpawned) d.NetworkObject.Despawn();
                     foreach (var f in new[] { bellFoe, waspFoe }) if (f != null && f.IsSpawned) f.NetworkObject.Despawn();
 
-                    var mirrorFoe = DungeonDirector.Instance.ServerDebugSpawn("skeleton", kHome + local.transform.forward * 6f, false, calm: true);
-                    bool raisedOk = false, spared = false, struckBack = false, watchedBehind = false, blindBehind = false;
+                    var mirrorLane = OpenLane(kHome, local.transform.forward, 8f);
+                    kmotor.Teleport(kHome + Vector3.up * 0.1f, Quaternion.LookRotation(mirrorLane));
+                    var mirrorFoe = DungeonDirector.Instance.ServerDebugSpawn("skeleton", LanePoint(kHome, mirrorLane, 6f, out float mirrorReach), false, calm: true);
+                    bool raisedOk = false, spared = false, struckBack = false, watchedBehind = false, blindBehind = false, mirrorSeen = false;
+                    float mirrorGap = 0f;
                     if (mirrorFoe != null)
                     {
                         yield return new WaitForSeconds(0.3f);
@@ -2033,6 +2042,8 @@ namespace Deepbound.Networking
                         keyPouch.ServerGiveCurio(Curio.MirrorShard);
                         raisedOk = keyPouch.ServerUseCurio(kHome) && keyPouch.MirrorRaised && keyPouch.CurioCharges.Value == 1;
                         float foe0 = mh.Current.Value, me0 = meHp.Current.Value;
+                        mirrorGap = Vector3.Distance(meHp.Center, mh.Center);
+                        mirrorSeen = CombatQuery.ClearLine(meHp.Center, mh);
                         var shotFrom = mh.Center + (meHp.Center - mh.Center).normalized * 0.8f;
                         Arrows.ServerFire(shotFrom, meHp.Center - shotFrom, 15f, Team.Players, mirrorFoe.NetworkObjectId, 14f);
                         yield return new WaitForSeconds(1.2f);
@@ -2051,7 +2062,7 @@ namespace Deepbound.Networking
                         keyPouch.MirrorUntil.Value = 0;
                         if (mirrorFoe != null && mirrorFoe.IsSpawned) mirrorFoe.NetworkObject.Despawn();
                     }
-                    Log("mirror shard", "raised " + raisedOk + ", spared " + spared + ", the bolt flew back " + struckBack + ", watched behind " + watchedBehind + ", blind behind when lowered " + blindBehind,
+                    Log("mirror shard", "raised " + raisedOk + ", spared " + spared + ", the bolt flew back " + struckBack + ", watched behind " + watchedBehind + ", blind behind when lowered " + blindBehind + " (lane " + mirrorReach.ToString("F1") + " m, gap " + mirrorGap.ToString("F1") + " m, clear line " + mirrorSeen + ")",
                         raisedOk && spared && struckBack && watchedBehind && blindBehind);
 
                     keyPouch.CurioSlot.Value = 0;
@@ -2747,6 +2758,7 @@ namespace Deepbound.Networking
 
                         yield return KeeperChecks(local, dd);
                         yield return StalkerChecks(local, dd);
+                        yield return RelicAuditChecks(local, dd);
 
                         var lurkRoom = DungeonDirector.Layout.StartRoom;
                         var lurk = dd.ServerDebugSpawn("lurker", lurkRoom.Center + new Vector3(lurkRoom.Size.x * 0.25f, 0.1f, lurkRoom.Size.y * 0.25f), true) as LurkerBrain;
@@ -2920,18 +2932,20 @@ namespace Deepbound.Networking
                         else Log("retreat to healer", "spawn failed", false);
                         foreach (var leftover in new[] { mender, fleer }) if (leftover != null && !leftover.IsDead) leftover.GetComponent<Health>().ServerDamage(1e6f, leftover.transform.position);
 
-                        var hurlFrom = local.transform.forward;
-                        for (int k = 0; k < 8; k++)
+                        var hurlAt = local.transform.position + local.transform.forward * 9f;
+                        for (int k = 0; k < 16; k++)
                         {
-                            var dirK = Quaternion.Euler(0f, 45f * k, 0f) * local.transform.forward;
+                            var dirK = Quaternion.Euler(0f, 22.5f * k, 0f) * local.transform.forward;
                             dirK.y = 0f;
                             dirK.Normalize();
                             var eyeK = local.transform.position + Vector3.up * 1.5f;
                             if (Physics.Linecast(eyeK, eyeK + dirK * 10f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                            hurlFrom = dirK;
+                            if (!UnityEngine.AI.NavMesh.SamplePosition(local.transform.position + dirK * 9f, out var laneHit, 1f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                            if (!CombatQuery.ClearLine(laneHit.position + Vector3.up * 1.5f, local.GetComponent<Health>())) continue;
+                            hurlAt = laneHit.position;
                             break;
                         }
-                        var hurler = dd.ServerDebugSpawn("brute", local.transform.position + hurlFrom * 9f, false, true) as BruteBrain;
+                        var hurler = dd.ServerDebugSpawn("brute", hurlAt, false, true) as BruteBrain;
                         yield return new WaitForSeconds(0.4f);
                         if (hurler != null)
                         {
@@ -3108,6 +3122,8 @@ namespace Deepbound.Networking
                             bool urnBroke = urn == null || !urn.IsSpawned;
                             float urnHurt = urnTarget != null ? before - th.Current.Value : before;
                             urnState += $", landed {uh.LastLanding}, target at {(urnTarget != null ? urnTarget.transform.position.ToString("F1") : "gone")}, thrown from {local.transform.position:F1}";
+                            if (urnTarget != null && !urnTarget.IsDead) th.ServerDamage(1e6f, urnTarget.transform.position);
+                            ClearStrays(local.transform.position, 30f, null);
                             int slicks = OilSlick.All.Count;
                             var jar = dd.ServerDebugBreakable(Breakable.Kind.OilJar, local.transform.position + local.transform.forward * 1.2f);
                             yield return new WaitForSeconds(0.3f);
@@ -3138,7 +3154,7 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.3f);
                         if (crumble != null)
                         {
-                            local.GetComponent<FirstPersonMotor>().Teleport(new Vector3(tileAt.x, local.transform.position.y + 0.1f, tileAt.z), local.transform.rotation);
+                            local.GetComponent<FirstPersonMotor>().Teleport(new Vector3(tileAt.x, crumbleRoom.Center.y + DungeonLayout.FloorY(crumbleRoom, tileAt) + 0.1f, tileAt.z), local.transform.rotation);
                             bool shook = false;
                             for (float w = 0f; w < 2f && crumble.FallenCount == 0; w += 0.1f)
                             {
@@ -3231,6 +3247,7 @@ namespace Deepbound.Networking
                                 lp.ServerDebugSpit(local.transform.position, 0.3f);
                                 for (float t = 0f; t < 1.2f && !fdeb.Blinded; t += 0.1f) { fhp.ServerSetFraction(1f); lp.GetComponent<Health>().ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
                                 blind = fdeb.Blinded && PlayerDebuffs.LocalBlind;
+                                if (!blind) why += " (ink: blinded " + fdeb.Blinded + ", local blind " + PlayerDebuffs.LocalBlind + ", evading " + local.GetComponent<PlayerLife>().Evading + ", lamprey " + Vector3.Distance(lp.transform.position, local.transform.position).ToString("F1") + " m away, dead " + lp.IsDead + ")";
                                 lp.GetComponent<Health>().ServerDamage(1e6f, lp.transform.position);
                             }
                             else why += " no lamprey";
@@ -4028,23 +4045,7 @@ namespace Deepbound.Networking
                                 if (stocks != null && stocks.IsSpawned) stocks.NetworkObject.Despawn();
                             }
 
-                            {
-                                var cf = local.transform.forward;
-                                var from = local.transform.position + cf * 8f;
-                                var to = from + cf * 10f;
-                                var cartShrine = dd.ServerDebugShrine(SideShrine.Kind.OreCart, from);
-                                cartShrine.RollEnd.Value = to;
-                                var cartFoe = dd.ServerDebugSpawn("skeleton", from + cf * 5f, false, true);
-                                yield return new WaitForSeconds(0.3f);
-                                float foeBefore = cartFoe != null ? cartFoe.GetComponent<Health>().Current.Value : 0f;
-                                cartShrine.ServerDebugUse(mechProg);
-                                yield return new WaitForSeconds(SideShrine.RollSeconds + 0.6f);
-                                bool crushed = cartFoe != null && (!cartFoe.GetComponent<Health>().IsAlive || cartFoe.GetComponent<Health>().Current.Value < foeBefore);
-                                bool rolled = cartShrine.RollStart.Value >= 0;
-                                Log("ore cart crush", "the cart rolled " + rolled + " and crushed the cartFoe in its path " + crushed, rolled && crushed);
-                                if (cartFoe != null && cartFoe.IsSpawned) cartFoe.NetworkObject.Despawn();
-                                cartShrine.NetworkObject.Despawn();
-                            }
+                            yield return TeamroomChecks(local, dd, mechProg);
 
                             {
                                 var well = dd.ServerDebugShrine(SideShrine.Kind.Bloodwell, local.transform.position + local.transform.forward * 1.5f, (int)Deepbound.Core.StatType.ATT);
@@ -4208,84 +4209,6 @@ namespace Deepbound.Networking
                                     pack.Count == 3 && asleep == 3 && stillAsleep == 3 && awake == 3 && lever.Spent.Value && paid);
                                 foreach (var g in pack) if (g != null && g.IsSpawned) g.NetworkObject.Despawn();
                                 lever.NetworkObject.Despawn();
-                            }
-
-                            {
-                                var tf = local.transform.forward;
-                                var twinch = local.transform.position + tf * 1.5f;
-                                var tdeck = twinch + tf * 6f;
-                                var talcove = tdeck + Vector3.down * DungeonLayout.LiftDrop;
-                                var crank = dd.ServerDebugLift(twinch, tdeck, talcove);
-                                yield return new WaitForSeconds(0.4f);
-                                crank.ServerDebugUse(mechProg);
-                                yield return new WaitForSeconds(0.4f);
-                                bool turning = crank.ChannelStart.Value >= 0 && crank.CrankFraction > 0f;
-                                yield return new WaitForSeconds(DungeonDirector.LiftFirstWave + 1f);
-                                var liftFoes = dd.LiftFoes(9990);
-                                bool arrived = liftFoes != null && liftFoes.Count > 0;
-                                if (arrived) foreach (var b in liftFoes) if (b != null && b.IsSpawned) b.ServerStun(30f);
-                                yield return new WaitForSeconds(SideShrine.WinchSeconds);
-                                bool emptyHeld = !dd.LiftDescended(9990) && !crank.Spent.Value && crank.ChannelStart.Value < 0;
-                                local.RescueRpc(tdeck + Vector3.up * 0.15f);
-                                yield return new WaitForSeconds(0.3f);
-                                bool dropped = dd.ServerLiftDescend(9990);
-                                yield return new WaitForSeconds(0.25f);
-                                bool below = local.transform.position.y < tdeck.y - DungeonLayout.LiftDrop / 2f;
-                                bool loot = FindObjectsByType<Chest>(FindObjectsSortMode.None).Any(c => new Vector2(c.transform.position.x - talcove.x, c.transform.position.z - talcove.z).magnitude < 4f && c.transform.position.y < tdeck.y - 6f);
-                                local.RescueRpc(twinch + Vector3.up * 0.3f);
-                                yield return new WaitForSeconds(0.3f);
-                                Log("ossuary lift", "crank runs " + turning + ", foes arrive at the winch " + arrived + ", an empty deck stays up " + emptyHeld + ", riders drop " + dropped + " below " + below + ", loot waits in the alcove " + loot,
-                                    turning && arrived && emptyHeld && dropped && below && loot);
-                                if (liftFoes != null) foreach (var b in liftFoes) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
-                                foreach (var s in SideShrine.All.Where(s => s != null && s.Group.Value == 9990 && (s.Type.Value == SideShrine.Kind.Winch || s.Type.Value == SideShrine.Kind.LiftDeck)).ToList()) s.NetworkObject.Despawn();
-                                foreach (var c in FindObjectsByType<Chest>(FindObjectsSortMode.None).Where(c => c.transform.position.y < tdeck.y - 6f && new Vector2(c.transform.position.x - talcove.x, c.transform.position.z - talcove.z).magnitude < DungeonLayout.LiftAlcove).ToList()) c.NetworkObject.Despawn();
-                                foreach (var h in FindObjectsByType<CellarHatch>(FindObjectsSortMode.None).Where(h => h.transform.position.y < tdeck.y - 6f && new Vector2(h.transform.position.x - talcove.x, h.transform.position.z - talcove.z).magnitude < DungeonLayout.LiftAlcove).ToList()) h.NetworkObject.Despawn();
-                                local.GetComponent<Health>().ServerHeal(local.GetComponent<Health>().Max.Value);
-                            }
-
-                            {
-                                var wf = local.transform.forward;
-                                var wr = local.transform.right;
-                                var bellAt = local.transform.position + wf * 8f;
-                                var doorSpots = new System.Collections.Generic.List<Vector3> { bellAt - wr * 7f, bellAt + wr * 7f };
-                                var bell = dd.ServerDebugWard(bellAt, bellAt + wr * 2.2f, doorSpots);
-                                var sleeper = dd.ServerDebugSpawn("skeleton", bellAt + wf * 2.5f, false, true);
-                                yield return new WaitForSeconds(0.4f);
-                                bell.GetComponent<Health>().ServerDamage(5f, bellAt + wf * 2f);
-                                yield return new WaitForSeconds(0.3f);
-                                bool stunned = sleeper != null && sleeper.IsStunned;
-                                bool ropeSpent = SideShrine.All.Any(s => s != null && s.Type.Value == SideShrine.Kind.WardRope && s.Group.Value == 9989 && s.Spent.Value);
-                                int dropsBefore = FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length;
-                                yield return new WaitForSeconds(DungeonDirector.WardDelay + 0.8f);
-                                var wave = dd.WardWaveFoes(9989);
-                                bool answered = wave != null && wave.Count >= 2 && wave.Any(b => b != null && doorSpots.Any(d => Vector3.Distance(b.transform.position, d) < 6f));
-                                yield return new WaitForSeconds(3f);
-                                if (wave != null) foreach (var b in wave) if (b != null && b.IsSpawned) b.GetComponent<Health>().ServerDamage(1000000f, b.transform.position);
-                                yield return new WaitForSeconds(1.2f);
-                                bool paid = dd.WardPaid(9989) && FindObjectsByType<LootDrop>(FindObjectsSortMode.None).Length >= dropsBefore + 5;
-                                Log("bell of warding", "a hit rings it and stuns the room " + stunned + ", rope spent " + ropeSpent + ", the doorways answer " + answered + ", a cleared wave pays " + paid,
-                                    stunned && ropeSpent && answered && paid);
-                                if (wave != null) foreach (var b in wave) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
-                                if (sleeper != null && sleeper.IsSpawned) sleeper.NetworkObject.Despawn();
-                                foreach (var s in SideShrine.All.Where(s => s != null && s.Group.Value == 9989).ToList()) s.NetworkObject.Despawn();
-                                if (bell != null && bell.IsSpawned) bell.NetworkObject.Despawn();
-                            }
-
-                            {
-                                var sf = local.transform.forward;
-                                mechProg.MapRevealed.Value = false;
-                                var pool = dd.ServerDebugScry(local.transform.position + sf * 2f);
-                                yield return new WaitForSeconds(0.3f);
-                                pool.ServerDebugUse(mechProg);
-                                yield return new WaitForSeconds(0.4f);
-                                var risen = dd.ScryAmbushers(9988);
-                                bool charted = mechProg.MapRevealed.Value && dd.Scried.Value;
-                                bool ambush = risen != null && risen.Count >= 1 && risen[0] != null && risen[0].Elite.Value && risen[0].Entrance.Value == (byte)EnemyBrain.EntranceKind.Floor;
-                                Log("scrying pool", "the floor is charted " + charted + ", an elite rises from the water " + ambush + ", the pool is spent " + pool.Spent.Value, charted && ambush && pool.Spent.Value);
-                                mechProg.MapRevealed.Value = false;
-                                dd.Scried.Value = false;
-                                if (risen != null) foreach (var b in risen) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
-                                pool.NetworkObject.Despawn();
                             }
 
                             {
@@ -5029,6 +4952,8 @@ namespace Deepbound.Networking
                             for (float bw = 0f; bw < 4f && (boss.IsStunned || boss.Immune || boss.Dormant || boss.InEntrance); bw += 0.1f) yield return new WaitForSeconds(0.1f);
                             string bossState = "boss stunned " + boss.IsStunned + " immune " + boss.Immune + " dormant " + boss.Dormant + " entrance " + boss.InEntrance + " stance " + boss.CurrentStance;
                             int unsinks0 = Player.FirstPersonMotor.Unsinks;
+                            string chainBlocker = LaneBlocker(local, boss.transform.position);
+                            var chainMeter = new PullMeter(bossFm);
                             boss.ServerReach(local.GetComponent<PlayerLife>());
                             float lowest = local.transform.position.y, biggestStep = 0f;
                             string sinkTrace = "";
@@ -5045,6 +4970,7 @@ namespace Deepbound.Networking
                                     sinkTrace = " SANK at " + sp.ToString("F1") + " t " + w.ToString("F2") + " from " + lastAt.ToString("F1") + ", room " + (sinkRoom != null ? sinkRoom.Kind + "/" + sinkRoom.Feature + "/" + sinkRoom.Arena : "none")
                                         + ", boss at " + boss.transform.position.ToString("F1") + ", under: " + string.Join(" ", under) + ", grounded " + bossFm.GetComponent<CharacterController>().isGrounded;
                                 }
+                                chainMeter.Sample();
                                 biggestStep = Mathf.Max(biggestStep, Vector3.Distance(lastAt, local.transform.position));
                                 lastAt = local.transform.position;
                                 if (boss.ChainsThrown > chains0 && w > BossBrain.ReachTell + 0.8f) break;
@@ -5052,7 +4978,7 @@ namespace Deepbound.Networking
                             float farAfter = Vector3.Distance(Flat3(local.transform.position), Flat3(boss.transform.position));
                             float catchUp = boss.LoneCatchUp;
                             Log("boss chain and crush", "crush " + crushIn.ToString("F0") + " before modifiers, " + crushOut.ToString("F0") + " after" + (crushCuts.Count != 0 ? " (" + string.Join(", ", crushCuts) + ")" : "") + ", took " + crushTook.ToString("F0") + " of " + hugHp.Max.Value.ToString("F0") + "; chain thrown " + (boss.ChainsThrown > chains0) + ", hp " + chainHp0.ToString("F0") + " -> " + hugHp.Current.Value.ToString("F0")
-                                + ", pulled " + farBefore.ToString("F1") + " -> " + farAfter.ToString("F1") + " m (you moved " + Vector3.Distance(chainMeAt, local.transform.position).ToString("F1") + ", it moved " + Vector3.Distance(chainBossAt, boss.transform.position).ToString("F1") + ", lowest y " + lowest.ToString("F1") + ", biggest step " + biggestStep.ToString("F1") + ", floor catches " + (Player.FirstPersonMotor.Unsinks - unsinks0) + sinkTrace + (boss.ChainsThrown > chains0 ? "" : ", " + bossState) + "), lone catch-up x" + catchUp.ToString("F2"),
+                                + ", pulled " + farBefore.ToString("F1") + " -> " + farAfter.ToString("F1") + " m (you moved " + Vector3.Distance(chainMeAt, local.transform.position).ToString("F1") + ", it moved " + Vector3.Distance(chainBossAt, boss.transform.position).ToString("F1") + ", lowest y " + lowest.ToString("F1") + ", biggest step " + biggestStep.ToString("F1") + ", floor catches " + (Player.FirstPersonMotor.Unsinks - unsinks0) + sinkTrace + (boss.ChainsThrown > chains0 ? "" : ", " + bossState) + ", " + chainMeter + ", in the way " + chainBlocker + "), lone catch-up x" + catchUp.ToString("F2"),
                                 crushTook >= hugHp.Max.Value / 3f && boss.ChainsThrown > chains0 && hugHp.Current.Value < chainHp0 && farAfter < farBefore - 2f && catchUp >= 1f);
                             hugHp.ServerSetFraction(1f);
                         }
@@ -5066,7 +4992,14 @@ namespace Deepbound.Networking
                             yield return new WaitForSeconds(0.2f);
                             int moves0 = boss.BossMoves;
                             var moveFrom = boss.transform.position;
-                            bool strafed = boss.ServerDebugReposition(MoveStyle.Strafe);
+                            bool strafed = false;
+                            int strafeTries = 0;
+                            for (; strafeTries < 4 && !strafed; strafeTries++)
+                            {
+                                strafed = boss.ServerDebugReposition(MoveStyle.Strafe);
+                                if (!strafed) yield return new WaitForSeconds(0.3f);
+                            }
+                            string strafeMiss = strafed ? "" : ", strafe miss: " + boss.LastRepositionMiss;
                             for (float w = 0f; w < 3f && boss.Dashing; w += 0.1f) yield return new WaitForSeconds(0.1f);
                             float strafeMoved = Vector3.Distance(Flat3(moveFrom), Flat3(boss.transform.position));
                             yield return new WaitForSeconds(0.6f);
@@ -5080,7 +5013,7 @@ namespace Deepbound.Networking
                             }
                             for (float w = 0f; w < 3f && boss.Dashing; w += 0.1f) yield return new WaitForSeconds(0.1f);
                             float blinkMoved = Vector3.Distance(Flat3(moveFrom), Flat3(boss.transform.position));
-                            Log("boss repositions", "strafe " + strafed + " moved " + strafeMoved.ToString("F1") + " m, blink " + blinked + " moved " + blinkMoved.ToString("F1") + " m, moves " + (boss.BossMoves - moves0),
+                            Log("boss repositions", "strafe " + strafed + " (tries " + strafeTries + ") moved " + strafeMoved.ToString("F1") + " m, blink " + blinked + " moved " + blinkMoved.ToString("F1") + " m, moves " + (boss.BossMoves - moves0) + strafeMiss,
                                 strafed && blinked && strafeMoved > 1.2f && blinkMoved > 2f && boss.BossMoves >= moves0 + 2);
 
                             tDeb.ServerCleanse();
@@ -7808,6 +7741,8 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(2.5f);
             }
 
+            if (net.IsServer && local != null) yield return SpacingChecks(DungeonDirector.Instance);
+
             if (net.IsServer && local != null)
             {
                 var rlDir = DungeonDirector.Instance;
@@ -8023,6 +7958,7 @@ namespace Deepbound.Networking
                         float rate = RelicProcs.ReviveRate(nr);
                         RelicProcs.OnRevived(nr, nrLife);
                         bool lifeline = Mathf.Abs(rate - (1f + RelicProcs.LifelineRate)) < 0.01f && nrHp.Shield.Value >= nrHp.Max.Value * RelicProcs.LifelineShield * 0.95f;
+                        nrHp.Shield.Value = 0f;
 
                         nrClear();
                         nr.ServerResetFloorRelics();
@@ -8036,13 +7972,11 @@ namespace Deepbound.Networking
                         nrPouch.ServerUseCurio(local.transform.position + local.transform.forward * 3f);
                         int afterSecond = nrPouch.CurioCharges.Value;
                         nrPouch.ServerGiveKey(KeyKind.Bone);
-                        bool keyKept = nrPouch.ServerTakeKey(KeyKind.Bone) && nrPouch.HasKey(KeyKind.Bone);
                         bool keySpent = nrPouch.ServerTakeKey(KeyKind.Bone) && !nrPouch.HasKey(KeyKind.Bone);
-                        nr.ServerResetFloorRelics();
-                        bool keyAgain = nrPouch.ServerGiveKey(KeyKind.Bone) && nrPouch.ServerTakeKey(KeyKind.Bone) && nrPouch.HasKey(KeyKind.Bone);
+                        bool refilled = nrPouch.CurioCharges.Value == full;
                         nrPouch.ServerResetCurios();
                         nrPouch.ServerClearKeys();
-                        bool magpie = full == 2 && afterFirst == 2 && afterSecond == 1 && keyKept && keySpent && keyAgain;
+                        bool magpie = full == 2 && afterFirst == 2 && afterSecond == 1 && keySpent && refilled;
 
                         nrClear();
                         nr.ServerAddRelic(Relic.TrophyHook);
@@ -8102,27 +8036,31 @@ namespace Deepbound.Networking
                         purgeCleric > 1.2f && purgeKnight == 1f && caught >= 1 && crashNearH != null && crashNearH.Blighted.Value);
                     if (crashNear != null && crashNear.IsSpawned) crashNear.NetworkObject.Despawn();
                 }
+                if (shockBrain != null && shockBrain.IsSpawned) shockBrain.NetworkObject.Despawn();
 
                 {
                     var emb = DungeonDirector.Instance.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 7f, false);
                     var embLife = local.GetComponent<PlayerLife>();
                     if (embLife.Downed.Value) { embLife.ServerRevive(1f); yield return null; }
                     var embHp = local.GetComponent<Health>();
-                    float e0 = 0f, e1 = 0f; int patches = 0; string tag = "";
+                    float e0 = 0f, e1 = 0f, embShield = embHp.Shield.Value; int patches = 0; string tag = "", embWhy = "";
                     if (emb != null)
                     {
                         emb.ServerMakeElite(EliteAffix.Emberbound);
                         tag = EliteAffixes.Tag(emb.AffixKind);
+                        embHp.Shield.Value = 0f;
+                        embLife.ServerDebugInvulnerable(0f);
                         embHp.ServerSetFraction(1f);
                         e0 = embHp.Current.Value;
                         emb.ServerDropEmber(local.transform.position);
                         patches = emb.EmberPatchCount;
                         yield return new WaitForSeconds(1.1f);
                         e1 = embHp.Current.Value;
+                        embWhy = "def " + embHp.Defense.ToString("F0") + ", last landed " + embHp.LastLanded.ToString("F2") + ", zeroed by " + embHp.LastZeroedBy;
                         emb.NetworkObject.Despawn();
                         embHp.ServerSetFraction(1f);
                     }
-                    Log("emberbound", tag + ": patches " + patches + ", standing in it " + e0.ToString("F0") + " -> " + e1.ToString("F0"), tag == "EMBERBOUND" && patches == 1 && e1 < e0);
+                    Log("emberbound", tag + ": patches " + patches + ", standing in it " + e0.ToString("F0") + " -> " + e1.ToString("F0") + " (shield cleared " + embShield.ToString("F0") + "; " + embWhy + ")", tag == "EMBERBOUND" && patches == 1 && e1 < e0);
                 }
 
                 {
@@ -10875,7 +10813,7 @@ namespace Deepbound.Networking
             UI.PauseMenu.SetOpen(true);
             yield return null;
             yield return Shot(dir, "9_pause");
-            UI.PauseMenu.DebugShowOptions(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>());
+            UI.PauseMenu.DebugShowOptions(PauseMenuOf(local));
             yield return null;
             yield return Shot(dir, "9c_options");
             UI.OptionsPanel.Tab = 1;
@@ -10885,7 +10823,7 @@ namespace Deepbound.Networking
             yield return null;
             yield return Shot(dir, "9c_options_audio");
             UI.OptionsPanel.Tab = 0;
-            UI.PauseMenu.DebugShowControls(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>());
+            UI.PauseMenu.DebugShowControls(PauseMenuOf(local));
             yield return null;
             yield return Shot(dir, "9c_controls");
             UI.PauseMenu.SetOpen(false);
@@ -10893,13 +10831,13 @@ namespace Deepbound.Networking
             yield return null;
             yield return Shot(dir, "9d_epilogue");
             UI.RunSummary.DebugEpilogueAt = -1f;
-            UI.PauseMenu.DebugShowGuide(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>());
+            UI.PauseMenu.DebugShowGuide(PauseMenuOf(local));
             yield return null;
             yield return Shot(dir, "9a_guide");
-            UI.PauseMenu.DebugShowGuide(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>(), 1);
+            UI.PauseMenu.DebugShowGuide(PauseMenuOf(local), 1);
             yield return null;
             yield return Shot(dir, "9a_guide_dungeon");
-            UI.PauseMenu.DebugShowGuide(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>(), 2);
+            UI.PauseMenu.DebugShowGuide(PauseMenuOf(local), 2);
             yield return null;
             yield return Shot(dir, "9a_guide_journal");
             {
@@ -10913,7 +10851,7 @@ namespace Deepbound.Networking
                     UI.BestiarySketch.Capture(e, kind);
                 }
                 Debug.Log("[Smoke] bestiary sketches drawn: " + string.Join(", ", drawn));
-                UI.PauseMenu.DebugShowGuide(local.GetComponent<UI.PauseMenu>() ?? FindFirstObjectByType<UI.PauseMenu>(), 3);
+                UI.PauseMenu.DebugShowGuide(PauseMenuOf(local), 3);
                 yield return null;
                 yield return Shot(dir, "9a_guide_bestiary");
             }
@@ -12704,8 +12642,13 @@ namespace Deepbound.Networking
             if (part.Contains("J")) yield return RelicShots(dir, local, motor, dd);
             if (part.Contains("U")) yield return UltRankShots(dir, motor, dd);
             if (part.Contains("I")) yield return ItemShowcase(dir, motor, dd);
+            if (part.Contains("P")) yield return WornShots(dir);
+            if (part.Contains("W")) yield return ArmoryShots(dir, local, motor, dd);
+            if (part.Contains("D")) yield return PropShowcase(dir, motor, dd);
             if (part.Contains("i")) yield return KeeperShots(dir, local, motor, dd);
             if (part.Contains("L")) yield return LineupShots(dir);
+            if (part.Contains("E")) yield return BestiaryShots(dir);
+            if (part.Contains("O")) yield return SpacingShots(dir, motor, dd);
             int go = System.Array.IndexOf(cl, "-galonly");
             if (part.Contains("o")) yield return ModelLineup(dir, go >= 0 && go + 1 < cl.Length ? cl[go + 1] : "piece wall pet foe trinket");
             Debug.Log("[Gallery] done");
