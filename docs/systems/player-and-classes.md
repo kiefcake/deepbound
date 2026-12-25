@@ -27,7 +27,8 @@ is spent by that class's actions. The bar carries a short `ResourceHint`.
 - Mage (WELLSPRING, the user 2026-12-23: "wizard can never run out of mana"): no cast is ever refused. Frostbolt 20,
   Tidal Wave 18 and Meteor 50 drain the bar to a floor of 0; Firebolt is free. Refill is 3 + 0.15 per WIS a second
   (`ManaRegenScale`). BRIMMING: at 80% or more, the next Frostbolt, Wave or Meteor deals 30% more and flashes a blue
-  ring at the feet (`MageKit.BrimRpc`), so mana is a rhythm to manage, not a gate.
+  ring at the feet (`MageKit.ServerBrimScale`), so mana is a rhythm to manage, not a gate. The brim flag travels in the
+  cast's own RPC, so a refused cast cannot leave a stored bonus for the next one; the swell of a Wave shares its brim.
 - Cleric: refills from MP/WIS; the beam drains it and pauses the refill; Consecrate 42, Aegis 60.
 - Rogue: 22 a second; Fan of Knives 30, Shadowstep 20 (the free Double Step costs none), Smoke 35, the Widow's Fang 6;
   daggers are free.
@@ -61,7 +62,8 @@ jumps on death). CONVERGENCE: two players' ultimates within 4 s and 20 m burst a
 Bloodlust.
 
 ULTIMATE RANKS (`Classes/UltimateRanks.cs`, `PlayerProgress.Ultimate.cs`, effects in `Ultimates.Ranks.cs`): the
-ultimate ranks 1-3 at Ysolde's stones (third tab) for 2 then 3 sigils. Each rank charges it 15% faster
+ultimate ranks 1-3 at Ysolde's stones (third tab) for 2 then 3 sigils; spare sigils melt only once it is rank 3.
+Judgement Day's lance picks the healthiest enemy, never a prop. Each rank charges it 15% faster
 (`UltChargeRate`) and offers a 1-of-2 behaviour choice (`UltRank`, `UltChoice` bits), locked for the run:
 | Class | Rank 2 | Rank 3 |
 |---|---|---|
@@ -149,6 +151,15 @@ and a body cue allies can see. BREATH: under water you lose breath, then drown a
 Health (45% over 3 s) on key 1, Frost flask and Holy water (thrown) on 2 and 3, five of each at most; the rare slot and the
 curio slot sit beside them. Hold G on an ally for the GIVE WHEEL (potions, 25 gold, 10 embers, the rare item, a high
 five, salute, bow).
+
+## Worn items (`Art/WornItems.cs`, `WornHull`, `WornKit`, `WornLod`, `WornTemplate`, `WornRack`, `NetworkPlayer.Worn.cs`)
+Every carried relic, the curio and the keys hang on the third-person body so teammates can read a build at a glance. `PlayerProgress.RelicsChanged` and `Flasks.CurioSlot`/`Keys` mark the body dirty; `NetworkPlayer.Update` rebuilds once (and `BuildVisuals` after any new rig), skipping when the loadout is unchanged, so every peer dresses every player from synced state alone.
+
+Placement. `WornHull` samples the rest-pose body (torso, hips, legs, cloak, regalia and their glow parts; not head, arms, trinket or worn pieces) into a 5 deg x 2 cm radius map in torso space, and measures whether the belt rides the hips or the torso. Each piece is seated on that surface, tilted to its slope and pushed clear of it, then hung from a per-bone frame on the torso, the belt bone or `CloakHang`, so it moves and sways with the body. Slots: the chest pendant on a gilt neck chain and the back crest on an iron boss where an X harness of stitched straps crosses the cloak are the prominent slots; a mythic sits in a studded gilt ring, on a dark iron backing plate everywhere but the crest boss, so it reads against any body; plain relics fill belt tabs (+-25 deg), chest brooches (+-38 deg) and four rings on the harness straps first, mythics the prominent slots first. Back rings a class already fills (a quiver, a pack) are taken last. When the harness is worn without a crest (a back trinket, or too few relics), a small iron boss with brass rivets holds the strap crossing. Every `GothicKit.Cloak` closes at the collarbones with a pair of raised gilt morse clasps (stepped boss, rope rim) joined by a sagging link chain. The curio rides a leather frog and hook on the right hip (58 deg), the keys an iron ring on the left (-58 deg). A worn trinket frees its slot: chest drops the pendant, back the crest, shoulder the left brooch, belt moves the keys onto the left belt tab.
+
+Cost. Models are `RelicArt.Build`, `CharacterArt.BuildCurio` and `BuildKey`, fitted to slot size (10-18 cm) from their exact vertex bounds with depth capped, then flattened and reduced by quadric edge collapse (`WornLod`) to a per-kind budget (relic 520, mythic 600, curio 640, keys 520, harness 800 triangles); the mythic ring and plate are built lean and kept out of that reduction so they stay round. Glow parts are tempered before baking (emission at most 1.2 for cores under 1.2 cm, 0.85 for anything larger) so worn gems and lanterns keep their hue and form. The result is cached as a shared `WornTemplate` per item, mount and size, about 7k triangles for a full set. After a rebuild each bone frame quantises its tints to at most four shades per material family (near-identical shades within a small perceptual distance first, then the lightest-used shade into its nearest) and merges into one renderer with one submesh per shade, so a player's set is three to six renderers; one `LODGroup` culls it below 3.5% of screen height. The owner's set follows the body: shadows only in first person, shown with the body when spectated or emoting; other players' sets cast no shadows.
+
+Checks. Smoke "worn items" grants the host 8 relics (2 mythic), a curio and every key, checks counts, prominent mythics, triangles (8.5k cap), overlap and reach, and that the owner view stays hidden; caps renderers at 25; then dresses a proxy teammate body from the same loadout and checks it renders and has its LOD; then waits up to 10 s for the client's player, grants it 3 relics, a curio and a key and checks its set renders on the host (failing if no client arrives); then clears, checks nothing is left and restores. It runs right after the gifts check, while the smoke client is still connected. Gallery `-galpart P`.
 
 ## Life, downs and teamwork (`Player/PlayerLife.cs`, `Teamwork.cs`)
 - Downed players bleed out after 40 s (while an ally stands) into a SOUL SKULL that must be carried to the waystone.

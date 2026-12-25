@@ -180,10 +180,12 @@ namespace Deepbound.Player
             else if (Local != null && Time.time - localSpawnedAt > 3f) UI.GameHud.Feed("A friend joined the party.", new Color(0.7f, 0.9f, 0.7f));
             SteamName.OnValueChanged += (_, now) => { if (now.Length > 0) name = now.ToString(); };
             if (IsOwner && Networking.SteamPlatform.Ready) SteamName.Value = SafeName(Networking.SteamPlatform.MyName);
+            HookWorn();
             BuildVisuals();
             life.Downed.OnValueChanged += HandleStoodUp;
             progress.ClassId.OnValueChanged += (_, __) => BuildVisuals();
             progress.EquippedItem.OnValueChanged += (_, __) => BuildVisuals();
+            progress.WeaponPath.OnValueChanged += (_, __) => BuildVisuals();
             CloakDye.OnValueChanged += (_, __) => BuildVisuals();
             Heraldry.OnValueChanged += (_, __) => BuildVisuals();
             Pattern.OnValueChanged += (_, __) => BuildVisuals();
@@ -262,6 +264,7 @@ namespace Deepbound.Player
             Rig = BuildBody(cls, transform, DressColor, CloakDye.Value, Pattern.Value, RegaliaCos.Value, TrinketCos.Value);
             MeshKit.MergeRig(Rig);
             if (progress.HeirloomDrawn || progress.AltWeaponDrawn) DressHeirloom(cls);
+            DressWorn();
 
             if (!IsOwner)
             {
@@ -438,6 +441,7 @@ namespace Deepbound.Player
             if (Local == this) Local = null;
             motor.enabled = false;
             life.Downed.OnValueChanged -= HandleStoodUp;
+            UnhookWorn();
             DungeonDirector.ArenaBuilt -= HandleArenaBuilt;
         }
 
@@ -529,6 +533,7 @@ namespace Deepbound.Player
         {
             bool hideHands = GameHud.Cinematic || (GameHud.PhotoMode && !DebugShowHands) || Teamwork.Watching != null || Emotes.LocalShowing || World.BlackjackTable.LocalOpen || World.PokerDiceTable.LocalSeated || CampSeat.SeatedLocal;
             if (IsOwner && viewModel != null && viewModel.Root.gameObject.activeSelf == hideHands) viewModel.Root.gameObject.SetActive(!hideHands);
+            if (wornDirty) DressWorn();
 
             bool showSelf = Teamwork.Watching != null || DebugShowSelf || Emotes.LocalShowing;
             if (IsOwner && Rig != null && (showSelf != selfShown || Rig != selfShownRig))
@@ -1093,7 +1098,7 @@ namespace Deepbound.Player
                     var color = lastFrost ? Frost : Fire;
 
                     float flick = Mathf.PerlinNoise(idle * 5f, 0.3f) * 0.3f;
-                    ArtLibrary.SetGlow(vm.SpellGlow, color * (0.8f + 0.9f * thrust + flick));
+                    ArtLibrary.SetGlow(vm.SpellGlow, color * (0.75f + 0.6f * thrust + flick));
                     vm.SpellGlow.transform.localScale = Vector3.one * (0.9f + flick * 0.5f + thrust * 0.5f);
                     vm.SpellGlow.transform.localRotation = Quaternion.Euler(0f, idle * 140f, 0f);
                     if (vm.SpellLight != null)
