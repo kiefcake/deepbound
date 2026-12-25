@@ -368,9 +368,8 @@ namespace Deepbound.UI
 
                 if (net != null && net.IsHost && !(launcherHere != null && launcherHere.OverSteam))
                 {
-                    var mid = new GUIStyle(UiSkin.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
                     string line = Networking.PortMapper.Line;
-                    if (!string.IsNullOrEmpty(line)) GUILayout.Label(line, UiSkin.Derive(mid, Networking.PortMapper.Current == Networking.PortMapper.State.Open && !Networking.PortMapper.SharedAddress ? UiSkin.Gold : mid.normal.textColor));
+                    if (!string.IsNullOrEmpty(line)) GUILayout.Label(line, UiSkin.Derive(UiSkin.Small, Networking.PortMapper.Current == Networking.PortMapper.State.Open && !Networking.PortMapper.SharedAddress ? UiSkin.Gold : UiSkin.Small.normal.textColor, align: TextAnchor.MiddleCenter, wrap: true, slot: 9203));
                     var launcherNow = FindAnyObjectByType<Networking.NetworkLauncher>();
                     string portTag = launcherNow != null && launcherNow.Port != 7777 ? ":" + launcherNow.Port : "";
                     string lan = Networking.PortMapper.LocalIp ?? Networking.PortMapper.GuessLocalIp(null);

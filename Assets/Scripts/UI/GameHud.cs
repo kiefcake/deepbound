@@ -1592,7 +1592,8 @@ namespace Deepbound.UI
                 else if (near) { shopOpen = !shopOpen; forgeOpen = false; runeOpen = false; shopVendor = stall.Value; }
             }
             if (keyboard != null && Binds.Down(Bind.Inventory) && !shopOpen && !forgeOpen && !runeOpen && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open) invOpen = !invOpen;
-            if (keyboard != null && Binds.Down(Bind.Upgrades) && CampWide && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open && !Dialogue.Open)
+            if (keyboard != null && Binds.Down(Bind.Upgrades) && CampWide && !CharacterSelect.Open && !PauseMenu.Open && !Wardrobe.Open && !Dialogue.Open && !DevMenu.Open
+                && !BlackjackTable.LocalOpen && !PokerDiceTable.LocalSeated && !BellFrame.LocalOpen && !ArmWrestle.LocalOpen)
             {
                 if (forgeOpen || runeOpen || (shopOpen && Shop.Remote(shopVendor))) forgeOpen = runeOpen = shopOpen = false;
                 else OpenUpgrades();
@@ -3394,8 +3395,7 @@ namespace Deepbound.UI
                 if (rank >= maxRank)
                 {
                     GUI.Label(new Rect(x + 20, y + ph - 68, pw - 360, 24), "MASTERED.", UiSkin.Derive(label, sig, fontSize: 15, fontStyle: FontStyle.Bold));
-                    if (progress.Rank(AbilitySlot.Q) >= AbilityRanks.MaxRank && progress.Rank(AbilitySlot.E) >= AbilityRanks.MaxRank && progress.Sigils.Value > 0
-                        && GUI.Button(new Rect(x + pw - 340, y + ph - 70, 320, 26), "Melt a spare Sigil into " + AbilityRanks.MeltEmbers + " embers")) progress.MeltSigilRpc();
+                    if (progress.CanMeltSigil && GUI.Button(new Rect(x + pw - 340, y + ph - 70, 320, 26), "Melt a spare Sigil into " + AbilityRanks.MeltEmbers + " embers")) progress.MeltSigilRpc();
                 }
             }
             GUI.Label(new Rect(x + 20, y + ph - 26, pw - 40, 20), DungeonDirector.InLobby ? Binds.Live(Bind.Upgrades) + ", F or Esc to close" : "F or Esc to close", UiSkin.Derive(small, new Color(0.6f, 0.58f, 0.55f)));

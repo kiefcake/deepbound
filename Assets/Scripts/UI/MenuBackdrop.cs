@@ -466,7 +466,7 @@ namespace Deepbound.UI
                     var p = UiScale.World(cam, head + new Vector3(k * 0.25f, k * 0.45f, 0f));
                     if (p.z <= 0f) continue;
                     float size = 14f + k * 18f;
-                    var style = new GUIStyle(UiSkin.Heading) { fontSize = Mathf.RoundToInt(size), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow, normal = { textColor = new Color(0.95f, 0.92f, 1f, Mathf.Sin(k * Mathf.PI) * 0.9f) } };
+                    var style = UiSkin.Derive(UiSkin.Heading, new Color(0.95f, 0.92f, 1f, Mathf.Sin(k * Mathf.PI) * 0.9f), fontSize: Mathf.RoundToInt(size), fontStyle: FontStyle.Bold, align: TextAnchor.MiddleCenter, slot: 9202);
                     var zr = new Rect(p.x - 60f, UiScale.H - p.y - 50f, 120f, 100f);
                     UiSkin.Shadowed(zr, i == 2 ? "Z" : "z", style, Mathf.Sin(k * Mathf.PI));
                 }

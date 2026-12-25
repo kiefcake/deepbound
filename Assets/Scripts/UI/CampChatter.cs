@@ -550,7 +550,7 @@ namespace Deepbound.UI
             {
                 var me = Me;
                 if (me != null && me.Grudge(FolkId.Ysolde) > 0) return "The stones are still angry with you. Make amends.";
-                if (me != null && me.Sigils.Value > 0 && (me.Rank(Classes.AbilitySlot.Q) < Classes.AbilityRanks.MaxRank || me.Rank(Classes.AbilitySlot.E) < Classes.AbilityRanks.MaxRank)) return "That Sigil in your pocket is restless. Bring it to the stones.";
+                if (me != null && me.Sigils.Value > 0 && !me.CanMeltSigil) return "That Sigil in your pocket is restless. Bring it to the stones.";
                 return null;
             });
 

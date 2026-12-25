@@ -67,7 +67,7 @@ namespace Deepbound.UI
                     int bits = Prefs.GetInt(Key, 0);
                     for (int i = 0; i < Entries.Length; i++) if ((bits & (1 << i)) != 0) found.Add(i);
                 }
-                catch { }
+                catch (System.Exception e) { Debug.LogWarning("[Journal] pages not read: " + e.Message); }
                 return found;
             }
         }

@@ -171,7 +171,7 @@ namespace Deepbound.UI
             GUI.DrawTexture(new Rect(c.x - cs / 2f, c.y - cs / 2f, cs, cs), glow);
             GUI.color = Color.white;
 
-            var titleStyle = new GUIStyle(UiSkin.Title) { fontSize = 40, alignment = TextAnchor.MiddleCenter };
+            var titleStyle = UiSkin.Derive(UiSkin.Title, UiSkin.Title.normal.textColor, fontSize: 40, align: TextAnchor.MiddleCenter, slot: 9201);
             UiSkin.Shadowed(new Rect(0, h * 0.6f, w, 52), title, titleStyle, a);
             UiSkin.Ornament(w / 2f - 210f, h * 0.6f + 56f, 420f, a);
             GUI.Label(new Rect(0, h * 0.6f + 64, w, 26), sub, UiSkin.Derive(UiSkin.Heading, new Color(tint.r, tint.g, tint.b, a), fontSize: 17, align: TextAnchor.MiddleCenter));

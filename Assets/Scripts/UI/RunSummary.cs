@@ -10,6 +10,20 @@ namespace Deepbound.UI
     {
         private int renownEarned;
         private static double recordedRun = -1;
+        private double submittedRun = -1;
+        private static readonly System.Text.StringBuilder partyNames = new System.Text.StringBuilder();
+
+        private static string PartyNames()
+        {
+            partyNames.Clear();
+            foreach (var p in PlayerLife.All)
+            {
+                if (p == null) continue;
+                if (partyNames.Length > 0) partyNames.Append(", ");
+                partyNames.Append(p.name);
+            }
+            return partyNames.ToString();
+        }
 
         private void OnGUI()
         {
@@ -100,13 +114,15 @@ namespace Deepbound.UI
             var me = NetworkPlayer.Local != null ? NetworkPlayer.Local.GetComponent<PlayerProgress>() : null;
             if (me != null)
             {
-                int bosses = ((won ? DungeonDirector.FloorsPerRun : Mathf.Max(0, d.Floor.Value.y)) + 1) / 2;
-                int got = Cosmetics.AwardRun(d.RunStartedAt.Value, bosses, me.Kills.Value, me.CombosTriggered.Value, won, d.DifficultyIndex.Value, DungeonDirector.OmenRenown(d.RunOmen), me.Gold.Value);
-                if (got >= 0) { renownEarned = got; Legacy.SaveRelics(me); }
-
-                string party = string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(PlayerLife.All, p => p != null), p => p.name));
-                foreach (var line in Records.SubmitRun(d.RunStartedAt.Value, floor, me.Kills.Value, me.GoldEarned.Value, won, d.DailyRun.Value ? d.DailyDate.Value : 0, party, endless))
-                    GameHud.Feed("NEW RECORD - " + line, new Color(1f, 0.85f, 0.4f));
+                if (submittedRun != d.RunStartedAt.Value)
+                {
+                    submittedRun = d.RunStartedAt.Value;
+                    int bosses = ((won ? DungeonDirector.FloorsPerRun : Mathf.Max(0, d.Floor.Value.y)) + 1) / 2;
+                    int got = Cosmetics.AwardRun(d.RunStartedAt.Value, bosses, me.Kills.Value, me.CombosTriggered.Value, won, d.DifficultyIndex.Value, DungeonDirector.OmenRenown(d.RunOmen), me.Gold.Value);
+                    if (got >= 0) { renownEarned = got; Legacy.SaveRelics(me); }
+                    foreach (var line in Records.SubmitRun(d.RunStartedAt.Value, floor, me.Kills.Value, me.GoldEarned.Value, won, d.DailyRun.Value ? d.DailyDate.Value : 0, PartyNames(), endless))
+                        GameHud.Feed("NEW RECORD - " + line, new Color(1f, 0.85f, 0.4f));
+                }
                 GUI.Label(new Rect(panel.x + 30, panel.yMax - 104, pw - 60, 28), Epitaph(me, won, floor),
                     UiSkin.Derive(UiSkin.Body, new Color(0.85f, 0.8f, 0.72f), fontStyle: FontStyle.Italic, align: TextAnchor.MiddleCenter, wrap: true));
                 GUI.Label(new Rect(panel.x, panel.yMax - 72, pw, 26),

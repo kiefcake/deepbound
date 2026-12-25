@@ -71,7 +71,7 @@ namespace Deepbound.UI
             }
 
             var me = NetworkPlayer.Local;
-            if (me != null && me.TryGetComponent<PlayerProgress>(out var mine) && mine.MapRevealed.Value && explored.Count < layout.Rooms.Count)
+            if (me != null && me.TryGetComponent<PlayerProgress>(out var mine) && (mine.MapRevealed.Value || (DungeonDirector.Instance != null && DungeonDirector.Instance.Scried.Value)) && explored.Count < layout.Rooms.Count)
                 foreach (var r in layout.Rooms) explored.Add(r.Id);
 
             foreach (var p in PlayerLife.All)

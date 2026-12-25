@@ -245,7 +245,7 @@ namespace Deepbound.UI
                 Prefs.SetInt(WindowKey, mode);
                 Prefs.Save();
             }
-            catch {  }
+            catch (System.Exception e) { Debug.LogWarning("[Settings] display mode not saved: " + e.Message); }
             ApplyDisplay(w, h, mode);
         }
 
@@ -328,7 +328,7 @@ namespace Deepbound.UI
                     urp.fsrOverrideSharpness = true;
                     urp.fsrSharpness = 0.75f;
                 }
-                catch {  }
+                catch (System.Exception e) { Debug.LogWarning("[Settings] upscaling not applied: " + e.Message); }
                 urp.shadowDistance = q == 0 ? (Retro ? LowRetroShadows : 0f) : q == 1 ? Mathf.Min(baseShadowDistance.Value, 25f) : baseShadowDistance.Value;
 
                 try
@@ -340,7 +340,7 @@ namespace Deepbound.UI
                         foreach (var f in features)
                             if (f != null && f.GetType().Name.Contains("ScreenSpaceAmbientOcclusion")) f.SetActive(q == 2 || (Retro && q == 1));
                 }
-                catch {  }
+                catch (System.Exception e) { Debug.LogWarning("[Settings] ambient occlusion not applied: " + e.Message); }
             }
         }
 
@@ -353,7 +353,7 @@ namespace Deepbound.UI
         private static void Save(string key, float value)
         {
             try { Prefs.SetFloat(key, value); Prefs.Save(); }
-            catch {  }
+            catch (System.Exception e) { Debug.LogWarning("[Settings] option not saved: " + e.Message); }
         }
     }
 }

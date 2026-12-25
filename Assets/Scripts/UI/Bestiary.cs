@@ -90,7 +90,7 @@ namespace Deepbound.UI
                         if (c > 0 && int.TryParse(pair.Substring(c + 1), out int n)) met[pair.Substring(0, c)] = n;
                     }
                 }
-                catch { }
+                catch (System.Exception e) { Debug.LogWarning("[Bestiary] sightings not read: " + e.Message); }
                 return met;
             }
         }
