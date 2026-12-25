@@ -8,18 +8,8 @@ namespace Deepbound.World
         private static void ActExtras(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng, int act)
         {
             if (room.Kind == RoomKind.Boss) return;
-            if (ThemeWallSpot(room, rng, 0.9f, out var at, out var inward))
-            {
-                switch (act)
-                {
-                    case 0: Gibbet(b, lights, at + inward * 2.2f, room, rng); break;
-
-                    case 1: FallenShelf(b, at - inward * 0.4f, Quaternion.LookRotation(inward), rng); break;
-                    case 2: TornBanner(lights, at - inward * 0.78f + Vector3.up * (room.Height - 1.2f), inward, rng); break;
-                    case 3: VotiveRack(b, lights, at - inward * 0.5f, Quaternion.LookRotation(inward)); break;
-                    default: Tendrils(b, lights, at - inward * 0.6f, inward, rng); break;
-                }
-            }
+            var extra = Measure(MeasureKey(Measured.Extra, act, 0, room.Height), (mb, mh) => ActPiece(act, mb, mh, Vector3.zero, Vector3.forward, room, new System.Random(act + 1)));
+            if (ThemeWallSpot(room, rng, 0.9f, extra, "ActExtra", out var at, out var inward)) ActPiece(act, b, lights, at, inward, room, rng);
 
             if ((act == 0 || act == 2) && rng.NextDouble() < 0.5)
             {
@@ -72,6 +62,18 @@ namespace Deepbound.World
 
                 bool here = Mathf.Abs(cAt.x - room.Center.x) <= room.Size.x / 2f && Mathf.Abs(cAt.z - room.Center.z) <= room.Size.y / 2f;
                 if (here) for (int i = 0; i < 2; i++) LittleLife.Make(lights, LittleLife.Kind.Moth, cAt + cIn * 0.8f + Vector3.up * 1.2f, new Color(0.7f, 0.4f, 1f) * 1.4f);
+            }
+        }
+
+        private static void ActPiece(int act, MeshKit.Batcher b, Transform lights, Vector3 at, Vector3 inward, DungeonLayout.Room room, System.Random rng)
+        {
+            switch (act)
+            {
+                case 0: Gibbet(b, lights, at + inward * 2.2f, room, rng); break;
+                case 1: FallenShelf(b, at - inward * 0.4f, Quaternion.LookRotation(inward), rng); break;
+                case 2: TornBanner(lights, at - inward * 0.78f + Vector3.up * (room.Height - 1.2f), inward, rng); break;
+                case 3: VotiveRack(b, lights, at - inward * 0.5f, Quaternion.LookRotation(inward)); break;
+                default: Tendrils(b, lights, at - inward * 0.6f, inward, rng); break;
             }
         }
 

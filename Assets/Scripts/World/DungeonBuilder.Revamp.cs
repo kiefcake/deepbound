@@ -34,12 +34,10 @@ namespace Deepbound.World
                 var top = room.Center + new Vector3((R() - 0.5f) * room.Size.x * 0.6f, room.Height, (R() - 0.5f) * room.Size.y * 0.6f);
                 HangChain(b, top, 1.6f + R() * 2.4f, rng);
             }
-            for (int i = 0; i < 2; i++)
-                if (ThemeWallSpot(room, rng, 1.1f, out var at, out var inward))
-                {
-                    if (i == 0) Props.Brazier(lights, at + inward * 0.4f, Hellfire, false);
-                    else Props.BonePile(b, at + inward * 0.5f, rng);
-                }
+            if (ThemeWallSpot(room, rng, 1.1f, new Bounds(new Vector3(0f, 0.7f, 0.4f), new Vector3(BrazierHalf * 2f, 1.4f, BrazierHalf * 2f)), "Brazier", out var fireAt, out var fireIn))
+                Props.Brazier(lights, fireAt + fireIn * 0.4f, Hellfire, false);
+            if (ThemeWallSpot(room, rng, 1.1f, new Bounds(new Vector3(0f, 0.12f, 0.5f), new Vector3(BonePileHalf * 2f, 0.25f, BonePileHalf * 2f)), "BonePile", out var boneAt, out var boneIn))
+                Props.BonePile(b, boneAt + boneIn * 0.5f, rng);
             if (room.Kind == RoomKind.Combat && room.Feature == RoomFeature.None && R() < 0.5f) Sigil(lights, room.Center + Vector3.up * 0.02f, Mathf.Min(room.Size.x, room.Size.y) * 0.18f);
         }
 
@@ -121,10 +119,10 @@ namespace Deepbound.World
                 var top = room.Center + new Vector3((R() - 0.5f) * room.Size.x * 0.7f, room.Height - 0.02f, (R() - 0.5f) * room.Size.y * 0.7f);
                 Seaweed(lights, top, rng);
             }
-            if (room.Kind != RoomKind.Start && ThemeWallSpot(room, rng, 0.3f, out var spot, out var inward))
-            {
-                WaterSpout(b, lights, spot + Vector3.up * Mathf.Min(room.Height - 1f, 3.2f), inward, 0.5f);
-            }
+            float spoutUp = Mathf.Min(room.Height - 1f, 3.2f);
+            var spout = Measure(MeasureKey(Measured.Extra, 9, 0, room.Height), (mb, mh) => WaterSpout(mb, mh, Vector3.up * spoutUp, Vector3.forward, 0.5f));
+            if (room.Kind != RoomKind.Start && ThemeWallSpot(room, rng, 0.3f, spout, "Spout", out var spot, out var inward))
+                WaterSpout(b, lights, spot + Vector3.up * spoutUp, inward, 0.5f);
         }
 
         private static void Seaweed(Transform lights, Vector3 top, System.Random rng)

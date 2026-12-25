@@ -13,15 +13,17 @@ namespace Deepbound.World
 {
     public partial class DungeonDirector
     {
-        public const float LiftWaveEvery = 2.2f, LiftFirstWave = 1.2f, LiftRiders = 2.2f, WardStun = 4f, WardDelay = 3f, WardClear = 90f, WardDoorInset = 1.8f, WardReach = 14f, ScryRise = 1.4f;
-        public const int LiftFoeCap = 6;
+        public const float LiftRiders = 2.2f, LiftWaveRing = 5.5f, WardStun = 4f, WardDelay = 3f, WardDoorInset = 1.8f, WardReach = 14f, ScryRise = 1.4f;
+
+        public static readonly float[] LiftWaveMarks = { 0.15f, 0.5f, 0.8f };
 
         private sealed class LiftSite
         {
             public SideShrine Crank;
             public Vector3 Winch, Deck, Alcove;
             public readonly List<EnemyBrain> Foes = new List<EnemyBrain>();
-            public bool Descended;
+            public int Waves;
+            public bool Descended, Rousing;
         }
 
         private sealed class WardSite
@@ -39,6 +41,16 @@ namespace Deepbound.World
         private readonly Dictionary<int, LiftSite> lifts = new Dictionary<int, LiftSite>();
         private readonly Dictionary<int, WardSite> wards = new Dictionary<int, WardSite>();
         private readonly Dictionary<int, List<EnemyBrain>> scried = new Dictionary<int, List<EnemyBrain>>();
+        private int roomEpoch;
+
+        private void ResetTeamrooms()
+        {
+            roomEpoch++;
+            lifts.Clear();
+            wards.Clear();
+            scried.Clear();
+            vaults.Clear();
+        }
 
         private void SetupLift(DungeonLayout.Room room)
         {
@@ -114,43 +126,46 @@ namespace Deepbound.World
             for (int i = 0; i < 5; i++) ServerDropLoot(c + new Vector3(half, 0.3f, half - i * 0.45f), LootKind.Gold, 14 + 6 * tier, settle: false);
             ServerDropLoot(c + new Vector3(half, 0.3f, -half), LootKind.Sigil, 1, settle: false);
             if (cellarHatchPrefab == null) return;
-            var back = site.Winch - site.Deck;
-            back.y = 0f;
+            var exit = site.Deck - site.Winch;
+            exit.y = 0f;
+            if (exit.sqrMagnitude < 0.01f) exit = Vector3.forward;
             var rope = Instantiate(cellarHatchPrefab, c + new Vector3(-half, 0f, -half), Quaternion.identity);
-            rope.GetComponent<CellarHatch>().Prepare(CellarHatch.Mode.Rope, site.Deck + back.normalized * (LiftRiders + 0.6f));
+            rope.GetComponent<CellarHatch>().Prepare(CellarHatch.Mode.Rope, site.Deck + exit.normalized * (LiftRiders + 0.6f));
             rope.Spawn(destroyWithScene: true);
             spawned.Add(rope);
         }
 
         public void ServerLiftBegin(int group)
         {
-            if (lifts.TryGetValue(group, out var site) && !site.Descended) StartCoroutine(LiftWaves(site));
+            if (!lifts.TryGetValue(group, out var site) || site.Descended || site.Rousing) return;
+            site.Rousing = true;
+            StartCoroutine(LiftWaves(site));
         }
 
         private IEnumerator LiftWaves(LiftSite site)
         {
             int size = Mathf.Clamp(1 + Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count) / 2, 1, 3);
-            float next = Time.time + LiftFirstWave;
-            while (site.Crank != null && site.Crank.IsSpawned && site.Crank.ChannelStart.Value >= 0)
+            float start = Random.Range(0f, 360f);
+            while (site.Crank != null && site.Crank.IsSpawned && site.Crank.ChannelStart.Value >= 0 && site.Waves < LiftWaveMarks.Length)
             {
-                if (Time.time >= next)
+                if (site.Crank.CrankFraction >= LiftWaveMarks[site.Waves])
                 {
-                    next = Time.time + LiftWaveEvery;
-                    site.Foes.RemoveAll(b => b == null || !b.IsSpawned || b.IsDead);
-                    if (site.Foes.Count < LiftFoeCap)
-                    {
-                        var raised = ServerSpawnPackList(site.Winch, size, false);
-                        foreach (var b in raised) b.ServerAggroNearest();
-                        site.Foes.AddRange(raised);
-                    }
+                    var want = site.Deck + Quaternion.Euler(0f, start + site.Waves * 137f, 0f) * Vector3.forward * LiftWaveRing;
+                    var raised = ServerSpawnPackList(DropSpots.Stand(site.Deck, want), size, false);
+                    foreach (var b in raised) b.ServerAggroNearest();
+                    site.Foes.AddRange(raised);
+                    site.Waves++;
                 }
                 yield return null;
             }
+            site.Rousing = false;
         }
+
+        public int LiftWavesRaised(int group) => lifts.TryGetValue(group, out var site) ? site.Waves : 0;
 
         public List<EnemyBrain> LiftFoes(int group) => lifts.TryGetValue(group, out var site) ? site.Foes : null;
 
-        public bool ServerLiftDescend(int group)
+        public bool ServerLiftDescend(int group, PlayerLife cranker)
         {
             if (!lifts.TryGetValue(group, out var site) || site.Descended) return false;
             var riders = new List<NetworkPlayer>();
@@ -160,13 +175,9 @@ namespace Deepbound.World
                 var flat = p.transform.position - site.Deck;
                 float dy = Mathf.Abs(flat.y);
                 flat.y = 0f;
-                if (flat.magnitude <= LiftRiders && dy < 2f) riders.Add(np);
+                if (p == cranker || (flat.magnitude <= LiftRiders && dy < 2f)) riders.Add(np);
             }
-            if (riders.Count == 0)
-            {
-                LiftEmptyRpc(site.Deck);
-                return false;
-            }
+            if (riders.Count == 0) return false;
             site.Descended = true;
             for (int i = 0; i < riders.Count; i++)
                 riders[i].RescueRpc(site.Alcove + Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward * (i == 0 ? 0f : 1.2f) + Vector3.up * 0.15f);
@@ -177,14 +188,6 @@ namespace Deepbound.World
         }
 
         public bool LiftDescended(int group) => lifts.TryGetValue(group, out var site) && site.Descended;
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void LiftEmptyRpc(Vector3 deck)
-        {
-            Sfx.Play(Sound.Chain, deck + Vector3.up, 0.8f, 0.6f);
-            Sfx.Play(Sound.Creak, deck + Vector3.up, 0.8f, 0.5f);
-            UI.GameHud.Feed("The deck is empty. Stand on it and crank again", new Color(0.85f, 0.75f, 0.6f));
-        }
 
         [Rpc(SendTo.ClientsAndHost)]
         private void LiftDropRpc(Vector3 deck, Vector3 alcove)
@@ -233,13 +236,13 @@ namespace Deepbound.World
                 if (inside) b.ServerStun(WardStun);
             }
             WardRingRpc(site.Bell != null ? site.Bell.transform.position : site.Centre, site.Doors.ToArray());
-            StartCoroutine(WardWave(site));
+            StartCoroutine(WardWave(site, roomEpoch));
         }
 
-        private IEnumerator WardWave(WardSite site)
+        private IEnumerator WardWave(WardSite site, int epoch)
         {
             yield return new WaitForSeconds(WardDelay);
-            if (Layout == null || site.Doors.Count == 0) yield break;
+            if (Layout == null || site.Doors.Count == 0 || epoch != roomEpoch) yield break;
             int players = Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count);
             int total = 2 + players + (Layout.Depth >= 6 ? 1 : 0);
             int each = Mathf.Max(2, Mathf.CeilToInt(total / (float)site.Doors.Count));
@@ -249,15 +252,21 @@ namespace Deepbound.World
                 foreach (var b in raised) b.ServerAggroNearest();
                 site.Wave.AddRange(raised);
             }
-            float until = Time.time + WardClear;
-            while (Time.time < until && site.Wave.Exists(b => b != null && b.IsSpawned && !b.IsDead)) yield return new WaitForSeconds(0.4f);
-            if (site.Paid) yield break;
+            var wait = new WaitForSeconds(0.4f);
+            while (epoch == roomEpoch && AnyStanding(site.Wave)) yield return wait;
+            if (site.Paid || epoch != roomEpoch) yield break;
             site.Paid = true;
             float tier = Tier(Layout.Depth);
             var at = (site.Bell != null ? site.Bell.transform.position : site.Centre) + Vector3.up * 0.5f;
             for (int i = 0; i < 5; i++) ServerDropLoot(at + Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward * 1.4f, LootKind.Gold, 20 + 8 * (int)tier);
             ServerDropLoot(at, LootKind.Sigil, 1);
             ServerFeedAll("The bell falls quiet", new Color(0.65f, 0.9f, 0.95f));
+        }
+
+        private static bool AnyStanding(List<EnemyBrain> foes)
+        {
+            foreach (var b in foes) if (b != null && b.IsSpawned && !b.IsDead) return true;
+            return false;
         }
 
         public List<EnemyBrain> WardWaveFoes(int group) => wards.TryGetValue(group, out var site) ? site.Wave : null;

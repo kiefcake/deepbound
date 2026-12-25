@@ -25,7 +25,7 @@ namespace Deepbound.World
             var face = room.Center - at;
             face.y = 0f;
             var rot = Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward);
-            var chest = Spawn(chestPrefab, DropSpots.ClearForChest(at, rot, room), rot);
+            var chest = Spawn(chestPrefab, DropSpots.ClearForChest(at, room), rot);
             chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
             spawned.Add(chest);
         }
@@ -40,7 +40,7 @@ namespace Deepbound.World
                 var face = hub.Center - at;
                 face.y = 0f;
                 var rot = Quaternion.LookRotation(face);
-                var chest = Spawn(chestPrefab, DropSpots.ClearForChest(at, rot, hub), rot);
+                var chest = Spawn(chestPrefab, DropSpots.ClearForChest(at, hub), rot);
                 chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                 spawned.Add(chest);
             }

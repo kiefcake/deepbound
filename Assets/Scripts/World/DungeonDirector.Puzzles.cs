@@ -159,7 +159,7 @@ namespace Deepbound.World
             var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
             if (chestPrefab != null)
             {
-                var chest = Spawn(chestPrefab, room != null ? DropSpots.ClearForChest(at, rot, room) : at, rot);
+                var chest = Spawn(chestPrefab, DropSpots.ClearForChest(at, room), rot);
                 chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                 spawned.Add(chest);
             }

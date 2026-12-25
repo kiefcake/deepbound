@@ -46,23 +46,15 @@ namespace Deepbound.World
             return want + Vector3.up * 0.05f;
         }
 
-        public static Vector3 ClearForChest(Vector3 want, Quaternion facing, DungeonLayout.Room room = null)
+        public const float ChestRadius = 0.75f, ChestHeight = 1.4f;
+
+        public static Vector3 ClearForChest(Vector3 want, DungeonLayout.Room room = null, Occupancy.Rule rule = Occupancy.Rule.Fixed) =>
+            Occupancy.Claim(want, ChestRadius, room, ChestHeight, rule);
+
+        public static Vector3 Hold(Vector3 at)
         {
-            room ??= DungeonDirector.Layout?.RoomAt(want, 0.5f);
-            float keep = room != null ? Centrepieces.Radius(Centrepieces.Of(room)) + 0.9f : 0f;
-            bool InMiddle(Vector3 p) { if (keep <= 0f) return false; var d = p - room.Center; d.y = 0f; return d.magnitude < keep; }
-            if (!BoxBlocked(want, facing) && !InMiddle(want)) return want;
-            for (int ring = 1; ring <= 10; ring++)
-                for (int k = 0; k < 12; k++)
-                {
-                    float a = k * Mathf.PI / 6f;
-                    var p = want + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (ring * 0.5f);
-                    if (room != null && !room.Contains(p, -1.0f)) continue;
-                    if (NavMesh.SamplePosition(p, out var nh, 0.8f, NavMesh.AllAreas)) p = nh.position;
-                    else continue;
-                    if (!BoxBlocked(p, facing) && !InMiddle(p)) return p;
-                }
-            return want;
+            Occupancy.Add(at, ChestRadius);
+            return at;
         }
 
         public static Vector3 Stand(Vector3 anchor, Vector3 want, float clearance = 0.35f, float wallMargin = 1.3f)
@@ -105,19 +97,6 @@ namespace Deepbound.World
             int n = Physics.OverlapSphereNonAlloc(at + Vector3.up * (r + 0.12f), r, overlaps, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
                 if (overlaps[i] != null && overlaps[i].GetComponentInParent<Health>() == null && overlaps[i].GetComponentInParent<CharacterController>() == null) return true;
-            return false;
-        }
-
-        private static bool BoxBlocked(Vector3 at, Quaternion facing)
-        {
-            int n = Physics.OverlapBoxNonAlloc(at + Vector3.up * 0.6f, new Vector3(0.62f, 0.44f, 0.42f), overlaps, facing, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
-            {
-                var c = overlaps[i];
-                if (c == null || c.GetComponentInParent<Health>() != null || c.GetComponentInParent<CharacterController>() != null) continue;
-                if (c.GetComponentInParent<Interactable>() != null) continue;
-                return true;
-            }
             return false;
         }
     }

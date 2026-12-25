@@ -272,7 +272,7 @@ namespace Deepbound.World
             var inward = -new Vector3(dir.x, 0f, dir.y);
             var tangent = alongX ? Vector3.right : Vector3.forward;
             var center = wallCenter + inward * (WallThickness / 2f + SwingDoor.Standoff);
-            SwingDoor.Build(doorParent, center, tangent, inward, DungeonLayout.CorridorWidth, DungeonLayout.CorridorHeight);
+            SwingDoor.Build(doorParent, center, tangent, inward, DungeonLayout.CorridorWidth, DungeonLayout.CorridorHeight, SwingDoor.For(theme.Kit));
         }
 
         private static void BuildWall(DungeonLayout.Room room, int side, MeshKit.Batcher b)
@@ -530,9 +530,11 @@ namespace Deepbound.World
                     }
                     if (Themed)
                     {
+                        PutBay(room, foot, inward, true);
                         ThemedBay(room, b, lights, foot, inward, hung++);
                         continue;
                     }
+                    PutBay(room, foot, inward, false);
                     var rot = Quaternion.LookRotation(inward);
                     b.AddBox(foot + Vector3.up * room.Height / 2f, new Vector3(0.62f, room.Height, 0.34f), Mat.StoneWall, new Color(0.74f, 0.72f, 0.7f), rot);
                     b.AddBox(foot + inward * 0.05f + Vector3.up * 0.25f, new Vector3(0.82f, 0.5f, 0.44f), Mat.StoneWall, new Color(0.74f, 0.72f, 0.7f), rot);
@@ -602,6 +604,17 @@ namespace Deepbound.World
             }
         }
 
+        private const float ClutterFoot = 0.5f, RibFoot = 0.6f, BoulderFoot = 1f;
+        private const float PillarFoot = 0.8f, BonePileHalf = 0.75f, BrazierHalf = 0.55f, RubbleHalf = 1.15f, BarrelHalf = 0.44f, CrateSlack = 1.37f, CornerHalf = 1.25f;
+
+        private static Props.Footprint[] CornerHeap(Vector3 p, float sx, float sz, int kind) => kind switch
+        {
+            0 => new[] { Square(p, 0.55f * CrateSlack, 1.8f, "Crates"), Square(p + new Vector3(-sx * 1.2f, 0f, 0.2f), 0.45f * CrateSlack, 0.9f, "Crates") },
+            1 => new[] { Square(p, BarrelHalf, 1.1f, "Barrels"), Square(p + new Vector3(-sx * 0.9f, 0f, 0f), BarrelHalf, 1.1f, "Barrels"), Square(p + new Vector3(0f, 0f, -sz * 0.9f), BarrelHalf, 1.1f, "Barrels") },
+            2 => new[] { Square(p, RubbleHalf, 0.5f, "Rubble") },
+            _ => new[] { Square(p, BonePileHalf, 0.25f, "BonePile") },
+        };
+
         private static void DressRoom(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng, bool pillars = true)
         {
             var c = room.Center;
@@ -616,6 +629,7 @@ namespace Deepbound.World
                 foreach (var (sx, sz) in new[] { (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
                 {
                     var at = c + new Vector3(sx * px, 0f, sz * pz);
+                    Occupancy.Put(Square(at, PillarFoot, PillarHeight(room, at), "Pillar"));
                     Props.Pillar(b, at, PillarHeight(room, at));
                 }
             }
@@ -634,6 +648,7 @@ namespace Deepbound.World
                 if (byHole) continue;
                 if (kind >= 4 && CornerFurniture(b, c, hx, hz, sx, sz, p, kind, rng)) continue;
                 if (kind >= 4) kind -= 4;
+                if (!Occupancy.Take(PieceRule, CornerHeap(p, sx, sz, kind))) continue;
 
                 switch (kind)
                 {
@@ -658,9 +673,10 @@ namespace Deepbound.World
 
             bool pile = rng.NextDouble() < 0.5;
             var pileAt = c + new Vector3((float)rng.NextDouble() * 4f - 2f, 0f, (float)rng.NextDouble() * 4f - 2f);
-            if (pile && centre == Centrepieces.Kind.None) Props.BonePile(b, pileAt, rng);
+            if (pile && centre == Centrepieces.Kind.None && Occupancy.Take(Square(pileAt, BonePileHalf, 0.25f, "BonePile"), PieceRule)) Props.BonePile(b, pileAt, rng);
             GothicDressing(room, b, lights, rng);
-            if (room.Kind == RoomKind.Combat && room.Feature != RoomFeature.Lightless && rng.NextDouble() < 0.4 && centre == Centrepieces.Kind.None) Props.Brazier(lights, c, theme.BrazierColor, true);
+            if (room.Kind == RoomKind.Combat && room.Feature != RoomFeature.Lightless && rng.NextDouble() < 0.4 && centre == Centrepieces.Kind.None
+                && Occupancy.Take(Square(c, BrazierHalf, 1.4f, "Brazier"), PieceRule)) Props.Brazier(lights, c, theme.BrazierColor, true);
         }
 
         private static void BuildChasmFloor(DungeonLayout.Room room, MeshKit.Batcher b, MeshKit.Batcher dressing, Transform lights)
@@ -754,9 +770,13 @@ namespace Deepbound.World
                 var wall = c + new Vector3(d.x, 0f, d.y) * ((side == 0 || side == 2 ? hz : hx) - 0.9f);
                 var along = side == 0 || side == 2 ? Vector3.right : Vector3.forward;
                 var face = Quaternion.LookRotation(-new Vector3(d.x, 0f, d.y));
+                var stand = wall - new Vector3(d.x, 0f, d.y) * 0.3f;
+                var gargoyle = Measure(MeasureKey(Measured.Prop, 0, 0, 0f), (mb, _) => Props.Gargoyle(mb, Vector3.zero, Quaternion.identity));
+                var candelabra = Measure(MeasureKey(Measured.Prop, 1, 0, 0f), (mb, mh) => Props.Candelabra(mh, mb, Vector3.zero, theme.TorchColor));
+                if (!Occupancy.Take(PieceRule, Piece(wall + along * 2.2f, face, gargoyle, "Gargoyle"), Piece(wall - along * 2.2f, face, gargoyle, "Gargoyle"), Piece(stand, face, candelabra, "Candelabra"))) continue;
                 Props.Gargoyle(b, wall + along * 2.2f, face);
                 Props.Gargoyle(b, wall - along * 2.2f, face);
-                Props.Candelabra(lights, b, wall + along * 0.0f - new Vector3(d.x, 0f, d.y) * 0.3f, theme.TorchColor);
+                Props.Candelabra(lights, b, stand, theme.TorchColor);
                 break;
             }
 
@@ -838,11 +858,12 @@ namespace Deepbound.World
         private static void DressCrypt(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
         {
             var c = room.Center;
+            Occupancy.Put(new Props.Footprint { At = c, Half = new Vector2(1.2f + PiecePad, 0.6f + PiecePad), Height = 0.9f, What = "CryptAltar" });
             b.AddBox(c + Vector3.up * 0.45f, new Vector3(2.4f, 0.9f, 1.2f), Mat.StoneWall);
             for (int i = 0; i < 6; i++)
             {
                 var p = c + new Vector3((float)rng.NextDouble() - 0.5f, 0f, (float)rng.NextDouble() - 0.5f) * (room.Size.x - 6f);
-                Props.BonePile(b, p, rng);
+                if (Occupancy.Take(Square(p, BonePileHalf, 0.25f, "BonePile"), PieceRule)) Props.BonePile(b, p, rng);
             }
             Props.Candles(lights, c + Vector3.up * 0.9f, new Color(0.9f, 0.75f, 0.5f));
             Props.Candles(lights, c + new Vector3(-room.Size.x * 0.3f, 0f, room.Size.y * 0.3f), new Color(0.9f, 0.75f, 0.5f));
@@ -871,8 +892,10 @@ namespace Deepbound.World
         private static void DressStartRoom(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
         {
             Props.Brazier(lights, room.Center + new Vector3(0f, 0f, 0f), new Color(1f, 0.6f, 0.3f), true);
-            Props.Crate(b, room.Center + new Vector3(-4.5f, 0f, -4.5f), 1f, 10f);
-            Props.Barrel(b, room.Center + new Vector3(4.5f, 0f, -4.5f));
+            var crate = room.Center + new Vector3(-4.5f, 0f, -4.5f);
+            var barrel = room.Center + new Vector3(4.5f, 0f, -4.5f);
+            if (Occupancy.Take(Square(crate, 0.5f * CrateSlack, 1f, "Crate"), PieceRule)) Props.Crate(b, crate, 1f, 10f);
+            if (Occupancy.Take(Square(barrel, BarrelHalf, 1.1f, "Barrel"), PieceRule)) Props.Barrel(b, barrel);
 
             var c = room.Center;
             for (int i = 0; i < 4; i++)
@@ -1017,6 +1040,7 @@ namespace Deepbound.World
             for (int i = 0; i < sets; i++)
             {
                 var p = start + axis * ((i + 0.5f) * length / sets);
+                if (!Occupancy.Free(p, RibFoot, Occupancy.Rule.Hubs)) continue;
                 if (Themed)
                 {
                     ThemedCorridorRibs(p, axis, side, w, h, dressing, lights, crng);
@@ -1031,6 +1055,8 @@ namespace Deepbound.World
             {
                 float s = crng.Next(2) == 0 ? 1f : -1f;
                 var foot = start + axis * t + side * s * (w / 2f - 0.45f);
+                if (!Occupancy.Free(foot, ClutterFoot, Occupancy.Rule.Hubs)) continue;
+                Occupancy.Add(foot, ClutterFoot, Occupancy.Hold.Prop);
                 if (Themed)
                 {
                     ThemedCorridorClutter(foot, axis, side, s, h, dressing, lights, crng);

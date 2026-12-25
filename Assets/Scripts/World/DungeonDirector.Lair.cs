@@ -109,7 +109,7 @@ namespace Deepbound.World
                 SetGates(lair.Gates, false);
                 if (chestPrefab != null)
                 {
-                    var chest = Spawn(chestPrefab, DropSpots.ClearForChest(room.Center, Quaternion.Euler(0f, 180f, 0f), room), Quaternion.Euler(0f, 180f, 0f));
+                    var chest = Spawn(chestPrefab, DropSpots.ClearForChest(room.Center, room), Quaternion.Euler(0f, 180f, 0f));
                     chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                 }
                 TitleCardRpc("THE LAIR FALLS", "Its hoard is yours");

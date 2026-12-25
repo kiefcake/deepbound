@@ -9,7 +9,7 @@ namespace Deepbound.World
     {
         [SerializeField] private NetworkObject triptychPrefab;
 
-        private const float TriptychGap = 1.3f;
+        private const float TriptychRadius = 0.62f, TriptychHeight = 0.9f;
 
         public NetworkObject LootPrefab => lootPrefab;
 
@@ -21,26 +21,13 @@ namespace Deepbound.World
                 ServerDropLoot(at, LootKind.Relic, (int)Relics.Random(), from, settle);
                 return null;
             }
-            var place = at;
-            if (settle)
-            {
-                place = DropSpots.Settle(from ?? at, at);
-                place = DropSpots.ClearForChest(place, Facing(place, face));
-                for (int k = 0; k < 8 && Crowded(place); k++)
-                    place = DropSpots.Settle(at, at + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * (1.4f + 0.4f * (k / 4)));
-            }
+            var place = settle ? Occupancy.Claim(DropSpots.Settle(from ?? at, at), TriptychRadius, null, TriptychHeight) : at;
+            if (!settle) Occupancy.Add(place, TriptychRadius);
             var obj = Instantiate(triptychPrefab, place, Facing(place, face));
             var triptych = obj.GetComponent<Triptych>();
             triptych.ServerRoll();
             obj.Spawn(destroyWithScene: true);
             return triptych;
-        }
-
-        private static bool Crowded(Vector3 at)
-        {
-            foreach (var i in Interactable.All)
-                if (i is Triptych t && t.Open && (t.transform.position - at).sqrMagnitude < TriptychGap * TriptychGap) return true;
-            return false;
         }
 
         private static Quaternion Facing(Vector3 at, Vector3? face)

@@ -63,7 +63,7 @@ namespace Deepbound.World
             var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
             if (chestPrefab != null)
             {
-                var chest = Spawn(chestPrefab, room != null ? DropSpots.ClearForChest(at, rot, room) : at, rot);
+                var chest = Spawn(chestPrefab, DropSpots.ClearForChest(at, room), rot);
                 chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                 spawned.Add(chest);
             }
@@ -114,6 +114,30 @@ namespace Deepbound.World
             Art.Sfx.Play2D(Art.Sound.Whisper, 0.9f);
         }
         [SerializeField] private NetworkObject sarcophagusPrefab;
+
+        private const float CoffinSlide = 0.25f;
+        private const int CoffinSlides = 6;
+        private const float CoffinMargin = 0.9f;
+        private static readonly Vector3 CoffinBody = new Vector3(1.18f, 0.4f, 0.56f);
+        private static readonly float[] CoffinSideways = { 0f, 0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f };
+
+        private static bool CoffinClear(Vector3 spot, Quaternion rot, DungeonLayout.Room room, out Vector3 at)
+        {
+            var inward = rot * Vector3.forward;
+            var across = rot * Vector3.right;
+            foreach (float side in CoffinSideways)
+                for (int k = 0; k < CoffinSlides; k++)
+                {
+                    at = spot + inward * (k * CoffinSlide) + across * side;
+                    if (!room.Contains(at, -CoffinMargin) || DungeonLayout.NearDoor(room, at, Occupancy.DoorMouth + CoffinBody.x)) continue;
+                    var body = new Props.Footprint { At = at, Half = new Vector2(CoffinBody.x, CoffinBody.z), Yaw = rot.eulerAngles.y, Height = 1.1f, What = "Sarcophagus" };
+                    if (Physics.CheckBox(at + Vector3.up * 0.6f, CoffinBody, rot, ~0, QueryTriggerInteraction.Ignore) || !Occupancy.FreeBox(body, Occupancy.Rule.Hubs | Occupancy.Rule.Things, out _)) continue;
+                    Occupancy.Put(body);
+                    return true;
+                }
+            at = spot;
+            return false;
+        }
 
         private class Vault
         {
@@ -173,10 +197,12 @@ namespace Deepbound.World
                     int guards = 2 + (layout.Depth >= 4 ? 1 : 0);
                     for (int i = 0; i < guards; i++)
                     {
-                        var at = DropSpots.Stand(cc, cc + new Vector3((i - 1) * 1.6f, 0f, -half + 1.4f), 0.3f, 0.9f);
-                        var e = Instantiate(i == 2 && brutePrefab != null ? brutePrefab : skeletonPrefab, at, Quaternion.LookRotation(Vector3.forward));
+                        var guard = i == 2 && brutePrefab != null ? brutePrefab : skeletonPrefab;
+                        var at = Occupancy.Foe(DropSpots.Stand(cc, cc + new Vector3((i - 1) * 1.6f, 0f, -half + 1.4f), 0.3f, 0.9f), null, Occupancy.FoeRadiusOf(guard));
+                        var e = Instantiate(guard, at, Quaternion.LookRotation(Vector3.forward));
                         e.Spawn(destroyWithScene: true);
                         var b = e.GetComponent<Enemies.EnemyBrain>();
+                        Occupancy.Settle(b);
                         b.ServerScale(Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count), layout.Depth);
                         spawned.Add(e);
                     }
@@ -220,7 +246,7 @@ namespace Deepbound.World
 
                     if (chestPrefab != null)
                     {
-                        var chest = Spawn(chestPrefab, back - outward * 0.6f, Quaternion.LookRotation(-outward));
+                        var chest = Spawn(chestPrefab, DropSpots.Hold(back - outward * 0.6f), Quaternion.LookRotation(-outward));
                         chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                     }
                     var plinth = back + outward * 0.75f + Vector3.up * 0.6f;
@@ -230,7 +256,7 @@ namespace Deepbound.World
                         for (int g = 0; g < 4; g++) ServerDropLoot(plinth + Quaternion.Euler(0f, g * 90f, 0f) * Vector3.forward * 0.35f, LootKind.Gold, 8 + 4 * tier, settle: false);
                         ServerDropEmbers(plinth, 6 + 2 * tier);
                     }
-                    else if (roll < 0.4 + 0.22 * Relics.DropRate) ServerOfferRelics(back + outward * 0.5f + Vector3.up * 0.6f, settle: false, face: back - outward);
+                    else if (roll < 0.4 + 0.22 * Relics.DropRate) ServerOfferRelics(back + outward * 0.9f + Vector3.up * 0.6f, settle: false, face: back - outward);
                     else if (roll < 0.81) ServerDropLoot(plinth, LootKind.Sigil, 1, settle: false);
                     else ServerDropEmbers(plinth, 10 + 4 * Mathf.RoundToInt(Tier(layout.Depth)));
                 }
@@ -336,6 +362,7 @@ namespace Deepbound.World
         private void ResetEncounters()
         {
             ResetGimmicks();
+            ResetMechanicRooms();
             clearedDownAt.Clear();
             ritualRoom = null;
             ritualBraziers.Clear();
@@ -404,7 +431,9 @@ namespace Deepbound.World
                         {
                             var face = room.Center - spot;
                             face.y = 0f;
-                            var obj = Spawn(sarcophagusPrefab, spot, Quaternion.LookRotation(face));
+                            var rot = Quaternion.LookRotation(face);
+                            if (!CoffinClear(spot, rot, room, out var coffinAt)) continue;
+                            var obj = Spawn(sarcophagusPrefab, coffinAt, rot);
                             bool brute = true, necro = true;
                             var occupant = PickEnemy(layout.Depth, theme, ref brute, ref necro, out int _);
                             obj.GetComponent<Sarcophagus>().ServerLoad(occupant, players, layout.Depth, room.Id);
@@ -491,7 +520,7 @@ namespace Deepbound.World
                             var face = room.Center - room.FeatureSpots[1];
                             face.y = 0f;
                             var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
-                            var dark = Spawn(chestPrefab, DropSpots.ClearForChest(room.FeatureSpots[1], rot, room), rot);
+                            var dark = Spawn(chestPrefab, DropSpots.ClearForChest(room.FeatureSpots[1], room), rot);
                             dark.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                             spawned.Add(dark);
                         }
@@ -576,7 +605,7 @@ namespace Deepbound.World
                 var face = room.Center - at;
                 face.y = 0f;
                 var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
-                Spawn(chestPrefab, DropSpots.ClearForChest(at, rot, room), rot).GetComponent<Chest>().SetLootPrefab(lootPrefab);
+                Spawn(chestPrefab, DropSpots.ClearForChest(at, room), rot).GetComponent<Chest>().SetLootPrefab(lootPrefab);
             }
 
             var picks = new List<Hoard>();
@@ -625,6 +654,8 @@ namespace Deepbound.World
             }
         }
 
+        private const float LeverReach = 0.7f;
+
         private static Vector3 WallMount(DungeonLayout.Room room, System.Random rng, out Vector3 face)
         {
             for (int tries = 0; tries < 12; tries++)
@@ -641,7 +672,10 @@ namespace Deepbound.World
                 var n = new Vector3(d.x, 0f, d.y);
                 face = -n;
                 float off = (alongX ? room.Size.y : room.Size.x) / 2f - 0.06f - DungeonBuilder.WallInset;
-                return room.Center + n * off + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
+                var mount = room.Center + n * off + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
+                if (tries < 11 && !Occupancy.Free(mount - n * LeverReach, LeverReach)) continue;
+                Occupancy.Add(mount - n * LeverReach, LeverReach);
+                return mount;
             }
             face = Vector3.back;
             return room.Center + Vector3.forward * (room.Size.y / 2f - 0.06f - DungeonBuilder.WallInset);
@@ -1217,7 +1251,7 @@ namespace Deepbound.World
             SetGates(ambush.Gates, false);
             if (chestPrefab != null)
             {
-                var chest = Spawn(chestPrefab, DropSpots.ClearForChest(room.Center, Quaternion.Euler(0f, 180f, 0f), room), Quaternion.Euler(0f, 180f, 0f));
+                var chest = Spawn(chestPrefab, DropSpots.ClearForChest(room.Center, room), Quaternion.Euler(0f, 180f, 0f));
                 chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
             }
             TitleCardRpc("AMBUSH BROKEN", "A chest rises from the floor");

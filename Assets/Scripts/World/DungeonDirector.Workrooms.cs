@@ -71,7 +71,7 @@ namespace Deepbound.World
                         var face = room.Center - spots[5];
                         face.y = 0f;
                         var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
-                        var chest = Spawn(chestPrefab, DropSpots.ClearForChest(spots[5], rot, room), rot);
+                        var chest = Spawn(chestPrefab, DropSpots.ClearForChest(spots[5], room), rot);
                         chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                         spawned.Add(chest);
                         ServerDropLoot(spots[5] + rot * Vector3.forward * 1.6f + Vector3.up * 0.4f, LootKind.Key, (int)KeyKind.Bone);
@@ -118,7 +118,7 @@ namespace Deepbound.World
             var rot = FacingRoom(group, site.Chest);
             if (chestPrefab != null)
             {
-                var chest = Spawn(chestPrefab, room != null ? DropSpots.ClearForChest(site.Chest, rot, room) : site.Chest, rot);
+                var chest = Spawn(chestPrefab, DropSpots.ClearForChest(site.Chest, room), rot);
                 chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                 spawned.Add(chest);
             }

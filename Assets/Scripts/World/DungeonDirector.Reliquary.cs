@@ -32,7 +32,7 @@ namespace Deepbound.World
             if (quiet.Count == 0) quiet = layout.Rooms.FindAll(r => QuietForRemains(layout, r, RoomKind.Combat) && !IsAmbushRoom(r));
             if (quiet.Count == 0) return;
             var room = quiet[Random.Range(0, quiet.Count)];
-            var at = UnityEngine.AI.NavMesh.SamplePosition(room.Center, out var h, 3f, UnityEngine.AI.NavMesh.AllAreas) ? h.position : room.Center;
+            var at = Occupancy.Claim(UnityEngine.AI.NavMesh.SamplePosition(room.Center, out var h, 3f, UnityEngine.AI.NavMesh.AllAreas) ? h.position : room.Center, Occupancy.Radius(reliquaryGatePrefab), room, 2.5f, Occupancy.Rule.Fixed);
             Spawn(reliquaryGatePrefab, at, Quaternion.LookRotation(layout.Rooms[0].Center - room.Center));
             Debug.Log("[Director] a reliquary door stands in room " + room.Id);
         }

@@ -570,7 +570,7 @@ namespace Deepbound.World
                         bool blocks = false;
                         foreach (var hollow in crypt.Holes)
                             if (Vector3.Distance(crypt.HoleFace(hollow), spot) < WallHole.Width / 2f + 2.8f) blocks = true;
-                        if (blocks) continue;
+                        if (blocks || crypt.FeatureSpots.Exists(o => Vector3.Distance(o, spot) < CoffinSpacing)) continue;
                         crypt.FeatureSpots.Add(spot);
                     }
                 }
@@ -1060,6 +1060,8 @@ namespace Deepbound.World
         }
 
         public const float DoorClear = 4.5f;
+
+        public const float CoffinSpacing = 2.7f;
 
         public static bool NearDoor(Room room, Vector3 p, float clear = DoorClear)
         {

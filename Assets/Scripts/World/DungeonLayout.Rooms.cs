@@ -7,7 +7,7 @@ namespace Deepbound.World
     {
         public static RoomFeature ForcedMechanicRoom;
 
-        public const float MechanicRoomChance = 0.4f, MineBeamLane = 3.4f;
+        public const float MechanicRoomChance = 0.4f, MineBeamLane = 3.4f, LiftWinchBack = 0.95f;
 
         public readonly struct RoomFrame
         {
@@ -143,7 +143,7 @@ namespace Deepbound.World
                 case RoomFeature.OssuaryLift:
                 {
                     var deck = f.At(0f, hb * 0.45f);
-                    room.FeatureSpots.Add(f.At(f.HalfAcross - 1.8f, -hb + 3.2f));
+                    room.FeatureSpots.Add(deck + f.Back * LiftWinchBack);
                     room.FeatureSpots.Add(deck);
                     room.FeatureSpots.Add(deck + Vector3.down * LiftDrop);
                     break;

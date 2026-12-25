@@ -18,6 +18,16 @@ namespace Deepbound.World
         private readonly Dictionary<int, List<EnemyBrain>> captives = new Dictionary<int, List<EnemyBrain>>();
         private float nextCaptiveBeat;
 
+        private void ResetMechanicRooms()
+        {
+            captives.Clear();
+            floods.Clear();
+            bowls.Clear();
+            kennels.Clear();
+            boiling.Clear();
+            ResetTeamrooms();
+        }
+
         private void SetupMechanicRoom(DungeonLayout.Room room)
         {
             var spots = room.FeatureSpots;
@@ -45,7 +55,7 @@ namespace Deepbound.World
                     var face = room.Center - spots[0];
                     face.y = 0f;
                     var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
-                    var chest = Spawn(chestPrefab, DropSpots.ClearForChest(spots[0], rot, room), rot);
+                    var chest = Spawn(chestPrefab, DropSpots.ClearForChest(spots[0], room), rot);
                     chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                     spawned.Add(chest);
                     break;

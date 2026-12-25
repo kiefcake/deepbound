@@ -329,6 +329,7 @@ namespace Deepbound.World
 
         public NetworkObject SpawnEntering(NetworkObject prefab, Vector3 at, Quaternion rot, float wallShare = 0.45f, float portalShare = 0.2f)
         {
+            if (prefab.TryGetComponent<EnemyBrain>(out var brain) && !(brain is BossBrain)) at = Occupancy.Foe(at, Layout?.RoomAt(at, 0.5f), Occupancy.FoeRadiusOf(prefab));
             var kind = PickEntrance(ref at, ref rot, out var from, wallShare, portalShare);
             var obj = Instantiate(prefab, at, rot);
             if (obj.TryGetComponent<EnemyBrain>(out var b)) b.PrepareEntrance(kind, from);

@@ -17,6 +17,7 @@ namespace Deepbound.World
             return obj.GetComponent<HearthBrazier>();
         }
         private byte nextVigil;
+        private const float VigilFoot = 0.3f, PrisonerFoot = 0.7f, ChandelierFoot = 0.9f;
 
         public readonly NetworkVariable<uint> CampKeeps = new NetworkVariable<uint>();
 
@@ -63,6 +64,7 @@ namespace Deepbound.World
                     var obj = Instantiate(chandelierPrefab, cleat, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward));
                     obj.GetComponent<Chandelier>().HangAt.Value = hang;
                     obj.Spawn(destroyWithScene: true);
+                    Occupancy.Add(hang, ChandelierFoot);
                 }
 
                 if (breakablePrefab != null && !TestMode && rng.NextDouble() < 0.35)
@@ -74,7 +76,7 @@ namespace Deepbound.World
                         var at = room.Center + new Vector3(((float)rng.NextDouble() * 2f - 1f) * hx, 0f, ((float)rng.NextDouble() * 2f - 1f) * hz);
                         if (Vector3.Distance(at, room.Center) < 2.5f) at += (at - room.Center).normalized * 2.5f + Vector3.right * 0.01f;
                         if (!NavMesh.SamplePosition(at, out var ph, 1.2f, NavMesh.AllAreas)) continue;
-                        SpawnBreakable(Breakable.Kind.CrackedPillar, ph.position);
+                        SpawnBreakable(Breakable.Kind.CrackedPillar, ph.position, true);
                     }
                 }
             }
@@ -87,7 +89,7 @@ namespace Deepbound.World
                 for (int i = 0; i < VigilCandle.PerVigil; i++)
                 {
                     float sx = (i % 2 == 0 ? -1f : 1f), sz = (i < 2 ? -1f : 1f);
-                    var at = DropSpots.Stand(room.Center, room.Center + new Vector3(sx * (room.Size.x / 2f - 3f), 0f, sz * (room.Size.y / 2f - 3f)), 0.3f, 2f);
+                    var at = Occupancy.Claim(DropSpots.Stand(room.Center, room.Center + new Vector3(sx * (room.Size.x / 2f - 3f), 0f, sz * (room.Size.y / 2f - 3f)), 0.3f, 2f), VigilFoot, room);
                     var obj = Instantiate(vigilCandlePrefab, at, Quaternion.identity);
                     obj.GetComponent<VigilCandle>().Vigil.Value = id;
                     obj.Spawn(destroyWithScene: true);
@@ -100,7 +102,7 @@ namespace Deepbound.World
                 if (sides.Count > 0)
                 {
                     var room = sides[rng.Next(sides.Count)];
-                    var at = WallSpot(room, rng);
+                    var at = Occupancy.Claim(WallSpot(room, rng, PrisonerFoot), PrisonerFoot, room);
                     var face = room.Center - at; face.y = 0f;
                     var obj = Instantiate(prisonerPrefab, at, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward));
                     obj.Spawn(destroyWithScene: true);

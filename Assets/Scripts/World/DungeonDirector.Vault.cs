@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Deepbound.Enemies;
 using Deepbound.Loot;
+using Deepbound.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -17,8 +18,11 @@ namespace Deepbound.World
             public Vector3 Coffer;
             public List<Vector3> Doors;
             public readonly List<EnemyBrain> Foes = new List<EnemyBrain>();
+            public int Trickled;
             public bool Opened;
         }
+
+        public static int VaultTrickleBudget(int players) => 2 + 2 * Mathf.Max(1, players);
 
         private readonly Dictionary<int, VaultSite> vaults = new Dictionary<int, VaultSite>();
 
@@ -48,12 +52,14 @@ namespace Deepbound.World
         {
             if (!vaults.TryGetValue(group, out var site) || site.Opened || Layout == null) return null;
             site.Foes.RemoveAll(b => b == null || !b.IsSpawned || b.IsDead);
-            int cap = Mathf.Min(VaultFoeCap, 1 + Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count));
-            if (site.Foes.Count >= cap) return null;
+            int players = Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count);
+            int cap = Mathf.Min(VaultFoeCap, 1 + players);
+            if (site.Foes.Count >= cap || site.Trickled >= VaultTrickleBudget(players)) return null;
             var door = site.Doors != null && site.Doors.Count > 0 ? site.Doors[Random.Range(0, site.Doors.Count)] : site.Coffer;
             var raised = ServerSpawnPackList(door, 1, false);
             foreach (var b in raised) b.ServerAggroNearest();
             site.Foes.AddRange(raised);
+            site.Trickled += raised.Count;
             return raised.Count > 0 ? raised[0] : null;
         }
 
@@ -67,7 +73,7 @@ namespace Deepbound.World
             var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
             if (chestPrefab != null)
             {
-                var chest = Spawn(chestPrefab, room != null ? DropSpots.ClearForChest(site.Coffer, rot, room) : site.Coffer, rot);
+                var chest = Spawn(chestPrefab, DropSpots.Hold(site.Coffer), rot);
                 chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                 spawned.Add(chest);
             }
@@ -76,6 +82,17 @@ namespace Deepbound.World
             float tier = Tier(Layout != null ? Layout.Depth : 0);
             for (int i = 0; i < 4; i++) ServerDropLoot(front + Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward * 0.9f, LootKind.Gold, 18 + 8 * (int)tier);
         }
+
+        public bool VaultOccupied(int group, Vector3 coffer, float near)
+        {
+            var room = RoomOf(group);
+            if (room != null) return Occupied(room);
+            foreach (var p in PlayerLife.All)
+                if (p != null && p.Targetable && (p.transform.position - coffer).sqrMagnitude <= near * near) return true;
+            return false;
+        }
+
+        public int VaultTrickled(int group) => vaults.TryGetValue(group, out var site) ? site.Trickled : 0;
 
         public bool VaultOpened(int group) => vaults.TryGetValue(group, out var site) && site.Opened;
 

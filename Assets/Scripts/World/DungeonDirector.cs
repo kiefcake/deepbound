@@ -115,15 +115,61 @@ namespace Deepbound.World
                && (r.Feature == RoomFeature.None || (kind == RoomKind.Combat && (r.Feature == RoomFeature.GreatHall || r.Feature == RoomFeature.Crypt)))
                && !(layout.PeddlerSpot.HasValue && r.Contains(layout.PeddlerSpot.Value, 0.5f));
 
+        private const float RemainsFoot = 0.9f, PageFoot = 0.45f, AltarFoot = 0.85f, WheelFoot = 1.55f;
+        private const float WheelHeight = 4f, WheelLift = 2.11f;
+        private const float SteerMin = 0.35f, SteerHeight = 1.6f;
+        private bool seating;
+        private static readonly Vector3 WheelClear = new Vector3(1.1f, 1.85f, 0.38f);
+
+        private void SpawnFateWheel(DungeonLayout.Room room)
+        {
+            var spots = new System.Collections.Generic.List<(Vector3 At, Quaternion Rot)>();
+            for (int side = 0; side < 4; side++)
+            {
+                if (room.Doors[side] || room.HoleOn(side) != null || room.Balconies.Contains(side)) continue;
+                var d = DungeonLayout.Dir[side];
+                var outward = new Vector3(d.x, 0f, d.y);
+                bool alongX = side == 0 || side == 2;
+                float half = (alongX ? room.Size.y : room.Size.x) / 2f, run = (alongX ? room.Size.x : room.Size.y) / 4f;
+                var tangent = alongX ? Vector3.right : Vector3.forward;
+                for (int k = 0; k < 3; k++)
+                    spots.Add((OnFloor(room, room.Center + outward * (half - 0.9f) + tangent * (k == 0 ? 0f : k == 1 ? -run : run)), Quaternion.LookRotation(-outward)));
+            }
+            int corners = spots.Count;
+            for (int c = 0; c < 4; c++)
+            {
+                var corner = OnFloor(room, room.Center + new Vector3(((c & 1) == 0 ? 1f : -1f) * (room.Size.x / 2f - 2.2f), 0f, ((c & 2) == 0 ? 1f : -1f) * (room.Size.y / 2f - 2.2f)));
+                var face = room.Center - corner;
+                face.y = 0f;
+                spots.Add((corner, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward)));
+            }
+            foreach (var (at, rot) in spots)
+            {
+                if (!Occupancy.Free(at, WheelFoot, Occupancy.Rule.Loose) || Physics.CheckBox(at + Vector3.up * WheelLift, WheelClear, rot, ~0, QueryTriggerInteraction.Ignore)) continue;
+                Occupancy.Add(at, WheelFoot);
+                Spawn(fateWheelPrefab, at, rot);
+                return;
+            }
+            var (fallback, turn) = spots[corners];
+            Spawn(fateWheelPrefab, Occupancy.Claim(fallback, WheelFoot, room, WheelHeight, Occupancy.Rule.Loose), turn);
+        }
+
+        private static int BackWall(DungeonLayout.Room room)
+        {
+            for (int s = 3; s >= 0; s--) if (room.Doors[s] && !room.Doors[(s + 2) % 4]) return (s + 2) % 4;
+            for (int s = 0; s < 4; s++) if (!room.Doors[s]) return s;
+            return 0;
+        }
+
         public ExpeditionRemains ServerPlaceRemains(DungeonLayout.Room room, System.Random rng, int member)
         {
             if (remainsPrefab == null) return null;
-            var at = WallSpot(room, rng);
+            var at = WallSpot(room, rng, RemainsFoot);
             var face = room.Center - at; face.y = 0f;
             if (face.sqrMagnitude < 0.01f) face = Vector3.forward;
-
             at -= face.normalized * 0.35f;
             if (NavMesh.SamplePosition(at, out var rhit, 1.5f, NavMesh.AllAreas)) at.y = rhit.position.y;
+            at = Occupancy.Claim(at, RemainsFoot, room);
             return ServerDebugRemains(at, face.normalized, member);
         }
 
@@ -149,7 +195,7 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject fateWheelPrefab;
 
         private static bool WheelFloorOk(DungeonLayout.Room r) => !DungeonLayout.PitFloor(r.Feature) && r.Feature != RoomFeature.Crypt && r.Feature != RoomFeature.SunkenCourt
-            && r.Feature != RoomFeature.Cistern && r.Feature != RoomFeature.Lavafield && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Rampart && r.Feature != RoomFeature.Stairwell && !r.Under;
+            && r.Feature != RoomFeature.Cistern && r.Feature != RoomFeature.Lavafield && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Rampart && r.Feature != RoomFeature.Stairwell && !r.Under && r.Height >= WheelHeight + 0.3f;
 
         private static Vector3 OnFloor(DungeonLayout.Room room, Vector3 at)
         {
@@ -201,7 +247,7 @@ namespace Deepbound.World
 
                         float ring = Mathf.Min(11.5f, Mathf.Min(room.Size.x, room.Size.y) / 2f - 2.2f);
                         var at = DropSpots.Stand(c, c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * ring, 0.6f, 1.8f);
-                        SpawnBreakable(Breakable.Kind.HealPylon, at);
+                        SpawnBreakable(Breakable.Kind.HealPylon, at, true);
                     }
                     break;
                 }
@@ -243,7 +289,7 @@ namespace Deepbound.World
             room.Quirk = keep;
         }
 
-        public void ServerDebugPylon(Vector3 at) { if (breakablePrefab != null) SpawnBreakable(Breakable.Kind.HealPylon, at); }
+        public void ServerDebugPylon(Vector3 at) { if (breakablePrefab != null) SpawnBreakable(Breakable.Kind.HealPylon, at, true); }
 
         public ArenaEngine ServerDebugEngine(ArenaEngine.Kind kind, Vector3 at, Vector3 target) => arenaEnginePrefab != null ? SpawnEngine(kind, at, at + Vector3.forward, target) : null;
 
@@ -828,6 +874,7 @@ namespace Deepbound.World
             TallyArriveAfter.Value = Mathf.Max(180f, TallyArriveAfter.Value);
 
             BakeNavMesh();
+            seating = true;
             SetupLair(Layout);
             SpawnObjects(Layout);
             SetupEncounters(Layout);
@@ -839,6 +886,7 @@ namespace Deepbound.World
             ApplyOmen(true);
             SpawnEnemies(Layout);
             AssignKeys(Layout);
+            seating = false;
             if (!Practice.Value && !tutorial) BeginContract(Layout.Depth);
 
             Scried.Value = false;
@@ -906,7 +954,7 @@ namespace Deepbound.World
             floorBuiltAt = Time.time;
             Art.TheSilence.Cancel();
 
-            if (built != null) Destroy(built);
+            if (built != null) { built.SetActive(false); Destroy(built); }
             Combat.Arrows.Clear();
             Floes.Clear();
             Crusts.Clear();
@@ -914,12 +962,14 @@ namespace Deepbound.World
             if (floor.y == LobbyDepth)
             {
                 Layout = null;
+                Occupancy.Reset(null);
                 Art.ArtLibrary.Remap = null;
                 built = Lobby.Build();
             }
             else
             {
                 Layout = DungeonLayout.Generate(floor.x, floor.y);
+                Occupancy.Reset(Layout);
                 built = DungeonBuilder.Build(Layout);
                 BuildLava(Layout, built != null ? built.transform : null);
                 BuildWaterways(Layout, built != null ? built.transform : null);
@@ -1024,9 +1074,11 @@ namespace Deepbound.World
                     {
                         var at = p + (k > 0 ? new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, UnityEngine.Random.Range(-1f, 1f)) : Vector3.zero);
                         if (NavMesh.SamplePosition(at, out var hit, 3f, NavMesh.AllAreas)) at = hit.position;
+                        at = Occupancy.Foe(at, room, Occupancy.FoeRadiusOf(prefab));
                         var obj = Instantiate(prefab, at, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
                         obj.Spawn(destroyWithScene: true);
                         var brain = obj.GetComponent<EnemyBrain>();
+                        Occupancy.Settle(brain, room);
                         brain.ServerScale(players, layout.Depth);
                         if (brain is NecromancerBrain necro) necro.SetMinionPrefab(skeletonPrefab);
                         if (UnityEngine.Random.value < eliteChance) brain.ServerMakeElite();
@@ -1158,10 +1210,11 @@ namespace Deepbound.World
                 if (pageRooms.Count > 0)
                 {
                     var room = pageRooms[prng.Next(pageRooms.Count)];
-                    var pat = WallSpot(room, prng);
+                    var pat = WallSpot(room, prng, PageFoot);
                     var pface = room.Center - pat;
                     pface.y = 0f;
                     if (NavMesh.SamplePosition(pat, out var phit, 2f, NavMesh.AllAreas)) pat = phit.position;
+                    pat = Occupancy.Claim(pat, PageFoot, room);
                     var pobj = Instantiate(lorePagePrefab, pat, Quaternion.LookRotation(-pface));
                     pobj.GetComponent<LorePage>().Index.Value = (byte)UI.Journal.PickFor(Act(layout.Depth), prng);
                     pobj.Spawn(destroyWithScene: true);
@@ -1179,7 +1232,7 @@ namespace Deepbound.World
                 {
                     var room = sides[UnityEngine.Random.Range(0, sides.Count)];
                     var rat = atWall ? WallSpot(room, new System.Random(layout.Seed ^ 0x71c)) : room.Center + new Vector3(0.8f, 0f, 0.8f);
-                    rat = DropSpots.Stand(room.Center, rat, 0.4f, 0.6f);
+                    rat = Occupancy.Place(DropSpots.Stand(room.Center, rat, 0.4f, 0.6f), Occupancy.Radius(reliquaryPrefab), room);
                     Spawn(reliquaryPrefab, rat, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
                 }
             }
@@ -1256,15 +1309,13 @@ namespace Deepbound.World
             {
                 if (room.Kind == RoomKind.Side && chestPrefab != null && !room.Special)
                 {
-                    int entry = 0;
-                    for (int s = 0; s < 4; s++) if (room.Doors[s]) entry = s;
-                    var back = -new Vector3(DungeonLayout.Dir[entry].x, 0f, DungeonLayout.Dir[entry].y);
+                    int backSide = BackWall(room);
+                    var back = new Vector3(DungeonLayout.Dir[backSide].x, 0f, DungeonLayout.Dir[backSide].y);
 
-                    float toBack = (entry == 0 || entry == 2 ? room.Size.y : room.Size.x) / 2f - 1.5f;
+                    float toBack = (backSide == 0 || backSide == 2 ? room.Size.y : room.Size.x) / 2f - 1.5f;
                     var chestRot = Quaternion.LookRotation(-back);
                     var chestAt = room.Center + back * toBack;
 
-                    int backSide = (entry + 2) % 4;
                     var backHole = room.HoleOn(backSide);
                     if (backHole != null)
                     {
@@ -1276,36 +1327,17 @@ namespace Deepbound.World
                         t = Mathf.Clamp(t, -wallHalf + 1.2f, wallHalf - 1.2f);
                         chestAt += alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t);
                     }
-                    var chest = Spawn(chestPrefab, DropSpots.ClearForChest(chestAt, chestRot, room), chestRot);
+                    var chest = Spawn(chestPrefab, DropSpots.ClearForChest(chestAt, room, Occupancy.Rule.Loose), chestRot);
 
                     if (mimicPrefab != null && !TestMode && !room.Peaceful && rng.NextDouble() < (layout.Depth == 0 ? 0.12 : 0.2)) chest.GetComponent<Chest>().Mimic.Value = true;
                     chest.GetComponent<Chest>().SetLootPrefab(lootPrefab);
                 }
 
-                if (room == wheelRoom)
-                {
-                    bool placed = false;
-                    for (int side = 0; side < 4 && !placed; side++)
-                    {
-                        if (room.Doors[side] || room.HoleOn(side) != null || room.Balconies.Contains(side)) continue;
-                        var d = DungeonLayout.Dir[side];
-                        var outward = new Vector3(d.x, 0f, d.y);
-                        float half = (side == 0 || side == 2 ? room.Size.y : room.Size.x) / 2f;
-                        Spawn(fateWheelPrefab, OnFloor(room, room.Center + outward * (half - 0.7f)), Quaternion.LookRotation(-outward));
-                        placed = true;
-                    }
-                    if (!placed)
-                    {
-                        var corner = room.Center + new Vector3(room.Size.x / 2f - 2.2f, 0f, room.Size.y / 2f - 2.2f);
-                        var face = room.Center - corner;
-                        face.y = 0f;
-                        Spawn(fateWheelPrefab, OnFloor(room, corner), Quaternion.LookRotation(face));
-                    }
-                }
+                if (room == wheelRoom) SpawnFateWheel(room);
 
                 if (room == altarRoom)
                 {
-                    Spawn(altarPrefab, room.Center + new Vector3(0f, 0f, room.Size.y / 2f - 1.8f), Quaternion.Euler(0f, 180f, 0f));
+                    Spawn(altarPrefab, Occupancy.Claim(room.Center + new Vector3(0f, 0f, room.Size.y / 2f - 1.8f), AltarFoot, room, 1f, Occupancy.Rule.Loose), Quaternion.Euler(0f, 180f, 0f));
                 }
 
                 if (room.Kind == RoomKind.Boss || room.Kind == RoomKind.Start) continue;
@@ -1430,18 +1462,45 @@ namespace Deepbound.World
 
         private NetworkObject Spawn(NetworkObject prefab, Vector3 at, Quaternion rot)
         {
+            bool foe = prefab.TryGetComponent<EnemyBrain>(out var brain);
+            if (foe && seating && !(brain is BossBrain) && !(brain is LurkerBrain)) at = Occupancy.Foe(at, Layout?.RoomAt(at, 0.5f), Occupancy.FoeRadiusOf(prefab));
             var obj = Instantiate(prefab, at, rot);
             obj.Spawn(destroyWithScene: true);
+            if (foe)
+            {
+                if (seating) Occupancy.Settle(obj.GetComponent<EnemyBrain>());
+                return obj;
+            }
+            float radius = Occupancy.Radius(prefab);
+            if (obj.TryGetComponent<Sarcophagus>(out _) || obj.TryGetComponent<Reliquary>(out _) || !obj.TryGetComponent<Interactable>(out _)) Occupancy.Add(at, radius);
+            if (obj.TryGetComponent<Collider>(out var body) && !body.isTrigger) Steer(obj.gameObject, radius);
             return obj;
         }
 
-        private void SpawnBreakable(Breakable.Kind kind, Vector3 at)
+        private static void Steer(GameObject go, float radius)
         {
+            if (radius < SteerMin || go.TryGetComponent<NavMeshObstacle>(out _)) return;
+            var obstacle = go.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Capsule;
+            obstacle.radius = radius - 0.1f;
+            obstacle.height = SteerHeight;
+            obstacle.center = Vector3.up * (SteerHeight / 2f);
+            obstacle.carving = false;
+        }
+
+        private void SpawnBreakable(Breakable.Kind kind, Vector3 at, bool required = false)
+        {
+            var room = Layout?.RoomAt(at, 0.5f);
+            float radius = Occupancy.Radius(kind), height = Occupancy.Height(kind);
+            at = Occupancy.Place(at, radius, room, height);
+            if (!required && !Occupancy.Fits(at, radius, height, room, Occupancy.Rule.Lava | Occupancy.Rule.Things)) return;
+            Occupancy.Add(at, radius);
             var obj = Instantiate(breakablePrefab, at, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
             var b = obj.GetComponent<Breakable>();
             b.Type.Value = kind;
             b.SetLootPrefab(lootPrefab);
             obj.Spawn(destroyWithScene: true);
+            Steer(obj.gameObject, Occupancy.Radius(kind));
         }
 
         private static bool BlocksHole(DungeonLayout.Room room, Vector3 spot)
@@ -1451,9 +1510,11 @@ namespace Deepbound.World
             return false;
         }
 
-        private static Vector3 WallSpot(DungeonLayout.Room room, System.Random rng)
+        private const int WallSpotTries = 12;
+
+        private static Vector3 WallSpot(DungeonLayout.Room room, System.Random rng, float radius = 0.5f)
         {
-            for (int tries = 0; tries < 8; tries++)
+            for (int tries = 0; tries < WallSpotTries; tries++)
             {
                 int side = rng.Next(4);
                 var d = DungeonLayout.Dir[side];
@@ -1464,10 +1525,10 @@ namespace Deepbound.World
                 float off = (alongX ? room.Size.y : room.Size.x) / 2f - 1.0f;
                 var spot = room.Center + new Vector3(d.x, 0f, d.y) * off + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
                 if (BlocksHole(room, spot)) continue;
-                if (tries < 7 && Physics.CheckBox(spot + Vector3.up * 0.9f, new Vector3(0.4f, 0.65f, 0.4f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (tries < WallSpotTries - 1 && (!Occupancy.Free(spot, radius) || Physics.CheckBox(spot + Vector3.up * 0.9f, new Vector3(Mathf.Max(0.4f, radius * 0.8f), 0.65f, Mathf.Max(0.4f, radius * 0.8f)), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))) continue;
                 return spot;
             }
-            return room.Center + new Vector3(room.Size.x / 2f - 1.2f, 0f, room.Size.y / 2f - 1.2f);
+            return Occupancy.Place(room.Center + new Vector3(room.Size.x / 2f - 1.2f, 0f, room.Size.y / 2f - 1.2f), radius, room);
         }
 
         public enum Formation { None, ShieldWall, Pack, Horde, Coven }

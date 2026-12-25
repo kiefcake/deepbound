@@ -355,6 +355,7 @@ namespace Deepbound.Enemies
             }
 
             MeshKit.MergeRig(Rig);
+            RigLod.Build(Rig);
 
             ApplySize();
             Title.OnValueChanged += (_, t) => { if (t.Length > 0) ScaleAsChampion(); };
@@ -753,7 +754,7 @@ namespace Deepbound.Enemies
 
             ApplyKnockback();
 
-            agent.speed = (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.OmenSpeed * World.DungeonDirector.EventSpeed * Mathf.Lerp(1f, WoundedPace, Wounded);
+            agent.speed = TravelSpeed;
 
             byte fx = (byte)((wardUp ? 1 : 0) | (Enraged && Time.time < enragedUntil ? 2 : 0) | (Severed ? 4 : 0) | (Time.time < bannerUntil ? 8 : 0) | (LanternGuarded ? 16 : 0));
             if (FxFlags.Value != fx) FxFlags.Value = fx;
@@ -858,7 +859,7 @@ namespace Deepbound.Enemies
             if (target != null) investigateUntil = 0f;
             if (target == null)
             {
-                ReturnHome();
+                if (!TickErrand()) ReturnHome();
                 return;
             }
 
@@ -1287,7 +1288,10 @@ namespace Deepbound.Enemies
         private Vector3[] patrol;
         private int patrolIndex, patrolStep = 1;
         private EnemyBrain patrolLeader;
-        private Vector3 patrolOffset;
+        private Vector3 patrolOffset, leaderHome;
+
+        private Vector3 ClearOf(Vector3 want, Vector3 fallback) =>
+            World.Occupancy.Walled(want, World.Occupancy.FoeRadiusOf(this), 1.8f) ? fallback : want;
 
         public bool OnPatrol => patrol != null;
 
@@ -1304,7 +1308,8 @@ namespace Deepbound.Enemies
             patrolOffset = offset;
             patrolIndex = 0;
             patrolStep = 1;
-            home = route[0] + offset;
+            leaderHome = route[0];
+            home = ClearOf(route[0] + offset, route[0]);
             Patrolling.Value = true;
         }
 
@@ -1313,13 +1318,17 @@ namespace Deepbound.Enemies
             if (patrolLeader != null && (patrolLeader.IsDead || !patrolLeader.IsSpawned)) patrolLeader = null;
             if (patrolLeader != null)
             {
-                home = patrolLeader.home + patrolOffset;
+                if (patrolLeader.home != leaderHome)
+                {
+                    leaderHome = patrolLeader.home;
+                    home = ClearOf(leaderHome + patrolOffset, leaderHome);
+                }
                 return;
             }
             if (FlatDistance(home) > 2.5f) return;
             if (patrolIndex + patrolStep < 0 || patrolIndex + patrolStep >= patrol.Length) patrolStep = -patrolStep;
             patrolIndex += patrolStep;
-            home = patrol[patrolIndex] + patrolOffset;
+            home = ClearOf(patrol[patrolIndex] + patrolOffset, patrol[patrolIndex]);
         }
 
         private void ReturnHome()
@@ -1356,7 +1365,7 @@ namespace Deepbound.Enemies
             {
                 nextIdleStroll = Time.time + Random.Range(4f, 10f);
                 var p = home + new Vector3(Random.Range(-2.5f, 2.5f), 0f, Random.Range(-2.5f, 2.5f));
-                if (NavMesh.SamplePosition(p, out var hit, 1.2f, NavMesh.AllAreas)) agent.SetDestination(hit.position);
+                if (NavMesh.SamplePosition(p, out var hit, 1.2f, NavMesh.AllAreas) && !World.Occupancy.Walled(hit.position, World.Occupancy.FoeRadiusOf(this), 1.8f)) agent.SetDestination(hit.position);
             }
         }
 
@@ -1370,7 +1379,7 @@ namespace Deepbound.Enemies
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), Time.deltaTime / sharpness);
         }
 
-        private void ApplyKnockback()
+        protected void ApplyKnockback()
         {
             if (knockback.sqrMagnitude < 0.01f) return;
             agent.Move(knockback * Time.deltaTime);
@@ -1522,6 +1531,10 @@ namespace Deepbound.Enemies
         }
 
         protected virtual float SpeedScale => 1f;
+
+        protected float TravelSpeed => (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.OmenSpeed * World.DungeonDirector.EventSpeed * Mathf.Lerp(1f, WoundedPace, Wounded);
+
+        protected virtual bool TickErrand() => false;
 
         public readonly NetworkVariable<byte> Status = new NetworkVariable<byte>();
 
