@@ -1,10 +1,11 @@
 # Deepbound — working notes for Claude
 
 First-person 1-4 player co-op gothic dungeon crawler. Unity **6000.3.23f1**, **URP**, **Netcode for GameObjects 2.13**
-(UnityTransport for LAN/VPN/tests, Steam P2P transport and lobbies for play). Seven classes, camp between floors,
+(UnityTransport for LAN/VPN/tests, Steam P2P transport and lobbies for play). Eight classes, camp between floors,
 ten floors in five acts. Design source of truth: `docs/DESIGN_DOC.md`.
 
-The user directs and play-tests; Claude makes the design, art and engineering calls, records them and keeps going.
+The user directs and play-tests; Claude makes the design, art and engineering calls, records them and keeps going,
+inside the depth-first limits and the playtest gate in `docs/AGENT_PROMPT.md`.
 **Start every session with `docs/AGENT_PROMPT.md`** (the loop, hard rules, backlog), then the open items in
 `docs/CAMP_AUDIT.md` and the CURRENT section of `docs/BOT_FINDINGS.md` (`python tools/bot_digest.py` regenerates it).
 Production rules: `docs/PRODUCTION.md`.
@@ -31,9 +32,10 @@ Each `docs/systems/` file describes its area **as it is now**. When a change lan
 
 - `origin` = https://github.com/kiefcake/deepbound (PUBLIC; local `main` -> remote `master`). **Push only when the user asks**; scan for secrets first.
 - Never commit `Assets/Scenes/Deepbound.unity`, `Assets/Scripts/Networking/FloorTour.cs` (+.meta), `Assets/Scripts/Networking/NetworkLauncher.cs` or `tools/floor_sheets.py`: they hold local work the user keeps uncommitted. Commit by path.
-- **Code rule (hard)**: every script opened or created is left at best practice: no comments, no placeholders, no dead code, optimised. `python tools/strip_comments.py <files>` strips comments safely. Design reasons live in docs, not code.
+- **Code rule (hard)**: no placeholders, TODOs, stubs, dead or commented-out code; the code you change is left at best practice and optimised. A clean-up wider than the change is its own commit, never mixed into a feature.
+- **Comments**: none that narrate what code does. A one-line comment is expected where code does something non-obvious that the next reader would otherwise undo (an engine quirk, an ordering constraint, a sharp edge below). Design reasons live in docs. `python tools/strip_comments.py <files>` strips comments when a file has narrating ones; check it kept the why-comments.
 - `python tools/compile_check.py [--warnings]` compiles without Unity; keep it at 0 errors and 0 warnings.
-- IMGUI styles: never `new GUIStyle(...)` in a draw call; use `UiSkin.Derive(base, color, fontSize:, fontStyle:, align:, wrap:, slot:)` with its own `slot:` per draw site; shadows via `UiSkin.ShadowLabel`.
+- IMGUI styles: never `new GUIStyle(...)` in a draw call; use `UiSkin.Derive(base, color, fontSize:, fontStyle:, align:, wrap:, slot:)` with its own `slot:` per draw site; shadows via `UiSkin.ShadowLabel`. Pass `Derive` only stable base styles (a `UiSkin` style or another `Derive` result): its cache is keyed by the base object, so a style built this frame adds a cache entry every frame. A style `Derive` cannot express (padding, rich text, clipping) is built once and cached in a field.
 - `Core/Prefs` is the only PlayerPrefs access. Use `TryGetComponent`, never `GetComponent<T>() ?? AddComponent<T>()`.
 - Use `Art.ViewCamera.Current`, never `Camera.main` (the player camera is not tagged).
 - Files are CRLF. Python edit scripts: `read_text`/`write_text` round-trips CRLF, so match with `"\n"`; put non-ASCII text (·, —) in a `.py` file written with Write, not a heredoc.
@@ -53,9 +55,30 @@ python tools/run_tests.py --build Builds/DeepboundNext --port 78xx     # ~10 min
 - Builds are release by default; `DEEPBOUND_DEV=1` makes a development build (stack traces with lines).
 - Build only into `Builds/DeepboundNext` (overwritten each time; never a new numbered folder), test and shoot from it, then copy it over `Builds/Deepbound/` only when `tasklist | grep -i deepbound` shows the game closed. **Never kill the user's game.**
 - `run_tests.py` runs the host/client smoke test (`-smoketest`) and fails if a name in its `REQUIRED` list is missing; add every new check's name there. Tests never touch the player's save (`TestMode` flags).
-- A failure that is not repeated on a rerun of the same build is a flake (`docs/systems/netcode-and-tools.md` lists the known ones). Never run a windowed game beside `run_tests.py`.
+- A build is good only with zero FAIL lines. A single failure that passes on a rerun of the same build may be a flake, but a check that fails twice in its last five runs is a bug: add a log of why it failed, then fix the cause (game or test). The known flakes in `docs/systems/netcode-and-tools.md` each carry a cause or a fix, never just a name. Never run a windowed game beside `run_tests.py`.
+- New smoke checks go in their own `Networking/SmokeTest.<Area>.cs` partial, never into `SmokeTest.cs`, and set up their own state (their own foe, a cleared area, a fixed spot) instead of relying on what earlier checks left on the shared floor.
 - Windowed tools (only while the user is not playing): `-shots <dir>`, `-gallery`, `-camptour`, `-bosstest <dir>`, `-autoplay <dir>`, `-navcheck`. See netcode-and-tools.md.
-- Commit after each verified chunk, ending with the attribution line the session specifies.
+- Commit after each verified chunk: small commits, one subject each, by path, ending with the attribution line the session specifies. Parallel agents commit on their own worktree branches (`../agent_rules.md`); the lead merges.
+
+## Working beside other sessions (`python tools/coord.py`)
+- **One lead per checkout.** The lead session owns integration: it alone merges branches, commits shared work, runs the
+  combined build and `run_tests.py`, and sends the results to the others. Every other session messages the lead
+  instead of building or committing the shared tree itself.
+- **Claim before you edit.** `coord.py check <you> <paths>` before touching a file another session might have open,
+  `coord.py claim <you> "<why>" <paths or folders>` for what you will edit, `coord.py unclaim <you>` when done.
+  A claimed file belongs to its claimant: message them instead of editing it.
+- **The build lock is for running, not reserving.** Take it only at the moment you start a Unity build, game window,
+  gallery or test, and only through `coord.py run <you> "<what is running>" -- '<command>'`, which waits for the lock,
+  refuses while the user's game is open, and always releases it. The lock text says what is running now, never
+  "waiting for" anything. A user playtest pause is a lock taken with `coord.py take <you> "user playtest"` and
+  released the moment the user says they are done.
+- **`coord.py status`** shows the lock, its age, every Unity or Deepbound process for this project (build, smoke test,
+  tool window or the user's game) and the claims. A lock older than 25 minutes with no project process running is stale;
+  only then may anyone release another session's lock (`coord.py release <you> --force`).
+- **No circular waits.** Before you wait on another session, say what you wait for and check that it can finish without
+  you. If two sessions would wait on each other, the lead decides the order and tells both.
+- **Hand off results, not promises.** A message to another session names the files, the log path and the exact
+  line to look for, so the reader acts without asking back.
 
 ## Code layout (Assets/Scripts)
 
@@ -65,7 +88,7 @@ python tools/run_tests.py --build Builds/DeepboundNext --port 78xx     # ~10 min
 | `Classes/` | `ClassDefinition` (`ClassId`), `AbilityRanks`, `WeaponPaths`, `PathTriads`, `Combos`, `Heirlooms` |
 | `Combat/` | `Health` (server-authoritative HP and damage pipeline), `CombatQuery`, `Arrows`, `Telegraph`, `TrainingDummy` |
 | `Enemies/` | `EnemyBrain` base (senses, gaze, chase, wind-ups, elites) and kinds, `BossBrain`/`LairBrain` and every boss, `Difficulty` (scaling numbers), `BalanceReport` |
-| `Player/` | `NetworkPlayer`, `FirstPersonMotor`, `PlayerLife`, the seven `*Kit` classes behind `IClassKit`, `Flasks`, `Ultimates`, `Teamwork`, pets |
+| `Player/` | `NetworkPlayer`, `FirstPersonMotor`, `PlayerLife`, the eight `*Kit` classes behind `IClassKit`, `Flasks`, `Ultimates`, `Teamwork`, pets |
 | `Progression/` | `PlayerProgress` (partials: class, stats, weapon, sigils, gear, builds), `Shop` |
 | `Loot/` | `LootKind`, `LootTable`, `LootDrop`, `Relics`, `Gear`/`GearDrop`/`GearEffects` |
 | `World/` | `DungeonLayout`, `DungeonBuilder`, `DungeonDirector` (partials: encounters, floor events, room clear, tutorial), rooms, traps, camp props |

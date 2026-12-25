@@ -25,6 +25,7 @@ in `docs/systems/`. Edit a line when a decision changes; git holds the history.
 | Combat | Melee winds up and swings an arc; blocks, dodges with perfect-dodge counters, kicks. Arrows and knives drop; player shots lose damage past 45% of range. No hitstop (camera kick instead). |
 | Growth in a run | Stat potions, the class weapon tempered with embers (+10, a path at +2 mastered at +4, edges), Q/E ranks with a behaviour choice each rank, gear per player, relics, curios and keys, heirloom weapons. |
 | Rewards | Gold and embers shared by default (host can switch to finders keepers); gear is rolled per player. |
+| Scope | No new content kinds (enemies, rooms, relics, weapons, classes, systems, key bindings) unless the user asks (2026-12-25); deepen and finish what exists. The user playtests after every three batches or any change to how a fight plays. |
 | Difficulty | Normal, Hard, Nightmare, Torment (after a full descent); Daily and Endless modes. |
 
 ## Cut on purpose

@@ -7,16 +7,16 @@ names how Deepbound applies it today.
 Every threat must be readable before it hurts you.
 - Every big attack is telegraphed (`Telegraph.Show` circles and lines, wind-up animations whose
   length is the gameplay wind-up). New attacks must use one.
-- Enemies with a special rule wear a floating tag (SHIELDED, ETHEREAL, RITUAL WARD, affixes) or a
-  glowing mark (weak points). New rules get a tag or a mark.
-- Afflictions show on the HUD and as coloured wisps on the afflicted player, so allies can see them.
+- Show, don't tell: an enemy with a special rule wears it on the body or the world (a ward shell, a
+  ghostly body, a glowing weak point, an affix aura, a trail on the floor). A floating word (SHIELDED,
+  ETHEREAL, affix tags) is secondary at most, never the only cue. New rules get a body or world cue first.
+- Afflictions show as cues on the afflicted player (wisps, tint, posture) that allies can see, with a
+  HUD icon for the player it is done to.
 
 ## 2. Teach by play, not by manual
-- First-time contextual tips (`UI/Tips.cs`): each new mechanic is explained once, the first time
-  it is met, then never again (Options can reset or disable them). Since 2026-11-14 only `Tips.Essential` show by
-  default (controls, statuses done to you, co-op rescue, rules that kill without a tell); every other mechanic is left
-  for the player to discover (Options "Explain every mechanic" turns them back on). Do not add tips for new mechanics
-  unless they fall in those groups.
+- Tips (`UI/Tips.cs`) only for controls, statuses done to you, co-op rescue and rules that kill without a
+  tell (`Tips.Essential`), each shown once. Every other mechanic is left for the player to discover
+  (Options "Explain every mechanic" turns the rest back on). Do not add a tip outside those groups.
 - The floor banner states the floor's rule; the pause-menu Guide is the reference, not the tutorial.
 
 ## 3. Feedback for every action ("juice")
@@ -42,9 +42,15 @@ Nothing should only be suffered. Each threat has an answer the player can learn:
 
 ## 7. Stability: test before shipping
 - Every feature lands with a smoke-test check (`-smoketest`), and the build ships only with zero
-  FAIL lines. Tests must never touch the player's real save (`TestMode` flags).
+  FAIL lines. A check that fails twice in its last five runs is a bug to log and fix, not a flake.
+- Each check sets up its own state (its own foe, a cleared area, a fixed spot) in its own
+  `SmokeTest.<Area>.cs` partial, so one check cannot break the next.
+- Tests must never touch the player's real save (`TestMode` flags).
 - Commit after each verified chunk; the playable build is replaced only when the game is closed.
 
 ## 8. Scope and iteration
-- Small, complete increments over big unfinished ones. Balance numbers are first guesses until
-  the play-test pass; they live in one place per system so they are easy to tune.
+- Small, complete increments over big unfinished ones, committed one subject at a time.
+- Depth over breadth: no new content kind (enemy, room, relic, weapon, class, system, key binding)
+  unless the user asks; finish and deepen what exists first (`AGENT_PROMPT.md` Scope).
+- Balance numbers are first guesses until the user has played them (the playtest gate); they live
+  in one place per system so they are easy to tune.
