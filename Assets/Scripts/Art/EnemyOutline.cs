@@ -113,7 +113,7 @@ namespace Deepbound.Art
             return m.name.StartsWith("Fx_");
         }
 
-        private static Mesh Smoothed(Mesh src)
+        internal static Mesh Smoothed(Mesh src)
         {
             var v = src.vertices;
             var n = src.normals;

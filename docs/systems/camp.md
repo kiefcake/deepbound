@@ -19,7 +19,7 @@ open, the gate is a barrier).
 - Silas Crane (merchant), Hobb Ironside (smith), Brother Aldric (priest), Mistress Vey (tailor), Corwin (driver),
   Sergeant Brann (training yard), Ysolde (runewright: sigils and ability ranks), Marta (barkeep), Old Hollis and Big
   Gorm (tavern), Old Wick (poker). They walk errands on the server clock, hold still while you talk, greet once a
-  visit, and stay home in rain.
+  visit, and stay home in rain. Their models are built in `World/Props.Folk.cs` (see `models.md`).
 - Trade follows the PERSON: look at someone within reach and press F for a conversation (trade, work, news, about,
   farewell); the shop panels close when you walk off.
 - Striking a folk adds a grudge (prices +25% a level, make amends for gold); favour from quests lowers prices and

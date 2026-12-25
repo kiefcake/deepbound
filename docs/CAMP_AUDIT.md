@@ -23,6 +23,24 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
 
 ## Open
 
+- [ ] Townsfolk rebuild (`World/Props.Folk.cs`), rendered with `-camptour -tourbot -tourquick` (faces, rounds, station
+  sheets). Every figure is now sculpted: a head with socketed eyes, lids, lips, ears and a hairline cap, a sloped torso
+  (narrower for Vey, Ysolde and Marta), jointed arms with four-fingered hands, and garb per trade. Reads well on the
+  faces sheets: the band (fiddle under the chin with the bow across it, lute with the left hand on the neck, drum and
+  beater), Silas (dark hood, glowing eyes, staff lantern, pack), Hobb (apron, raised hammer), Aldric kneeling at the
+  shrine with a censer, Corwin on the box, Hollis and Gorm with tankards. Fixed after the first render: Silas's face
+  rendered pale (Dark tinted white), Brann's mail mantle read as a steel barrel (now a short aventail), Aldric's tonsure
+  read as a metal halo and his stoles were too wide, the shoulders were puffy and the torso barrel-shaped, and the women
+  read as men (new proportions, Ysolde's face-framing locks, Marta's bun). Fixed after the second render, NOT yet
+  re-rendered (playtest hold): skin moves from `Mat.Bone` to `Mat.Marble` (the bone cracks read as scars on every face),
+  women get finer brows and rosier lips (Vey read as moustached), Ysolde's locks are broader and less white (they read
+  as cords), Marta's hair is a darker auburn so her hairline does not read as a tall forehead under the kerchief, and
+  Vey's shawl is a dark moss wool (the cream one read as puffed sleeves). Still open: Ysolde's face is in shadow in her
+  use view (the obelisk light is behind her); Brann's face shot catches his back while he drills; Hobb's hammer held
+  level from the front can read as a rolling pin; Marta's kerchief is a plain dome.
+- [ ] Station inspector on the same tour: no new flags. Known ones: `tailor_vey` FRONT-INTO her own counter cloth (a
+  false positive like Marta's bar), `omen_stone` and `carriage_corwin` NO-ROOM, `pond_dock` FACES-AWAY 130 degrees (it
+  looks out over the water), `fire_logs` BLOCKED-BY the bonfire. Light is 0.17-0.43 everywhere (nothing DIM or DARK).
 - [ ] Pond in the courtyard (third pond pass, rendered with `-camptour -tourquick`): the user called the wall annex "the worst
   location possible", so the annex is gone (the curtain wall is whole) and the pond sits at `Lobby.PondSpot` (10.8, -6.8)
   east of the central road, between the road lamps (x 4.3), the shrine and its braziers (x 19+) and the gaming tent

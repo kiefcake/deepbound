@@ -84,11 +84,12 @@ namespace Deepbound.Art
 
         private static void Spikes(Transform p, Vector3 centre, float radius, int count, float length, string mat, Color tint)
         {
+            var spike = BeastKit.Horn(length, 0.025f * length / 0.1f, 14f, 0f, 2, 5, 4);
             for (int i = 0; i < count; i++)
             {
                 float y = 1f - 2f * (i + 0.5f) / count, ring = Mathf.Sqrt(1f - y * y), a = i * 2.39996f;
                 var dir = new Vector3(Mathf.Cos(a) * ring, y, Mathf.Sin(a) * ring);
-                Wear(p, Cone("garbSpike" + Mathf.RoundToInt(length * 1000f), 0.025f * length / 0.1f, length), mat, tint, centre + dir * radius * 0.85f, Quaternion.FromToRotation(Vector3.up, dir).eulerAngles);
+                Wear(p, spike, mat, tint, centre + dir * radius * 0.85f, Quaternion.FromToRotation(Vector3.up, dir).eulerAngles);
             }
         }
 
@@ -96,27 +97,41 @@ namespace Deepbound.Art
         {
             float step = length / segments;
             dir.Normalize();
+            var pts = new Vector3[segments + 1];
+            var r = new float[segments + 1];
+            pts[0] = at;
             for (int k = 0; k < segments; k++)
             {
-                var next = at + dir * step;
-                Rod(p, at, next, radius * (1f - (float)k / segments) + 0.004f, radius * (1f - (k + 1f) / segments) + 0.004f, Mat.Leather, VoidSkin, 5);
-                at = next;
+                pts[k + 1] = pts[k] + dir * step;
                 dir = Quaternion.AngleAxis(curl, curlAxis) * dir;
             }
-            Glow(p, MeshKit.Ball(0.016f, 6, 4), VoidFire, at);
+            for (int k = 0; k <= segments; k++) r[k] = radius * (1f - (float)k / segments) + 0.004f;
+            Wear(p, BeastKit.Sweep("garbTendril" + BeastKit.K(at.x, at.y, at.z, curl, segments, length, radius), BeastKit.Curve(segments * 2 + 1, pts), BeastKit.Taper(segments * 2 + 1, r[0], r[segments]), BeastKit.Taper(segments * 2 + 1, r[0], r[segments]), 6), Mat.Leather, VoidSkin, Vector3.zero);
+            for (int k = 1; k < segments; k += Mathf.Max(1, segments / 3))
+            {
+                var side = Vector3.Cross(pts[k + 1] - pts[k - 1], curlAxis).normalized;
+                Wear(p, BeastKit.Blob("garbSucker", new Vector3(0.012f, 0.005f, 0.012f), 8, 3), Mat.Leather, VoidSkin * 1.4f, pts[k] + side * r[k], Quaternion.FromToRotation(Vector3.up, side).eulerAngles, Vector3.one * (r[k] / radius + 0.4f));
+            }
+            Glow(p, BeastKit.Egg(new Vector3(0.012f, 0.018f, 0.012f), 6, 4), VoidFire, pts[segments], Quaternion.FromToRotation(Vector3.up, dir).eulerAngles);
         }
 
         private static void Kelp(Transform p, Vector3 at, float length, float lean)
         {
+            const int n = 9;
             var dir = Vector3.down;
-            float seg = length / 3f;
-            for (int k = 0; k < 3; k++)
+            var pts = new Vector3[n];
+            pts[0] = at;
+            for (int k = 1; k < n; k++)
             {
-                dir = Quaternion.Euler(lean, 0f, lean * 0.7f) * dir;
-                var next = at + dir * seg;
-                Wear(p, MeshKit.Box(new Vector3(0.03f - k * 0.007f, seg + 0.01f, 0.006f)), Mat.Cloth, Weed, (at + next) * 0.5f, Quaternion.FromToRotation(Vector3.up, dir).eulerAngles);
-                at = next;
+                dir = Quaternion.Euler(lean / 3f, 0f, lean * 0.7f / 3f) * dir;
+                pts[k] = pts[k - 1] + dir * (length / (n - 1)) + Vector3.right * 0.012f * Mathf.Sin(k * 1.9f);
             }
+            var width = new float[n];
+            for (int k = 0; k < n; k++) width[k] = 0.012f + 0.014f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, k / (n - 1f) * 1.3f)) * (1f + 0.25f * Mathf.Sin(k * 2.7f));
+            Wear(p, BeastKit.Sweep("garbKelp" + BeastKit.K(length, lean), pts, width, BeastKit.Fill(n, 0.0025f), 4, Vector3.forward), Mat.Cloth, Weed, Vector3.zero);
+            Wear(p, BeastKit.Sweep("garbKelpRib" + BeastKit.K(length, lean), pts, BeastKit.Taper(n, 0.004f, 0.0015f), BeastKit.Taper(n, 0.004f, 0.0015f), 3), Mat.Cloth, Weed * 0.75f, new Vector3(0f, 0f, 0.002f));
+            foreach (int k in new[] { 3, 6 })
+                Wear(p, BeastKit.Egg(new Vector3(0.011f, 0.015f, 0.011f), 6, 4), Mat.Cloth, Weed * 1.25f, pts[k] + Vector3.right * width[k]);
         }
 
         private static void Barnacles(Transform p, Vector3 at, Vector3 normal, float spread, int count, System.Random r)
@@ -133,17 +148,32 @@ namespace Deepbound.Art
         private static Transform Net(Transform p, Vector3 at, Vector3 euler, float w, float h, int cols, int rows, float belly)
         {
             var n = MeshKit.Pivot(p, "Net", at, euler);
+            Vector3 Knot(int c, int k) => new Vector3(-w / 2f + w * c / cols + 0.006f * Mathf.Sin(k * 2.3f + c), -h / 2f + h * k / rows - 0.01f * Mathf.Sin(Mathf.PI * c / cols), -belly * Mathf.Sin(Mathf.PI * c / cols) * (0.6f + 0.4f * Mathf.Sin(Mathf.PI * k / rows)));
+            string key = BeastKit.K(w, h, cols, rows, belly);
             for (int c = 0; c <= cols; c++)
-                Wear(n, MeshKit.Box(new Vector3(0.006f, h, 0.006f)), Mat.Cloth, Cord, new Vector3(-w / 2f + w * c / cols, 0f, -belly * Mathf.Sin(Mathf.PI * c / cols)));
+            {
+                var strand = new Vector3[rows + 1];
+                for (int k = 0; k <= rows; k++) strand[k] = Knot(c, k);
+                Wear(n, BeastKit.Sweep("garbNetCol" + key + c, strand, BeastKit.Fill(rows + 1, 0.0035f), BeastKit.Fill(rows + 1, 0.0035f), 3), Mat.Cloth, Cord, Vector3.zero);
+            }
             for (int k = 0; k <= rows; k++)
-                Wear(n, MeshKit.Box(new Vector3(w, 0.006f, 0.006f)), Mat.Cloth, Cord, new Vector3(0f, -h / 2f + h * k / rows, -belly * 0.6f));
+            {
+                var strand = new Vector3[cols + 1];
+                for (int c = 0; c <= cols; c++) strand[c] = Knot(c, k);
+                Wear(n, BeastKit.Sweep("garbNetRow" + key + k, strand, BeastKit.Fill(cols + 1, 0.0035f), BeastKit.Fill(cols + 1, 0.0035f), 3), Mat.Cloth, Cord * 0.92f, Vector3.zero);
+            }
             return n;
         }
 
         private static void Shard(Transform p, Vector3 at, Vector3 euler, float size, bool lit)
         {
-            if (lit) Glow(p, ShardMesh, VoidFire * 0.8f, at, euler, Vector3.one * size);
-            else Wear(p, ShardMesh, Mat.Obsidian, VoidShell, at, euler, Vector3.one * size);
+            if (lit)
+            {
+                Glow(p, ShardMesh, VoidFire * 0.8f, at, euler, Vector3.one * size);
+                return;
+            }
+            Wear(p, ShardMesh, Mat.Obsidian, VoidShell, at, euler, Vector3.one * size);
+            Wear(p, ShardMesh, Mat.Obsidian, VoidShell * 1.2f, at + Quaternion.Euler(euler) * new Vector3(0.02f, 0f, 0.01f) * size / 0.5f, euler + new Vector3(0f, 40f, 24f), Vector3.one * size * 0.55f);
         }
 
         private static void Skin(HumanoidRig rig, Color skin, Color hide, Color claws)
@@ -181,7 +211,15 @@ namespace Deepbound.Art
                 if (g != null) Object.DestroyImmediate(g);
         }
 
-        private static Mesh ShardMesh => MeshKit.Lathe("garbShard", new[] { new Vector2(0f, 0f), new Vector2(0.03f, 0.035f), new Vector2(0.022f, 0.15f), new Vector2(0f, 0.21f) }, 4);
+        private static Mesh ShardMesh => BeastKit.Blob("garbShard", new Vector3(0.03f, 0.105f, 0.026f), 6, 5, q =>
+        {
+            float t = (q.y + 0.105f) / 0.21f;
+            float taper = t < 0.18f ? t / 0.18f : 1f - 0.22f * (t - 0.18f) / 0.6f;
+            if (t > 0.78f) taper *= Mathf.Clamp01((1f - t) / 0.22f);
+            float r = new Vector2(q.x, q.z).magnitude;
+            float scale = r > 1e-5f ? taper * 0.03f / Mathf.Max(r, 0.004f) : 0f;
+            return new Vector3(q.x * scale, t * 0.21f + (q.x > 0f ? 0.012f : 0f) * Mathf.Clamp01((t - 0.75f) * 4f), q.z * scale * 0.85f);
+        });
         private static Mesh SpineMesh => MeshKit.Lathe("garbSpine", new[] { new Vector2(0.028f, 0f), new Vector2(0.014f, 0.07f), new Vector2(0f, 0.15f) }, 4);
         private static Mesh CrownPoint => Cone("garbPoint", 0.03f, 0.1f);
         private static Mesh BarnacleMesh => MeshKit.Lathe("garbBarnacle", new[] { new Vector2(0.03f, 0f), new Vector2(0.024f, 0.022f), new Vector2(0.012f, 0.034f), new Vector2(0.006f, 0.026f), new Vector2(0f, 0.02f) }, 6);

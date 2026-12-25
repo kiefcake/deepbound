@@ -8,7 +8,7 @@ namespace Deepbound.Art
 
         public static Progression.Cosmetics.Item? PatternOverride;
 
-        public static void Cloak(Transform torso, Color color, float length, float flare, Color? trim = null, bool tattered = false)
+        public static void Cloak(Transform torso, Color color, float length, float flare, Color? trim = null, bool tattered = false, bool lean = false)
         {
             if (CloakOverride.HasValue)
             {
@@ -54,9 +54,52 @@ namespace Deepbound.Art
             if (PatternOverride.HasValue && PatternOverride.Value.Motif != Progression.Cosmetics.Motif.None)
                 SewPattern(hang, drop, top, length, flare, PatternOverride.Value);
             hang.gameObject.AddComponent<CloakSway>();
-            foreach (float side in new[] { -1f, 1f })
-                MeshKit.Part(torso, "Clasp", MeshKit.Ball(0.035f, 6, 4), Mat.Gold, new Vector3(0.17f * side, 0.55f, 0.13f));
-            MeshKit.Part(torso, "ClaspChain", MeshKit.Box(new Vector3(0.32f, 0.012f, 0.012f)), Mat.Gold, new Vector3(0f, 0.53f, 0.15f));
+            Morse(torso, lean);
+        }
+
+        private static readonly Vector2[] MorseProfile =
+        {
+            new Vector2(0.001f, 0f), new Vector2(0.024f, 0f), new Vector2(0.021f, 0.03f), new Vector2(0.03f, 0.031f), new Vector2(0.031f, 0.035f), new Vector2(0.026f, 0.038f),
+            new Vector2(0.022f, 0.039f), new Vector2(0.019f, 0.048f), new Vector2(0.012f, 0.056f), new Vector2(0.005f, 0.06f), new Vector2(0.001f, 0.061f),
+        };
+
+        private static void Gilt(Transform torso, string name, Mesh mesh, Color tint, Vector3 at, Quaternion rot, Vector3? scale = null) =>
+            ArtLibrary.Tint(MeshKit.Part(torso, name, mesh, Mat.Gold, at, rot.eulerAngles, scale).GetComponent<Renderer>(), tint);
+
+        private static void Morse(Transform torso, bool lean)
+        {
+            var ends = new Vector3[2];
+            for (int i = 0; i < 2; i++)
+            {
+                float side = i == 0 ? -1f : 1f;
+                var face = Quaternion.Euler(0f, 24f * side, 0f);
+                var lathe = face * Quaternion.Euler(90f, 0f, 0f);
+                var at = new Vector3(0.17f * side, 0.55f, 0.1f);
+                Gilt(torso, "Clasp", MeshKit.Lathe(lean ? "morseLean" : "morse", MorseProfile, lean ? 8 : 12, false), ItemKit.Gold, at, lathe);
+                Gilt(torso, "ClaspRim", ItemKit.Torus(0.0285f, 0.0024f, lean ? 12 : 20, 3), ItemKit.DarkGold, at + face * new Vector3(0f, 0f, 0.035f), lathe);
+                ends[i] = at + face * new Vector3(-side * 0.03f, -0.006f, 0.034f);
+            }
+            var span = ends[1] - ends[0];
+            if (lean)
+            {
+                var cord = new Vector3[9];
+                for (int i = 0; i < cord.Length; i++)
+                {
+                    float t = i / (cord.Length - 1f), bow = 4f * t * (1f - t);
+                    cord[i] = Vector3.Lerp(ends[0], ends[1], t) + new Vector3(0f, -0.03f * bow, 0.014f * bow);
+                }
+                Gilt(torso, "ClaspChain", BeastKit.Sweep("morseCord", cord, BeastKit.Fill(cord.Length, 0.0034f), BeastKit.Fill(cord.Length, 0.0034f), 5), ItemKit.DarkGold * 1.15f, Vector3.zero, Quaternion.identity);
+                return;
+            }
+            int links = Mathf.Max(6, Mathf.RoundToInt(span.magnitude / 0.026f));
+            var link = ItemKit.Torus(0.0095f, 0.0019f, 10, 4);
+            for (int i = 0; i < links; i++)
+            {
+                float t = (i + 0.5f) / links, bow = 4f * t * (1f - t);
+                var at = Vector3.Lerp(ends[0], ends[1], t) + new Vector3(0f, -0.03f * bow, 0.014f * bow);
+                var tangent = span + new Vector3(0f, -0.12f * (1f - 2f * t), 0.056f * (1f - 2f * t));
+                Gilt(torso, "ClaspChain", link, ItemKit.DarkGold * 1.15f, at, Quaternion.LookRotation(tangent) * Quaternion.Euler(0f, 0f, i % 2 == 0 ? 0f : 90f), new Vector3(1f, 1f, 1.45f));
+            }
         }
 
         private static float CloakRadius(float y, float top, float length, float flare)

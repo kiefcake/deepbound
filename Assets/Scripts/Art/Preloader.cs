@@ -12,8 +12,6 @@ namespace Deepbound.Art
         private const int PuffStock = 240;
         private static readonly Vector3 Stage = new Vector3(0f, -400f, 0f);
 
-        public static bool Done { get; private set; }
-
         private Camera cam;
         private RenderTexture target;
         private Transform root;
@@ -22,7 +20,7 @@ namespace Deepbound.Art
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
-            if (Application.isBatchMode) { Done = true; return; }
+            if (Application.isBatchMode) return;
             var go = new GameObject("Preloader");
             DontDestroyOnLoad(go);
             go.AddComponent<Preloader>();
@@ -44,8 +42,8 @@ namespace Deepbound.Art
                 if (OverBudget()) { yield return null; frame.Restart(); }
             }
 
-            var mats = new List<Material>(Resources.LoadAll<Material>("Materials"));
-            mats.AddRange(Resources.LoadAll<Material>("Materials/Models"));
+            var mats = new HashSet<Material>(Resources.LoadAll<Material>("Materials"));
+            mats.UnionWith(Resources.LoadAll<Material>("Materials/Models"));
             yield return DrawMaterials(mats);
 
             int rigs = 0;
@@ -67,7 +65,6 @@ namespace Deepbound.Art
             target.Release();
             Destroy(target);
             Destroy(root.gameObject);
-            Done = true;
             UnityEngine.Debug.Log("[Preload] " + clips + " clips, " + mats.Count + " materials, " + rigs + " rigs, " + PuffStock + " puffs in " + total.ElapsedMilliseconds + " ms");
             Destroy(gameObject);
         }
@@ -98,20 +95,22 @@ namespace Deepbound.Art
             key.shadows = LightShadows.Hard;
         }
 
-        private IEnumerator DrawMaterials(List<Material> mats)
+        private IEnumerator DrawMaterials(HashSet<Material> mats)
         {
-            var quad = MeshKit.Box(new Vector3(0.4f, 0.4f, 0.4f));
+            var cube = MeshKit.Box(new Vector3(0.4f, 0.4f, 0.4f));
             const int perRow = 12;
             var batch = new List<GameObject>();
-            for (int i = 0; i < mats.Count; i++)
+            int i = 0;
+            foreach (var mat in mats)
             {
-                if (mats[i] == null) continue;
-                var go = new GameObject("Warm_" + mats[i].name);
+                if (mat == null) continue;
+                var go = new GameObject("Warm_" + mat.name);
                 go.transform.SetParent(root, false);
                 go.transform.localPosition = new Vector3((i % perRow - perRow * 0.5f) * 0.45f, (i / perRow % 6 - 3f) * 0.45f, 6f);
-                go.AddComponent<MeshFilter>().sharedMesh = quad;
+                i++;
+                go.AddComponent<MeshFilter>().sharedMesh = cube;
                 var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = mats[i];
+                r.sharedMaterial = mat;
                 r.shadowCastingMode = ShadowCastingMode.On;
                 batch.Add(go);
                 if (batch.Count >= perRow * 6)
