@@ -43,6 +43,8 @@ namespace Deepbound.Player
         }
 
         private Vector3 Pull => Time.time < pullUntil ? pull : Vector3.zero;
+        public Vector3 PullNow => Pull;
+        public Vector3 ImpulseNow => impulse;
         private float pivotRestHeight;
 
         public float SpeedMultiplier { get; set; } = 1f;

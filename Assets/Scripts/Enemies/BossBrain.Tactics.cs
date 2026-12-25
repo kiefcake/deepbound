@@ -93,15 +93,22 @@ namespace Deepbound.Enemies
             zones.Clear();
         }
 
+        public string LastRepositionMiss { get; private set; } = "";
+
         public bool ServerDebugReposition(MoveStyle style)
         {
             if (target == null) target = PickTarget();
-            return target != null && Reposition(style);
+            if (target == null) { LastRepositionMiss = "no target"; return false; }
+            return Reposition(style);
         }
 
         private bool Reposition(MoveStyle style)
         {
-            if (!IsServer || target == null || Dashing || !agent.enabled || !agent.isOnNavMesh) return false;
+            if (!IsServer || target == null || Dashing || !agent.enabled || !agent.isOnNavMesh)
+            {
+                LastRepositionMiss = "blocked: target " + (target != null) + " dashing " + Dashing + " agent " + agent.enabled + " on navmesh " + agent.isOnNavMesh;
+                return false;
+            }
             var me = transform.position;
             var foe = target.transform.position;
             var off = me - foe;
@@ -137,10 +144,16 @@ namespace Deepbound.Enemies
                     float dist = Mathf.Clamp(off.magnitude, StrafeMin, StrafeMax);
                     var to = InArena(foe + Quaternion.Euler(0f, side * Random.Range(55f, 95f), 0f) * off.normalized * dist);
                     ok = (to - me).sqrMagnitude > 2.25f && StartMove(Glide(++scriptedToken, to), GlideLimit);
+                    if (!ok) LastRepositionMiss = "strafe spot " + Vector3.Distance(me, to).ToString("F1") + " m away (want " + dist.ToString("F1") + " m around the target)";
                     break;
                 }
             }
-            if (!ok) return false;
+            if (!ok)
+            {
+                if (style != MoveStyle.Strafe) LastRepositionMiss = style + " found no spot";
+                return false;
+            }
+            LastRepositionMiss = "";
             BossMoves++;
             LastMove = style;
             return true;

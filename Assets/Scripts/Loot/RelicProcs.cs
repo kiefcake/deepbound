@@ -102,19 +102,21 @@ namespace Deepbound.Loot
             return true;
         }
 
-        public static int ShareDraught(PlayerProgress drinker)
+        public static int PotionMana(PlayerProgress drinker)
         {
-            if (!drinker.HasRelic(Relic.WellspringCup)) return 0;
-            int shared = 0;
+            if (drinker == null || !drinker.HasRelic(Relic.WellspringCup)) return 0;
+            float share = ManaShare * drinker.RelicPower(Relic.WellspringCup);
+            int filled = 0;
             foreach (var pl in PlayerLife.All)
             {
-                if (pl == null || pl.gameObject == drinker.gameObject || pl.Downed.Value || !pl.TryGetComponent<PlayerProgress>(out var ally)) continue;
+                if (pl == null || pl.Downed.Value || !pl.TryGetComponent<PlayerProgress>(out var ally)) continue;
                 if ((pl.transform.position - drinker.transform.position).sqrMagnitude > ManaShareRange * ManaShareRange) continue;
-                ally.RestoreManaRpc(ManaShare * drinker.RelicPower(Relic.WellspringCup));
-                shared++;
+                ally.RestoreManaRpc(share);
+                filled++;
             }
-            if (shared > 0) drinker.ServerRelicFired(Relic.WellspringCup);
-            return shared;
+            drinker.RelicBurstFxRpc((byte)Relic.WellspringCup, drinker.transform.position, ManaShareRange * 0.25f);
+            drinker.ServerRelicFired(Relic.WellspringCup);
+            return filled;
         }
 
         public static void NoteThrown(ulong thrower, Vector3 at)

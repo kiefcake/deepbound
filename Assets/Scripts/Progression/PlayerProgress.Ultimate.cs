@@ -15,6 +15,8 @@ namespace Deepbound.Progression
 
         public bool UltB(int tier) => UltPick(tier) == 2;
 
+        public bool CanMeltSigil => Sigils.Value > 0 && Rank(AbilitySlot.Q) >= AbilityRanks.MaxRank && Rank(AbilitySlot.E) >= AbilityRanks.MaxRank && UltRank.Value >= UltimateRanks.MaxRank;
+
         public float UltChargeRate => 1f + UltimateRanks.ChargePerRank * (UltRank.Value - 1);
 
         [Rpc(SendTo.Server)]
@@ -22,7 +24,7 @@ namespace Deepbound.Progression
 
         public bool ServerEmpowerUltimate(bool optionB)
         {
-            if (!AtRunewright || UltRank.Value >= UltimateRanks.MaxRank) return false;
+            if (!IsServer || !AtRunewright || UltRank.Value >= UltimateRanks.MaxRank) return false;
             int cost = UltimateRanks.SigilCost(UltRank.Value);
             if (Sigils.Value < cost) return false;
             Sigils.Value -= cost;

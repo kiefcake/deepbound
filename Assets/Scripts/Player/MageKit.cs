@@ -45,7 +45,6 @@ namespace Deepbound.Player
         public float Mana { get; private set; }
         private float nextCast, waveReadyAt, meteorReadyAt, frostReadyAt;
         private bool manaInitialised;
-        private float brimNext = 1f, waveBrim = 1f;
         public bool Brimming => Mana >= ManaMax * BrimAt;
 
         private struct PendingMeteor { public Vector3 At, From; public float When, Radius, Scale; public bool Mini; }
@@ -113,16 +112,16 @@ namespace Deepbound.Player
             {
                 nextCast = Time.time + FireboltInterval * rate;
                 player.ViewModelCast(false);
-                BoltRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, false);
+                BoltRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, false, false);
             }
 
             else if (UI.Binds.SecondaryHeld && Time.time >= nextCast && Time.time >= frostReadyAt)
             {
-                Spend(FrostboltMana);
+                bool brim = Spend(FrostboltMana);
                 nextCast = Time.time + FrostboltInterval * rate;
                 frostReadyAt = Time.time + FrostboltCooldown * rate;
                 player.ViewModelCast(true);
-                BoltRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, true);
+                BoltRpc(player.AimOrigin + player.AimForward * 0.6f, player.AimForward, true, brim);
             }
 
             if (UI.Binds.Down(UI.Bind.AbilityQ) && Time.time >= waveReadyAt)
@@ -131,35 +130,36 @@ namespace Deepbound.Player
                 dir.y = 0f;
                 if (dir.sqrMagnitude > 0.01f)
                 {
-                    Spend(WaveMana);
+                    bool brim = Spend(WaveMana);
                     waveReadyAt = Time.time + WaveCooldown * progress.CooldownFor(AbilitySlot.Q);
                     player.Gesture(RigAction.Thrust, 0.5f);
                     player.AddShake(0.1f);
-                    WaveRpc(dir.normalized);
+                    WaveRpc(dir.normalized, brim);
                 }
             }
 
             if (UI.Binds.Down(UI.Bind.AbilityE) && Time.time >= meteorReadyAt &&
                 TryAimGround(out var spot))
             {
-                Spend(MeteorMana);
+                bool brim = Spend(MeteorMana);
                 meteorReadyAt = Time.time + MeteorCooldown * progress.CooldownFor(AbilitySlot.E);
                 player.Gesture(RigAction.Summon, 0.7f);
-                MeteorRpc(spot);
+                MeteorRpc(spot, brim);
             }
         }
 
-        private void Spend(float cost)
+        private bool Spend(float cost)
         {
-            if (Brimming) BrimRpc();
+            bool brim = Brimming;
             Mana = Mathf.Max(0f, Mana - cost);
+            return brim;
         }
 
-        [Rpc(SendTo.Server)]
-        private void BrimRpc()
+        public float ServerBrimScale(bool brim)
         {
-            brimNext = BrimDamage;
+            if (!brim) return 1f;
             BrimFxRpc();
+            return BrimDamage;
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -169,13 +169,6 @@ namespace Deepbound.Player
             Vfx.Ring(transform.position + Vector3.up * 0.05f, 1.4f, Flasks.ManaColor, 0.35f);
             Vfx.Flash(at, Flasks.ManaColor, 1.4f, 4f, 0.25f);
             Sfx.Play(Sound.Relic, at, 0.45f, 1.3f);
-        }
-
-        private float TakeBrim()
-        {
-            float b = brimNext;
-            brimNext = 1f;
-            return b;
         }
 
         private bool TryAimGround(out Vector3 spot) => player.TryAimFloor(MeteorAimRange * RangeMul, out spot);
@@ -302,15 +295,15 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.Server)]
-        private void BoltRpc(Vector3 origin, Vector3 direction, bool frost)
+        private void BoltRpc(Vector3 origin, Vector3 direction, bool frost, bool brim)
         {
             if (!life.CanAct) return;
             if (Time.time - lastServerBolt < FireboltInterval * 0.5f) return;
             lastServerBolt = Time.time;
-            ServerBolt(origin, direction, frost);
+            ServerBolt(origin, direction, frost, brim);
         }
 
-        public void ServerBolt(Vector3 origin, Vector3 direction, bool frost)
+        public void ServerBolt(Vector3 origin, Vector3 direction, bool frost, bool brim = false)
         {
             if (Vector3.Distance(origin, transform.position + Vector3.up * 1.6f) > 2.5f) origin = transform.position + Vector3.up * 1.6f;
 
@@ -320,7 +313,7 @@ namespace Deepbound.Player
             var casterPos = transform.position;
             if (frost)
             {
-                att *= TakeBrim();
+                att *= ServerBrimScale(brim);
                 Arrows.ServerFire(origin, direction, 0f, Team.Enemies, me, FrostboltSpeed, h =>
                 {
                     h.Tag("Frostbolt").ServerDamage(FrostboltDamage * att, casterPos, me);
@@ -356,15 +349,14 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.Server)]
-        private void MeteorRpc(Vector3 spot) => ServerMeteor(spot);
+        private void MeteorRpc(Vector3 spot, bool brim) => ServerMeteor(spot, brim);
 
-        public void ServerMeteor(Vector3 spot)
+        public void ServerMeteor(Vector3 spot, bool brim = false)
         {
             if (!life.CanAct || Vector3.Distance(spot, transform.position) > MeteorAimRange * RangeMul + 3f) return;
             spot = Vfx.Settle(spot);
             var from = transform.position;
-            float brim = TakeBrim();
-            meteors.Add(new PendingMeteor { At = spot, From = from, When = Time.time + MeteorDelay, Radius = MeteorRadius, Scale = brim });
+            meteors.Add(new PendingMeteor { At = spot, From = from, When = Time.time + MeteorDelay, Radius = MeteorRadius, Scale = ServerBrimScale(brim) });
             Enemies.AiDanger.Mark(spot, MeteorRadius + 0.6f, MeteorDelay + 0.2f);
 
             bool twin = progress.A(AbilitySlot.E, 2);
@@ -383,7 +375,7 @@ namespace Deepbound.Player
         }
 
         [Rpc(SendTo.Server)]
-        private void WaveRpc(Vector3 direction) => ServerWave(direction);
+        private void WaveRpc(Vector3 direction, bool brim) => ServerWave(direction, brim);
 
         public bool WaveWet
         {
@@ -395,27 +387,27 @@ namespace Deepbound.Player
             }
         }
 
-        public void ServerWave(Vector3 direction)
+        public void ServerWave(Vector3 direction, bool brim = false)
         {
             if (!life.CanAct) return;
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f) return;
             direction.Normalize();
-            waveBrim = TakeBrim();
             bool wet = WaveWet;
             float length = WaveLength * RangeMul;
 
             bool ring = progress.A(AbilitySlot.Q, 3);
             if (ring) length *= RingShare;
             WaveFxRpc(transform.position, direction, wet, length, ring);
-            StartCoroutine(RollWave(transform.position, direction, wet, length, ring, true));
+            float scale = ServerBrimScale(brim);
+            StartCoroutine(RollWave(transform.position, direction, wet, length, ring, true, scale));
 
             if (progress.B(AbilitySlot.Q, 2))
                 AbilityKit.Later(this, SwellDelay, () =>
                 {
                     if (!health.IsAlive) return;
                     WaveFxRpc(transform.position, direction, wet, length, ring);
-                    StartCoroutine(RollWave(transform.position, direction, wet, length, ring, false));
+                    StartCoroutine(RollWave(transform.position, direction, wet, length, ring, false, scale));
                 });
         }
 
@@ -474,9 +466,9 @@ namespace Deepbound.Player
             MeteorFall.Spawn(at, delay, (int)(at.x * 31f + at.z * 17f));
         }
 
-        private System.Collections.IEnumerator RollWave(Vector3 from, Vector3 dir, bool wet, float length, bool ring, bool first)
+        private System.Collections.IEnumerator RollWave(Vector3 from, Vector3 dir, bool wet, float length, bool ring, bool first, float scale)
         {
-            float damage = WaveDamage * progress.AttackMultiplier * progress.Potency(AbilitySlot.Q) * waveBrim * (wet ? WaveWetDamage : 1f);
+            float damage = WaveDamage * progress.AttackMultiplier * progress.Potency(AbilitySlot.Q) * scale * (wet ? WaveWetDamage : 1f);
             float stun = wet ? WaveWetStun : WaveStun;
 
             bool cold = progress.A(AbilitySlot.Q, 2);

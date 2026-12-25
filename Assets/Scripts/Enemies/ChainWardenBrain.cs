@@ -9,7 +9,7 @@ namespace Deepbound.Enemies
     public class ChainWardenBrain : EnemyBrain
     {
         public const float HookReach = 14f, HookMin = 4f, HookEvery = 9f, FirstHook = 3f, HookWindup = 0.9f, ReelSeconds = 1.2f, ReelStop = 2f, ReelGrace = 0.6f, ReelTick = 0.1f, MaxPull = 24f;
-        public const float SlamRadius = 3.4f, StaggerFraction = 0.08f, SnapStagger = 1.4f, SnapRecoil = 0.7f;
+        public const float SlamRadius = 3.4f, SlamRise = 2f, HookRise = 3f, StaggerFraction = 0.08f, SnapStagger = 1.4f, SnapRecoil = 0.7f, SlamRecovery = 0.9f, ReelBusy = 0.9f;
 
         private Transform hand;
         private WeakPoint[] links;
@@ -23,8 +23,12 @@ namespace Deepbound.Enemies
         public PlayerLife Victim => victim;
         public int Hooks { get; private set; }
         public int Snaps { get; private set; }
+        public int Misses { get; private set; }
         public int Slams { get; private set; }
         public float LastSlam { get; private set; }
+        public bool LastSlamLanded { get; private set; }
+        public float LastSlamGap { get; private set; }
+        public float PeakPull { get; private set; }
 
         public float SlamHit => World.DungeonDirector.TestMode && !CrushInTests ? damage * 1.8f : Difficulty.ChainSlam(scaledPlayersBase, depthForLoot);
 
@@ -51,8 +55,9 @@ namespace Deepbound.Enemies
             float bestSq = HookMin * HookMin;
             foreach (var p in PlayerLife.All)
             {
-                if (p == null || !p.Targetable) continue;
+                if (p == null || !p.Targetable || (p.TryGetComponent<PlayerDebuffs>(out var deb) && deb.Seized)) continue;
                 var d = p.transform.position - transform.position;
+                if (Mathf.Abs(d.y) > HookRise) continue;
                 d.y = 0f;
                 float sq = d.sqrMagnitude;
                 if (sq <= bestSq || sq > HookReach * HookReach || !CombatQuery.ClearLine(Hand, p.Health)) continue;
@@ -78,11 +83,14 @@ namespace Deepbound.Enemies
             reeling = false;
             nextHook = Time.time + HookEvery;
             hookAt = Time.time + HookWindup;
-            busyUntil = hookAt + ReelSeconds + 0.9f;
+            busyUntil = hookAt + ReelSeconds + ReelBusy;
             agent.isStopped = true;
             var to = pick.transform.position - transform.position;
             to.y = 0f;
             if (to.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(to);
+            if (links != null)
+                foreach (var link in links)
+                    if (link != null) link.gameObject.SetActive(true);
             PlayActionRpc(RigAction.Hook, HookWindup);
             TellSpecial(HookWindup + ReelSeconds);
             HookRpc(pick.NetworkObjectId, HookWindup);
@@ -111,12 +119,14 @@ namespace Deepbound.Enemies
             if (!reeling)
             {
                 if (Time.time < hookAt) return;
-                if (!CombatQuery.ClearLine(Hand, victim.Health))
+                if (victim.Evading || !CombatQuery.ClearLine(Hand, victim.Health))
                 {
+                    Misses++;
                     Snap(false);
                     return;
                 }
                 reeling = true;
+                PeakPull = 0f;
                 reelEnd = Time.time + ReelSeconds;
                 nextReelTick = Time.time;
                 PlayActionRpc(RigAction.Haul, ReelSeconds);
@@ -137,6 +147,7 @@ namespace Deepbound.Enemies
             if (!victim.TryGetComponent<KnockbackReceiver>(out var kb)) return;
             float speed = gap <= ReelStop ? 0f : Mathf.Min(MaxPull, (gap - ReelStop) / Mathf.Max(0.1f, reelEnd - Time.time) + 2f);
             kb.PullRpc(gap > 0.01f ? pull / gap * speed : Vector3.zero);
+            PeakPull = Mathf.Max(PeakPull, speed);
             pulling = true;
         }
 
@@ -144,19 +155,24 @@ namespace Deepbound.Enemies
         {
             var at = transform.position;
             bool landed = false;
+            LastSlam = 0f;
+            LastSlamGap = -1f;
             if (victim != null)
             {
                 var d = victim.transform.position - at;
+                float rise = Mathf.Abs(d.y);
                 d.y = 0f;
-                if (d.magnitude <= SlamRadius)
+                LastSlamGap = d.magnitude;
+                if (rise <= SlamRise && d.magnitude <= SlamRadius)
                 {
                     landed = true;
                     LastSlam = victim.Health.ServerDamage(SlamHit, at, NetworkObjectId);
                 }
             }
+            LastSlamLanded = landed;
             Slams++;
             EndChain();
-            busyUntil = Time.time + 0.9f;
+            busyUntil = Time.time + SlamRecovery;
             PlayActionRpc(RigAction.CrushSlam, 0.5f);
             SlamRpc(at, landed);
         }
@@ -188,22 +204,30 @@ namespace Deepbound.Enemies
 
         private void OnHit(float lost, ulong by)
         {
-            if (!ChainOut) return;
-            foreach (var link in links)
-                if (HitZones.StruckWeak(link)) { Snap(true); return; }
+            if (!ChainOut || IsDead) return;
+            if (links != null)
+                foreach (var link in links)
+                    if (link != null && HitZones.StruckWeak(link)) { Snap(true); return; }
             if (lost >= health.Max.Value * StaggerFraction) ServerStun(SnapStagger);
         }
 
         public override void ServerStun(float seconds)
         {
-            if (ChainOut)
-            {
-                Snaps++;
-                var mid = victim != null ? (Hand + victim.transform.position) * 0.5f : Hand;
-                EndChain();
-                SnapRpc(mid);
-            }
+            Snap(false);
             base.ServerStun(seconds);
+        }
+
+        protected override void OnDied(Health h)
+        {
+            if (!IsDead) Snap(false);
+            base.OnDied(h);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            HookChain.Detach(transform);
+            Telegraph.Cancel(this);
+            base.OnNetworkDespawn();
         }
 
         private void PlaceLinks()
@@ -215,7 +239,6 @@ namespace Deepbound.Enemies
             for (int i = 0; i < links.Length; i++)
             {
                 if (links[i] == null) continue;
-                links[i].gameObject.SetActive(true);
                 links[i].transform.position = Vector3.Lerp(start, Vector3.Lerp(start, end, reach), (i + 0.5f) / links.Length);
             }
         }

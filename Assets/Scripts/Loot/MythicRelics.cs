@@ -19,12 +19,11 @@ namespace Deepbound.Loot
 
         public static bool IsMythic(Relic r) => r >= Relic.GamblersBones && r <= Relic.LodestoneHeart;
 
-        private static bool hooked, wispStriking;
+        private static bool hooked, wispStriking, thornsResolving;
         private static int dominoDepth;
         private static readonly Dictionary<ulong, float> lodestoneReady = new Dictionary<ulong, float>();
         private static readonly Dictionary<ulong, int> thunderHits = new Dictionary<ulong, int>();
         private static readonly Dictionary<ulong, (int stacks, float until)> hunger = new Dictionary<ulong, (int, float)>();
-        private static bool splitting;
         public const int ThunderEvery = 4, HungerMax = 5;
         public const float HungerStep = 0.1f, HungerSeconds = 4f, SplitShare = 0.5f, SplitReach = 6f;
 
@@ -38,6 +37,9 @@ namespace Deepbound.Loot
         public static void ResetRun() { lodestoneReady.Clear(); thunderHits.Clear(); hunger.Clear(); }
 
         private static WeaponMark Mark(PlayerProgress p) => Weapons.MarkOf(p.EquippedItem.Value);
+
+        public static bool Splitting { get; private set; }
+        private static readonly Health[] splitSkip = new Health[1];
 
         public static int Hunger(PlayerProgress p) => hunger.TryGetValue(p.NetworkObjectId, out var h) && Time.time < h.until ? h.stacks : 0;
 
@@ -77,7 +79,7 @@ namespace Deepbound.Loot
             if (dealt <= 0f) return;
             if (target.Team == Team.Players)
             {
-                if (target.TryGetComponent<PlayerProgress>(out var martyr) && martyr.HasRelic(Relic.MartyrsThorns)) Thorns(martyr, dealt);
+                if (!thornsResolving && target.TryGetComponent<PlayerProgress>(out var martyr) && martyr.HasRelic(Relic.MartyrsThorns)) Thorns(martyr, dealt);
                 return;
             }
             if (target.Team != Team.Enemies) return;
@@ -90,14 +92,15 @@ namespace Deepbound.Loot
                 if (mark == WeaponMark.Ravenous) Feed(p, target);
                 return;
             }
-            if (!Health.InTick && mark == WeaponMark.Thundering)
+            if (Health.InTick) return;
+            if (mark == WeaponMark.Thundering)
             {
                 thunderHits.TryGetValue(p.NetworkObjectId, out int hits);
                 if (++hits >= ThunderEvery) { hits = 0; Relics.ServerChainLightning(target, p); }
                 thunderHits[p.NetworkObjectId] = hits;
             }
-            if (!Health.InTick && mark == WeaponMark.Splitting && !splitting) Split(p, target, dealt);
-            if (!Health.InTick && p.HasRelic(Relic.LodestoneHeart) && !AbilityKit.IsBoss(target)
+            if (mark == WeaponMark.Splitting) Split(p, target, dealt);
+            if (p.HasRelic(Relic.LodestoneHeart) && !AbilityKit.IsBoss(target)
                 && (!lodestoneReady.TryGetValue(p.NetworkObjectId, out var ready) || Time.time >= ready))
                 Lodestone(p, target);
         }
@@ -111,11 +114,13 @@ namespace Deepbound.Loot
 
         private static void Split(PlayerProgress p, Health target, float dealt)
         {
-            var other = AbilityKit.Nearest(target.transform.position, SplitReach, new[] { target });
+            splitSkip[0] = target;
+            var other = AbilityKit.Nearest(target.transform.position, SplitReach, splitSkip);
+            splitSkip[0] = null;
             if (other == null) return;
-            splitting = true;
-            try { other.Tag("Splitting").ServerDamage(dealt * SplitShare, target.Center, p.NetworkObjectId); }
-            finally { splitting = false; }
+            Splitting = true;
+            try { other.Tag("Splitting").Ticking().ServerDamage(dealt * SplitShare, target.Center, p.NetworkObjectId); }
+            finally { Splitting = false; }
             p.SplitFxRpc(target.Center, other.Center);
         }
 
@@ -129,25 +134,27 @@ namespace Deepbound.Loot
                 float damage = dead.Max.Value * DominoShare;
                 p.DominoFxRpc(at + Vector3.up * 0.8f, dominoDepth);
                 foreach (var foe in CombatQuery.Circle(at, DominoRadius, Team.Enemies))
-                    if (foe != dead && foe.IsAlive) foe.Tag("Domino Skull").ServerDamage(damage, at, p.NetworkObjectId);
+                    if (foe != dead && foe.IsAlive && !AbilityKit.IsBoss(foe)) foe.Tag("Domino Skull").Ticking().ServerDamage(damage, at, p.NetworkObjectId);
                 p.ServerRelicFired(Relic.DominoSkull);
             }
             finally { dominoDepth--; }
         }
 
+        private static readonly List<Vector3> pulled = new List<Vector3>();
+
         private static void Lodestone(PlayerProgress p, Health target)
         {
-            lodestoneReady[p.NetworkObjectId] = Time.time + LodestoneEvery;
             var at = target.transform.position;
-            var pulled = new List<Vector3>();
+            pulled.Clear();
             foreach (var foe in CombatQuery.Circle(at, LodestoneReach, Team.Enemies))
             {
-                if (foe == target || AbilityKit.IsBoss(foe)) continue;
+                if (foe == target || foe.Team != Team.Enemies || AbilityKit.IsBoss(foe)) continue;
                 AbilityKit.PullTo(foe, at, 1.2f);
                 AbilityKit.Stun(foe, LodestoneStun);
                 pulled.Add(foe.Center);
             }
             if (pulled.Count == 0) return;
+            lodestoneReady[p.NetworkObjectId] = Time.time + LodestoneEvery;
             p.LodestoneFxRpc(target.Center, pulled.ToArray());
             p.ServerRelicFired(Relic.LodestoneHeart);
         }
@@ -156,11 +163,16 @@ namespace Deepbound.Loot
         {
             var at = p.transform.position;
             bool any = false;
-            foreach (var foe in CombatQuery.Circle(at, ThornsRadius, Team.Enemies))
+            thornsResolving = true;
+            try
             {
-                foe.Tag("Martyr's Thorns").ServerDamage(lost * ThornsReturn, at, p.NetworkObjectId);
-                any = true;
+                foreach (var foe in CombatQuery.Circle(at, ThornsRadius, Team.Enemies))
+                {
+                    foe.Tag("Martyr's Thorns").Ticking().ServerDamage(lost * ThornsReturn, at, p.NetworkObjectId);
+                    any = true;
+                }
             }
+            finally { thornsResolving = false; }
             if (!any) return;
             p.ThornsFxRpc(at);
             p.ServerRelicFired(Relic.MartyrsThorns);
@@ -169,13 +181,28 @@ namespace Deepbound.Loot
         public static void ServerWisp(PlayerProgress p)
         {
             var at = p.transform.position + Vector3.up * 1.6f;
-            var foe = AbilityKit.Nearest(p.transform.position, WispReach);
+            var foe = WispTarget(p.transform.position, at);
             if (foe == null) return;
             wispStriking = true;
-            try { foe.Tag("Wisp Lantern").ServerDamage(WispDamage * p.AttackMultiplier, at, p.NetworkObjectId); }
+            try { foe.Tag("Wisp Lantern").Ticking().ServerDamage(WispDamage * p.AttackMultiplier, at, p.NetworkObjectId); }
             finally { wispStriking = false; }
             p.WispFxRpc(foe.Center);
             p.ServerRelicFired(Relic.WispLantern);
+        }
+
+        public static Health WispTarget(Vector3 from, Vector3 eye)
+        {
+            Health best = null;
+            float bestSq = WispReach * WispReach;
+            foreach (var h in Health.All)
+            {
+                if (h == null || h.Team != Team.Enemies || !h.IsAlive) continue;
+                float sq = (h.transform.position - from).sqrMagnitude;
+                if (sq >= bestSq || (h.TryGetComponent<Enemies.EnemyBrain>(out var brain) && !brain.HasTarget) || !CombatQuery.ClearLine(eye, h)) continue;
+                bestSq = sq;
+                best = h;
+            }
+            return best;
         }
     }
 }

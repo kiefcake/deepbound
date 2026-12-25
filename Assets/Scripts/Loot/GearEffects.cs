@@ -9,6 +9,7 @@ namespace Deepbound.Loot
     public static class GearEffects
     {
         private static bool hooked;
+        private const float RitualWardShare = 0.5f;
 
         public static void EnsureServerHooks()
         {
@@ -30,6 +31,7 @@ namespace Deepbound.Loot
             if (target.Team != Team.Enemies) return 1f;
             var p = Attacker(attackerId);
             if (p == null) return 1f;
+            if (MythicRelics.Splitting) return World.DungeonDirector.InRitualWard(target.transform.position) ? RitualWardShare : 1f;
             float m = Classes.Combos.ServerMultiplier(target, p) * Edges.OutgoingMultiplier(target, p);
             if (p.Wears(GearId.HuntersTooth) && target.TryGetComponent<EnemyBrain>(out var brain) && (brain.Elite.Value || brain is BossBrain || brain.IsChampion))
             {
@@ -119,7 +121,7 @@ namespace Deepbound.Loot
                 }
                 p.CritFxRpc(target.Center + Vector3.up * 0.4f);
             }
-            if (World.DungeonDirector.InRitualWard(target.transform.position)) m *= 0.5f;
+            if (World.DungeonDirector.InRitualWard(target.transform.position)) m *= RitualWardShare;
             return m;
         }
 

@@ -221,7 +221,7 @@ namespace Deepbound.Progression
         public void MeltSigilRpc()
         {
             RunLog.Note("action", "MeltSigil", this);
-            if (!AtRunewright || Sigils.Value < 1 || Rank(AbilitySlot.Q) < AbilityRanks.MaxRank || Rank(AbilitySlot.E) < AbilityRanks.MaxRank) return;
+            if (!AtRunewright || !CanMeltSigil) return;
             Sigils.Value--;
             Embers.Value += AbilityRanks.MeltEmbers;
             StonesFxRpc();
@@ -525,7 +525,7 @@ namespace Deepbound.Progression
             var at = transform.position + Vector3.up;
             foreach (var foe in CombatQuery.Circle(transform.position, Relics.StormglassRadius, Team.Enemies))
             {
-                foe.Tag("Stormglass").ServerDamage(Relics.StormglassDamage * RelicPower(Relic.Stormglass) * AttackMultiplier, at, NetworkObjectId);
+                foe.Tag("Stormglass").Ticking().ServerDamage(Relics.StormglassDamage * RelicPower(Relic.Stormglass) * AttackMultiplier, at, NetworkObjectId);
                 struck++;
             }
             StormglassFxRpc(transform.position);
@@ -659,6 +659,8 @@ namespace Deepbound.Progression
 
         public event Action StatsChanged;
 
+        public event Action RelicsChanged;
+
         private Health health;
 
         private void Awake()
@@ -676,7 +678,7 @@ namespace Deepbound.Progression
             if (IsServer && World.DungeonDirector.Instance != null && World.DungeonDirector.Instance.RunInProgress) LateJoiner.Value = true;
             WeaponLevel.OnValueChanged += (_, __) => StatsChanged?.Invoke();
             bonuses.OnListChanged += _ => StatsChanged?.Invoke();
-            relics.OnListChanged += _ => StatsChanged?.Invoke();
+            relics.OnListChanged += _ => { StatsChanged?.Invoke(); RelicsChanged?.Invoke(); };
             Armor.OnValueChanged += (_, __) => StatsChanged?.Invoke();
             Charm.OnValueChanged += (_, __) => StatsChanged?.Invoke();
             ClassId.OnValueChanged += (_, __) =>
@@ -798,7 +800,7 @@ namespace Deepbound.Progression
 
         public int RelicWealth { get { int w = relics.Count; for (int i = 0; i < relics.Count; i++) w += RelicTierAt(i); return w; } }
 
-        public int SigilWealth => RankQ.Value + RankE.Value + Sigils.Value + (UltRank.Value - 1) * 2;
+        public int SigilWealth => RankQ.Value + RankE.Value + Sigils.Value + UltimateRanks.SigilsSpent(UltRank.Value);
         public Relic RelicAt(int i) => IdOf(relics[i]);
         public int RelicTierAt(int i) => TierOf(relics[i]);
 
@@ -895,8 +897,10 @@ namespace Deepbound.Progression
         {
             gone = got = default; gotTier = 0;
             if (!IsServer || relics.Count == 0) return false;
-            int idx = 0;
-            for (int i = 1; i < relics.Count; i++) if (RelicTierAt(i) < RelicTierAt(idx)) idx = i;
+            int idx = -1;
+            for (int i = 0; i < relics.Count; i++)
+                if (!MythicRelics.IsMythic(RelicAt(i)) && (idx < 0 || RelicTierAt(i) < RelicTierAt(idx))) idx = i;
+            if (idx < 0) return false;
             gone = RelicAt(idx);
             int tier = RelicTierAt(idx);
             relics.RemoveAt(idx);

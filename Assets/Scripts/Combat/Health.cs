@@ -101,7 +101,7 @@ namespace Deepbound.Combat
             lastFester = Time.time;
         }
         private Transform markIcon;
-        private float shieldUntil;
+        private float shieldUntil, spareShield, spareUntil;
         private GameObject shieldBubble;
 
         public static event Action<Health, float> AnyHealed;
@@ -262,6 +262,7 @@ namespace Deepbound.Combat
         public const float DefenseWeight = 0.5f, MinDamageFraction = 0.2f;
 
         public ulong LastHitFrom { get; private set; } = ulong.MaxValue;
+        public string LastHitTag { get; private set; }
 
         public static string NameOfHit(ulong id, Health victim)
         {
@@ -340,6 +341,7 @@ namespace Deepbound.Combat
 
             bool overwhelming = amount >= 1e5f;
             LastHitFrom = attackerId;
+            LastHitTag = tag;
             if (zoneBoostTarget == this && !overwhelming) amount *= zoneBoost;
             if (!overwhelming) amount *= OmenDamageScale;
             if (Team == Team.Players) amount *= FloorPlayerDamageScale;
@@ -368,9 +370,11 @@ namespace Deepbound.Combat
                 float absorbed = Mathf.Min(Shield.Value, dealt);
                 Shield.Value -= absorbed;
                 dealt -= absorbed;
+                spareShield = Mathf.Min(spareShield, Shield.Value);
                 if (Shield.Value <= 0.01f)
                 {
                     Shield.Value = 0f;
+                    spareShield = 0f;
                     ServerShieldBroken?.Invoke(this);
                 }
                 if (dealt <= 0f) return 0f;
@@ -423,9 +427,37 @@ namespace Deepbound.Combat
 
         public void ServerShield(float amount, float seconds)
         {
-            if (!IsServer || !IsAlive) return;
-            Shield.Value = Mathf.Max(Shield.Value, amount);
-            shieldUntil = Time.time + seconds;
+            if (!IsServer || !IsAlive || amount <= 0f) return;
+            float until = Time.time + seconds;
+            if (Shield.Value <= 0f)
+            {
+                spareShield = 0f;
+                Shield.Value = amount;
+                shieldUntil = until;
+            }
+            else if (amount >= Shield.Value)
+            {
+                if (shieldUntil > until) SpareShield(Shield.Value, shieldUntil);
+                Shield.Value = amount;
+                shieldUntil = until;
+            }
+            else if (until > shieldUntil) SpareShield(amount, until);
+        }
+
+        private void SpareShield(float amount, float until)
+        {
+            bool spareLive = spareShield > 0f && spareUntil > Time.time;
+            if (spareLive && (amount < spareShield || amount == spareShield && until <= spareUntil)) return;
+            spareShield = amount;
+            spareUntil = until;
+        }
+
+        private void ServerShieldExpired()
+        {
+            bool promote = IsAlive && spareShield > 0f && spareUntil > Time.time;
+            Shield.Value = promote ? Mathf.Min(spareShield, Shield.Value) : 0f;
+            shieldUntil = promote ? spareUntil : 0f;
+            spareShield = 0f;
         }
 
         private float nextStatusMote;
@@ -444,7 +476,7 @@ namespace Deepbound.Combat
             }
             if (IsServer && Chilled.Value && (Time.time >= chilledUntil || !IsAlive)) Chilled.Value = false;
             if (IsServer && Scorched.Value && (Time.time >= scorchedUntil || !IsAlive)) Scorched.Value = false;
-            if (IsServer && Shield.Value > 0f && (Time.time >= shieldUntil || !IsAlive)) Shield.Value = 0f;
+            if (IsServer && Shield.Value > 0f && (Time.time >= shieldUntil || !IsAlive)) ServerShieldExpired();
             if (IsServer && Marked.Value && (Time.time >= markedUntil || !IsAlive)) Marked.Value = false;
             if (IsServer && Blighted.Value)
             {

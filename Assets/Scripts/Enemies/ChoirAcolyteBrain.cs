@@ -7,6 +7,7 @@ namespace Deepbound.Enemies
 {
     public class ChoirAcolyteBrain : EnemyBrain
     {
+        private static readonly System.Collections.Generic.List<Vector3> warded = new System.Collections.Generic.List<Vector3>();
         public const float HymnSeconds = 2.6f, HymnRadius = 9f, HymnCooldown = 11f, WardFraction = 0.25f, WardSeconds = 14f, BreakFraction = 0.12f;
         [SerializeField] private float preferredRange = 10f;
 
@@ -81,7 +82,7 @@ namespace Deepbound.Enemies
                 {
                     hymnEnds = -1f;
                     HymnsSung++;
-                    var warded = new System.Collections.Generic.List<Vector3>();
+                    warded.Clear();
                     foreach (var e in All)
                     {
                         if (e == null || e == this || e.IsDead || e is BossBrain || (e.transform.position - transform.position).sqrMagnitude > HymnRadius * HymnRadius) continue;

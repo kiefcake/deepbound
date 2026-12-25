@@ -60,7 +60,7 @@ namespace Deepbound.Player
                     var d = h.transform.position - p.At;
                     if (Mathf.Abs(d.y) > 1.2f || new Vector2(d.x, d.z).magnitude > Crafting.CaltropRadius) continue;
                     h.ServerChill(Crafting.CaltropTick + 0.6f);
-                    h.Tag("Caltrops").ServerDamage(dmg, p.At, player.NetworkObjectId);
+                    h.Tag("Caltrops").Ticking().ServerDamage(dmg, p.At, player.NetworkObjectId);
                     progress.ServerRelicFired(Loot.Relic.BombersBandolier);
                 }
             }

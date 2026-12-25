@@ -91,6 +91,8 @@ namespace Deepbound.Player
         private float invulnerableUntil;
 
         private bool dodgeFrames, perfectThisDodge;
+        private float serverDodgeReadyAt;
+        private const float DodgeLatencySlack = 0.8f;
 
         public void ServerDebugInvulnerable(float seconds) { invulnerableUntil = Time.time + seconds; dodgeFrames = false; }
         public bool Evading => Time.time < invulnerableUntil;
@@ -100,6 +102,7 @@ namespace Deepbound.Player
         private void ServerPerfectDodge()
         {
             if (progress != null) progress.PerfectStrikeUntil = Time.time + PlayerProgress.PerfectStrikeSeconds;
+            serverDodgeReadyAt = 0f;
             PerfectDodges++;
             PerfectDodgeRpc();
         }
@@ -534,7 +537,11 @@ namespace Deepbound.Player
         {
             invulnerableUntil = Time.time + DodgeInvulnerable;
             dodgeFrames = true; perfectThisDodge = false;
-            if (progress != null) progress.ServerOnDodge();
+            if (progress != null && Time.time >= serverDodgeReadyAt)
+            {
+                serverDodgeReadyAt = Time.time + DodgeCooldownNow * DodgeLatencySlack;
+                progress.ServerOnDodge();
+            }
             DodgeFxRpc();
         }
 

@@ -10,6 +10,13 @@ namespace Deepbound.Classes
 
         public static int SigilCost(int rank) => rank >= 2 ? 3 : 2;
 
+        public static int SigilsSpent(int rank)
+        {
+            int spent = 0;
+            for (int r = 1; r < rank && r < MaxRank; r++) spent += SigilCost(r);
+            return spent;
+        }
+
         public static AbilityRanks.Option Get(ClassId id, int tier, bool b)
         {
             if (!table.TryGetValue(id, out var list) || tier < 1 || tier > Tiers) return new AbilityRanks.Option("", "");

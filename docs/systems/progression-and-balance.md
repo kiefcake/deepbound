@@ -43,7 +43,9 @@ Currencies: gold (camp shops, drills), embers (tempering and hones only, spent a
 
 ## Sigils and ability ranks (`Classes/AbilityRanks.cs`, Ysolde's stones)
 - Ysolde (`FolkId.Ysolde`, the standing stones at `Lobby.RunewrightSpot`, G) ranks Q and E from 1 to 5
-  (`AbilityRanks.MaxRank`) for sigils, melts spare sigils into embers once both are rank 5, and sells the Sigil. Her
+  (`AbilityRanks.MaxRank`) for sigils, melts spare sigils into embers once Q and E are rank 5 and the ultimate rank 3
+  (`PlayerProgress.CanMeltSigil`; the HUD button, the server RPC and Ysolde's camp line all read it), and sells the Sigil.
+  `SigilWealth` (fair-share routing) counts the ultimate's spent sigils exactly (`UltimateRanks.SigilsSpent`: 2, then 5). Her
   panel has three tabs (Q, E, Ultimate; see player-and-classes.md). Every rank offers a 1-of-2 behaviour choice (`RankChoice` bits) plus potency and cooldown
   steps. Sigils: champions `ChampionSigilChance` 0.75 per player, elites and chests a few percent.
 
@@ -67,25 +69,41 @@ Currencies: gold (camp shops, drills), embers (tempering and hones only, spent a
   page lists them once carried:
   - Quickdraw Tassel (Common): the first strike within 3 s of a weapon swap (Y) deals +50%.
   - Bomber's Bandolier (Common): thrown jars, urns, crates and casks hit +60% and stun twice as long; caltrops +60%.
-  - Wellspring Cup (Uncommon): kills restore 3% mana; drinking a mana draught gives allies within 12 m 30% mana.
+  - Wellspring Cup (Uncommon): kills restore 3% mana; drinking a Health Potion restores 30% mana to you and allies
+    within 12 m (`RelicProcs.PotionMana`; there is no mana draught to hook). Mana is
+    owner-local for six classes, so the restore is an owner RPC; the Flagellant's goes on to the server.
   - Dancer's Tether (Uncommon): a dodge shields you and the nearest ally within 10 m for 10% health for 3 s; dodge
-    recovery 25% slower.
-  - Magpie's Ring (Uncommon): the first curio charge and the first key spent each floor are not used up.
+    recovery 25% slower. Dodge procs (Tether, Stormglass, Gravecloth) fire at most once per 80% of the dodge cooldown
+    on the server (`PlayerLife.DodgeRpc`; a perfect dodge resets it), so a client cannot spam shields onto allies.
+    `Health.ServerShield` shows the strongest live shield with its own expiry; a weaker shield that outlasts it waits as a spare and takes over when the strong one times out, never larger than what hits have left (damage drains the spare down to the shown value, a broken shield clears both). A short shield never cuts a long one, and a stale remnant never stretches a fresh strong one.
+  - Magpie's Ring (Uncommon): the first curio charge spent each floor is not used up, and opening a locked coffer
+    refills the held curio (`ServerMagpieRefill`). Not a spared key: each floor has one coffer per key kind and keys
+    clear on descent, so a kept key would open nothing.
   - Lifeline Rope (Rare, party only): revives 35% faster, reviver and revived gain a 12% shield for 6 s.
   - Hangman's Hook (Rare): +35% to enemies holding a player; a broken grip stuns the grabber 1.5 s.
   - Regicide Pin (Rare): +30% to room cores; felling one heals allies within 16 m by 12%.
   - Trophy Hook (Epic): every second elite or champion kill drops a Health Potion.
   - Bond Locket (Epic, party only): 12% less damage taken with an ally within 8 m; allies near you take 6% less.
-- MYTHIC relics (`Loot/MythicRelics.cs`, `PlayerProgress.Mythic.cs`; weight 0.07, tiers do not scale them). Each
-  changes how you fight and carries its own cost:
+- RELIC PROC DAMAGE is indirect: Wraith Chain, Thunder Idol lightning, Stormglass, Domino Skull, Wisp Lantern, Martyr's
+  Thorns, the Splitting echo and caltrops land `Ticking()`, so they never count as a hit for on-hit relics (Thunder Idol,
+  Thundering, Lodestone, Gambler's Bones) and never spend a next-strike bonus (Quickdraw, Gravecloth, perfect dodge).
+  Kill rewards (Wellspring Cup, Black Candle, Trophy Hook, Regicide Pin, Domino, Ravenous) count every kill credited to
+  you, procs included; Vampiric Fang, Wraith Chain and Thunder Idol do not feed on their own proc damage.
+- MYTHIC relics (`Loot/MythicRelics.cs`, `PlayerProgress.Mythic.cs`; weight 0.07, tiers do not scale them, the crucible
+  never melts one: it takes the weakest non-mythic and refuses when only mythics are carried). Each changes how you
+  fight and carries its own cost:
   - Gambler's Bones: every hit deals 20%-250% of its damage, skewed low; rolls of x1.8 or more pop a gold number.
   - Hourglass of Ruin: you deal 60% more damage and take 60% more.
-  - Domino Skull: your kills burst for 20% of the dead foe's maximum health within 3.5 m. Bursts chain up to six deep,
-    and bosses are immune.
-  - Wisp Lantern: a wisp orbits you and strikes the nearest enemy within 12 m every 2 s for 18 x attack. Everything else
-    you do deals 10% less.
-  - Martyr's Thorns: health you lose hits enemies within 6 m for three times as much. You take 20% more damage.
-  - Lodestone Heart: every 6 s, your next hit drags non-boss enemies within 8 m to its target and stuns them for 0.8 s.
+  - Domino Skull: your kills burst for 20% of the dead foe's maximum health within 3.5 m. Bursts chain up to six deep;
+    bosses neither burst nor take burst damage.
+  - Wisp Lantern: a wisp orbits you and strikes the nearest enemy within 12 m every 2 s for 18 x attack, only one in
+    clear sight that is already hunting someone (`MythicRelics.WispTarget`), so it never wakes a resting room or hits
+    through walls. Everything else you do deals 10% less.
+  - Martyr's Thorns: health you lose hits enemies within 6 m for three times as much. You take 20% more damage. Damage
+    taken while the thorns resolve does not fire them again (so a THORNED elite's reflection, with Hourglass x1.6 on
+    both sides, cannot recurse).
+  - Lodestone Heart: every 6 s, your next hit drags non-boss enemies within 8 m to its target and stuns them for 0.8 s;
+    a hit with no other enemy in reach does not spend it.
 - `Relics.PartyOnly` never rolls solo; `Relics.NotRandom` (Gilded Skull, Cinder Crown in tests) never rolls at random.
 - The RELIC CRUCIBLE room melts a player's weakest relic into a different one a tier higher, once per player.
 
@@ -124,10 +142,12 @@ Bile Flask), Fan (Throwing Knives), Arrow (Hunter's Shortbow, Siege Crossbow, pi
 MYTHIC WEAPONS: an Exalted roll has a 30% chance (`Weapons.MarkChance`) of a MARK, packed at bits 10-11 of the item
 (`Weapons.MarkOf/WithMark`; rarity is bits 8-9). The mark replaces the rarity in the name, sets the title card to
 MYTHIC WEAPON and works while that weapon is drawn (`MythicRelics`):
-- Thundering: every 4th hit calls the Thunder Sigil's chained lightning.
+- Thundering: every 4th direct hit calls the Thunder Sigil's chained lightning (its lightning does not advance the count).
 - Ravenous: each kill adds 10% damage, up to 50%. The bonus fades 4 s after the last kill, and each kill pulls a red
   streak into you and plays a heartbeat.
-- Splitting: every hit also strikes the nearest other enemy within 6 m for half damage. Heirlooms: Ember Orrery,
+- Splitting: every hit also strikes the nearest other enemy within 6 m for half damage. The echo is half the health
+  the hit actually took, so it skips the outgoing multipliers already in it (only a ritual ward still halves it).
+Heirlooms: Ember Orrery,
 Wyrmbone Repeater, Widow's Fang, Gravebell Maul, Pilgrim's Censer, Saint Ennor's Thornwhip, Miasma Bellows. Models in
 `CharacterArt.Weapons.cs` (view model, third-person prop, floor pickup). Each shape has its own motion (see
 `NetworkPlayer.WeaponMotion` in player-and-classes.md); the swing is timed so the hit lands at the weapon's windup.

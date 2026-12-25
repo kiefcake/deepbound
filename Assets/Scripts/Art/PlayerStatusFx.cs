@@ -34,27 +34,6 @@ namespace Deepbound.Art
 
         public readonly System.Collections.Generic.List<string> Showing = new System.Collections.Generic.List<string>();
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Boot()
-        {
-            if (Application.isBatchMode) return;
-            var go = new GameObject("PlayerStatusFxWatcher");
-            DontDestroyOnLoad(go);
-            go.AddComponent<Watcher>();
-        }
-
-        private class Watcher : MonoBehaviour
-        {
-            private float next;
-            private void Update()
-            {
-                if (Time.time < next) return;
-                next = Time.time + 0.5f;
-                foreach (var l in PlayerLife.All)
-                    if (l != null && l.GetComponent<PlayerStatusFx>() == null) l.gameObject.AddComponent<PlayerStatusFx>();
-            }
-        }
-
         private void Awake()
         {
             life = GetComponent<PlayerLife>();

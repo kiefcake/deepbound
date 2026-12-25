@@ -226,19 +226,19 @@ namespace Deepbound.Loot
                 case Relic.Stormglass: return "Dodging releases a shock that damages enemies within 3 m.";
                 case Relic.MisersTooth: return "+1% damage for every 40 gold you carry (up to +20%).";
                 case Relic.QuickdrawTassel: return "Your first strike within 3 s of swapping weapons deals 50% more damage.";
-                case Relic.WellspringCup: return "Kills restore 3% mana. Mana draughts you drink restore 30% mana to allies within 12 m.";
+                case Relic.WellspringCup: return "Kills restore 3% mana. Drinking a Health Potion restores 30% mana to you and allies within 12 m.";
                 case Relic.DancersTether: return "Dodging shields you and the nearest ally within 10 m for 10% of their health for 3 s. Dodge recovers 25% slower.";
                 case Relic.LifelineRope: return "You revive allies 35% faster, and you both gain a 12% shield for 6 s.";
                 case Relic.HangmansHook: return "Enemies holding a player take 35% more damage from you. A broken grip stuns the grabber for 1.5 s.";
                 case Relic.RegicidePin: return "+30% damage to room cores. Felling one heals you and allies within 16 m by 12%.";
                 case Relic.TrophyHook: return "Every second elite or champion you kill drops a Health Potion.";
                 case Relic.BombersBandolier: return "Thrown jars, urns and crates hit 60% harder and stun twice as long. Caltrops hit 60% harder.";
-                case Relic.MagpiesRing: return "The first curio charge and the first key you spend each floor are not used up.";
+                case Relic.MagpiesRing: return "The first curio charge you spend each floor is not used up. Opening a locked coffer refills your curio.";
                 case Relic.BondLocket: return "Take 12% less damage while an ally is within 8 m. Allies within 8 m of you take 6% less.";
-                case Relic.GamblersBones: return "Every hit deals between 20% and 250% of its damage. Most land low; the high ones ring out.";
+                case Relic.GamblersBones: return "Every hit deals between 20% and 250% of its damage, usually less than full.";
                 case Relic.HourglassOfRuin: return "You deal 60% more damage and take 60% more damage.";
                 case Relic.DominoSkull: return "Enemies you kill burst for 20% of their maximum health within 3.5 m. Bursts set off more bursts. Bosses are immune.";
-                case Relic.WispLantern: return "A wisp circles you and strikes the nearest enemy within 12 m every 2 s. Everything else you do deals 10% less.";
+                case Relic.WispLantern: return "A wisp circles you and strikes the nearest fighting enemy in sight within 12 m every 2 s. Everything else you do deals 10% less.";
                 case Relic.MartyrsThorns: return "When you lose health, enemies within 6 m take three times as much. You take 20% more damage.";
                 case Relic.LodestoneHeart: return "Every 6 s your next hit drags enemies within 8 m to its target and stuns them for 0.8 s. Bosses resist.";
                 default: return "";
@@ -385,18 +385,20 @@ namespace Deepbound.Loot
             if (target.Team == Team.Players && target.TryGetComponent<PlayerProgress>(out var victim)) victim.ServerCreditTaken(dealt);
             if (target.Team != Team.Enemies) return;
 
-            if (resolvingProc)
-            {
-                var n = NetworkManager.Singleton;
-                if (n != null && n.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var o) && o.TryGetComponent<PlayerProgress>(out var pp))
-                    pp.ServerCreditDamage(dealt, !target.IsAlive);
-                return;
-            }
             var net = NetworkManager.Singleton;
             if (net == null || !net.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var obj)) return;
             if (!obj.TryGetComponent<PlayerProgress>(out var p)) return;
             p.ServerCreditDamage(dealt, !target.IsAlive);
-            if (!target.IsAlive) RelicProcs.OnKill(p, target);
+            if (!target.IsAlive)
+            {
+                RelicProcs.OnKill(p, target);
+                if (p.HasRelic(Relic.BlackCandle))
+                {
+                    p.ShaveCooldownsRpc(CandleShave * p.RelicPower(Relic.BlackCandle));
+                    p.ServerRelicFired(Relic.BlackCandle);
+                }
+            }
+            if (resolvingProc) return;
 
             if (p.HasRelic(Relic.VampiricFang) && obj.TryGetComponent<Health>(out var fangHp) && fangHp.Fraction < 1f)
             {
@@ -411,17 +413,11 @@ namespace Deepbound.Loot
                 {
                     var at = target.transform.position;
                     foreach (var foe in CombatQuery.Circle(at, 4f, Team.Enemies))
-                        foe.Tag("Wraith Chain").ServerDamage(22f * p.RelicPower(Relic.WraithChain) * p.AttackMultiplier, at, attackerId);
+                        foe.Tag("Wraith Chain").Ticking().ServerDamage(22f * p.RelicPower(Relic.WraithChain) * p.AttackMultiplier, at, attackerId);
                     p.WraithNovaFxRpc(at);
                     p.ServerRelicFired(Relic.WraithChain);
                 }
                 finally { resolvingProc = false; }
-            }
-
-            if (!target.IsAlive && p.HasRelic(Relic.BlackCandle))
-            {
-                p.ShaveCooldownsRpc(CandleShave * p.RelicPower(Relic.BlackCandle));
-                p.ServerRelicFired(Relic.BlackCandle);
             }
 
             if (!tick && p.HasRelic(Relic.ThunderSigil) && (!LastLightning.TryGetValue(attackerId, out var lastBolt) || Time.time - lastBolt >= LightningGap))
@@ -473,7 +469,7 @@ namespace Deepbound.Loot
             for (int i = 0; i < struck.Count; i++)
             {
                 points[i] = struck[i].Center;
-                struck[i].Tag("Thunder Idol").ServerDamage(i == 0 ? dmg : dmg * 0.6f, struck[i].Center + Vector3.up, attackerId);
+                struck[i].Tag("Thunder Idol").Ticking().ServerDamage(i == 0 ? dmg : dmg * 0.6f, struck[i].Center + Vector3.up, attackerId);
             }
             caster.LightningFxRpc(points);
         }

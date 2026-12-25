@@ -66,7 +66,7 @@ namespace Deepbound.Networking
                 var t = Soap("DeletePortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + Port + "</NewExternalPort><NewProtocol>UDP</NewProtocol>");
                 t.Wait(1500);
             }
-            catch { }
+            catch (System.Exception e) { Debug.LogWarning("[PortMapper] port mapping not removed: " + e.Message); }
         }
 
         private static async Task OpenAsync(ushort port)

@@ -306,12 +306,12 @@ namespace Deepbound.Player
             Slot(k).Value--;
             Progression.RunLog.Note("drink", FullName(k), this);
             World.DungeonDirector.Instance?.QuestOnPotion();
-            if (k == Kind.Health) StartCoroutine(Mend());
-            else
+            if (k == Kind.Health)
             {
-                ManaOwnerRpc();
-                if (TryGetComponent<Progression.PlayerProgress>(out var cup)) Loot.RelicProcs.ShareDraught(cup);
+                StartCoroutine(Mend());
+                if (TryGetComponent<Progression.PlayerProgress>(out var cup)) Loot.RelicProcs.PotionMana(cup);
             }
+            else ManaOwnerRpc();
             DrinkFxRpc(kind);
         }
 

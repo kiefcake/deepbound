@@ -108,7 +108,7 @@ namespace Deepbound.Player
                 {
                     Health best = null;
                     foreach (var foe in CombatQuery.Circle(at, radius, Team.Enemies))
-                        if (foe.IsAlive && (best == null || foe.Current.Value > best.Current.Value)) best = foe;
+                        if (foe.Team == Team.Enemies && foe.IsAlive && (best == null || foe.Current.Value > best.Current.Value)) best = foe;
                     if (best == null) return;
                     best.Tag("Judgement Day").ServerDamage(JudgementDamage * RankAtt, best.transform.position + Vector3.up * 4f, NetworkObjectId);
                     Fx1(R.Judgement, best.transform.position);

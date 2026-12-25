@@ -11,20 +11,34 @@ namespace Deepbound.Enemies
     public class StalkerBrain : EnemyBrain
     {
         public const float RetreatShare = 0.35f, EngageSeconds = 20f, ContactRange = 14f, SeizeReach = 2.8f, RetargetEvery = 1f;
-        public const float DragSeconds = 6f, DragPace = 0.7f, DragGap = 1.3f, DragPull = 5.2f, DragBiteShare = 0.3f, MaulShare = 1.4f, DragBreakGap = 6f;
+        public const float GrabWindup = 0.6f, GrabSlack = 0.5f, GrabArc = 70f, GrabRise = 1.6f, GrabLaneWidth = 1.6f, WhiffRecovery = 1.1f, GrabRetry = 2.5f;
+        public const float DragSeconds = 6f, DragPace = 0.7f, DragGap = 1.3f, DragPull = 5.2f, DragBiteShare = 0.3f, DragBreakGap = 6f, DragArrive = 1.5f;
+        public const float MaulWindup = 0.7f, MaulShare = 1.4f, MaulTellRadius = 1.6f;
         public const float RetreatPace = 1.5f, RetreatLimit = 9f, ArriveRange = 1.4f, VanishSeconds = 0.9f, BreachSeconds = 1.6f;
         public const float DragReachFar = 18f, DragReachMid = 12f, DragReachNear = 8f;
 
+        private const float GrabStart = 0.4f, PullEvery = 0.1f, BiteEvery = 1f, RepathEvery = 0.3f, PoiseStagger = 0.6f;
+        private static readonly float[] DragReaches = { DragReachFar, DragReachMid, DragReachNear };
+
         protected override LootTable Loot => LootTable.Elite;
         protected override bool TakesTurns => false;
+        protected override float SpeedScale => Retreating ? RetreatPace : seizing != null ? DragPace : 1f;
 
         private float engageStart = -1f, taken, retargetAt, breachAt = -1f, vanishAt = -1f, retreatBy, dragStart, nextPull, nextBite;
-        private Vector3 retreatGoal, dragGoal;
-        private Health prey;
+        private float grabAt = -1f, nextLunge, maulAt = -1f;
+        private Vector3 retreatGoal, dragGoal, grabDir;
+        private Health prey, grabbing;
 
         public bool Retreating { get; private set; }
         public int Engagements { get; private set; }
         public int Withdrawals { get; private set; }
+        public int Lunges { get; private set; }
+        public int Whiffs { get; private set; }
+        public int Mauls { get; private set; }
+        public float LastMaul { get; private set; }
+        public bool WindingGrab => grabAt >= 0f;
+        public float GrabReach => Mathf.Max(SeizeReach, attackRange);
+        public bool Mauling => maulAt >= 0f;
         public Health Prey => prey;
         public float TakenThisEngagement => taken;
 
@@ -36,6 +50,13 @@ namespace Deepbound.Enemies
             ServerMakeHunter();
             health.DamagedServer += OnHurt;
             breachAt = Time.time + (Entrance.Value != 0 ? EntranceTell : 0f);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (IsServer) health.DamagedServer -= OnHurt;
+            Telegraph.Cancel(this);
+            base.OnNetworkDespawn();
         }
 
         public void ServerLeave()
@@ -54,7 +75,7 @@ namespace Deepbound.Enemies
         protected override Health PickTarget()
         {
             if (Retreating) return null;
-            if (prey != null && PlayerLife.CanTarget(prey) && (Time.time < retargetAt || seizing != null)) return prey;
+            if (prey != null && PlayerLife.CanTarget(prey) && (Time.time < retargetAt || seizing != null || WindingGrab)) return prey;
             retargetAt = Time.time + RetargetEvery;
             PlayerLife best = null;
             float bestScore = float.MinValue;
@@ -86,6 +107,12 @@ namespace Deepbound.Enemies
                     return;
                 }
                 TickEngagement();
+                if (WindingGrab)
+                {
+                    agent.isStopped = true;
+                    if (Time.time >= grabAt) ResolveGrab();
+                    return;
+                }
                 if (seizing != null && TickDrag()) return;
             }
             base.Update();
@@ -104,26 +131,37 @@ namespace Deepbound.Enemies
             if (engageStart < 0f)
             {
                 if (target == null || FlatDistance(target.transform.position) > ContactRange) return;
-                engageStart = Time.time;
-                taken = 0f;
-                Engagements++;
+                Engage();
                 return;
             }
             if (Time.time - engageStart >= EngageSeconds) BeginRetreat();
         }
 
+        private void Engage()
+        {
+            engageStart = Time.time;
+            taken = 0f;
+            Engagements++;
+        }
+
         private void OnHurt(float lost, ulong by)
         {
             if (Retreating || IsDead) return;
+            if (engageStart < 0f) Engage();
             taken += lost;
-            if (engageStart < 0f) { engageStart = Time.time; Engagements++; }
-            if (taken >= health.Max.Value * RetreatShare) BeginRetreat();
+            if (taken >= health.Max.Value * RetreatShare)
+            {
+                BeginRetreat();
+                return;
+            }
+            if (WindingGrab && lost >= health.Max.Value * Difficulty.PoiseBreakFraction) InterruptWindup(PoiseStagger);
         }
 
         private void BeginRetreat()
         {
             Retreating = true;
             Withdrawals++;
+            ClearTells();
             EndSeize();
             target = null;
             attacking = false;
@@ -135,9 +173,10 @@ namespace Deepbound.Enemies
         private void TickRetreat()
         {
             if (!agent.isOnNavMesh) return;
+            ApplyKnockback();
             agent.isStopped = false;
-            agent.speed = moveSpeed * RetreatPace;
-            if (Time.time >= repathAt) { repathAt = Time.time + 0.3f; agent.SetDestination(retreatGoal); }
+            agent.speed = TravelSpeed;
+            if (Time.time >= repathAt) { repathAt = Time.time + RepathEvery; agent.SetDestination(retreatGoal); }
             if (FlatDistance(retreatGoal) > ArriveRange && Time.time < retreatBy) return;
             agent.isStopped = true;
             vanishAt = Time.time + VanishSeconds;
@@ -154,24 +193,76 @@ namespace Deepbound.Enemies
 
         protected override bool ChooseSpecialAttack(float distanceToTarget)
         {
-            if (Retreating || !CanGrab || distanceToTarget > SeizeReach || target == null) return false;
-            if (!BeginSeize(target, PlayerDebuffs.SeizeDrag)) return false;
-            if (engageStart < 0f) { engageStart = Time.time; taken = 0f; Engagements++; }
-            dragStart = Time.time;
-            nextPull = nextBite = Time.time + 0.4f;
-            dragGoal = DragDestination(seizing.GetComponent<PlayerLife>());
-            PlayActionRpc(RigAction.Grab, 0.45f);
-            GrabRpc();
+            if (Retreating || !CanGrab || Time.time < nextLunge || distanceToTarget > GrabReach || target == null) return false;
+            if (!target.TryGetComponent<PlayerDebuffs>(out var deb) || deb.Seized) return false;
+            grabDir = target.transform.position - transform.position;
+            grabDir.y = 0f;
+            grabDir = grabDir.sqrMagnitude > 0.01f ? grabDir.normalized : transform.forward;
+            transform.rotation = Quaternion.LookRotation(grabDir);
+            grabbing = target;
+            grabAt = Time.time + GrabWindup;
+            nextLunge = Time.time + GrabRetry;
+            Lunges++;
+            agent.isStopped = true;
+            PlayActionRpc(RigAction.Windup, GrabWindup);
+            TellSpecial(GrabWindup);
+            GrabTellRpc(transform.position, grabDir, GrabReach + GrabSlack, GrabWindup);
             return true;
         }
 
-        public bool ServerDebugSeize(Health victim)
+        protected override Vector3 ChaseDestination(float distanceToTarget) =>
+            !Retreating && CanGrab && Time.time >= nextLunge ? target.transform.position : base.ChaseDestination(distanceToTarget);
+
+        private bool InGrasp(Health victim)
         {
-            if (!IsServer || IsDead) return false;
-            ResetGrabCooldown();
-            target = victim;
-            prey = victim;
-            return ChooseSpecialAttack(0f);
+            if (victim == null || !PlayerLife.CanTarget(victim) || !victim.TryGetComponent<PlayerLife>(out var life) || life.Evading) return false;
+            var d = victim.transform.position - transform.position;
+            if (Mathf.Abs(d.y) > GrabRise) return false;
+            d.y = 0f;
+            return d.magnitude <= GrabReach + GrabSlack && (d.sqrMagnitude < 0.01f || Vector3.Angle(grabDir, d) <= GrabArc);
+        }
+
+        private void ResolveGrab()
+        {
+            grabAt = -1f;
+            var victim = grabbing;
+            grabbing = null;
+            if (InGrasp(victim) && BeginSeize(victim, PlayerDebuffs.SeizeDrag))
+            {
+                if (engageStart < 0f) Engage();
+                dragStart = Time.time;
+                nextPull = nextBite = Time.time + GrabStart;
+                maulAt = -1f;
+                dragGoal = DragDestination(seizing.GetComponent<PlayerLife>());
+                PlayActionRpc(RigAction.Grab, 0.45f);
+                GrabRpc();
+                return;
+            }
+            Whiffs++;
+            busyUntil = Time.time + WhiffRecovery;
+            PlayActionRpc(RigAction.Recover, WhiffRecovery);
+            WhiffRpc(transform.position + grabDir * GrabReach);
+        }
+
+        private void ClearTells()
+        {
+            if (!WindingGrab && !Mauling) return;
+            grabAt = -1f;
+            maulAt = -1f;
+            grabbing = null;
+            CancelTellRpc();
+        }
+
+        protected override void InterruptWindup(float stagger)
+        {
+            ClearTells();
+            base.InterruptWindup(stagger);
+        }
+
+        public override void ServerStun(float seconds)
+        {
+            ClearTells();
+            base.ServerStun(seconds);
         }
 
         private static float Darkness(Vector3 at)
@@ -194,7 +285,7 @@ namespace Deepbound.Enemies
         {
             var best = transform.position - transform.forward * 4f;
             float bestScore = float.MinValue;
-            foreach (float reach in new[] { DragReachFar, DragReachMid, DragReachNear })
+            foreach (float reach in DragReaches)
                 for (int i = 0; i < 12; i++)
                 {
                     var probe = transform.position + Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * reach;
@@ -207,45 +298,78 @@ namespace Deepbound.Enemies
 
         private bool TickDrag()
         {
-            if (!SeizeHolds()) return false;
+            if (!SeizeHolds())
+            {
+                ClearTells();
+                return false;
+            }
+            if (Mauling)
+            {
+                agent.isStopped = true;
+                if (Time.time >= maulAt) Maul();
+                return true;
+            }
+            ApplyKnockback();
             var to = transform.position - seizing.transform.position;
             to.y = 0f;
             float gap = to.magnitude;
-            if (gap > DragBreakGap) { EndSeize(); return false; }
-            if (Time.time - dragStart > DragSeconds || FlatDistance(dragGoal) < 1.5f)
+            if (gap > DragBreakGap)
             {
-                Maul();
+                EndSeize();
                 return false;
             }
+            if (Time.time - dragStart > DragSeconds || FlatDistance(dragGoal) < DragArrive)
+            {
+                BeginMaul();
+                return true;
+            }
             agent.isStopped = false;
-            agent.speed = moveSpeed * DragPace;
-            if (Time.time >= repathAt) { repathAt = Time.time + 0.3f; agent.SetDestination(dragGoal); }
+            agent.speed = TravelSpeed;
+            if (Time.time >= repathAt) { repathAt = Time.time + RepathEvery; agent.SetDestination(dragGoal); }
             if (Time.time >= nextPull)
             {
-                nextPull = Time.time + 0.1f;
+                nextPull = Time.time + PullEvery;
                 if (gap > DragGap && seizing.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(to / gap * DragPull);
             }
             if (Time.time >= nextBite)
             {
-                nextBite = Time.time + 1f;
+                nextBite = Time.time + BiteEvery;
                 if (seizing.TryGetComponent<Health>(out var bitten)) bitten.ServerDamage(damage * DragBiteShare, transform.position, NetworkObjectId);
                 PlayActionRpc(RigAction.Swing, 0.3f);
             }
             return true;
         }
 
+        private void BeginMaul()
+        {
+            maulAt = Time.time + MaulWindup;
+            agent.isStopped = true;
+            PlayActionRpc(RigAction.CrushWind, MaulWindup);
+            TellSpecial(MaulWindup);
+            MaulTellRpc(seizing.transform.position, MaulWindup);
+        }
+
         private void Maul()
         {
+            maulAt = -1f;
             var victim = seizing != null ? seizing.GetComponent<Health>() : null;
             EndSeize();
-            if (victim != null && victim.IsAlive) victim.ServerDamage(damage * MaulShare, transform.position, NetworkObjectId);
+            Mauls++;
+            LastMaul = victim != null && victim.IsAlive ? victim.ServerDamage(damage * MaulShare, transform.position, NetworkObjectId) : 0f;
             PlayActionRpc(RigAction.CrushSlam, 0.5f);
+            MaulRpc(victim != null ? victim.transform.position : transform.position);
+        }
+
+        public void ServerDebugBeginMaul()
+        {
+            if (IsServer && seizing != null && !Mauling) BeginMaul();
         }
 
         protected override void OnDied(Health h)
         {
             if (!IsDead && IsServer)
             {
+                ClearTells();
                 var dd = World.DungeonDirector.Instance;
                 if (dd != null && !NoLoot)
                 {
@@ -268,7 +392,43 @@ namespace Deepbound.Enemies
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void GrabRpc() => Sfx.Play(Sound.Growl, transform.position + Vector3.up * 1.6f, 1f, 0.45f);
+        private void GrabTellRpc(Vector3 from, Vector3 dir, float length, float seconds)
+        {
+            Telegraph.ShowLine(from, dir, length, GrabLaneWidth, seconds, this);
+            Sfx.Play(Sound.Growl, from + Vector3.up * 1.6f, 0.9f, 0.35f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void GrabRpc()
+        {
+            Telegraph.Cancel(this);
+            Sfx.Play(Sound.Growl, transform.position + Vector3.up * 1.6f, 1f, 0.45f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void WhiffRpc(Vector3 at)
+        {
+            Telegraph.Cancel(this);
+            Sfx.Play(Sound.Swing, at + Vector3.up, 0.9f, 0.6f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void MaulTellRpc(Vector3 at, float seconds)
+        {
+            Telegraph.Show(at, MaulTellRadius, seconds, this);
+            Sfx.Play(Sound.Roar, transform.position + Vector3.up * 1.8f, 0.9f, 0.5f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void MaulRpc(Vector3 at)
+        {
+            Telegraph.Cancel(this);
+            Sfx.Play(Sound.Slam, at, 1f, 0.55f);
+            Vfx.Smoke(at, 3, 0.8f, 1.2f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void CancelTellRpc() => Telegraph.Cancel(this);
 
         [Rpc(SendTo.ClientsAndHost)]
         private void RetreatRpc(Vector3 at) => Sfx.Play(Sound.Whisper, at + Vector3.up * 1.6f, 0.9f, 0.4f);

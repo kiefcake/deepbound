@@ -11,7 +11,7 @@ namespace Deepbound.Progression
         private const float BondCueGap = 1.5f;
 
         private float swapStrikeUntil, bondCueReadyAt;
-        private bool magpieCurioSpent, magpieKeySpent;
+        private bool magpieCurioSpent;
 
         public void ServerOnWeaponSwap()
         {
@@ -49,17 +49,31 @@ namespace Deepbound.Progression
             ServerRelicFired(Relic.DancersTether);
         }
 
-        public bool ServerMagpieSpare(bool key)
+        public bool ServerMagpieSpareCurio()
         {
-            if (!IsServer || !HasRelic(Relic.MagpiesRing) || (key ? magpieKeySpent : magpieCurioSpent)) return false;
-            if (key) magpieKeySpent = true;
-            else magpieCurioSpent = true;
-            RelicBurstFxRpc((byte)Relic.MagpiesRing, transform.position + Vector3.up * 1.1f, 0.8f);
-            ServerRelicFired(Relic.MagpiesRing);
+            if (!IsServer || !HasRelic(Relic.MagpiesRing) || magpieCurioSpent) return false;
+            magpieCurioSpent = true;
+            MagpieFired();
             return true;
         }
 
-        public void ServerResetFloorRelics() => magpieCurioSpent = magpieKeySpent = false;
+        public bool ServerMagpieRefill(Flasks pouch)
+        {
+            if (!IsServer || !HasRelic(Relic.MagpiesRing) || pouch.CurioHeld == Curio.None) return false;
+            int full = Curios.Charges(pouch.CurioHeld);
+            if (pouch.CurioCharges.Value >= full) return false;
+            pouch.CurioCharges.Value = (byte)full;
+            MagpieFired();
+            return true;
+        }
+
+        private void MagpieFired()
+        {
+            RelicBurstFxRpc((byte)Relic.MagpiesRing, transform.position + Vector3.up * 1.1f, 0.8f);
+            ServerRelicFired(Relic.MagpiesRing);
+        }
+
+        public void ServerResetFloorRelics() => magpieCurioSpent = false;
 
         public void ServerBondCue(PlayerProgress other)
         {
