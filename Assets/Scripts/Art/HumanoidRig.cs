@@ -1786,10 +1786,13 @@ namespace Deepbound.Art
 
         private float lastGlow = -1f;
 
+        public float CastGlow { get; private set; } = 1f;
+
         public void RefreshGlow() { float l = lastGlow; lastGlow = -1f; ApplyGlow(l < 0f ? 1f : l); }
 
         private void ApplyGlow(float intensity)
         {
+            CastGlow = intensity;
             if (GlowRenderers == null || Mathf.Abs(intensity - lastGlow) < 0.02f) return;
             lastGlow = intensity;
             foreach (var r in GlowRenderers)

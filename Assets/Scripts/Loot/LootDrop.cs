@@ -394,13 +394,9 @@ namespace Deepbound.Loot
 
             if (Kind.Value == LootKind.PotionHP || Kind.Value == LootKind.PotionMP)
             {
-                var pc = Kind.Value == LootKind.PotionHP ? new Color(0.95f, 0.2f, 0.2f) : new Color(0.3f, 0.5f, 1f);
-                var bottle = MeshKit.Part(visual, "Bottle", MeshKit.Lathe("potionBottle", new[]
-                {
-                    new Vector2(0f, -0.14f), new Vector2(0.1f, -0.12f), new Vector2(0.11f, -0.02f), new Vector2(0.05f, 0.06f), new Vector2(0.04f, 0.12f), new Vector2(0f, 0.13f),
-                }, 10), Mat.Glow, Vector3.zero);
-                ArtLibrary.SetGlow(bottle.GetComponent<Renderer>(), pc * 1.1f);
-                MeshKit.Part(visual, "Cork", MeshKit.Cylinder(0.035f, 0.03f, 0.05f, 6), Mat.Wood, new Vector3(0f, 0.12f, 0f));
+                bool mana = Kind.Value == LootKind.PotionMP;
+                var pc = mana ? new Color(0.3f, 0.5f, 1f) : new Color(0.95f, 0.2f, 0.2f);
+                Art.ArmoryKit.Potion(visual, pc, mana);
                 AddLight(pc, 1.6f);
                 return;
             }
@@ -409,22 +405,8 @@ namespace Deepbound.Loot
             {
                 var item = (Progression.RareItem)Amount.Value;
                 var rc = Progression.RareItems.Color(item);
-                if (Progression.RareItems.IsTome(item))
-                {
-                    MeshKit.Part(visual, "Cover", MeshKit.Box(new Vector3(0.26f, 0.06f, 0.34f)), Mat.Leather, Vector3.zero, new Vector3(0f, 20f, 0f));
-                    var pages = MeshKit.Part(visual, "Pages", MeshKit.Box(new Vector3(0.24f, 0.07f, 0.31f)), Mat.Glow, new Vector3(0.01f, 0f, 0f), new Vector3(0f, 20f, 0f));
-                    ArtLibrary.SetGlow(pages.GetComponent<Renderer>(), rc * 1.3f);
-                }
-                else
-                {
-                    var flask = MeshKit.Part(visual, "Flask", MeshKit.Lathe("rareFlask", new[]
-                    {
-                        new Vector2(0f, -0.16f), new Vector2(0.12f, -0.12f), new Vector2(0.13f, 0f), new Vector2(0.06f, 0.08f), new Vector2(0.045f, 0.15f), new Vector2(0f, 0.16f),
-                    }, 12), Mat.Glow, Vector3.zero);
-                    ArtLibrary.SetGlow(flask.GetComponent<Renderer>(), rc * 1.4f);
-                    MeshKit.Part(visual, "Band", MeshKit.Cylinder(0.135f, 0.135f, 0.03f, 12), Mat.Gold, new Vector3(0f, -0.02f, 0f));
-                    MeshKit.Part(visual, "Stopper", MeshKit.Cylinder(0.04f, 0.035f, 0.05f, 6), Mat.Gold, new Vector3(0f, 0.16f, 0f));
-                }
+                if (Progression.RareItems.IsTome(item)) Art.ArmoryKit.Tome(visual, rc);
+                else Art.ArmoryKit.Elixir(visual, rc);
                 AddLight(rc, 2.4f);
                 return;
             }
@@ -451,102 +433,42 @@ namespace Deepbound.Loot
                 var tilt = MeshKit.Pivot(visual, "Tilt", Vector3.zero, new Vector3(0f, 0f, 80f));
                 var mark = Weapons.MarkOf((ushort)Amount.Value);
                 if (Weapons.Get(weaponId) != null) Art.CharacterArt.BuildWeaponModel(tilt, weaponId, 1.1f, mark);
-                else MeshKit.Part(tilt, "Relic", MeshKit.Box(new Vector3(0.08f, 0.8f, 0.08f)), Mat.Gold, Vector3.zero);
+                else Art.ArmoryKit.Casket(tilt, Heirlooms.CasketColor);
                 AddLight(mark != WeaponMark.None ? Weapons.MarkColor(mark) : Weapons.Glow(weaponId), mark != WeaponMark.None ? 3.2f : 2.4f);
                 return;
             }
 
             if (Kind.Value == LootKind.Heirloom)
             {
-                var casket = MeshKit.Part(visual, "Casket", MeshKit.Box(new Vector3(0.92f, 0.15f, 0.26f)), Mat.Wood, Vector3.zero);
-                ArtLibrary.Tint(casket.GetComponent<Renderer>(), new Color(0.3f, 0.2f, 0.16f));
-                var lid = MeshKit.Part(visual, "Lid", MeshKit.Box(new Vector3(0.86f, 0.06f, 0.2f)), Mat.Wood, new Vector3(0f, 0.1f, 0f));
-                ArtLibrary.Tint(lid.GetComponent<Renderer>(), new Color(0.22f, 0.14f, 0.12f));
-                foreach (float x in new[] { -0.34f, 0f, 0.34f })
-                    MeshKit.Part(visual, "Band", MeshKit.Box(new Vector3(0.04f, 0.2f, 0.28f)), Mat.Gold, new Vector3(x, 0.02f, 0f));
-                var seam = MeshKit.Part(visual, "Seam", MeshKit.Box(new Vector3(0.88f, 0.014f, 0.27f)), Mat.Glow, new Vector3(0f, 0.074f, 0f));
-                ArtLibrary.SetGlow(seam.GetComponent<Renderer>(), Heirlooms.CasketColor * 1.7f);
-                MeshKit.Part(visual, "Clasp", MeshKit.Ball(0.035f, 8, 6), Mat.Gold, new Vector3(0f, 0.07f, 0.14f));
+                Art.ArmoryKit.Casket(visual, Heirlooms.CasketColor);
                 AddLight(Heirlooms.CasketColor, 2.6f);
                 return;
             }
 
             if (Kind.Value == LootKind.Sigil)
             {
-                MeshKit.Part(visual, "Tablet", MeshKit.Box(new Vector3(0.22f, 0.3f, 0.06f)), Mat.StoneWall, Vector3.zero);
-                var glyph = MeshKit.Part(visual, "Glyph", MeshKit.Box(new Vector3(0.05f, 0.2f, 0.07f)), Mat.Glow, Vector3.zero);
-                ArtLibrary.SetGlow(glyph.GetComponent<Renderer>(), LootInfo.SigilColor * 1.8f);
-                var bar = MeshKit.Part(visual, "GlyphBar", MeshKit.Box(new Vector3(0.14f, 0.04f, 0.07f)), Mat.Glow, new Vector3(0f, 0.04f, 0f));
-                ArtLibrary.SetGlow(bar.GetComponent<Renderer>(), LootInfo.SigilColor * 1.8f);
+                Art.ArmoryKit.Tablet(visual, LootInfo.SigilColor);
                 AddLight(LootInfo.SigilColor, 2.2f);
                 return;
             }
 
             if (IsPart(Kind.Value))
             {
-                var col = Crafting.PartColor(PartOf(Kind.Value));
-                if (Kind.Value == LootKind.Bone)
-                {
-                    MeshKit.Part(visual, "Femur", MeshKit.Cylinder(0.03f, 0.03f, 0.3f, 6), Mat.Bone, new Vector3(0f, -0.2f, 0f), new Vector3(0f, 0f, 80f));
-                    foreach (float s in new[] { -1f, 1f }) MeshKit.Part(visual, "Knuckle", MeshKit.Ball(0.045f, 6, 4), Mat.Bone, new Vector3(s * 0.15f, -0.19f, 0f));
-                }
-                else if (Kind.Value == LootKind.Cloth)
-                {
-                    var rag = MeshKit.Part(visual, "Rag", MeshKit.Box(new Vector3(0.24f, 0.06f, 0.18f)), Mat.Cloth, new Vector3(0f, -0.2f, 0f), new Vector3(0f, 25f, 8f));
-                    ArtLibrary.Tint(rag.GetComponent<Renderer>(), new Color(0.42f, 0.3f, 0.48f));
-                }
-                else
-                {
-                    MeshKit.Part(visual, "Scrap", MeshKit.Box(new Vector3(0.2f, 0.03f, 0.12f)), Mat.Steel, new Vector3(0f, -0.2f, 0f), new Vector3(10f, 30f, 15f));
-                    MeshKit.Part(visual, "Nail", MeshKit.Cylinder(0.012f, 0.008f, 0.16f, 4), Mat.Steel, new Vector3(0.05f, -0.16f, 0.03f), new Vector3(70f, 0f, 20f));
-                }
-                AddLight(col, 0.8f);
+                if (Kind.Value == LootKind.Bone) Art.ArmoryKit.BoneScrap(visual);
+                else if (Kind.Value == LootKind.Cloth) Art.ArmoryKit.ClothScrap(visual);
+                else Art.ArmoryKit.IronScrap(visual);
+                AddLight(Crafting.PartColor(PartOf(Kind.Value)), 0.8f);
                 return;
             }
 
             if (Kind.Value == LootKind.Embers)
             {
-                int shards = Mathf.Clamp(2 + Amount.Value / 3, 3, 9);
-                for (int i = 0; i < shards; i++)
-                {
-                    float a = i * 2.4f, r = 0.04f + (i % 3) * 0.04f;
-                    var shard = MeshKit.Part(visual, "Ember" + i, MeshKit.Lathe("emberShard", new[]
-                    {
-                        new Vector2(0f, -0.06f), new Vector2(0.035f, 0f), new Vector2(0f, 0.08f),
-                    }, 4), Mat.Glow, new Vector3(Mathf.Cos(a) * r, -0.2f + (i % 4) * 0.035f, Mathf.Sin(a) * r), new Vector3(i * 23f, i * 61f, i * 17f));
-                    ArtLibrary.SetGlow(shard.GetComponent<Renderer>(), LootInfo.EmberColor * 1.8f);
-                }
+                Art.ArmoryKit.EmberCluster(visual, Amount.Value, LootInfo.EmberColor);
                 AddLight(LootInfo.EmberColor, 1.6f);
-                return;
             }
         }
 
-        public static void BuildCoinPile(Transform parent, int amount)
-        {
-            var coin = MeshKit.Cylinder(0.062f, 0.062f, 0.016f, 12);
-            const float floor = -0.3f;
-            MeshKit.Part(parent, "Mound", MeshKit.Lathe("coinMound", new[]
-            {
-                new Vector2(0f, 0f), new Vector2(0.17f, 0f), new Vector2(0.13f, 0.035f), new Vector2(0.07f, 0.06f), new Vector2(0f, 0.068f),
-            }, 10), Mat.Gold, new Vector3(0f, floor, 0f));
-            int stacks = amount >= 30 ? 3 : amount >= 12 ? 2 : 1;
-            for (int s = 0; s < stacks; s++)
-            {
-                float a = s * 2.3f + 0.6f, r = stacks == 1 ? 0.02f : 0.075f;
-                int height = 3 + (amount / 6 + s * 2) % 4;
-                var at = new Vector3(Mathf.Cos(a) * r, floor + 0.03f, Mathf.Sin(a) * r);
-                for (int i = 0; i < height; i++)
-                    MeshKit.Part(parent, "Stack", coin, Mat.Gold, at + new Vector3(Mathf.Sin(i * 1.7f + s) * 0.006f, i * 0.017f, Mathf.Cos(i * 2.3f + s) * 0.006f), new Vector3(Mathf.Sin(i * 3.1f) * 3f, i * 41f, 0f));
-            }
-            int loose = Mathf.Clamp(amount / 5, 3, 7);
-            for (int i = 0; i < loose; i++)
-            {
-                float a = i * 2.4f + 0.3f, r = 0.17f + (i % 3) * 0.035f;
-                bool leaning = i % 3 == 1;
-                MeshKit.Part(parent, "Loose", coin, Mat.Gold, new Vector3(Mathf.Cos(a) * r, floor + (leaning ? 0.045f : 0.008f), Mathf.Sin(a) * r),
-                    new Vector3(leaning ? 62f : (i % 2) * 8f - 4f, -a * Mathf.Rad2Deg, 0f));
-            }
-        }
+        public static void BuildCoinPile(Transform parent, int amount) => Art.ArmoryKit.CoinPile(parent, amount);
 
         public static Transform BuildGlint(Transform parent, Vector3 at)
         {

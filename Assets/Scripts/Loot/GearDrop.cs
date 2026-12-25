@@ -201,21 +201,8 @@ namespace Deepbound.Loot
             var item = Item.Value;
             var color = Gear.QualityColor(item.Quality);
             visual = MeshKit.Pivot(transform, "Visual", Vector3.up * 0.45f);
-            if (Gear.SlotOf(item.Kind) == GearSlot.Armor)
-            {
-                MeshKit.Part(visual, "Chest", MeshKit.Box(new Vector3(0.36f, 0.4f, 0.16f)), Mat.Steel, Vector3.zero);
-                MeshKit.Part(visual, "PauldronL", MeshKit.Ball(0.1f, 8, 6), Mat.Steel, new Vector3(-0.2f, 0.17f, 0f));
-                MeshKit.Part(visual, "PauldronR", MeshKit.Ball(0.1f, 8, 6), Mat.Steel, new Vector3(0.2f, 0.17f, 0f));
-                var trim = MeshKit.Part(visual, "Trim", MeshKit.Box(new Vector3(0.38f, 0.05f, 0.18f)), Mat.Glow, new Vector3(0f, -0.18f, 0f));
-                ArtLibrary.SetGlow(trim.GetComponent<Renderer>(), color * 1.4f);
-            }
-            else
-            {
-                MeshKit.Part(visual, "Setting", MeshKit.Cylinder(0.11f, 0.11f, 0.04f, 12), Mat.Gold, Vector3.zero, new Vector3(90f, 0f, 0f));
-                var stone = MeshKit.Part(visual, "Stone", MeshKit.Ball(0.075f, 10, 8), Mat.Glow, new Vector3(0f, 0f, 0.02f));
-                ArtLibrary.SetGlow(stone.GetComponent<Renderer>(), color * 1.8f);
-                MeshKit.Part(visual, "Chain", MeshKit.Cylinder(0.01f, 0.01f, 0.2f, 4), Mat.Gold, new Vector3(0f, 0.11f, 0f));
-            }
+            if (Gear.SlotOf(item.Kind) == GearSlot.Armor) Art.ArmoryKit.Cuirass(visual, color);
+            else Art.ArmoryKit.Amulet(visual, color);
 
             bool legendary = item.Quality >= 3;
 

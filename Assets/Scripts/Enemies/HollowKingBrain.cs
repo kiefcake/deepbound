@@ -26,6 +26,7 @@ namespace Deepbound.Enemies
 
         private static readonly float[] ReignGates = { 0.75f, 0.5f, 0.25f };
         private static readonly Color Cold = new Color(0.45f, 0.78f, 1f);
+        private static readonly Color KingGold = new Color(0.82f, 0.62f, 0.25f);
         private const string HaloName = "KingHalo";
 
         public override string DisplayName => "Ossric, the Hollow King";
@@ -151,14 +152,12 @@ namespace Deepbound.Enemies
 
             var ring = MeshKit.Pivot(rig.Torso, HaloName, new Vector3(0f, 1.2f, 0f));
             ring.gameObject.AddComponent<Spin>().DegreesPerSecond = HaloSpin;
-            ArtLibrary.Tint(MeshKit.Part(ring, "HaloBand", MeshKit.Lathe("kingHalo", new[] { new Vector2(0.3f, 0f), new Vector2(0.34f, 0.03f), new Vector2(0.3f, 0.06f) }, 18, false), Mat.Gold, Vector3.zero).GetComponent<Renderer>(), new Color(0.82f, 0.62f, 0.25f));
+            ArtLibrary.Tint(MeshKit.Part(ring, "HaloBand", MeshKit.Lathe("kingHalo", new[] { new Vector2(0.3f, 0f), new Vector2(0.34f, 0.03f), new Vector2(0.3f, 0.06f) }, 18, false), Mat.Gold, Vector3.zero).GetComponent<Renderer>(), KingGold);
             for (int i = 0; i < 6; i++)
             {
                 float a = i * 60f;
                 var arm = MeshKit.Pivot(ring, "HaloBlade" + i, Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0.03f, 0.42f), new Vector3(0f, a, -25f));
-                ArtLibrary.Tint(MeshKit.Part(arm, "Blade", MeshKit.Box(new Vector3(0.04f, 0.34f, 0.012f)), Mat.Steel, new Vector3(0f, 0.12f, 0f)).GetComponent<Renderer>(), new Color(0.7f, 0.74f, 0.8f));
-                ArtLibrary.Tint(MeshKit.Part(arm, "Edge", MeshKit.Box(new Vector3(0.012f, 0.3f, 0.016f)), Mat.Glow, new Vector3(0.022f, 0.12f, 0f)).GetComponent<Renderer>(), Cold * 1.6f);
-                ArtLibrary.Tint(MeshKit.Part(arm, "Hilt", MeshKit.Box(new Vector3(0.1f, 0.025f, 0.025f)), Mat.Gold, new Vector3(0f, -0.06f, 0f)).GetComponent<Renderer>(), new Color(0.82f, 0.62f, 0.25f));
+                ArmoryKit.HaloBlade(arm, KingGold, Cold * 1.6f);
             }
             rig.GlowColor = Cold * 1.6f;
             rig.RefreshGlow();
