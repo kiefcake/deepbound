@@ -73,19 +73,35 @@ namespace Deepbound.World
             p.swing = MeshKit.Pivot(go.transform, "Swing", Vector3.zero);
 
             var across = Vector3.Cross(axis, Vector3.up).normalized;
-            MeshKit.Part(p.swing, "Hub", MeshKit.Cylinder(0.18f, 0.18f, 0.5f, 8), Mat.Steel, -axis * 0.25f, Quaternion.LookRotation(Vector3.up, axis).eulerAngles);
-            MeshKit.Part(p.swing, "Rod", MeshKit.Box(new Vector3(0.1f, arm, 0.1f)), Mat.Steel, Vector3.down * arm / 2f);
-            MeshKit.Part(p.swing, "Collar", MeshKit.Box(new Vector3(0.3f, 0.3f, 0.3f)), Mat.Steel, Vector3.down * (arm - 0.55f));
-            for (int i = -3; i <= 3; i++)
+            var iron = new Color(0.42f, 0.4f, 0.4f);
+            var axle = Quaternion.LookRotation(axis, Vector3.up).eulerAngles;
+            PropKit.Put(p.swing, "Hub", ItemKit.Tube(0.17f, 0.17f, 0.5f, 10), Mat.Steel, iron * 0.8f, -axis * 0.25f, Quaternion.FromToRotation(Vector3.up, axis).eulerAngles);
+            foreach (float s in new[] { -0.27f, 0.23f })
+                PropKit.Put(p.swing, "Flange", ItemKit.Tube(0.24f, 0.24f, 0.04f, 12), Mat.Steel, iron * 0.7f, axis * s, Quaternion.FromToRotation(Vector3.up, axis).eulerAngles);
+            for (int k = 0; k < 6; k++)
             {
-                float t = i / 3f;
-                var at = Vector3.down * (arm + 0.15f - t * t * 0.45f) + across * t * 1.1f;
-                var seg = MeshKit.Part(p.swing, "Blade" + i, MeshKit.Box(new Vector3(0.05f, 0.5f - Mathf.Abs(t) * 0.25f, 0.4f)), Mat.Steel, at);
-                seg.transform.localRotation = Quaternion.LookRotation(across, Vector3.up) * Quaternion.Euler(-t * 35f, 0f, 0f);
+                var spoke = Quaternion.AngleAxis(k * 60f, axis) * Vector3.Cross(axis, Vector3.up).normalized;
+                PropKit.RivetAt(p.swing, "Bolt", axis * 0.27f + spoke * 0.18f, axis, 0.025f, iron * 1.2f);
             }
-            var edge = MeshKit.Part(p.swing, "Edge", MeshKit.Box(new Vector3(0.03f, 0.04f, 2.1f)), Mat.Glow, Vector3.down * (arm + 0.42f));
-            edge.transform.localRotation = Quaternion.LookRotation(across, Vector3.up);
+            PropKit.Put(p.swing, "Rod", PropKit.Bevel(new Vector3(0.1f, arm - 0.3f, 0.1f), 0.02f), Mat.Steel, iron, Vector3.down * (arm - 0.3f) / 2f, axle);
+            foreach (float y in new[] { 0.6f, arm * 0.5f })
+                PropKit.Put(p.swing, "Band", PropKit.Bevel(new Vector3(0.15f, 0.08f, 0.15f), 0.015f), Mat.Steel, iron * 0.75f, Vector3.down * y, axle);
+            PropKit.Put(p.swing, "Collar", PropKit.Bevel(new Vector3(0.3f, 0.34f, 0.18f), 0.03f), Mat.Steel, iron * 0.85f, Vector3.down * (arm - 0.45f), Quaternion.LookRotation(axis, Vector3.up).eulerAngles);
+            foreach (float s in new[] { -1f, 1f })
+                foreach (float y in new[] { -0.1f, 0.1f })
+                    foreach (float x in new[] { -0.08f, 0.08f })
+                        PropKit.RivetAt(p.swing, "CollarRivet", Vector3.down * (arm - 0.45f + y) + across * x + axis * s * 0.09f, axis * s, 0.022f, iron * 1.2f);
+            const float radius = 1.57f, half = 44.5f;
+            var hub = Vector3.down * (arm + 0.15f - radius);
+            var plane = Quaternion.LookRotation(across, Vector3.up).eulerAngles;
+            PropKit.Put(p.swing, "Blade", PropKit.Arc(radius - 0.14f, radius + 0.17f, 180f - half, 180f + half, 0.06f, 14), Mat.Steel, iron * 1.1f, hub, plane);
+            PropKit.Put(p.swing, "Bevel", PropKit.Arc(radius + 0.16f, radius + 0.215f, 180f - half + 1f, 180f + half - 1f, 0.025f, 14), Mat.Steel, iron * 1.45f, hub, plane);
+            foreach (float s in new[] { -1f, 1f })
+                PropKit.Put(p.swing, "Spine", PropKit.Arc(radius - 0.14f, radius - 0.06f, 180f - half, 180f + half, 0.025f, 14), Mat.Steel, iron * 0.7f, hub + axis * s * 0.035f, plane);
+            var edge = MeshKit.Part(p.swing, "Edge", PropKit.Arc(radius + 0.2f, radius + 0.222f, 180f - half + 2f, 180f + half - 2f, 0.02f, 14), Mat.Glow, hub, plane);
             ArtLibrary.SetGlow(edge.GetComponent<Renderer>(), new Color(1f, 0.35f, 0.2f) * 0.6f);
+            edge.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            MeshKit.MergeParts(p.swing);
         }
 
         private float lastWhoosh;

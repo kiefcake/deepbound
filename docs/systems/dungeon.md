@@ -22,6 +22,29 @@ the history.
   agent height carves the navmesh, so even 15 cm barnacles across a niche mouth cut it off.
 - Start room: waystone, peddler, light shafts. Spawn points keep off doorways (`DoorClear` 4.5). `DropSpots.Stand`
   keeps spawned things in their room, reachable and off walls.
+- OCCUPANCY (`World/Occupancy.cs`): one footprint registry per floor, reset in `BuildLocal` before the builder runs. The
+  reset reserves layout zones from the seed (centrepieces and niche mouths as hubs, feature spots, rubble walls, cellar
+  hatches, the spawn and peddler), so every peer builds the same dressing. Batched dressing has no collider of its own
+  against other batched dressing, so the builder registers each piece as an oriented box at its true extent
+  (`DungeonBuilder.Footprints.cs`): set pieces, wall pieces, theme pieces, act extras and props are measured once by building
+  them into a hidden batcher and reading the mesh bounds; furniture models use the model's footprint; wall bays, pillars and
+  the crypt altar are put down as fixed boxes. A piece whose box meets a reserved zone or an earlier box is skipped
+  (`Occupancy.Take`; corner furniture falls back to a crate heap, which is skipped too if it does not fit). Corridor ribs,
+  corridor clutter and molten boulders use circles. Server spawns (chests via `DropSpots.ClearForChest`,
+  breakables via `SpawnBreakable`, triptychs, altars, wheels, levers, candles, cages, pages, remains, reliquaries,
+  every enemy spawn through `Spawn`/`SpawnEntering`) ask `Occupancy.Place`, which keeps the wanted spot if it is
+  free (no registered footprint or dressing box, live interactable or live enemy, no collider in the lifted core capsule or skirt box
+  up to the piece's height, not in lava or a doorway mouth, ground below) and otherwise searches rings outward on the
+  navmesh, then the room, then without hub and spot rules, then without the door rule. A breakable that is only
+  dressing is left out when even the last search finds no clear spot; heal pylons and cracked pillars always spawn. Free-placed pieces (urns,
+  altar, fate wheel, side-room chest) respect feature spots; designed pieces on feature spots (vault and annex
+  chests, devices) keep their spot unless blocked. Crypt coffin spots keep `CoffinSpacing` 2.7 m apart; each coffin tries
+  slides toward the room centre and sideways along its wall until its full body (plinth and lid) clears colliders and
+  dressing boxes, and a coffin with no clear slot is left out. Foes are placed with the prefab's radius, then settled
+  again after spawning with their own size-scaled capsule, and never under a hanging lurker. The fate wheel needs a clear wall box; the
+  side-room chest takes a wall with no door. Every networked solid (chests, breakables, altars, coffins, stones) carries a
+  non-carving `NavMeshObstacle`, so walking foes steer round it; idle strolls, patrol stops and patrol formation slots
+  that would put a foe's body in dressing fall back to the clear route point (`Occupancy.Walled`).
 - ARRIVAL: each peer rebuilds the floor and moves its own player to the start room on `ArenaBuilt`, then reports
   arrival to the server (`NetworkPlayer.ArrivedRpc`). Until a player has arrived (or 15 s after the build) the server
   ignores that player's stale position: no void rescue, no fall damage, no ambush trigger and no shove under gates, so
@@ -45,8 +68,9 @@ the history.
   special rooms, each single-door plain side room can take one of nine more (40% each, one of each kind a floor, none on
   a hole, cellar or peddler room): PILLORY YARD (acts 1-2: three ghouls held in stocks, kept stunned; the key post frees
   the middle prisoner for gold and potions and the other two break loose, as they do if any captive is hurt), COLLAPSED
-  MINE (acts 2-3: an ore cart on a track crushes foes when pushed and spills ore; two timber beams are deadfalls; the
-  room keeps its foes and chest), OSSUARY MAZE (acts 3-4: `OssuaryMaze` bone walls behind a 5 m apron, a relic pedestal
+  MINE (acts 2-3: an ore cart on a track crushes foes when pushed and spills ore; the crush sweeps the whole stretch
+  the cart covered each frame, so a fast cart or a frame hitch never skips a foe, and hits foes within 1.6 m of the
+  track's height; two timber beams are deadfalls; the room keeps its foes and chest), OSSUARY MAZE (acts 3-4: `OssuaryMaze` bone walls behind a 5 m apron, a relic pedestal
   at the deepest cell, glowing niches whisper toward the next step), BLOODWELL ALTAR (acts 4-5: 25% max health for a
   run stat, once each; the pool rises with every offering) and CLOCKWORK HALL (any act: three rotating blade pillars
   step 90 degrees on a 2.6 s beat, glowing before each sweep, guarding a chest). Maze, pillory and clockwork rooms are
@@ -64,16 +88,21 @@ the history.
   fizzes as vats are poured) and GHOUL KENNEL (acts 3-5: four ghouls rest in barred pens, `KennelGate` leaves
   that open when the lever (`Kind.Lever`) is pulled; a hit on any ghoul or a sprint within 8 m wakes the whole
   kennel, who howl and claw at the bars; sneaking to the back reaches the keeper's chest and a bone key; opening
-  the pens and clearing them pays gold, a sigil and an iron key), OSSUARY LIFT (any act: a winch (`Kind.Winch`) turns 5 s while one player holds it, and a hit on the cranker or leaving the handle stops it; foes arrive around the winch every 2.2 s (up to 6 alive); at the end everyone within 2.2 m of the deck (`Kind.LiftDeck`) drops to a sealed bone-lined alcove 12 m below with a chest, gold and a sigil, and a rope climbs back; an empty deck stays up), BELL OF WARDING (acts 3-5: hitting the bell (`Breakable.Kind.WardBell`) or pulling its rope (`Kind.WardRope`) stuns foes in the room for 4 s, telegraphs the doorways for 3 s, then a wave enters from every door (one elite from depth 3); clearing it pays gold and a sigil) and SCRYING POOL (acts 1-4: looking in (`Kind.ScryBasin`) charts the floor for every player (`MapRevealed`), pins key carriers on the minimap (`DungeonDirector.Scried`) and raises an elite lamprey, two with three or more players, from the water). Each kind appears at most once a floor.
-- PRESSURE VAULT (mechanic room, acts 2-5; `DungeonDirector.Vault.cs`, `SideShrine.Vault.cs`, `DungeonBuilder.Vault.cs`): a sealed coffer (`Kind.VaultCoffer`) between two floor plates (`VaultPlate`) at the room's ends. Both plates must be weighed at once for 2.5 s (a standing player or the heavy brazier, `VaultBrazier`, which Use shoves 2.2 m away from the user inside the room, lets one player solo it); the hold drains at double speed when broken. While players are near, one foe walks in from a door every 7 s (cap 1 + players, max 4) until it opens, then a chest, a sigil and gold appear. Smoke check "pressure vault".
+  the pens and clearing them pays gold, a sigil and an iron key), OSSUARY LIFT (any act: the winch (`Kind.Winch`) is mounted on the deck's back edge (`DungeonLayout.LiftWinchBack`), so the cranker rides too; cranking takes 5 s in all and a ratchet keeps the progress (`SideShrine.Wound`): a hit on the cranker or leaving the handle stops it with a pawl clack, the drum and counterweight hold where they stopped, and cranking again resumes; a wave of 1-3 foes rises 5.5 m around the deck at each of three marks of the crank (`LiftWaveMarks` 15/50/80%), so the total is bounded; at the end the cranker and everyone within 2.2 m of the deck drop to a sealed bone-lined alcove 12 m below with a chest, gold and a sigil, and a rope climbs back toward the room's front. The team answer is to guard the cranker's back; solo, crank between kills), BELL OF WARDING (acts 3-5: hitting the bell (`Breakable.Kind.WardBell`) or pulling its rope (`Kind.WardRope`) stuns foes in the room for 4 s, telegraphs the doorway for 3 s, then a wave of 2 + players (+1 from depth 6) enters through it (one elite from depth 3), sealing the party's only exit; only killing the whole wave pays gold and a sigil, and a floor change cancels a pending payout) and SCRYING POOL (acts 1-4: looking in (`Kind.ScryBasin`) charts the floor for every player (`MapRevealed`; the minimap also reads `DungeonDirector.Scried`, so a player who joins later sees the chart), pins key carriers on the minimap (`DungeonDirector.Scried`) and raises an elite lamprey, two with three or more players, from the water). Each kind appears at most once a floor. Mechanic-room state (captives, floodgates, bowls, kennels, lifts, bells, pools, vaults) is cleared with the floor (`ResetMechanicRooms`).
+- PRESSURE VAULT (mechanic room, acts 2-5; `DungeonDirector.Vault.cs`, `SideShrine.Vault.cs`, `DungeonBuilder.Vault.cs`): a sealed coffer (`Kind.VaultCoffer`) between two floor plates (`VaultPlate`) at the room's ends. Both plates must be weighed at once for 2.5 s (a standing player or the heavy brazier, `VaultBrazier`, which Use shoves 2.2 m away from the user inside the room and which seats onto a plate's seal when a shove ends within 1 m of it, lets one player solo it); the hold drains at double speed when broken. Plates and the lift deck have no solid body, so a player can stand on the seal; each plate thunks down and creaks up as it is weighed and released. While a player is in the room, one foe walks in from the door every 7 s (cap 1 + players alive, max 4; at most `VaultTrickleBudget` = 2 + 2 x players in all, so the vault cannot be farmed) until it opens, then a chest, a sigil and gold appear. Smoke checks "pressure vault", "vault trickle budget".
 - Vault: a side room behind a portcullis; three levers (some hidden in secret niches from depth 2) opened within 15 s.
 - UNDERVAULT (50% of floors from depth 1): a grand switchback stair down to a hub and four Underward rooms; kindle
   all four ward stones for a hoard. The under-level is carved with faintly glowing runes (`DungeonBuilder.Runes.cs`):
   a glyph band around the hub's stair well, a rune circle in each Underward floor and rune panels along the walls. ANNEXES: upper levels and battle pits lead to a small guarded room with a chest.
   CELLARS: a cracked hatch tile drops into a small hoard room.
-- Doors (`World/SwingDoor`): two leaves hang `Standoff` 0.14 m in front of the corridor mouth and fill the full
-  corridor width and height less a 1 cm `Clearance`; a dark frame of stiles and a head rail closes the space between
-  the leaves and the wall, so no gap shows before they swing.
+- Doors (`World/SwingDoor`): the door sits `Standoff` 0.14 m in front of the corridor mouth inside its own doorcase
+  (0.18 m posts, a 0.28 m head and a stone sill, 0.35 m deep, running back into the mouth), and two leaves hinge on the
+  posts and fill the case less a 1 cm `Clearance`, so no gap shows before they swing. `SwingDoor.For(theme.Kit)` picks
+  the style: Crypt (Ossuary and every other kit: oak planks, scroll strap hinges, ledged and braced back, skull
+  keystone), Bound (Drowned: iron bands and bolts on both faces, grille hatch, two knockers), Royal (Throne: panelled
+  and gilt, crest with a gem) and Infernal (Cathedral: ember-lit seams, thorn hinges, spiked cross straps, fanged
+  head). The theme's masonry surround stays outside the opening and above the leaf sweep (the Drowned arch's raised
+  grille teeth end 4 cm above the leaves' top edge). Doors have no colliders.
 - Gold drops (`Loot/LootDrop.BuildCoinPile`) are a low mound with one to three coin stacks by amount and loose and
   leaning coins, with a crossed glint that flashes now and then.
 - Hollow walls: secret (cracked, a draught whistles; smash for a cache or a chest) and breaches (burst open mid-fight).
@@ -107,7 +136,7 @@ within 2.2 m. Enemies leap down from high posts with a landing circle; high post
   breath, two sluice wheels drain the floor for 40 s, frost freezes floes you can stand on, BREATH runs out under water.
 - LAVA (molten floors): pools burn 12% max health every 0.4 s; basalt bridges and islands; frost lays a crust you can
   cross for 10 s; oil spilled in lava burns.
-- Chasm and sinkhole falls; powder blasts drop sinkhole tiles; enemies kicked into pits die.
+- Chasm and sinkhole falls; powder blasts drop sinkhole tiles; enemies kicked into pits die. `CrumbleFloor` tiles sit at the room's floor height under each tile (`DungeonLayout.FloorY`, so a tile on a Descent tier sits on that tier), and a player counts as standing on a tile from 0.6 m below to 1.2 m above it; the "crumbling floor" smoke check teleports onto the tile at that height.
 
 ## Floor events (`DungeonDirector.FloorEvents.cs`)
 40% of floors from depth 1 (every floor on endless laps), shown on the banner: GILDED HALLS (gold x1.6), THE SWARM

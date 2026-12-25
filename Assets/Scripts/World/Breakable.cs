@@ -467,6 +467,24 @@ namespace Deepbound.World
             foreach (var r in t.GetComponentsInChildren<Renderer>()) ArtLibrary.Tint(r, c);
         }
 
+        private void PowderDressing(float r, float top)
+        {
+            var dress = MeshKit.Pivot(transform, "Powder", Vector3.zero);
+            PropKit.Put(dress, "Warning", ItemKit.Tube(r * 1.015f, r * 1.015f, 0.16f, 14), Mat.Cloth, new Color(0.75f, 0.1f, 0.06f), new Vector3(0f, 0.34f, 0f));
+            PropKit.Put(dress, "Mark", ItemKit.Tube(0.09f, 0.09f, 0.006f, 12), Mat.Cloth, new Color(0.08f, 0.06f, 0.05f), new Vector3(0f, 0.42f, r * 1.02f), new Vector3(90f, 0f, 0f));
+            PropKit.Put(dress, "Mark", PropKit.Extrude("powderFlame", new[] { new Vector2(0f, 0.07f), new Vector2(0.035f, -0.01f), new Vector2(0f, -0.05f), new Vector2(-0.035f, -0.01f) }, 0.006f), Mat.Cloth, new Color(1f, 0.6f, 0.2f), new Vector3(0f, 0.42f, r * 1.03f), new Vector3(0f, 90f, 0f));
+            PropKit.Put(dress, "Bung", ItemKit.Tube(0.035f, 0.03f, 0.03f, 8), Mat.Wood, PropKit.DarkOak, new Vector3(0.1f, top - 0.01f, 0f));
+            var a = new Vector3(0.1f, top + 0.02f, 0f);
+            var points = new[] { a, a + new Vector3(0.02f, 0.06f, 0.01f), a + new Vector3(0.07f, 0.1f, 0.03f), a + new Vector3(0.12f, 0.1f, 0.06f) };
+            for (int i = 0; i < points.Length - 1; i++)
+            {
+                var d = points[i + 1] - points[i];
+                PropKit.Put(dress, "Fuse", ItemKit.Tube(0.009f, 0.009f, d.magnitude, 6), Mat.Cloth, new Color(0.3f, 0.25f, 0.18f), points[i], Quaternion.FromToRotation(Vector3.up, d.normalized).eulerAngles);
+            }
+            MeshKit.MergeParts(dress);
+            PropKit.Glow(transform, "Fuse", ItemKit.Orb(0.022f, 10, 6), new Color(1f, 0.5f, 0.1f) * 2f, points[3]);
+        }
+
         private void BuildVisual()
         {
             uint pick = (uint)NetworkObjectId;
@@ -539,10 +557,7 @@ namespace Deepbound.World
                     {
                         var fp = ModelKit.Footprint("wine_barrel_01", 1f);
                         float r = Mathf.Max(fp.x, fp.y) * 0.5f;
-                        var paint = MeshKit.Part(transform, "Warning", MeshKit.Cylinder(r * 1.01f, r * 1.01f, 0.16f, 14), Mat.Cloth, new Vector3(0f, 0.42f, 0f));
-                        ArtLibrary.Tint(paint.GetComponent<Renderer>(), new Color(0.75f, 0.1f, 0.06f));
-                        var fuse = MeshKit.Part(transform, "Fuse", MeshKit.Ball(0.04f, 6, 4), Mat.Glow, new Vector3(0.1f, 1.03f, 0f));
-                        ArtLibrary.SetGlow(fuse.GetComponent<Renderer>(), new Color(1f, 0.5f, 0.1f) * 2f);
+                        PowderDressing(r, 1f);
                         return;
                     }
                     break;
@@ -574,41 +589,47 @@ namespace Deepbound.World
             if (Type.Value == Kind.BoneHeap)
             {
                 var rng = new System.Random((int)NetworkObjectId);
-
                 var tones = new[] { new Color(0.82f, 0.77f, 0.66f), new Color(0.7f, 0.64f, 0.53f), new Color(0.6f, 0.55f, 0.45f) };
-                for (int i = 0; i < 15; i++)
+                var heap = MeshKit.Pivot(transform, "Heap", Vector3.zero);
+                PropKit.Put(heap, "Dust", PropKit.Puddle(0.6f, (int)(NetworkObjectId % 50), 0.03f, 20), Mat.StoneWall, new Color(0.5f, 0.46f, 0.4f), Vector3.up * 0.004f);
+                for (int i = 0; i < 16; i++)
                 {
-                    float a = (float)rng.NextDouble() * 360f, r = (float)rng.NextDouble() * 0.4f;
-                    var at = Quaternion.Euler(0f, a, 0f) * Vector3.forward * r + Vector3.up * (0.05f + (0.4f - r) * 0.55f);
-                    float len = 0.36f + (float)rng.NextDouble() * 0.24f;
-                    var bone = MeshKit.Pivot(transform, "Bone", at, new Vector3((float)rng.NextDouble() * 80f + 50f, (float)rng.NextDouble() * 360f, 0f));
-                    var tone = tones[rng.Next(tones.Length)];
-                    ArtLibrary.Tint(MeshKit.Part(bone, "Shaft", MeshKit.Cylinder(0.034f, 0.028f, len, 6), Mat.Bone, Vector3.zero).GetComponent<Renderer>(), tone);
-                    ArtLibrary.Tint(MeshKit.Part(bone, "Knob", MeshKit.Ball(0.045f, 6, 4), Mat.Bone, Vector3.zero).GetComponent<Renderer>(), tone);
-                    ArtLibrary.Tint(MeshKit.Part(bone, "Knob", MeshKit.Ball(0.04f, 6, 4), Mat.Bone, Vector3.up * len).GetComponent<Renderer>(), tone);
+                    float a = (float)rng.NextDouble() * 360f, r = (float)rng.NextDouble() * 0.42f;
+                    var at = Quaternion.Euler(0f, a, 0f) * Vector3.forward * r + Vector3.up * (0.04f + (0.42f - r) * 0.55f);
+                    float len = 0.34f + (float)rng.NextDouble() * 0.26f;
+                    PropKit.Put(heap, "Bone", PropKit.LongBone(len, 0.024f), Mat.Bone, tones[rng.Next(tones.Length)], at, new Vector3((float)rng.NextDouble() * 80f + 50f, (float)rng.NextDouble() * 360f, 0f));
                 }
-
-                for (int k = 0; k < 4; k++)
-                    ArtLibrary.Tint(MeshKit.Part(transform, "Rib", MeshKit.Lathe("heapRib", new[] { new Vector2(0.14f, 0f), new Vector2(0.155f, 0.012f), new Vector2(0.14f, 0.024f) }, 8, true, 200f), Mat.Bone,
-                        new Vector3(-0.22f + k * 0.05f, 0.12f, -0.12f), new Vector3(80f, 30f, 0f)).GetComponent<Renderer>(), tones[1]);
-                ArtLibrary.Tint(MeshKit.Part(transform, "Skull2", MeshKit.Ball(0.1f, 8, 6), Mat.Bone, new Vector3(-0.2f, 0.08f, 0.18f), new Vector3(30f, -60f, 70f), new Vector3(1f, 0.9f, 1.15f)).GetComponent<Renderer>(), tones[2]);
-                MeshKit.Part(transform, "Skull", MeshKit.Ball(0.11f, 8, 6), Mat.Bone, new Vector3(0.05f, 0.27f, 0.02f), new Vector3(-20f, 30f, 0f), new Vector3(1f, 0.9f, 1.15f));
-                MeshKit.Part(transform, "Socket", MeshKit.Ball(0.03f, 5, 4), Mat.Dark, new Vector3(0.09f, 0.29f, 0.11f));
-                MeshKit.Part(transform, "Socket", MeshKit.Ball(0.03f, 5, 4), Mat.Dark, new Vector3(0.01f, 0.29f, 0.12f));
+                for (int k = 0; k < 5; k++)
+                    PropKit.Put(heap, "Rib", ItemKit.Torus(0.15f, 0.012f, 14, 5, 160f), Mat.Bone, tones[1], new Vector3(-0.22f + k * 0.05f, 0.14f, -0.12f), new Vector3(80f, 30f, 0f), new Vector3(1f, 1f, 1.4f));
+                PropKit.Put(heap, "Pelvis", ItemKit.Torus(0.09f, 0.035f, 14, 6), Mat.Bone, tones[2], new Vector3(0.2f, 0.1f, -0.18f), new Vector3(60f, 20f, 0f), new Vector3(1.3f, 1f, 0.8f));
+                PropKit.Skull(heap, "Skull", new Vector3(-0.2f, 0.09f, 0.18f), new Vector3(30f, -60f, 70f), 0.09f, tones[2]);
+                PropKit.Skull(heap, "Skull", new Vector3(0.05f, 0.31f, 0.02f), new Vector3(-20f, 30f, 0f), 0.1f, tones[0]);
+                MeshKit.MergeParts(heap);
                 return;
             }
             if (Type.Value == Kind.SoulLantern)
             {
                 var soul = new Color(0.7f, 0.9f, 1f);
-                MeshKit.Part(transform, "Post", MeshKit.Cylinder(0.04f, 0.05f, 1.7f, 6), Mat.Steel, Vector3.zero);
-                MeshKit.Part(transform, "Foot", MeshKit.Cylinder(0.22f, 0.25f, 0.08f, 8), Mat.Steel, Vector3.zero);
-                MeshKit.Part(transform, "CageTop", MeshKit.Lathe("lanternTop", new[] { new Vector2(0.2f, 0f), new Vector2(0f, 0.18f) }, 6), Mat.Steel, Vector3.up * 2.15f);
-                MeshKit.Part(transform, "CageBase", MeshKit.Cylinder(0.2f, 0.2f, 0.04f, 6), Mat.Steel, Vector3.up * 1.7f);
+                var iron = PropKit.DarkIron;
+                var lamp = MeshKit.Pivot(transform, "Lantern", Vector3.zero);
+                PropKit.Put(lamp, "Foot", MeshKit.Lathe("soulFoot", new[] { new Vector2(0f, 0f), new Vector2(0.26f, 0f), new Vector2(0.25f, 0.04f), new Vector2(0.16f, 0.07f), new Vector2(0.12f, 0.13f), new Vector2(0.07f, 0.16f), new Vector2(0f, 0.16f) }, 12, false), Mat.Steel, iron, Vector3.zero);
+                PropKit.Put(lamp, "Post", PropKit.Bevel(new Vector3(0.07f, 1.56f, 0.07f), 0.016f), Mat.Steel, iron * 1.1f, Vector3.up * 0.93f, new Vector3(0f, 45f, 0f));
+                foreach (float y in new[] { 0.5f, 1.2f }) PropKit.Put(lamp, "Collar", ItemKit.Tube(0.06f, 0.06f, 0.05f, 8), Mat.Steel, iron * 1.3f, Vector3.up * y);
+                PropKit.Put(lamp, "CageBase", MeshKit.Lathe("soulPan", new[] { new Vector2(0f, -0.06f), new Vector2(0.08f, -0.05f), new Vector2(0.2f, 0f), new Vector2(0.22f, 0.04f), new Vector2(0f, 0.04f) }, 12, false), Mat.Steel, iron * 1.2f, Vector3.up * 1.7f);
+                PropKit.Put(lamp, "CageTop", MeshKit.Lathe("soulHood", new[] { new Vector2(0f, 0f), new Vector2(0.23f, 0f), new Vector2(0.21f, 0.04f), new Vector2(0.12f, 0.14f), new Vector2(0.05f, 0.2f), new Vector2(0.04f, 0.26f), new Vector2(0f, 0.27f) }, 12, false), Mat.Steel, iron * 1.2f, Vector3.up * 2.15f);
+                PropKit.Put(lamp, "Hook", ItemKit.Torus(0.05f, 0.012f, 12, 5), Mat.Steel, iron * 1.3f, Vector3.up * 2.46f, new Vector3(90f, 0f, 0f));
                 for (int i = 0; i < 6; i++)
-                    MeshKit.Part(transform, "Bar" + i, MeshKit.Box(new Vector3(0.02f, 0.45f, 0.02f)), Mat.Steel,
-                        Quaternion.Euler(0f, i * 60f, 0f) * new Vector3(0f, 1.93f, 0.19f));
-                var orb = MeshKit.Part(transform, "Soul", MeshKit.Ball(0.11f, 8, 6), Mat.Glow, Vector3.up * 1.93f);
+                {
+                    var q = Quaternion.Euler(0f, i * 60f, 0f);
+                    PropKit.Put(lamp, "Bar" + i, PropKit.Bevel(new Vector3(0.022f, 0.45f, 0.022f), 0.005f), Mat.Steel, iron * 1.15f, q * new Vector3(0f, 1.93f, 0.19f), q.eulerAngles);
+                    PropKit.Put(lamp, "Scroll", ItemKit.Torus(0.035f, 0.008f, 10, 4, 240f), Mat.Steel, iron * 1.2f, q * new Vector3(0f, 2.19f, 0.21f), (q * Quaternion.Euler(0f, 90f, 90f)).eulerAngles);
+                }
+                foreach (float y in new[] { 1.76f, 2.1f }) PropKit.Put(lamp, "Band", ItemKit.Torus(0.195f, 0.012f, 24, 5), Mat.Steel, iron, Vector3.up * y);
+                MeshKit.MergeParts(lamp);
+                var orb = MeshKit.Part(transform, "Soul", ItemKit.Orb(0.1f, 14, 10), Mat.Glow, Vector3.up * 1.93f, Vector3.zero, new Vector3(1f, 1.25f, 1f));
                 ArtLibrary.SetGlow(orb.GetComponent<Renderer>(), new Color(0.35f, 0.6f, 0.9f) * 0.9f);
+                var wisp = MeshKit.Part(transform, "SoulWisp", ItemKit.Thorn(0.05f, 0.16f), Mat.Glow, Vector3.up * 2.02f, Vector3.zero);
+                ArtLibrary.SetGlow(wisp.GetComponent<Renderer>(), new Color(0.55f, 0.8f, 1f) * 1.1f);
                 var sl = new GameObject("SoulLight").AddComponent<Light>();
                 sl.transform.SetParent(transform, false);
                 sl.transform.localPosition = Vector3.up * 1.95f;
@@ -622,13 +643,16 @@ namespace Deepbound.World
             if (Type.Value == Kind.RitualBrazier)
             {
                 var violet = new Color(0.7f, 0.3f, 1f);
+                var rite = MeshKit.Pivot(transform, "Rite", Vector3.zero);
+                PropKit.Brazier(rite, 1.05f, 0.55f, 0.34f, 3, new Color(0.2f, 0.17f, 0.22f), Mat.Steel, 2);
                 for (int i = 0; i < 3; i++)
-                    MeshKit.Part(transform, "Leg" + i, MeshKit.Box(new Vector3(0.08f, 1.1f, 0.08f)), Mat.Bone,
-                        Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0.55f, 0.28f), new Vector3(-14f, i * 120f, 0f));
-                MeshKit.Part(transform, "Bowl", MeshKit.Lathe("ritualBowl", new[]
                 {
-                    new Vector2(0.1f, 0f), new Vector2(0.45f, 0.16f), new Vector2(0.55f, 0.34f), new Vector2(0.48f, 0.34f), new Vector2(0f, 0.2f),
-                }, 10), Mat.Dark, new Vector3(0f, 1.05f, 0f));
+                    var q = Quaternion.Euler(0f, i * 120f + 60f, 0f);
+                    PropKit.Skull(rite, "Skull", q * new Vector3(0f, 1.27f, 0.52f), (q * Quaternion.Euler(-10f, 0f, 0f)).eulerAngles, 0.075f, new Color(0.84f, 0.79f, 0.68f));
+                    PropKit.Put(rite, "Femur", PropKit.LongBone(0.5f, 0.022f), Mat.Bone, new Color(0.78f, 0.72f, 0.6f), q * new Vector3(0.16f, 0.2f, 0.42f), (q * Quaternion.Euler(-8f, 0f, 18f)).eulerAngles);
+                }
+                PropKit.Coals(rite, Vector3.up * 1.15f, 0.42f, 10, 3);
+                MeshKit.MergeParts(rite);
                 var fire = MeshKit.Part(transform, "VioletFire", MeshKit.Lathe("ritualFlame", new[]
                 {
                     new Vector2(0f, 0f), new Vector2(0.3f, 0.1f), new Vector2(0.25f, 0.45f), new Vector2(0.1f, 0.8f), new Vector2(0f, 1f),
@@ -647,12 +671,24 @@ namespace Deepbound.World
             }
             if (Type.Value == Kind.HealPylon)
             {
-                MeshKit.Part(transform, "Obelisk", MeshKit.Lathe("pylon", new[] { new Vector2(0.5f, 0f), new Vector2(0.42f, 0.3f), new Vector2(0.3f, 2f), new Vector2(0.12f, 2.25f), new Vector2(0f, 2.3f) }, 6), Mat.Dark, Vector3.zero);
-                var crystal = MeshKit.Part(transform, "PylonCrystal", MeshKit.Lathe("pylonCrystal", new[] { new Vector2(0f, -0.25f), new Vector2(0.18f, 0f), new Vector2(0f, 0.3f) }, 6), Mat.Glow, Vector3.up * 2.55f);
+                var obelisk = MeshKit.Pivot(transform, "Pylon", Vector3.zero);
+                var basalt = new Color(0.3f, 0.3f, 0.33f);
+                PropKit.Block(obelisk, "Step", new Vector3(1.1f, 0.12f, 1.1f), Mat.StoneWall, basalt * 0.9f, Vector3.up * 0.06f, default, 0.025f);
+                PropKit.Block(obelisk, "Step", new Vector3(0.88f, 0.12f, 0.88f), Mat.StoneWall, basalt, Vector3.up * 0.18f, default, 0.02f);
+                PropKit.Put(obelisk, "Obelisk", MeshKit.Lathe("pylonShaft", new[] { new Vector2(0f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.06f), new Vector2(0.44f, 0.1f), new Vector2(0.34f, 1.9f), new Vector2(0.38f, 1.94f), new Vector2(0.38f, 2f), new Vector2(0.15f, 2.22f), new Vector2(0f, 2.24f) }, 4),
+                    Mat.Dark, Color.white, Vector3.up * 0.24f, new Vector3(0f, 45f, 0f));
+                for (int i = 0; i < 4; i++)
+                {
+                    var q = Quaternion.Euler(0f, i * 90f + 45f, 0f);
+                    PropKit.Put(obelisk, "Prong", ItemKit.Thorn(0.035f, 0.42f), Mat.Gold, PropKit.Brass * 0.8f, q * new Vector3(0f, 2.36f, 0.12f), (q * Quaternion.Euler(-18f, 0f, 0f)).eulerAngles);
+                }
+                PropKit.Put(obelisk, "Collar", ItemKit.Torus(0.16f, 0.025f, 20, 6), Mat.Gold, PropKit.Brass * 0.8f, Vector3.up * 2.42f);
+                MeshKit.MergeParts(obelisk);
+                var crystal = MeshKit.Part(transform, "PylonCrystal", ItemKit.Gem(0.17f, 0.75f, 6), Mat.Glow, Vector3.up * 2.62f);
                 ArtLibrary.SetGlow(crystal.GetComponent<Renderer>(), new Color(0.5f, 1f, 0.55f) * 1.4f);
                 for (int i = 0; i < 4; i++)
                 {
-                    var rune = MeshKit.Part(transform, "PylonRune", MeshKit.Box(new Vector3(0.12f, 0.3f, 0.02f)), Mat.Glow, Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0f, 1.1f, 0.36f), new Vector3(0f, i * 90f, 0f));
+                    var rune = MeshKit.Part(transform, "PylonRune", PropKit.Extrude("pylonRune", new[] { new Vector2(0f, 0.17f), new Vector2(0.07f, 0f), new Vector2(0f, -0.17f), new Vector2(-0.07f, 0f) }, 0.02f), Mat.Glow, Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0f, 1.3f, 0.3f), new Vector3(0f, i * 90f + 90f, 0f));
                     ArtLibrary.SetGlow(rune.GetComponent<Renderer>(), new Color(0.5f, 1f, 0.55f) * 0.9f);
                 }
                 var pl = new GameObject("PylonLight").AddComponent<Light>();
@@ -713,13 +749,10 @@ namespace Deepbound.World
             }
             if (Type.Value == Kind.FireBowl)
             {
-                for (int i = 0; i < 3; i++)
-                    MeshKit.Part(transform, "Leg" + i, MeshKit.Box(new Vector3(0.06f, 0.95f, 0.06f)), Mat.Steel,
-                        Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0.47f, 0.24f), new Vector3(-12f, i * 120f, 0f));
-                MeshKit.Part(transform, "Bowl", MeshKit.Lathe("fireBowl", new[]
-                {
-                    new Vector2(0.08f, 0f), new Vector2(0.36f, 0.12f), new Vector2(0.44f, 0.28f), new Vector2(0.38f, 0.28f), new Vector2(0f, 0.16f),
-                }, 12), Mat.Steel, new Vector3(0f, 0.9f, 0f));
+                var bowl = MeshKit.Pivot(transform, "Bowl", Vector3.zero);
+                PropKit.Brazier(bowl, 0.9f, 0.44f, 0.28f, 3, PropKit.Iron, Mat.Steel, 4);
+                PropKit.Coals(bowl, Vector3.up * 1.12f, 0.32f, 9, 11);
+                MeshKit.MergeParts(bowl);
                 var coals = MeshKit.Part(transform, "Coals", MeshKit.Cylinder(0.36f, 0.3f, 0.06f, 10), Mat.Glow, new Vector3(0f, 1.12f, 0f));
                 ArtLibrary.SetGlow(coals.GetComponent<Renderer>(), new Color(1f, 0.35f, 0.08f) * 1.2f);
                 Props.AddFlame(transform, new Vector3(0f, 1.2f, 0f), 0.55f, new Color(1f, 0.55f, 0.2f), 1.8f, 6f, false);
@@ -728,18 +761,25 @@ namespace Deepbound.World
             if (Type.Value == Kind.CrackedPillar)
             {
                 var col = MeshKit.Pivot(transform, "Column", Vector3.zero);
-                MeshKit.Part(col, "Base", MeshKit.Box(new Vector3(1.1f, 0.3f, 1.1f)), Mat.StoneWall, new Vector3(0f, 0.15f, 0f));
-                MeshKit.Part(col, "Shaft", MeshKit.Cylinder(0.46f, 0.42f, 3.9f, 10), Mat.StoneWall, new Vector3(0f, 0.3f, 0f));
-                MeshKit.Part(col, "Capital", MeshKit.Box(new Vector3(1f, 0.3f, 1f)), Mat.StoneWall, new Vector3(0f, 4.2f, 0f));
+                var stone = new Color(0.8f, 0.77f, 0.72f);
+                PropKit.Block(col, "Base", new Vector3(1.1f, 0.22f, 1.1f), Mat.StoneWall, stone * 0.92f, new Vector3(0f, 0.11f, 0f), default, 0.03f);
+                PropKit.Put(col, "Torus", ItemKit.Torus(0.47f, 0.06f, 28, 6), Mat.StoneWall, stone, new Vector3(0f, 0.28f, 0f));
+                PropKit.Put(col, "Shaft", ItemKit.Tube(0.44f, 0.4f, 3.6f, 10), Mat.StoneWall, stone, new Vector3(0f, 0.3f, 0f));
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * 30f;
+                    PropKit.Put(col, "Flute", PropKit.Bevel(new Vector3(0.05f, 3.4f, 0.03f), 0.01f), Mat.StoneWall, stone * 0.68f, Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 2.1f, 0.415f), new Vector3(0.36f, a, 0f));
+                }
+                PropKit.Put(col, "Echinus", MeshKit.Lathe("pillarEchinus", new[] { new Vector2(0f, 0f), new Vector2(0.41f, 0f), new Vector2(0.46f, 0.04f), new Vector2(0.44f, 0.08f), new Vector2(0.56f, 0.2f), new Vector2(0.62f, 0.26f), new Vector2(0f, 0.26f) }, 16, false), Mat.StoneWall, stone, new Vector3(0f, 3.9f, 0f));
+                PropKit.Block(col, "Capital", new Vector3(1.04f, 0.2f, 1.04f), Mat.StoneWall, stone * 0.95f, new Vector3(0f, 4.26f, 0f), default, 0.03f);
                 for (int i = 0; i < 6; i++)
                 {
-                    var crack = MeshKit.Part(col, "Crack", MeshKit.Box(new Vector3(0.04f, 0.55f, 0.02f)), Mat.Dark,
-                        new Vector3(0.02f * i, 0.8f + i * 0.5f, 0.44f), new Vector3(0f, 0f, i % 2 == 0 ? 18f : -16f));
+                    var crack = MeshKit.Part(col, "Crack", PropKit.Bevel(new Vector3(0.035f, 0.55f, 0.025f), 0.006f), Mat.Dark, new Vector3(0.02f * i, 0.8f + i * 0.5f, 0.425f), new Vector3(0f, 0f, i % 2 == 0 ? 18f : -16f));
                     ArtLibrary.Tint(crack.GetComponent<Renderer>(), new Color(0.05f, 0.04f, 0.04f));
                 }
-                for (int i = 0; i < 5; i++)
-                    MeshKit.Part(col, "Grit", MeshKit.Box(Vector3.one * Random.Range(0.08f, 0.16f)), Mat.StoneWall,
-                        new Vector3(Random.Range(-0.7f, 0.7f), 0.05f, Random.Range(-0.7f, 0.7f)), new Vector3(0f, Random.Range(0f, 90f), 0f));
+                for (int i = 0; i < 6; i++)
+                    PropKit.Put(col, "Grit", PropKit.Rock(i), Mat.StoneWall, stone * 0.85f, new Vector3(Random.Range(-0.7f, 0.7f), 0.03f, Random.Range(-0.7f, 0.7f)), new Vector3(0f, Random.Range(0f, 90f), 0f), Vector3.one * Random.Range(0.1f, 0.2f));
+                MeshKit.MergeParts(col);
                 return;
             }
             if (Type.Value == Kind.Urn)
@@ -766,10 +806,7 @@ namespace Deepbound.World
                     new Vector2(0f, 0f), new Vector2(0.32f, 0f), new Vector2(0.4f, 0.3f), new Vector2(0.42f, 0.5f),
                     new Vector2(0.4f, 0.7f), new Vector2(0.32f, 1f), new Vector2(0f, 1f),
                 }, 10), Mat.Wood, Vector3.zero);
-                var paint = MeshKit.Part(transform, "Warning", MeshKit.Cylinder(0.425f, 0.425f, 0.18f, 10), Mat.Cloth, new Vector3(0f, 0.42f, 0f));
-                ArtLibrary.Tint(paint.GetComponent<Renderer>(), new Color(0.75f, 0.1f, 0.06f));
-                var fuse = MeshKit.Part(transform, "Fuse", MeshKit.Ball(0.04f, 6, 4), Mat.Glow, new Vector3(0.1f, 1.04f, 0f));
-                ArtLibrary.SetGlow(fuse.GetComponent<Renderer>(), new Color(1f, 0.5f, 0.1f) * 2f);
+                PowderDressing(0.42f, 1.01f);
             }
         }
     }

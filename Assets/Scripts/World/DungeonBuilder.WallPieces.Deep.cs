@@ -196,13 +196,32 @@ namespace Deepbound.World
                 Chain(s, iron, top, end, 0.01f, 0.06f);
                 s.Put(hook, iron, end + Vector3.down * 0.07f, new Vector3(0f, 90f, 90f), Vector3.one);
                 if (k % 2 == 1) continue;
-                var slab = end + Vector3.down * 0.45f;
-                s.Box(meat, slab.x, slab.y, slab.z, 0.34f, 0.7f, 0.18f, s.R(-6f, 6f), s.R(-20f, 20f), s.R(-5f, 5f));
-                s.Box(fat, slab.x + 0.1f, slab.y + 0.05f, slab.z + 0.06f, 0.1f, 0.6f, 0.08f);
-                for (int r = 0; r < 4; r++) s.Box(Tinted(Mat.Bone, FatHue), slab.x - 0.02f, slab.y + 0.24f - r * 0.14f, slab.z + 0.09f, 0.3f, 0.025f, 0.03f);
+                const float size = 1.3f;
+                var slab = end + Vector3.down * 0.44f * size;
+                var q = new Vector3(s.R(-6f, 6f), s.R(-20f, 20f), s.R(-5f, 5f));
+                var turn = Quaternion.Euler(q);
+                s.Put(MeatSide(false), meat, slab, q, Vector3.one * size);
+                s.Put(MeatSide(true), meat, slab, q, Vector3.one * size);
+                s.Put(PropKit.Bevel(new Vector3(0.07f, 0.56f, 0.05f), 0.02f), fat, slab + turn * new Vector3(0.08f, 0.02f, -0.06f) * size, q, Vector3.one * size);
+                for (int r = 0; r < 4; r++)
+                {
+                    var rib = slab + turn * new Vector3(-0.02f, 0.2f - r * 0.13f, -0.165f) * size;
+                    s.Put(PropKit.Arc(0.18f, 0.2f, 58f, 122f, 0.026f, 5), Tinted(Mat.Bone, FatHue), rib, (turn * Quaternion.Euler(0f, 0f, 90f + (r - 1.5f) * 4f)).eulerAngles, Vector3.one * size);
+                    s.Put(PropKit.Stud(0.016f, 0.03f), Tinted(Mat.Bone, FatHue), slab + turn * new Vector3(-0.13f, 0.2f - r * 0.13f, 0.005f) * size, (turn * Quaternion.Euler(0f, 0f, 90f)).eulerAngles, Vector3.one * size);
+                }
+                s.Put(PropKit.Puddle(0.22f, k + 3, 0.004f, 14), Tinted(Mat.Dark, new Color(0.2f, 0.02f, 0.02f)), new Vector3(x + s.R(-0.06f, 0.06f), 0.006f, 0.4f), Vector3.zero, new Vector3(1.2f, 1f, 0.9f));
+                for (int d = 0; d < 3; d++)
+                    s.Put(PropKit.Puddle(0.035f, d + k, 0.003f, 8), Tinted(Mat.Dark, new Color(0.2f, 0.02f, 0.02f)), new Vector3(x + s.R(-0.3f, 0.3f), 0.006f, 0.4f + s.R(-0.25f, 0.25f)), Vector3.zero, Vector3.one);
             }
-            s.Box(Tinted(Mat.Dark, new Color(0.18f, 0.02f, 0.02f)), 0f, 0.02f, 0.4f, 1.4f, 0.01f, 0.5f);
         }
+
+        private static Mesh MeatSide(bool back) => PropKit.Surface("meatSide" + back, (u, v) =>
+        {
+            float half = 0.17f * Mathf.Pow(Mathf.Sin(Mathf.PI * (0.12f + v * 0.82f)), 0.55f) * (0.85f + v * 0.2f);
+            float x = (u - 0.5f) * 2f * half * (back ? -1f : 1f);
+            float bulge = Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * v) * (back ? -0.08f : 0.025f);
+            return new Vector3(x, (v - 0.5f) * 0.72f, bulge + Mathf.Sin(v * 9f + u * 3f) * 0.006f);
+        }, 6, 8, false);
 
         private static void WallCage(Spot s)
         {
@@ -302,8 +321,8 @@ namespace Deepbound.World
         {
             string iron = Tinted(Mat.Steel, new Color(0.16f, 0.14f, 0.13f)), sulphur = Tinted(Mat.Rubble, Sulphur), soot = Tinted(Mat.Dark, SootHue);
             var c = new Vector3(0f, 0.75f, 0.03f);
-            for (int k = 0; k < 6; k++)
-                s.Box(soot, s.R(-0.15f, 0.15f), 1.2f + k * 0.17f, 0.004f + k * 0.001f, 0.95f - k * 0.13f, 0.22f, 0.01f, 0f, 0f, s.R(-6f, 6f));
+            for (int k = 0; k < 4; k++)
+                s.Put(PropKit.Puddle(0.36f - k * 0.06f, k + 2, 0.0015f, 20), soot, new Vector3((k % 2 == 0 ? -0.04f : 0.05f) * k, 1.35f + k * 0.26f, 0.004f + k * 0.0008f), new Vector3(90f, 0f, 0f), new Vector3(1.25f - k * 0.08f, 1f, 1.5f));
             s.Box(Mat.Dark, c.x, c.y, c.z, 0.9f, 0.7f, 0.04f);
             GlowAt(s, MeshKit.Box(new Vector3(0.8f, 0.55f, 0.01f)), Hue.Ember * 0.7f, c + new Vector3(0f, -0.05f, 0.02f), Vector3.zero, Vector3.one);
             for (int k = 0; k < 6; k++)
@@ -311,7 +330,13 @@ namespace Deepbound.World
             s.Box(iron, c.x, c.y + 0.4f, c.z + 0.06f, 1.08f, 0.1f, 0.1f);
             s.Box(iron, c.x, c.y - 0.4f, c.z + 0.06f, 1.08f, 0.1f, 0.1f);
             foreach (float x in new[] { -0.5f, 0.5f }) s.Box(iron, c.x + x, c.y, c.z + 0.06f, 0.1f, 0.9f, 0.1f);
-            for (int k = 0; k < 7; k++) s.Box(iron, c.x - 0.36f + k * 0.12f, c.y, c.z + 0.08f, 0.03f, 0.72f, 0.03f);
+            for (int k = 0; k < 7; k++) s.Rod(iron, new Vector3(c.x - 0.36f + k * 0.12f, c.y - 0.36f, c.z + 0.08f), new Vector3(c.x - 0.36f + k * 0.12f, c.y + 0.36f, c.z + 0.08f), 0.017f, 6);
+            s.Rod(iron, new Vector3(c.x - 0.45f, c.y + 0.05f, c.z + 0.1f), new Vector3(c.x + 0.45f, c.y + 0.05f, c.z + 0.1f), 0.014f, 6);
+            foreach (float x in new[] { -0.5f, 0.5f })
+                foreach (float y in new[] { -0.4f, 0.4f })
+                    s.Put(PropKit.Stud(0.03f, 0.025f), iron, c + new Vector3(x, y, 0.11f), new Vector3(90f, 0f, 0f), Vector3.one);
+            s.Put(PropKit.Extrude("ventHood", new[] { new Vector2(-0.6f, 0f), new Vector2(0.6f, 0f), new Vector2(0.38f, 0.26f), new Vector2(-0.38f, 0.26f) }, 0.18f), iron, c + new Vector3(0f, 0.45f, 0.1f), new Vector3(0f, 90f, 0f), Vector3.one);
+            s.Box(iron, c.x, c.y + 0.72f, c.z + 0.07f, 0.28f, 0.2f, 0.14f);
             s.Fire(c + new Vector3(-0.15f, 0.05f, 0.05f), 0.35f, Hue.Ember);
             s.Fire(c + new Vector3(0.2f, 0f, 0.05f), 0.28f, Hue.Ember);
             for (int k = 0; k < 12; k++)

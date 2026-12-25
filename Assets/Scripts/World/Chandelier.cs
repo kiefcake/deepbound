@@ -98,26 +98,54 @@ namespace Deepbound.World
             if (built || HangAt.Value == Vector3.zero) return;
             built = true;
 
-            MeshKit.Part(transform, "Cleat", MeshKit.Box(new Vector3(0.3f, 0.08f, 0.08f)), Mat.Steel, new Vector3(0f, 1.25f, 0f));
-            var coil = MeshKit.Part(transform, "Coil", MeshKit.Cylinder(0.07f, 0.07f, 0.16f, 8), Mat.Cloth, new Vector3(0f, 1.12f, 0f));
-            ArtLibrary.Tint(coil.GetComponent<Renderer>(), new Color(0.55f, 0.45f, 0.3f));
+            var iron = PropKit.DarkIron;
+            var hemp = new Color(0.6f, 0.5f, 0.32f);
+            PropKit.Block(transform, "Cleat", new Vector3(0.1f, 0.34f, 0.03f), Mat.Steel, iron, new Vector3(0f, 1.2f, 0f), default, 0.008f);
+            foreach (float y in new[] { 1.06f, 1.34f }) PropKit.RivetAt(transform, "CleatRivet", new Vector3(0f, y, 0.016f), Vector3.forward, 0.016f, iron * 1.2f);
+            foreach (float s in new[] { -1f, 1f })
+                PropKit.Put(transform, "CleatHorn", ItemKit.Thorn(0.028f, 0.2f), Mat.Steel, iron * 1.1f, new Vector3(0f, 1.2f, 0.05f), new Vector3(s > 0f ? 10f : 170f, 0f, 0f));
+            PropKit.Put(transform, "CleatPost", ItemKit.Tube(0.03f, 0.03f, 0.07f, 8), Mat.Steel, iron, new Vector3(0f, 1.2f, 0.01f), new Vector3(90f, 0f, 0f));
+            for (int k = 0; k < 3; k++)
+                PropKit.Put(transform, "Coil", ItemKit.Torus(0.075f - k * 0.006f, 0.016f, 14, 4), Mat.Cloth, hemp * (0.92f + 0.05f * k), new Vector3(0f, 1.0f - k * 0.03f, 0.07f), new Vector3(90f, 0f, k * 30f));
+            MeshKit.MergeParts(transform);
 
             var top = HangAt.Value + Vector3.up * HangHeight;
             wheel = new GameObject("ChandelierWheel").transform;
             wheel.SetParent(transform, true);
             wheel.position = top;
-            MeshKit.Part(wheel, "Ring", MeshKit.Cylinder(1.05f, 1.05f, 0.08f, 16), Mat.Steel, Vector3.zero);
-            MeshKit.Part(wheel, "Hub", MeshKit.Cylinder(0.18f, 0.12f, 0.35f, 8), Mat.Steel, Vector3.down * 0.2f);
-            for (int i = 0; i < 4; i++)
-                MeshKit.Part(wheel, "Spoke", MeshKit.Box(new Vector3(2.05f, 0.05f, 0.05f)), Mat.Steel, Vector3.up * 0.04f, new Vector3(0f, i * 45f, 0f));
+            PropKit.Put(wheel, "Ring", ItemKit.Torus(1.02f, 0.045f, 40, 6), Mat.Steel, iron, Vector3.zero);
+            PropKit.Put(wheel, "Ring", ItemKit.Torus(0.94f, 0.022f, 32, 4), Mat.Steel, iron * 1.15f, Vector3.down * 0.07f);
+            PropKit.Put(wheel, "Ring", ItemKit.Torus(0.42f, 0.03f, 20, 5), Mat.Steel, iron, Vector3.down * 0.04f);
+            PropKit.Put(wheel, "Hub", MeshKit.Lathe("chandHub", new[]
+            {
+                new Vector2(0f, 0.42f), new Vector2(0.05f, 0.42f), new Vector2(0.06f, 0.3f), new Vector2(0.14f, 0.18f), new Vector2(0.17f, 0.04f), new Vector2(0.12f, -0.06f),
+                new Vector2(0.07f, -0.12f), new Vector2(0.1f, -0.2f), new Vector2(0.06f, -0.3f), new Vector2(0.03f, -0.42f), new Vector2(0.05f, -0.48f), new Vector2(0f, -0.54f),
+            }, 12, false), Mat.Steel, iron * 1.1f, Vector3.zero);
             for (int i = 0; i < 8; i++)
             {
-                var p = Quaternion.Euler(0f, i * 45f, 0f) * new Vector3(0f, 0.04f, 1.0f);
-                MeshKit.Part(wheel, "Candle", MeshKit.Cylinder(0.04f, 0.04f, 0.2f, 6), Mat.Bone, p);
-                var f = MeshKit.Part(wheel, "Flame", MeshKit.Ball(0.035f, 6, 4), Mat.Glow, p + Vector3.up * 0.24f);
-                ArtLibrary.SetGlow(f.GetComponent<Renderer>(), new Color(1f, 0.65f, 0.3f) * 1.8f);
+                var dir = Quaternion.Euler(0f, i * 45f + 22.5f, 0f);
+                PropKit.Put(wheel, "Spoke", PropKit.Bevel(new Vector3(0.04f, 0.04f, 0.86f), 0.01f), Mat.Steel, iron, dir * new Vector3(0f, 0f, 0.58f));
+                PropKit.Put(wheel, "Scroll", PropKit.Scroll(0.02f, 0.07f, 1.1f, 0.026f, 0.026f, true), Mat.Steel, iron * 1.1f, dir * new Vector3(0.013f, -0.02f, 0.5f), (dir * Quaternion.Euler(0f, -90f, 0f)).eulerAngles);
             }
-            chain = MeshKit.Part(wheel, "Chain", MeshKit.Box(new Vector3(0.05f, 6f, 0.05f)), Mat.Steel, Vector3.up * 3f).transform;
+            for (int i = 0; i < 8; i++)
+            {
+                var dir = Quaternion.Euler(0f, i * 45f, 0f);
+                var at = dir * new Vector3(0f, 0.045f, 1.02f);
+                PropKit.Put(wheel, "Pan", MeshKit.Lathe("chandPan", new[] { new Vector2(0f, -0.03f), new Vector2(0.03f, -0.035f), new Vector2(0.075f, 0f), new Vector2(0.085f, 0.02f), new Vector2(0.07f, 0.015f), new Vector2(0f, 0.005f) }, 12, false),
+                    Mat.Steel, iron * 1.2f, at);
+                var wick = PropKit.Candle(wheel, "Candle", at + Vector3.up * 0.012f, 0.16f + (i % 3) * 0.04f, 0.032f, PropKit.Wax, i);
+                PropKit.Glow(wheel, "Flame", MeshKit.Lathe("candleFlame", new[] { new Vector2(0f, 0f), new Vector2(0.6f, 0.25f), new Vector2(0.55f, 0.6f), new Vector2(0.25f, 1.1f), new Vector2(0f, 1.5f) }, 8, false),
+                    new Color(1f, 0.65f, 0.3f) * 1.8f, wick, Vector3.zero, Vector3.one * 0.03f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                var foot = Quaternion.Euler(0f, i * 90f + 22.5f, 0f) * new Vector3(0f, 0.04f, 0.98f);
+                PropKit.Links(wheel, "Hanger", foot, Vector3.up * 1.15f, 0.085f, iron);
+            }
+            PropKit.Put(wheel, "Crown", ItemKit.Torus(0.08f, 0.02f, 16, 6), Mat.Steel, iron * 1.2f, Vector3.up * 1.2f, new Vector3(90f, 0f, 0f));
+            chain = MeshKit.Pivot(wheel, "Chain", Vector3.zero);
+            PropKit.Links(chain, "Link", Vector3.up * 1.28f, Vector3.up * 6f, 0.11f, iron);
+            MeshKit.MergeParts(wheel);
             glow = new GameObject("ChandelierLight").AddComponent<Light>();
             glow.transform.SetParent(wheel, false);
             glow.transform.localPosition = Vector3.down * 0.3f;
@@ -129,8 +157,8 @@ namespace Deepbound.World
 
             var from = top + Vector3.up * 0.1f;
             var to = transform.position + Vector3.up * 1.2f;
-            rope = MeshKit.Part(transform, "Rope", MeshKit.Box(new Vector3(0.035f, 0.035f, 1f)), Mat.Cloth, Vector3.zero).transform;
-            ArtLibrary.Tint(rope.GetComponent<Renderer>(), new Color(0.6f, 0.5f, 0.32f));
+            rope = MeshKit.Pivot(transform, "Rope", Vector3.zero);
+            PropKit.Put(rope, "Strand", ItemKit.Tube(0.019f, 0.019f, 1f, 6), Mat.Cloth, hemp, new Vector3(0f, 0f, -0.5f), new Vector3(90f, 0f, 0f));
             rope.position = (from + to) / 2f;
             rope.rotation = Quaternion.LookRotation(to - from);
             rope.localScale = new Vector3(1f, 1f, Vector3.Distance(from, to));

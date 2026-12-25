@@ -145,10 +145,18 @@ namespace Deepbound.World
 
         private static Mesh CandleFlame => MeshKit.Lathe("kitFlame", new[] { new Vector2(0f, 0f), new Vector2(0.45f, 0.3f), new Vector2(0.38f, 0.75f), new Vector2(0f, 1.5f) }, 6);
 
+        private static Mesh KitCandle => MeshKit.Lathe("kitCandle", new[]
+        {
+            new Vector2(0f, 0f), new Vector2(1.2f, 0f), new Vector2(1.12f, 0.08f), new Vector2(1.02f, 0.2f), new Vector2(1f, 0.7f), new Vector2(1.1f, 0.86f),
+            new Vector2(1.04f, 0.97f), new Vector2(0.8f, 1f), new Vector2(0.45f, 0.94f), new Vector2(0f, 0.92f),
+        }, 8, false);
+
+        private static Mesh KitWaxPool => PropKit.Puddle(1f, 3, 1f, 12);
+
         private static void Candle(MeshKit.Batcher b, Vector3 at, float height, float radius = 0.035f)
         {
-            b.Add(MeshKit.Cylinder(1.15f, 1f, 1f, 6), Wax, Matrix4x4.TRS(at, Quaternion.identity, new Vector3(radius, height, radius)));
-            b.Add(MeshKit.Cylinder(1f, 1f, 1f, 6), Wax, Matrix4x4.TRS(at, Quaternion.identity, new Vector3(radius * 2.1f, 0.012f, radius * 2.1f)));
+            b.Add(KitCandle, Wax, Matrix4x4.TRS(at, Quaternion.Euler(0f, at.x * 97f + at.z * 61f, 0f), new Vector3(radius, height, radius)));
+            b.Add(KitWaxPool, Wax, Matrix4x4.TRS(at, Quaternion.Euler(0f, at.x * 53f, 0f), new Vector3(radius * 2.1f, 0.012f, radius * 2.1f)));
             b.Add(CandleFlame, Mat.Flame, Matrix4x4.TRS(at + Vector3.up * (height + 0.005f), Quaternion.identity, Vector3.one * radius * 1.5f));
         }
 

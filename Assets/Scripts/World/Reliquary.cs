@@ -120,21 +120,45 @@ namespace Deepbound.World
             visual = new GameObject("Reliquary").transform;
             visual.SetParent(transform, false);
 
-            MeshKit.Part(visual, "Body", MeshKit.Box(new Vector3(0.62f, 0.38f, 0.4f)), Mat.Gold, Vector3.up * 0.27f);
-            MeshKit.Part(visual, "Base", MeshKit.Box(new Vector3(0.7f, 0.06f, 0.48f)), Mat.Wood, Vector3.up * 0.06f);
-            foreach (float x in new[] { -0.28f, 0.28f })
-                foreach (float z in new[] { -0.17f, 0.17f })
-                    MeshKit.Part(visual, "Foot", MeshKit.Box(new Vector3(0.06f, 0.05f, 0.06f)), Mat.Gold, new Vector3(x, 0.025f, z));
-            var roof = MeshKit.Lathe("reliquaryRoof", new[] { new Vector2(0.3f, 0f), new Vector2(0f, 0.18f) }, 4);
-            MeshKit.Part(visual, "Roof", roof, Mat.Gold, Vector3.up * 0.46f, new Vector3(0f, 45f, 0f), new Vector3(1.45f, 1f, 1f));
-            MeshKit.Part(visual, "CrossV", MeshKit.Box(new Vector3(0.03f, 0.2f, 0.03f)), Mat.Gold, Vector3.up * 0.72f);
-            MeshKit.Part(visual, "CrossH", MeshKit.Box(new Vector3(0.12f, 0.03f, 0.03f)), Mat.Gold, Vector3.up * 0.77f);
-            var window = MeshKit.Part(visual, "Window", MeshKit.Box(new Vector3(0.26f, 0.2f, 0.02f)), Mat.Glow, new Vector3(0f, 0.28f, 0.205f));
-            ArtLibrary.SetGlow(window.GetComponent<Renderer>(), new Color(1f, 0.85f, 0.5f) * 1.6f);
-            var back = MeshKit.Part(visual, "WindowBack", MeshKit.Box(new Vector3(0.26f, 0.2f, 0.02f)), Mat.Glow, new Vector3(0f, 0.28f, -0.205f));
-            ArtLibrary.SetGlow(back.GetComponent<Renderer>(), new Color(1f, 0.85f, 0.5f) * 1.6f);
+            var gilt = ItemKit.Gold * 0.92f;
+            var enamel = new Color(0.12f, 0.2f, 0.45f);
+            var holy = new Color(1f, 0.85f, 0.5f) * 1.6f;
+            PropKit.Block(visual, "Base", new Vector3(0.7f, 0.06f, 0.48f), Mat.Wood, PropKit.DarkOak, Vector3.up * 0.06f, default, 0.012f);
+            PropKit.BunFeet(visual, Vector3.zero, new Vector2(0.28f, 0.17f), 0.04f, gilt);
+            PropKit.Block(visual, "Body", new Vector3(0.62f, 0.38f, 0.4f), Mat.Gold, gilt, Vector3.up * 0.28f, default, 0.012f);
+            foreach (float z in new[] { -1f, 1f })
+            {
+                var rot = Quaternion.Euler(0f, z > 0f ? 0f : 180f, 0f);
+                PropKit.Arcade(visual, "Arcade", new Vector3(0f, 0.28f, z * 0.2f), rot, 3, 0.54f, 0.3f, Mat.Cloth, enamel * 2.2f);
+                PropKit.Glow(visual, "Window", PropKit.Bevel(new Vector3(0.1f, 0.16f, 0.01f), 0.002f), holy, new Vector3(0f, 0.27f, z * 0.214f));
+                PropKit.Put(visual, "Band", PropKit.Bevel(new Vector3(0.64f, 0.03f, 0.012f), 0.004f), Mat.Gold, gilt * 1.1f, new Vector3(0f, 0.47f, z * 0.2f), Vector3.zero);
+                PropKit.Put(visual, "Band", PropKit.Bevel(new Vector3(0.64f, 0.03f, 0.012f), 0.004f), Mat.Gold, gilt * 1.1f, new Vector3(0f, 0.1f, z * 0.2f), Vector3.zero);
+                for (int k = 0; k < 6; k++) PropKit.Put(visual, "Pearl", ItemKit.Orb(0.009f, 8, 6), Mat.Bone, ItemKit.Ivory, new Vector3(-0.27f + k * 0.108f, 0.47f, z * 0.208f));
+            }
+            PropKit.Put(visual, "Roof", PropKit.Extrude("chasseRoof", new[] { new Vector2(-0.235f, 0f), new Vector2(0.235f, 0f), new Vector2(0.02f, 0.2f), new Vector2(-0.02f, 0.2f) }, 0.66f), Mat.Gold, gilt, Vector3.up * 0.47f);
+            foreach (float z in new[] { -1f, 1f })
+                for (int k = 0; k < 4; k++)
+                    PropKit.Put(visual, "Tile", PropKit.Bevel(new Vector3(0.64f, 0.012f, 0.06f), 0.003f), Mat.Gold, gilt * (k % 2 == 0 ? 1.08f : 0.95f),
+                        new Vector3(0f, 0.49f + k * 0.045f, z * (0.2f - k * 0.048f)), new Vector3(z * 43f, 0f, 0f));
+            PropKit.Put(visual, "Crest", PropKit.Bevel(new Vector3(0.66f, 0.04f, 0.05f), 0.01f), Mat.Gold, gilt * 1.1f, Vector3.up * 0.68f);
+            for (int k = 0; k < 7; k++) PropKit.Put(visual, "CrestKnop", ItemKit.Orb(0.016f, 10, 6), Mat.Gold, gilt * 1.15f, new Vector3(-0.3f + k * 0.1f, 0.715f, 0f));
+            foreach (float x in new[] { -0.33f, 0.33f })
+            {
+                PropKit.Put(visual, "Finial", ItemKit.Orb(0.03f, 12, 8), Mat.Gold, gilt * 1.15f, new Vector3(x, 0.72f, 0f));
+                PropKit.Glow(visual, "FinialGem", ItemKit.Cabochon(0.018f, 0.012f), new Color(1f, 0.3f, 0.25f) * 1.3f, new Vector3(x, 0.745f, 0f));
+            }
+            PropKit.Block(visual, "CrossV", new Vector3(0.03f, 0.2f, 0.03f), Mat.Gold, gilt * 1.15f, Vector3.up * 0.8f, default, 0.006f);
+            PropKit.Block(visual, "CrossH", new Vector3(0.13f, 0.03f, 0.03f), Mat.Gold, gilt * 1.15f, Vector3.up * 0.85f, default, 0.006f);
+            ItemKit.Setting(visual, "CrossGem", new Vector3(0f, 0.85f, 0.018f), Vector3.zero, 0.02f, new Color(1f, 0.3f, 0.25f), gilt, 4);
             foreach (float x in new[] { -0.36f, 0.36f })
-                MeshKit.Part(visual, "Pole", MeshKit.Box(new Vector3(0.04f, 0.04f, 1.1f)), Mat.Wood, new Vector3(x, 0.2f, 0f));
+            {
+                PropKit.Block(visual, "Pole", new Vector3(0.045f, 0.045f, 1.1f), Mat.Wood, PropKit.DarkOak, new Vector3(x, 0.2f, 0f), default, 0.01f);
+                foreach (float z in new[] { -0.55f, 0.55f })
+                    PropKit.Put(visual, "PoleCap", ItemKit.Tube(0.03f, 0.03f, 0.06f, 8), Mat.Gold, gilt, new Vector3(x, 0.2f, z - 0.03f), new Vector3(90f, 0f, 0f));
+                foreach (float z in new[] { -0.14f, 0.14f })
+                    PropKit.Put(visual, "PoleStrap", ItemKit.Torus(0.032f, 0.008f, 12, 5), Mat.Gold, gilt, new Vector3(x, 0.2f, z), new Vector3(90f, 0f, 0f));
+            }
+            MeshKit.MergeParts(visual);
             glow = new GameObject("ReliquaryLight").AddComponent<Light>();
             glow.transform.SetParent(visual, false);
             glow.transform.localPosition = Vector3.up * 0.5f;

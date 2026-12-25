@@ -226,31 +226,47 @@ namespace Deepbound.World
             var stone = new Color(0.36f, 0.34f, 0.32f);
             var seam = new Color(0.07f, 0.065f, 0.06f);
 
-            var bed = MeshKit.Part(transform, "Bed", MeshKit.Box(new Vector3(w, 0.03f, Length)), Mat.Flagstone, new Vector3(0f, 0.015f, 0f));
+            var iron = new Color(0.3f, 0.27f, 0.25f);
+            if (hidden) PropKit.Block(transform, "Bed", new Vector3(w, 0.03f, Length), Mat.Flagstone, Color.white, new Vector3(0f, 0.015f, 0f), default, 0.006f);
+            else
+            {
+                PropKit.Block(transform, "Bed", new Vector3(w - 0.12f, 0.026f, Length - 0.12f), Mat.Steel, iron, new Vector3(0f, 0.013f, 0f), default, 0.006f);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    PropKit.Block(transform, "Frame", new Vector3(0.08f, 0.034f, Length), Mat.Steel, iron * 0.75f, new Vector3(sx * (w / 2f - 0.04f), 0.017f, 0f), default, 0.01f);
+                    PropKit.Block(transform, "Frame", new Vector3(w - 0.16f, 0.034f, 0.08f), Mat.Steel, iron * 0.75f, new Vector3(0f, 0.017f, sx * (Length / 2f - 0.04f)), default, 0.01f);
+                    int count = Mathf.Max(3, Mathf.RoundToInt(Length / 0.3f));
+                    for (int k = 0; k < count; k++)
+                        PropKit.Put(transform, "Rivet", PropKit.Stud(0.018f, 0.012f), Mat.Steel, iron * 1.25f, new Vector3(sx * (w / 2f - 0.04f), 0.034f, Mathf.Lerp(-Length / 2f + 0.06f, Length / 2f - 0.06f, k / (count - 1f))));
+                }
+            }
             int cols = Mathf.Max(3, Mathf.RoundToInt(w / 0.42f)), rows = Mathf.RoundToInt(Length / 0.42f);
             spikes = MeshKit.Pivot(transform, "Spikes", new Vector3(0f, -1.05f, 0f));
+            var spikeMesh = MeshKit.Lathe("bedSpikeForged", new[] { new Vector2(0f, 0f), new Vector2(0.05f, 0f), new Vector2(0.03f, 0.07f), new Vector2(0.028f, 0.55f), new Vector2(0.038f, 0.6f), new Vector2(0f, 1f) }, 4);
+            var collar = PropKit.Stud(0.055f, 0.01f, 0.8f);
             for (int x = 0; x < cols; x++)
                 for (int z = 0; z < rows; z++)
                 {
                     var p = new Vector3((x + 0.5f) / cols * w - w / 2f + ((z % 2) * 0.1f), 0f, (z + 0.5f) / rows * Length - Length / 2f);
                     if (!hidden)
                     {
-                        var hole = MeshKit.Part(transform, "Hole", MeshKit.Box(new Vector3(0.07f, 0.032f, 0.07f)), Mat.Dark, p + Vector3.up * 0.016f);
-                        ArtLibrary.Tint(hole.GetComponent<Renderer>(), seam);
+                        PropKit.Put(transform, "Collar", collar, Mat.Steel, iron * 1.2f, p + Vector3.up * 0.024f, new Vector3(0f, 45f, 0f));
+                        PropKit.Put(transform, "Hole", PropKit.Decal, Mat.Dark, seam, p + Vector3.up * 0.0345f, new Vector3(0f, 45f, 0f), new Vector3(0.07f, 1f, 0.07f));
                     }
                     float tall = 0.95f + ((x * 7 + z * 13) % 5) * 0.04f;
-                    var spike = MeshKit.Part(spikes, "Spike", MeshKit.Lathe("bedSpike", new[] { new Vector2(0.045f, 0f), new Vector2(0.035f, 0.6f), new Vector2(0f, 1f) }, 5), Mat.Steel,
-                        p, new Vector3(((x + z) % 3 - 1) * 4f, 0f, ((x * z) % 3 - 1) * 4f), new Vector3(1f, tall, 1f));
-                    ArtLibrary.Tint(spike.GetComponent<Renderer>(), new Color(0.45f, 0.32f, 0.24f));
+                    PropKit.Put(spikes, "Spike", spikeMesh, Mat.Steel, new Color(0.45f, 0.32f, 0.24f) * (0.9f + 0.05f * ((x + z) % 3)), p, new Vector3(((x + z) % 3 - 1) * 4f, 45f, ((x * z) % 3 - 1) * 4f), new Vector3(1f, tall, 1f));
                 }
+            for (int z = 0; z < rows; z++)
+                PropKit.Block(spikes, "Rail", new Vector3(w - 0.1f, 0.05f, 0.08f), Mat.Steel, iron * 0.8f, new Vector3(0f, 0.025f, (z + 0.5f) / rows * Length - Length / 2f), default, 0.01f);
 
             for (int i = 0; i < 2; i++)
             {
                 float along = (i == 0 ? -1f : 1f) * (Length / 2f + PlateLength / 2f);
                 plates[i] = MeshKit.Pivot(transform, "Plate" + i, new Vector3(0f, 0.012f, along));
-                var slab = MeshKit.Part(plates[i], "Slab", MeshKit.Box(new Vector3(w - 0.06f, 0.024f, PlateLength - 0.06f)), Mat.Flagstone, Vector3.zero);
-                ArtLibrary.Tint(slab.GetComponent<Renderer>(), stone);
+                PropKit.Block(plates[i], "Slab", new Vector3(w - 0.06f, 0.024f, PlateLength - 0.06f), Mat.Flagstone, stone, Vector3.zero, default, 0.008f);
                 if (hidden) continue;
+                PropKit.Put(plates[i], "Glyph", ItemKit.Torus(0.16f, 0.014f, 24, 4), Mat.Dark, seam, new Vector3(0f, 0.012f, 0f), Vector3.zero, new Vector3(1f, 0.25f, 1f));
+                PropKit.Put(plates[i], "Glyph", PropKit.Extrude("plateArrow", new[] { new Vector2(-0.1f, 0f), new Vector2(0.1f, 0f), new Vector2(0f, 0.17f) }, 0.006f), Mat.Dark, seam, new Vector3(0f, 0.012f, -0.07f), new Vector3(0f, 0f, 90f));
 
                 foreach (float s in new[] { -1f, 1f })
                 {

@@ -179,24 +179,55 @@ namespace Deepbound.World
         {
             base.OnNetworkSpawn();
 
-            MeshKit.Part(transform, "Plinth", MeshKit.Box(new Vector3(1.2f, 0.25f, 0.8f)), Mat.StoneWall, Vector3.up * 0.125f);
-            MeshKit.Part(transform, "Body", MeshKit.Box(new Vector3(1f, 0.55f, 0.6f)), Mat.Dark, Vector3.up * 0.53f);
+            var stone = new Color(0.6f, 0.58f, 0.6f);
+            var black = new Color(0.17f, 0.16f, 0.19f);
+            var gilt = PropKit.Brass;
+            PropKit.Block(transform, "Plinth", new Vector3(1.2f, 0.21f, 0.8f), Mat.StoneWall, stone, Vector3.up * 0.105f, default, 0.02f);
+            foreach (var f in new[] { 0f, 90f, 180f, 270f })
+            {
+                var q = Quaternion.Euler(0f, f, 0f);
+                float half = f % 180f == 0f ? 0.4f : 0.6f, len = f % 180f == 0f ? 1.2f : 0.8f;
+                PropKit.Moulding(transform, "PlinthCap", q * new Vector3(0f, 0.21f, half - 0.04f), q, len + 0.04f, 0.06f, 0.045f, Mat.StoneWall, stone * 1.06f);
+            }
+            var box = new Vector3(1f, 0.55f, 0.6f);
+            PropKit.Put(transform, "Body", PropKit.Bevel(box, 0.02f), Mat.Steel, black, Vector3.up * 0.53f);
+            foreach (float z in new[] { -1f, 1f })
+                for (int r = 0; r < 3; r++)
+                    for (int c = 0; c < 6; c++)
+                    {
+                        float x = -0.43f + c * 0.172f;
+                        if (Mathf.Abs(Mathf.Abs(x) - 0.35f) < 0.06f) continue;
+                        PropKit.RivetAt(transform, "Stud", new Vector3(x, 0.35f + r * 0.17f, z * 0.3f), new Vector3(0f, 0f, z), 0.019f, black * 1.6f);
+                    }
             foreach (float x in new[] { -0.35f, 0.35f })
-                MeshKit.Part(transform, "Band", MeshKit.Box(new Vector3(0.07f, 0.57f, 0.62f)), Mat.Gold, new Vector3(x, 0.53f, 0f));
+                foreach (float z in new[] { -1f, 1f })
+                    PropKit.Strap(transform, "Band", new Vector3(x, 0.255f, z * 0.306f), new Vector3(x, 0.8f, z * 0.306f), new Vector3(0f, 0f, z), 0.07f, 0.012f, gilt, 3, Mat.Gold);
+            PropKit.CornerGuards(transform, Vector3.up * 0.53f, box + new Vector3(0.006f, 0f, 0.006f), 0.06f, gilt * 0.85f, 2);
+            foreach (float x in new[] { -1f, 1f })
+                PropKit.RingPull(transform, "Handle", new Vector3(x * 0.505f, 0.62f, 0f), new Vector3(x, 0f, 0f), 0.07f, gilt);
             lid = MeshKit.Pivot(transform, "Hinge", new Vector3(0f, 0.8f, -0.3f));
-            MeshKit.Part(lid, "Lid", MeshKit.Box(new Vector3(1.02f, 0.18f, 0.62f)), Mat.Dark, new Vector3(0f, 0.09f, 0.3f));
-            var gem = MeshKit.Part(lid, "Gem", MeshKit.Ball(0.07f, 8, 6), Mat.Glow, new Vector3(0f, 0.12f, 0.62f));
-            ArtLibrary.SetGlow(gem.GetComponent<Renderer>(), new Color(0.75f, 0.45f, 1f) * 1.6f);
+            var hip = MeshKit.Pivot(lid, "LidShape", new Vector3(0f, 0f, 0.3f));
+            hip.localScale = new Vector3(0.721f, 1f, 0.438f);
+            PropKit.Put(hip, "Lid", MeshKit.Lathe("lockLid", new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0.05f), new Vector2(0.97f, 0.06f), new Vector2(0.62f, 0.17f), new Vector2(0.6f, 0.19f), new Vector2(0f, 0.19f) }, 4),
+                Mat.Steel, black, Vector3.zero, new Vector3(0f, 45f, 0f));
+            PropKit.Put(lid, "LidRidge", PropKit.Bevel(new Vector3(0.42f, 0.03f, 0.08f), 0.01f), Mat.Gold, gilt, new Vector3(0f, 0.19f, 0.3f));
+            foreach (float x in new[] { -0.35f, 0.35f })
+                PropKit.Put(lid, "LidBand", PropKit.Bevel(new Vector3(0.07f, 0.052f, 0.64f), 0.008f), Mat.Gold, gilt, new Vector3(x, 0.026f, 0.3f));
+            ItemKit.Setting(lid, "Gem", new Vector3(0f, 0.11f, 0.545f), new Vector3(-62f, 0f, 0f), 0.055f, new Color(0.75f, 0.45f, 1f), gilt, 6);
             for (int i = 0; i < 3; i++)
             {
                 float x = (i - 1) * 0.26f;
-                MeshKit.Part(transform, "Hasp" + i, MeshKit.Box(new Vector3(0.05f, 0.08f, 0.03f)), Mat.Steel, new Vector3(x, 0.74f, 0.31f));
+                PropKit.Block(transform, "Hasp" + i, new Vector3(0.05f, 0.09f, 0.02f), Mat.Steel, black * 1.8f, new Vector3(x, 0.75f, 0.31f), default, 0.005f);
+                PropKit.Put(transform, "Staple" + i, ItemKit.Torus(0.02f, 0.006f, 12, 5), Mat.Steel, black * 1.8f, new Vector3(x, 0.72f, 0.325f), new Vector3(0f, 0f, 90f));
                 var pl = MeshKit.Pivot(transform, "Padlock" + i, new Vector3(x, 0.72f, 0.33f));
-                MeshKit.Part(pl, "Shackle", MeshKit.Cylinder(0.03f, 0.03f, 0.06f, 8), Mat.Steel, new Vector3(0f, -0.04f, 0f));
-                MeshKit.Part(pl, "Case", MeshKit.Box(new Vector3(0.1f, 0.1f, 0.05f)), Mat.Gold, new Vector3(0f, -0.1f, 0.01f));
-                MeshKit.Part(pl, "Keyhole", MeshKit.Box(new Vector3(0.018f, 0.035f, 0.004f)), Mat.Dark, new Vector3(0f, -0.11f, 0.037f));
+                PropKit.Put(pl, "Shackle", ItemKit.Torus(0.028f, 0.0075f, 14, 5, 180f), Mat.Steel, PropKit.Iron * 1.3f, new Vector3(0f, -0.045f, 0.01f), new Vector3(0f, 0f, -90f));
+                foreach (float sx in new[] { -0.028f, 0.028f }) PropKit.Put(pl, "Shackle", ItemKit.Tube(0.0075f, 0.0075f, 0.025f, 6), Mat.Steel, PropKit.Iron * 1.3f, new Vector3(sx, -0.07f, 0.01f));
+                PropKit.Put(pl, "Case", MeshKit.Lathe("lockCase", new[] { new Vector2(0f, -0.05f), new Vector2(0.04f, -0.05f), new Vector2(0.052f, -0.03f), new Vector2(0.055f, 0f), new Vector2(0.046f, 0.03f), new Vector2(0f, 0.035f) }, 12, false),
+                    Mat.Gold, gilt, new Vector3(0f, -0.105f, 0.01f), new Vector3(90f, 0f, 0f), new Vector3(1f, 0.7f, 1f));
+                PropKit.Put(pl, "Keyhole", PropKit.Bevel(new Vector3(0.012f, 0.03f, 0.006f), 0.002f), Mat.Dark, PropKit.Soot, new Vector3(0f, -0.11f, 0.037f));
                 padlocks[i] = pl;
             }
+            MeshKit.MergeParts(transform);
             var glow = new GameObject("Glow").AddComponent<Light>();
             glow.transform.SetParent(transform, false);
             glow.transform.localPosition = new Vector3(0f, 1.2f, 0.5f);

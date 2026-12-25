@@ -60,32 +60,39 @@ namespace Deepbound.World
             var rng = new System.Random((int)NetworkObjectId * 977 + 13);
             float R() => (float)rng.NextDouble();
             float w = DungeonLayout.CorridorWidth, h = DungeonLayout.CorridorHeight;
-            var shades = new[] { RubbleStone * 0.72f, RubbleStone * 0.86f, RubbleStone };
-            for (float y = 0.25f; y < h; y += 0.48f)
+            var shades = new[] { RubbleStone * 0.72f, RubbleStone * 0.86f, RubbleStone, RubbleStone * 1.1f };
+            for (float y = 0.25f; y < h; y += 0.44f)
             {
                 float k = y / h;
                 float thick = RubbleDepth * (1f - 0.45f * k) + 1.4f * (1f - k) * (1f - k);
-                for (float x = -w / 2f + 0.2f; x < w / 2f; x += 0.55f + R() * 0.35f)
+                for (float x = -w / 2f + 0.2f; x < w / 2f; x += 0.5f + R() * 0.35f)
                     foreach (float face in new[] { -1f, 1f })
                     {
-                        float s = Mathf.Lerp(0.55f, 0.95f, R());
+                        float s = Mathf.Lerp(0.5f, 0.95f, R());
                         var at = new Vector3(x, y + (R() - 0.5f) * 0.15f, face * (thick / 2f - s * 0.3f) + (R() - 0.5f) * 0.2f);
-                        var stone = MeshKit.Part(art, "Stone", MeshKit.Box(new Vector3(s, s * (0.5f + R() * 0.3f), s * (0.6f + R() * 0.4f))), Mat.StoneWall, at, new Vector3(R() * 30f - 15f, R() * 50f - 25f, R() * 30f - 15f));
-                        ArtLibrary.Tint(stone.GetComponent<Renderer>(), shades[rng.Next(3)]);
+                        var euler = new Vector3(R() * 30f - 15f, R() * 50f - 25f, R() * 30f - 15f);
+                        var size = new Vector3(s, s * (0.5f + R() * 0.3f), s * (0.6f + R() * 0.4f));
+                        if (R() < 0.4f) PropKit.Block(art, "Stone", size, Mat.StoneWall, shades[rng.Next(4)], at, euler, s * 0.09f);
+                        else PropKit.Put(art, "Stone", PropKit.Rock(rng.Next(12)), Mat.StoneWall, shades[rng.Next(4)], at, euler, size * 1.15f);
                     }
             }
-            MeshKit.Part(art, "Core", MeshKit.Box(new Vector3(w, h, RubbleDepth * 0.7f)), Mat.Rubble, new Vector3(0f, h / 2f, 0f));
+            PropKit.Put(art, "Core", MeshKit.Box(new Vector3(w, h, RubbleDepth * 0.7f)), Mat.Rubble, Color.white, new Vector3(0f, h / 2f, 0f));
+            var timber = new Color(0.35f, 0.26f, 0.2f);
             foreach (float side in new[] { -1f, 1f })
             {
-                var beam = MeshKit.Part(art, "Beam", MeshKit.Box(new Vector3(0.26f, 0.26f, h * 1.2f)), Mat.Wood,
-                    new Vector3(side * w * 0.18f, h * 0.48f, side * (RubbleDepth * 0.55f + 0.1f)), new Vector3(-60f + R() * 10f, side * 25f, 0f));
-                ArtLibrary.Tint(beam.GetComponent<Renderer>(), new Color(0.35f, 0.26f, 0.2f));
+                var euler = new Vector3(-60f + R() * 10f, side * 25f, 0f);
+                var at = new Vector3(side * w * 0.18f, h * 0.48f, side * (RubbleDepth * 0.55f + 0.1f));
+                PropKit.Block(art, "Beam", new Vector3(0.26f, 0.26f, h * 1.2f), Mat.Wood, timber, at, euler, 0.03f);
+                var dir = Quaternion.Euler(euler) * Vector3.forward;
+                for (int k = 0; k < 4; k++)
+                    PropKit.Put(art, "Splinter", ItemKit.Thorn(0.05f, 0.25f + R() * 0.2f), Mat.Wood, timber * 1.15f, at + dir * h * 0.6f + Quaternion.Euler(euler) * new Vector3((k % 2 - 0.5f) * 0.14f, (k / 2 - 0.5f) * 0.14f, 0f),
+                        (Quaternion.Euler(euler) * Quaternion.Euler(90f + (R() - 0.5f) * 30f, 0f, (R() - 0.5f) * 30f)).eulerAngles);
             }
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < 24; i++)
             {
-                float s = 0.15f + R() * 0.35f;
-                var chip = MeshKit.Part(art, "Chip", MeshKit.Box(new Vector3(s, s * 0.6f, s)), Mat.StoneWall, new Vector3((R() - 0.5f) * w, s * 0.3f, (R() < 0.5f ? -1f : 1f) * (RubbleDepth / 2f + 0.4f + R() * 1.3f)), new Vector3(0f, R() * 360f, R() * 20f));
-                ArtLibrary.Tint(chip.GetComponent<Renderer>(), shades[rng.Next(3)]);
+                float s = 0.12f + R() * 0.35f;
+                PropKit.Put(art, "Chip", PropKit.Rock(rng.Next(12), 0.3f), Mat.StoneWall, shades[rng.Next(4)], new Vector3((R() - 0.5f) * w, s * 0.25f, (R() < 0.5f ? -1f : 1f) * (RubbleDepth / 2f + 0.4f + R() * 1.3f)),
+                    new Vector3(0f, R() * 360f, R() * 20f), new Vector3(s, s * 0.6f, s));
             }
             MeshKit.MergeParts(art);
         }

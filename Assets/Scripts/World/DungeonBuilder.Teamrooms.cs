@@ -8,7 +8,6 @@ namespace Deepbound.World
         private static void DressLift(DungeonLayout.Room room, DungeonLayout.RoomFrame f, MeshKit.Batcher structure, MeshKit.Batcher b, Transform lights)
         {
             var rot = Quaternion.LookRotation(f.Back);
-            var winch = room.FeatureSpots[0];
             var deck = room.FeatureSpots[1];
             var c = room.FeatureSpots[2];
             var oldBone = Tinted(Mat.Bone, new Color(0.8f, 0.73f, 0.6f));
@@ -16,7 +15,6 @@ namespace Deepbound.World
             foreach (float s in new[] { -1f, 1f })
                 b.AddBox(deck + f.Across * s * 3.1f + Vector3.up * SideShrine.DeckBeam / 2f, new Vector3(0.36f, SideShrine.DeckBeam, 0.36f), Mat.Wood, rot);
             b.AddBox(deck + Vector3.up * (SideShrine.DeckBeam + 0.15f), new Vector3(6.8f, 0.3f, 0.42f), Mat.Wood, rot);
-            b.AddBox(winch + Vector3.up * 0.015f, new Vector3(2.2f, 0.03f, 1.8f), Mat.Dark, rot);
             var skull = MeshKit.Ball(0.13f, 6, 4);
             var rng = new System.Random(room.DecorSeed);
             for (int i = 0; i < 7; i++)

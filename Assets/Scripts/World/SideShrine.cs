@@ -281,13 +281,33 @@ namespace Deepbound.World
             {
                 case Kind.Pedestal:
                 {
-                    MeshKit.Part(vis, "Plinth", MeshKit.Lathe("pedestal", new[]
+                    var stand = MeshKit.Pivot(vis, "Stand", Vector3.zero);
+                    var marble = new Color(0.86f, 0.84f, 0.8f);
+                    PropKit.Block(stand, "Step", new Vector3(0.9f, 0.1f, 0.9f), Mat.Marble, marble * 0.85f, Vector3.up * 0.05f, default, 0.02f);
+                    PropKit.Put(stand, "Plinth", MeshKit.Lathe("pedestalTurned", new[]
                     {
-                        new Vector2(0.42f, 0f), new Vector2(0.42f, 0.12f), new Vector2(0.24f, 0.2f), new Vector2(0.2f, 0.9f), new Vector2(0.34f, 1f), new Vector2(0.34f, 1.08f), new Vector2(0f, 1.08f),
-                    }, 10), Mat.Marble, Vector3.zero);
+                        new Vector2(0f, 0f), new Vector2(0.4f, 0f), new Vector2(0.4f, 0.06f), new Vector2(0.34f, 0.09f), new Vector2(0.36f, 0.13f), new Vector2(0.24f, 0.2f), new Vector2(0.2f, 0.3f),
+                        new Vector2(0.18f, 0.6f), new Vector2(0.2f, 0.82f), new Vector2(0.24f, 0.88f), new Vector2(0.3f, 0.92f), new Vector2(0.34f, 0.96f), new Vector2(0.34f, 0.98f), new Vector2(0f, 0.98f),
+                    }, 12, false), Mat.Marble, marble, Vector3.up * 0.1f);
+                    for (int i = 0; i < 12; i++)
+                    {
+                        var q = Quaternion.Euler(0f, i * 30f + 15f, 0f);
+                        PropKit.Put(stand, "Flute", PropKit.Bevel(new Vector3(0.025f, 0.46f, 0.012f), 0.004f), Mat.Marble, marble * 0.7f, q * new Vector3(0f, 0.68f, 0.183f), q.eulerAngles);
+                    }
+                    PropKit.Put(stand, "Band", ItemKit.Torus(0.34f, 0.014f, 28, 5), Mat.Gold, ItemKit.Gold * 0.85f, Vector3.up * 1.07f);
+                    PropKit.Put(stand, "Cushion", PropKit.Bevel(new Vector3(0.34f, 0.07f, 0.34f), 0.03f), Mat.Cloth, new Color(0.42f, 0.08f, 0.1f), Vector3.up * 1.12f);
+                    foreach (float x in new[] { -1f, 1f })
+                        foreach (float z in new[] { -1f, 1f })
+                            ItemKit.Tassel(stand, "Tassel", new Vector3(x * 0.16f, 1.1f, z * 0.16f), 0.08f, ItemKit.Gold * 0.8f, ItemKit.Gold);
+                    foreach (float a in new[] { 0f, 120f, 240f })
+                    {
+                        var q = Quaternion.Euler(0f, a, 0f);
+                        PropKit.Put(stand, "Prong", ItemKit.Thorn(0.012f, 0.16f), Mat.Gold, ItemKit.Gold * 0.9f, Vector3.up * 1.16f + q * new Vector3(0f, 0f, 0.07f), (q * Quaternion.Euler(20f, 0f, 0f)).eulerAngles);
+                    }
+                    MeshKit.MergeParts(stand);
                     var c = Relics.GemColor((Relic)Choice.Value);
                     gem = MeshKit.Pivot(vis, "Gem", Vector3.up * 1.45f);
-                    var g = MeshKit.Part(gem, "Stone", MeshKit.Lathe("relicGem", new[] { new Vector2(0f, -0.14f), new Vector2(0.1f, 0f), new Vector2(0f, 0.16f) }, 6), Mat.Glow, Vector3.zero, Vector3.zero, Vector3.one * 1.5f);
+                    var g = MeshKit.Part(gem, "Stone", ItemKit.Gem(0.1f, 0.3f, 8), Mat.Glow, Vector3.up * 0.03f, Vector3.zero, Vector3.one * 1.5f);
                     ArtLibrary.SetGlow(g.GetComponent<Renderer>(), c * 1.4f);
                     glow = AddLight(c, 6.5f, 1.6f);
                     break;
@@ -298,62 +318,121 @@ namespace Deepbound.World
                     break;
                 case Kind.Bell:
                 {
-                    foreach (float x in new[] { -0.9f, 0.9f }) MeshKit.Part(vis, "Post", MeshKit.Box(new Vector3(0.18f, 2.6f, 0.18f)), Mat.Wood, new Vector3(x, 1.3f, 0f));
-                    MeshKit.Part(vis, "Beam", MeshKit.Box(new Vector3(2.1f, 0.2f, 0.22f)), Mat.Wood, new Vector3(0f, 2.55f, 0f));
+                    var frame = MeshKit.Pivot(vis, "Frame", Vector3.zero);
+                    foreach (float x in new[] { -0.9f, 0.9f })
+                    {
+                        PropKit.Block(frame, "Sill", new Vector3(0.4f, 0.1f, 0.6f), Mat.Wood, PropKit.DarkOak, new Vector3(x, 0.05f, 0f), default, 0.02f);
+                        PropKit.Block(frame, "Post", new Vector3(0.18f, 2.5f, 0.18f), Mat.Wood, PropKit.Oak, new Vector3(x, 1.3f, 0f), default, 0.02f);
+                        PropKit.Block(frame, "Brace", new Vector3(0.09f, 0.6f, 0.09f), Mat.Wood, PropKit.Oak * 0.9f, new Vector3(x * 0.83f, 2.24f, 0f), new Vector3(0f, 0f, x * 28f), 0.012f);
+                        PropKit.Strap(frame, "Iron", new Vector3(x, 2.5f, 0.095f), new Vector3(x, 2.15f, 0.095f), Vector3.forward, 0.06f, 0.007f, PropKit.Iron, 2);
+                    }
+                    PropKit.Block(frame, "Beam", new Vector3(2.1f, 0.2f, 0.22f), Mat.Wood, PropKit.DarkOak, new Vector3(0f, 2.6f, 0f), default, 0.025f);
+                    PropKit.Block(frame, "Roof", new Vector3(2.3f, 0.05f, 0.4f), Mat.Wood, PropKit.DarkOak * 1.1f, new Vector3(0f, 2.73f, 0f), new Vector3(0f, 0f, 0f), 0.012f);
+                    PropKit.Put(frame, "Gable", PropKit.Extrude("bellGable", new[] { new Vector2(-0.22f, 0f), new Vector2(0.22f, 0f), new Vector2(0f, 0.22f) }, 2.24f), Mat.Wood, PropKit.DarkOak * 0.9f, new Vector3(0f, 2.75f, 0f));
+                    MeshKit.MergeParts(frame);
                     gem = MeshKit.Pivot(vis, "Bell", new Vector3(0f, 2.45f, 0f));
-                    MeshKit.Part(gem, "Bronze", MeshKit.Lathe("bell", new[] { new Vector2(0f, 0f), new Vector2(0.12f, -0.02f), new Vector2(0.2f, -0.3f), new Vector2(0.34f, -0.7f), new Vector2(0.4f, -0.78f), new Vector2(0.36f, -0.8f) }, 14), Mat.Gold, Vector3.zero);
-                    MeshKit.Part(gem, "Clapper", MeshKit.Ball(0.07f, 6, 4), Mat.Steel, new Vector3(0f, -0.68f, 0f));
+                    PropKit.Put(gem, "Bronze", ItemKit.Lathe("shrineBell", new[] { new Vector2(0f, 0f), new Vector2(0.12f, -0.02f), new Vector2(0.17f, -0.1f), new Vector2(0.2f, -0.3f), new Vector2(0.27f, -0.52f), new Vector2(0.34f, -0.7f), new Vector2(0.41f, -0.78f), new Vector2(0.36f, -0.8f), new Vector2(0.03f, -0.7f) }, 14),
+                        Mat.Gold, new Color(0.6f, 0.45f, 0.22f), Vector3.zero);
+                    foreach (var (y, r) in new[] { (-0.12f, 0.175f), (-0.6f, 0.3f), (-0.74f, 0.375f) })
+                        PropKit.Put(gem, "Band", ItemKit.Torus(r, 0.012f, 28, 5), Mat.Gold, new Color(0.75f, 0.58f, 0.3f), Vector3.up * y);
+                    PropKit.Put(gem, "Crown", ItemKit.Torus(0.06f, 0.016f, 12, 5, 180f), Mat.Gold, new Color(0.6f, 0.45f, 0.22f), Vector3.zero, new Vector3(0f, 90f, 90f));
+                    PropKit.Put(gem, "Rod", ItemKit.Tube(0.012f, 0.012f, 0.6f, 6), Mat.Steel, PropKit.Iron, Vector3.down * 0.66f);
+                    PropKit.Put(gem, "Clapper", ItemKit.Orb(0.065f, 12, 8), Mat.Steel, PropKit.Iron, new Vector3(0f, -0.68f, 0f));
+                    MeshKit.MergeParts(gem);
                     glow = AddLight(new Color(1f, 0.75f, 0.4f), 6f, 2f);
                     break;
                 }
                 case Kind.Whetstone:
                 {
-                    MeshKit.Part(vis, "Frame", MeshKit.Box(new Vector3(1.1f, 0.7f, 0.5f)), Mat.Wood, new Vector3(0f, 0.35f, 0f));
-                    gem = MeshKit.Pivot(vis, "Stone", new Vector3(0f, 0.95f, 0f));
-                    MeshKit.Part(gem, "Wheel", MeshKit.Cylinder(0.42f, 0.42f, 0.16f, 16), Mat.StoneWall, Vector3.zero, new Vector3(0f, 0f, 90f));
+                    var bench = MeshKit.Pivot(vis, "Bench", Vector3.zero);
+                    foreach (float x in new[] { -0.45f, 0.45f })
+                        foreach (float z in new[] { -0.18f, 0.18f })
+                            PropKit.Block(bench, "Leg", new Vector3(0.1f, 0.62f, 0.1f), Mat.Wood, PropKit.Oak, new Vector3(x, 0.31f, z), new Vector3(z * 30f, 0f, -x * 14f), 0.015f);
+                    PropKit.Block(bench, "Top", new Vector3(1.1f, 0.1f, 0.5f), Mat.Wood, PropKit.DarkOak, new Vector3(0f, 0.66f, 0f), default, 0.02f);
+                    PropKit.Block(bench, "Stretcher", new Vector3(0.9f, 0.06f, 0.06f), Mat.Wood, PropKit.Oak * 0.9f, new Vector3(0f, 0.22f, 0f), default, 0.01f);
+                    foreach (float z in new[] { -0.12f, 0.12f })
+                    {
+                        PropKit.Block(bench, "Upright", new Vector3(0.08f, 0.36f, 0.06f), Mat.Wood, PropKit.Oak, new Vector3(0f, 0.86f, z), default, 0.012f);
+                        PropKit.Put(bench, "Bearing", ItemKit.Torus(0.035f, 0.012f, 10, 5), Mat.Steel, PropKit.Iron, new Vector3(0f, 0.95f, z), new Vector3(90f, 0f, 0f));
+                    }
+                    PropKit.Put(bench, "Trough", ItemKit.Lathe("whetTrough", new[] { new Vector2(0f, 0f), new Vector2(0.14f, 0f), new Vector2(0.18f, 0.12f), new Vector2(0.16f, 0.12f), new Vector2(0.12f, 0.02f), new Vector2(0f, 0.02f) }, 10), Mat.Wood, PropKit.DarkOak, new Vector3(0.36f, 0.71f, 0f));
+                    PropKit.Block(bench, "Treadle", new Vector3(0.5f, 0.04f, 0.18f), Mat.Wood, PropKit.Oak, new Vector3(-0.1f, 0.05f, 0.32f), new Vector3(0f, 0f, 8f), 0.01f);
                     for (int i = 0; i < 4; i++)
-                        MeshKit.Part(vis, "OldBlade", MeshKit.Box(new Vector3(0.06f, 1f, 0.015f)), Mat.Steel, new Vector3(-0.9f + i * 0.12f, 0.6f, -0.3f), new Vector3(0f, 0f, 8f - i * 4f));
+                        PropKit.Put(bench, "OldBlade", PropKit.Extrude("oldBlade", new[] { new Vector2(-0.03f, 0f), new Vector2(0.03f, 0f), new Vector2(0.025f, 0.85f), new Vector2(0f, 0.95f), new Vector2(-0.025f, 0.85f) }, 0.012f), Mat.Steel, new Color(0.55f, 0.55f, 0.58f),
+                            new Vector3(-0.9f + i * 0.12f, 0.05f, -0.3f), new Vector3(0f, 90f, 8f - i * 4f));
+                    MeshKit.MergeParts(bench);
+                    gem = MeshKit.Pivot(vis, "Stone", new Vector3(0f, 0.95f, 0f));
+                    PropKit.Put(gem, "Wheel", ItemKit.Lathe("whetWheel", new[] { new Vector2(0f, -0.08f), new Vector2(0.38f, -0.08f), new Vector2(0.42f, -0.05f), new Vector2(0.42f, 0.05f), new Vector2(0.38f, 0.08f), new Vector2(0f, 0.08f) }, 16), Mat.StoneWall, new Color(0.7f, 0.66f, 0.6f), Vector3.zero, new Vector3(0f, 0f, 90f));
+                    PropKit.Put(gem, "Axle", ItemKit.Tube(0.03f, 0.03f, 0.34f, 6), Mat.Steel, PropKit.Iron, new Vector3(0f, 0f, -0.17f), new Vector3(90f, 0f, 0f));
+                    PropKit.Put(gem, "Hub", ItemKit.Tube(0.07f, 0.07f, 0.18f, 8), Mat.Steel, PropKit.Iron, new Vector3(-0.09f, 0f, 0f), new Vector3(0f, 0f, -90f));
+                    MeshKit.MergeParts(gem);
                     glow = AddLight(new Color(1f, 0.6f, 0.3f), 5f, 1.6f);
                     break;
                 }
                 case Kind.Crucible:
                 {
+                    var forge = MeshKit.Pivot(vis, "Forge", Vector3.zero);
+                    var iron = new Color(0.2f, 0.19f, 0.2f);
                     for (int i = 0; i < 3; i++)
                     {
-                        float a = i * 120f * Mathf.Deg2Rad;
-                        MeshKit.Part(vis, "Leg", MeshKit.Box(new Vector3(0.09f, 0.5f, 0.09f)), Mat.Dark, new Vector3(Mathf.Cos(a) * 0.38f, 0.25f, Mathf.Sin(a) * 0.38f), new Vector3(Mathf.Sin(a) * 14f, 0f, -Mathf.Cos(a) * 14f));
+                        var q = Quaternion.Euler(0f, i * 120f, 0f);
+                        PropKit.Bar(forge, "Leg", q * new Vector3(0f, 0.48f, 0.3f), q * new Vector3(0f, 0.02f, 0.44f), 0.07f, Mat.Steel, iron, 0f);
+                        PropKit.Put(forge, "Toe", PropKit.Bevel(new Vector3(0.12f, 0.04f, 0.16f), 0.012f), Mat.Steel, iron, q * new Vector3(0f, 0.02f, 0.47f), q.eulerAngles);
                     }
-                    MeshKit.Part(vis, "Pot", MeshKit.Lathe("crucible", new[]
+                    PropKit.Put(forge, "Pot", ItemKit.Lathe("crucibleRound", new[]
                     {
-                        new Vector2(0f, 0.42f), new Vector2(0.3f, 0.44f), new Vector2(0.46f, 0.6f), new Vector2(0.5f, 0.85f), new Vector2(0.44f, 1.02f), new Vector2(0.48f, 1.06f), new Vector2(0.4f, 1.06f),
-                    }, 14), Mat.Dark, Vector3.zero);
-                    gem = MeshKit.Pivot(vis, "Melt", new Vector3(0f, 1.0f, 0f));
-                    var melt = MeshKit.Part(gem, "Gold", MeshKit.Cylinder(0.4f, 0.4f, 0.03f, 14), Mat.Glow, Vector3.zero);
-                    ArtLibrary.SetGlow(melt.GetComponent<Renderer>(), new Color(1f, 0.5f, 0.12f) * 0.85f);
-                    var rng = new System.Random(7);
-                    for (int i = 0; i < 9; i++)
-                    {
-                        float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = 0.35f + (float)rng.NextDouble() * 0.35f;
-                        var coal = MeshKit.Part(vis, "Coal", MeshKit.Ball(0.07f + (float)rng.NextDouble() * 0.05f, 6, 4), Mat.Glow, new Vector3(Mathf.Cos(a) * d, 0.04f, Mathf.Sin(a) * d), default, new Vector3(1f, 0.5f, 1f));
-                        ArtLibrary.SetGlow(coal.GetComponent<Renderer>(), new Color(1f, 0.35f, 0.08f) * (0.6f + (float)rng.NextDouble() * 0.5f));
-                    }
+                        new Vector2(0f, 0.42f), new Vector2(0.3f, 0.44f), new Vector2(0.42f, 0.52f), new Vector2(0.48f, 0.64f), new Vector2(0.5f, 0.85f), new Vector2(0.46f, 0.98f), new Vector2(0.44f, 1.02f), new Vector2(0.5f, 1.05f), new Vector2(0.48f, 1.08f), new Vector2(0.4f, 1.06f), new Vector2(0.38f, 0.98f), new Vector2(0f, 0.96f),
+                    }, 14), Mat.Dark, new Color(0.3f, 0.26f, 0.24f), Vector3.zero);
+                    foreach (float y in new[] { 0.62f, 0.9f }) PropKit.Put(forge, "Band", ItemKit.Torus(y < 0.7f ? 0.475f : 0.49f, 0.02f, 28, 5), Mat.Steel, iron * 1.4f, Vector3.up * y);
+                    PropKit.Put(forge, "Spout", PropKit.Extrude("crucibleSpout", new[] { new Vector2(-0.07f, 0f), new Vector2(0.07f, 0f), new Vector2(0.03f, 0.08f), new Vector2(-0.03f, 0.08f) }, 0.16f), Mat.Dark, new Color(0.3f, 0.26f, 0.24f), new Vector3(0.5f, 1.0f, 0f), new Vector3(0f, 0f, -20f));
                     foreach (float s in new[] { -1f, 1f })
-                        MeshKit.Part(vis, "Tong", MeshKit.Box(new Vector3(0.025f, 1.2f, 0.025f)), Mat.Steel, new Vector3(0.66f + s * 0.03f, 0.6f, 0.1f), new Vector3(0f, 0f, -12f + s * 3f));
+                        PropKit.Put(forge, "Lug", ItemKit.Torus(0.06f, 0.016f, 12, 5), Mat.Steel, iron * 1.4f, new Vector3(0f, 0.92f, s * 0.53f), new Vector3(0f, 0f, 90f));
+                    PropKit.Coals(forge, Vector3.up * 0.02f, 0.62f, 12, 7);
+                    foreach (float s in new[] { -1f, 1f })
+                    {
+                        PropKit.Bar(forge, "Tong", new Vector3(0.66f + s * 0.03f, 0.02f, 0.1f), new Vector3(0.52f + s * 0.05f, 1.18f, 0.1f), 0.025f, Mat.Steel, iron * 1.5f, 0f);
+                        PropKit.Put(forge, "Jaw", PropKit.Bevel(new Vector3(0.03f, 0.1f, 0.04f), 0.006f), Mat.Steel, iron * 1.5f, new Vector3(0.51f + s * 0.05f, 1.22f, 0.1f), new Vector3(0f, 0f, s * 12f));
+                    }
+                    PropKit.Put(forge, "Rivet", ItemKit.Orb(0.02f, 8, 6), Mat.Steel, iron * 1.6f, new Vector3(0.66f, 0.3f, 0.12f));
+                    MeshKit.MergeParts(forge);
+                    gem = MeshKit.Pivot(vis, "Melt", new Vector3(0f, 1.0f, 0f));
+                    var melt = MeshKit.Part(gem, "Gold", PropKit.Puddle(0.39f, 4, 0.02f, 24), Mat.Glow, Vector3.zero);
+                    ArtLibrary.SetGlow(melt.GetComponent<Renderer>(), new Color(1f, 0.5f, 0.12f) * 0.85f);
                     glow = AddLight(new Color(1f, 0.5f, 0.2f), 5f, 1.4f);
                     break;
                 }
                 case Kind.Mirror:
                 {
-                    MeshKit.Part(vis, "Frame", MeshKit.Box(new Vector3(1.1f, 2.2f, 0.12f)), Mat.Dark, new Vector3(0f, 1.25f, 0f));
+                    var frame = MeshKit.Pivot(vis, "Frame", Vector3.zero);
+                    var ebony = new Color(0.12f, 0.1f, 0.1f);
+                    var gilt = ItemKit.Gold * 0.8f;
+                    PropKit.Block(frame, "Foot", new Vector3(1.3f, 0.12f, 0.5f), Mat.Wood, ebony, new Vector3(0f, 0.06f, 0f), default, 0.025f);
+                    foreach (float x in new[] { -0.55f, 0.55f })
+                    {
+                        PropKit.Put(frame, "Stile", MeshKit.Lathe("mirrorStile", new[] { new Vector2(0f, 0f), new Vector2(0.08f, 0f), new Vector2(0.08f, 0.06f), new Vector2(0.055f, 0.12f), new Vector2(0.05f, 2.0f), new Vector2(0.07f, 2.06f), new Vector2(0f, 2.1f) }, 8, false), Mat.Wood, ebony, new Vector3(x, 0.12f, 0f));
+                        PropKit.Put(frame, "Finial", ItemKit.Orb(0.06f, 12, 8), Mat.Gold, gilt, new Vector3(x, 2.28f, 0f));
+                        PropKit.Put(frame, "FinialSpike", ItemKit.Thorn(0.025f, 0.14f), Mat.Gold, gilt, new Vector3(x, 2.32f, 0f));
+                    }
+                    PropKit.Block(frame, "Head", new Vector3(1.02f, 0.1f, 0.12f), Mat.Wood, ebony, new Vector3(0f, 2.28f, 0f), default, 0.02f);
+                    PropKit.Block(frame, "Sill", new Vector3(1.02f, 0.1f, 0.12f), Mat.Wood, ebony, new Vector3(0f, 0.22f, 0f), default, 0.02f);
+                    PropKit.Put(frame, "Arch", PropKit.Arc(0.4f, 0.47f, -80f, 80f, 0.1f, 12), Mat.Gold, gilt, new Vector3(0f, 1.9f, 0.02f), new Vector3(0f, 90f, 0f));
+                    foreach (float y in new[] { 0.3f, 2.2f })
+                        PropKit.Block(frame, "Gilt", new Vector3(0.94f, 0.03f, 0.03f), Mat.Gold, gilt, new Vector3(0f, y, 0.065f), default, 0.008f);
+                    foreach (float x in new[] { -0.46f, 0.46f })
+                        PropKit.Block(frame, "Gilt", new Vector3(0.03f, 1.9f, 0.03f), Mat.Gold, gilt, new Vector3(x, 1.25f, 0.065f), default, 0.008f);
+                    PropKit.Put(frame, "Crest", MeshKit.Lathe("mirrorCrestFine", new[] { new Vector2(0f, 0f), new Vector2(0.16f, 0f), new Vector2(0.1f, 0.12f), new Vector2(0.05f, 0.3f), new Vector2(0f, 0.38f) }, 4), Mat.Gold, gilt, new Vector3(0f, 2.33f, 0f), new Vector3(0f, 45f, 0f), new Vector3(1f, 1f, 0.35f));
+                    PropKit.Put(frame, "CrestGem", ItemKit.Cabochon(0.04f, 0.02f), Mat.Cloth, new Color(0.35f, 0.12f, 0.55f), new Vector3(0f, 2.45f, 0.06f), new Vector3(90f, 0f, 0f));
+                    PropKit.Put(frame, "Back", PropKit.Bevel(new Vector3(0.9f, 1.95f, 0.04f), 0.01f), Mat.Wood, ebony * 0.8f, new Vector3(0f, 1.25f, -0.03f));
+                    MeshKit.MergeParts(frame);
                     gem = MeshKit.Pivot(vis, "Glass", new Vector3(0f, 1.25f, 0.07f));
-                    var glass = MeshKit.Part(gem, "Pane", MeshKit.Box(new Vector3(0.9f, 1.95f, 0.02f)), Mat.Glow, Vector3.zero);
+                    var glass = MeshKit.Part(gem, "Pane", PropKit.Bevel(new Vector3(0.88f, 1.92f, 0.02f), 0.006f), Mat.Glow, Vector3.zero);
                     ArtLibrary.SetGlow(glass.GetComponent<Renderer>(), new Color(0.35f, 0.12f, 0.55f) * 0.8f);
-                    MeshKit.Part(vis, "Crest", MeshKit.Lathe("mirrorCrest", new[] { new Vector2(0.18f, 0f), new Vector2(0f, 0.3f) }, 4), Mat.Gold, new Vector3(0f, 2.4f, 0f));
                     glow = AddLight(new Color(0.6f, 0.3f, 1f), 5f, 1.4f);
                     break;
                 }
                 default: BuildRoomVisual(); break;
             }
+            if (TryGetComponent<BoxCollider>(out var body)) body.enabled = Type.Value != Kind.LiftDeck && Type.Value != Kind.VaultPlate;
             foreach (var r in GetComponentsInChildren<Renderer>()) if (r.sharedMaterial != null && r.sharedMaterial.name.Contains("Glow")) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 

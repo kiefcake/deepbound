@@ -81,19 +81,8 @@ namespace Deepbound.World
             base.OnNetworkSpawn();
             All.Add(this);
 
-            for (int i = 0; i < 3; i++)
-            {
-                float a = i * 120f;
-                MeshKit.Part(transform, "Leg", MeshKit.Box(new Vector3(0.08f, 1.0f, 0.08f)), Mat.Steel,
-                    Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0.48f, 0.42f), new Vector3(-14f, a, 0f));
-            }
-            MeshKit.Part(transform, "Bowl", MeshKit.Lathe("hearthBowl", new[] { new Vector2(0.15f, 0f), new Vector2(0.55f, 0.12f), new Vector2(0.78f, 0.34f), new Vector2(0.82f, 0.42f) }, 14, true), Mat.Steel, Vector3.up * 0.9f);
-            MeshKit.Part(transform, "Band", MeshKit.Cylinder(0.8f, 0.8f, 0.05f, 14), Mat.Steel, Vector3.up * 1.27f);
-            for (int i = 0; i < 9; i++)
-            {
-                var r = Random.insideUnitCircle * 0.5f;
-                ArtLibrary.Tint(MeshKit.Part(transform, "Coal", MeshKit.Ball(0.13f, 6, 4), Mat.Rubble, new Vector3(r.x, 1.22f, r.y)).GetComponent<Renderer>(), new Color(0.12f, 0.1f, 0.09f));
-            }
+            PropKit.Brazier(transform, 0.9f, 0.82f, 0.42f, 3, PropKit.Iron, Mat.Steel, 1);
+            PropKit.Coals(transform, Vector3.up * 1.19f, 0.62f, 16, 7);
             MeshKit.MergeParts(transform);
 
             flame = Props.AddFlame(transform, Vector3.up * 1.26f, 1.25f, Fire, 2.2f, 11f, true);

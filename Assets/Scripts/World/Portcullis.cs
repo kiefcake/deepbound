@@ -199,24 +199,43 @@ namespace Deepbound.World
         {
             bars = MeshKit.Pivot(transform, "Bars", Vector3.up * DungeonLayout.CorridorHeight);
             float w = DungeonLayout.CorridorWidth, h = DungeonLayout.CorridorHeight;
-            for (int i = 0; i < 7; i++)
+            var iron = new Color(0.45f, 0.42f, 0.4f);
+            var point = MeshKit.Lathe("gatePoint", new[] { new Vector2(0f, 0f), new Vector2(0.05f, 0f), new Vector2(0.056f, 0.03f), new Vector2(0.045f, 0.05f), new Vector2(0.034f, 0.07f), new Vector2(0f, 0.26f) }, 4);
+            const int count = 9;
+            for (int i = 0; i < count; i++)
             {
-                float x = -w / 2f + 0.25f + i * (w - 0.5f) / 6f;
-                MeshKit.Part(bars, "Bar" + i, MeshKit.Box(new Vector3(0.07f, h, 0.07f)), Mat.Steel, new Vector3(x, h / 2f, 0f));
-                MeshKit.Part(bars, "Spike" + i, MeshKit.Lathe("gateSpike", new[] { new Vector2(0.05f, 0f), new Vector2(0f, 0.18f) }, 4), Mat.Steel,
-                    new Vector3(x, 0f, 0f), new Vector3(180f, 0f, 0f));
+                float x = -w / 2f + 0.22f + i * (w - 0.44f) / (count - 1);
+                PropKit.Block(bars, "Bar", new Vector3(0.07f, h - 0.1f, 0.07f), Mat.Steel, iron * (0.94f + 0.03f * (i % 3)), new Vector3(x, (h + 0.1f) / 2f, 0f), new Vector3(0f, 45f, 0f), 0.014f);
+                PropKit.Put(bars, "Spike", point, Mat.Steel, iron * 0.9f, new Vector3(x, 0.12f, 0f), new Vector3(180f, 45f, 0f));
+                PropKit.Put(bars, "Collar", ItemKit.Tube(0.05f, 0.05f, 0.05f, 8), Mat.Steel, iron * 0.8f, new Vector3(x, 0.12f, 0f));
             }
-            for (int j = 0; j < 3; j++)
-                MeshKit.Part(bars, "Rail" + j, MeshKit.Box(new Vector3(w, 0.07f, 0.09f)), Mat.Steel, new Vector3(0f, 0.6f + j * 1.2f, 0f));
-            foreach (var r in bars.GetComponentsInChildren<Renderer>()) ArtLibrary.Tint(r, new Color(0.45f, 0.42f, 0.4f));
+            var rails = new[] { 0.55f, 1.6f, 2.65f, 3.7f };
+            foreach (float y in rails)
+                foreach (float z in new[] { -1f, 1f })
+                {
+                    PropKit.Block(bars, "Rail", new Vector3(w - 0.1f, 0.1f, 0.03f), Mat.Steel, iron * 0.85f, new Vector3(0f, y, z * 0.05f), default, 0.008f);
+                    for (int i = 0; i < count; i++)
+                    {
+                        float x = -w / 2f + 0.22f + i * (w - 0.44f) / (count - 1);
+                        PropKit.RivetAt(bars, "Rivet", new Vector3(x, y, z * 0.065f), new Vector3(0f, 0f, z), 0.022f, iron * 1.1f);
+                    }
+                }
+            PropKit.Block(bars, "Header", new Vector3(w, 0.16f, 0.2f), Mat.Steel, iron * 0.7f, new Vector3(0f, h - 0.08f, 0f), default, 0.02f);
+            MeshKit.MergeParts(bars);
 
             padlock = MeshKit.Pivot(transform, "Padlock", new Vector3(0f, 1.1f, 0f));
-            var body = MeshKit.Part(padlock, "LockBody", MeshKit.Box(new Vector3(0.22f, 0.2f, 0.12f)), Mat.Steel, Vector3.zero);
-            ArtLibrary.Tint(body.GetComponent<Renderer>(), new Color(0.55f, 0.45f, 0.25f));
-            var shackle = MeshKit.Part(padlock, "LockShackle", MeshKit.Box(new Vector3(0.14f, 0.12f, 0.04f)), Mat.Steel, new Vector3(0f, 0.15f, 0f));
-            ArtLibrary.Tint(shackle.GetComponent<Renderer>(), new Color(0.4f, 0.4f, 0.42f));
-            var hole = MeshKit.Part(padlock, "Keyhole", MeshKit.Box(new Vector3(0.03f, 0.07f, 0.13f)), Mat.Dark, new Vector3(0f, -0.02f, 0f));
-            hole.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var brass = new Color(0.55f, 0.45f, 0.25f);
+            PropKit.Put(padlock, "LockBody", MeshKit.Lathe("gateLock", new[] { new Vector2(0f, -0.1f), new Vector2(0.09f, -0.1f), new Vector2(0.115f, -0.06f), new Vector2(0.12f, 0.02f), new Vector2(0.1f, 0.08f), new Vector2(0f, 0.08f) }, 14, false),
+                Mat.Steel, brass, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector3(1f, 0.55f, 1f));
+            PropKit.Put(padlock, "LockShackle", ItemKit.Torus(0.07f, 0.016f, 18, 6, 180f), Mat.Steel, new Color(0.4f, 0.4f, 0.42f), new Vector3(0f, 0.08f, 0f), new Vector3(0f, 0f, -90f));
+            foreach (float x in new[] { -0.07f, 0.07f }) PropKit.Put(padlock, "LockShackle", ItemKit.Tube(0.016f, 0.016f, 0.04f, 8), Mat.Steel, new Color(0.4f, 0.4f, 0.42f), new Vector3(x, 0.05f, 0f));
+            foreach (float z in new[] { -1f, 1f })
+            {
+                PropKit.Put(padlock, "Keyplate", ItemKit.Tube(0.045f, 0.045f, 0.006f, 10), Mat.Gold, brass * 1.2f, new Vector3(0f, -0.02f, z * 0.064f), new Vector3(z * 90f, 0f, 0f));
+                var hole = PropKit.Put(padlock, "Keyhole", PropKit.Bevel(new Vector3(0.02f, 0.05f, 0.01f), 0.003f), Mat.Dark, PropKit.Soot, new Vector3(0f, -0.025f, z * 0.069f));
+                hole.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                PropKit.RivetRow(padlock, "LockRivet", new Vector3(-0.08f, 0.04f, z * 0.062f), new Vector3(0.08f, 0.04f, z * 0.062f), new Vector3(0f, 0f, z), 2, 0.012f, brass);
+            }
             padlock.gameObject.SetActive(false);
         }
     }

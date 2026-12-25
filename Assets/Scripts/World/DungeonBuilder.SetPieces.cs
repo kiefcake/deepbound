@@ -57,7 +57,7 @@ namespace Deepbound.World
             public float R(float a, float b) => a + (float)Rng.NextDouble() * (b - a);
 
             public void Box(string mat, float x, float y, float z, float sx, float sy, float sz, float rx = 0f, float ry = 0f, float rz = 0f) =>
-                B.Add(MeshKit.Box(new Vector3(sx, sy, sz)), mat, Matrix4x4.TRS(P(x, y, z), Q(rx, ry, rz), Vector3.one));
+                B.Add(PropKit.Bevel(new Vector3(sx, sy, sz), Mathf.Clamp(Mathf.Min(sx, Mathf.Min(sy, sz)) * 0.18f, 0.003f, 0.02f)), mat, Matrix4x4.TRS(P(x, y, z), Q(rx, ry, rz), Vector3.one));
 
             public void Put(Mesh mesh, string mat, float x, float y, float z, float rx = 0f, float ry = 0f, float rz = 0f) =>
                 B.Add(mesh, mat, Matrix4x4.TRS(P(x, y, z), Q(rx, ry, rz), Vector3.one));
@@ -107,7 +107,8 @@ namespace Deepbound.World
 
             public void Candle(Vector3 local, float height = 0.12f, float radius = 0.025f)
             {
-                Put(MeshKit.Cylinder(radius, radius * 0.9f, height, 8), Tinted(Mat.Cloth, Dressing.Wax), local, Vector3.zero, Vector3.one);
+                Put(SetCandle, Tinted(Mat.Cloth, Dressing.Wax), local, Vector3.zero, new Vector3(radius / 0.025f, height / 0.12f, radius / 0.025f));
+                Put(MeshKit.Cylinder(0.002f, 0.002f, 0.025f, 4), Mat.Dark, local + Vector3.up * height, Vector3.zero, Vector3.one);
                 Glow(MeshKit.Ball(0.018f, 6, 4), Dressing.Fire, local.x, local.y + height + 0.03f, local.z, new Vector3(0.8f, 1.7f, 0.8f));
             }
 
@@ -125,6 +126,12 @@ namespace Deepbound.World
                 Rotwood = new Color(0.34f, 0.26f, 0.19f), Kelp = new Color(0.16f, 0.3f, 0.18f), Gilt = new Color(1f, 0.82f, 0.45f),
                 Velvet = new Color(0.42f, 0.07f, 0.1f), Ebony = new Color(0.16f, 0.12f, 0.1f), Void = new Color(0.55f, 0.25f, 1f), Ember = new Color(1f, 0.42f, 0.12f);
         }
+
+        private static Mesh SetCandle => MeshKit.Lathe("setCandle", new[]
+        {
+            new Vector2(0f, 0f), new Vector2(0.03f, 0f), new Vector2(0.031f, 0.012f), new Vector2(0.026f, 0.03f), new Vector2(0.025f, 0.08f), new Vector2(0.028f, 0.1f),
+            new Vector2(0.026f, 0.117f), new Vector2(0.02f, 0.12f), new Vector2(0.012f, 0.112f), new Vector2(0f, 0.11f),
+        }, 8, false);
 
         private static Mesh LongBone => MeshKit.Lathe("setBone", new[]
         {

@@ -14,35 +14,51 @@ namespace Deepbound.World
             for (int i = 0; i < count; i++)
             {
                 bool setPiece = rng.NextDouble() < SetPieceChance;
-                if (!ThemeWallSpot(room, rng, 0.9f, out var at, out var inward, setPiece ? SetPieceMargin : 0f)) continue;
-                var face = Quaternion.LookRotation(inward);
-                ThemeSpots.Add((at, inward));
-                if (setPiece)
+                int pick = setPiece ? UnusedSetPiece(used, rng.Next(SetPiecesPerKit)) : -1;
+                if (pick >= 0)
                 {
-                    int pick = UnusedSetPiece(used, rng.Next(SetPiecesPerKit));
-                    if (pick >= 0)
-                    {
-                        used |= 1 << pick;
-                        SetPiece(kit, pick, b, lights, at, face, room.Height, rng);
-                        continue;
-                    }
-                }
-                if (theme.Hell)
-                {
-                    if (rng.NextDouble() < 0.5) SkullShelf(b, at, face, rng); else BoneHeap(b, at, rng);
+                    if (!ThemeWallSpot(room, rng, 0.9f, SetPieceBounds(kit, pick, room.Height), SetPieceNames[kit][pick], out var spot, out var into, SetPieceMargin)) continue;
+                    ThemeSpots.Add((spot, into));
+                    used |= 1 << pick;
+                    SetPiece(kit, pick, b, lights, spot, Quaternion.LookRotation(into), room.Height, rng);
                     continue;
                 }
-                switch (depth)
-                {
-                    case 0: if (rng.NextDouble() < 0.6) SkullShelf(b, at, face, rng); else BoneHeap(b, at, rng); break;
-                    case 1: if (rng.NextDouble() < 0.5) SunkenStrongbox(b, lights, at, face, rng); else WeedChain(b, lights, at + inward * 0.4f, room, rng); break;
-                    case 2: if (rng.NextDouble() < 0.45) ToppledStatue(b, at + inward * 0.3f, face, rng); else if (rng.NextDouble() < 0.5) BrokenColumn(b, at, rng); else GildedUrn(b, at, rng); break;
-                    case 3: if (rng.NextDouble() < 0.55) Pews(b, at + inward * 0.4f, face); else PrayerStand(b, lights, at, face, room); break;
-                    default: CrystalCluster(lights, at, rng); break;
-                }
+                int set = theme.Hell ? 0 : depth;
+                int variant = ThemeVariant(set, rng);
+                var bounds = Measure(MeasureKey(Measured.Theme, set, variant, room.Height), (mb, mh) => ThemePiece(set, variant, mb, mh, Vector3.up * room.Center.y, Vector3.forward, room, new System.Random(set * 5 + variant)), room.Center.y);
+                if (!ThemeWallSpot(room, rng, 0.9f, bounds, "Theme", out var at, out var inward)) continue;
+                ThemeSpots.Add((at, inward));
+                ThemePiece(set, variant, b, lights, at, inward, room, rng);
             }
             ActExtras(room, b, lights, rng, depth);
             if (room.Kind != RoomKind.Boss) PlaceWallPieces(room, b, lights, new System.Random(room.DecorSeed ^ 0x3a11));
+        }
+
+        private static int ThemeVariant(int set, System.Random rng) => set switch
+        {
+            0 => rng.NextDouble() < 0.6 ? 0 : 1,
+            1 => rng.NextDouble() < 0.5 ? 0 : 1,
+            2 => rng.NextDouble() < 0.45 ? 0 : rng.NextDouble() < 0.5 ? 1 : 2,
+            3 => rng.NextDouble() < 0.55 ? 0 : 1,
+            _ => 0
+        };
+
+        private static void ThemePiece(int set, int variant, MeshKit.Batcher b, Transform lights, Vector3 at, Vector3 inward, DungeonLayout.Room room, System.Random rng)
+        {
+            var face = Quaternion.LookRotation(inward);
+            switch (set * 4 + variant)
+            {
+                case 0: SkullShelf(b, at, face, rng); break;
+                case 1: BoneHeap(b, at, rng); break;
+                case 4: SunkenStrongbox(b, lights, at, face, rng); break;
+                case 5: WeedChain(b, lights, at + inward * 0.4f, room, rng); break;
+                case 8: ToppledStatue(b, at + inward * 0.3f, face, rng); break;
+                case 9: BrokenColumn(b, at, rng); break;
+                case 10: GildedUrn(b, at, rng); break;
+                case 12: Pews(b, at + inward * 0.4f, face); break;
+                case 13: PrayerStand(b, lights, at, face, room); break;
+                default: CrystalCluster(lights, at, rng); break;
+            }
         }
 
         private static int DepthOf(DungeonTheme t)
@@ -62,7 +78,7 @@ namespace Deepbound.World
             return -1;
         }
 
-        private static bool ThemeWallSpot(DungeonLayout.Room room, System.Random rng, float inset, out Vector3 at, out Vector3 inward, float margin = 0f)
+        private static bool ThemeWallSpot(DungeonLayout.Room room, System.Random rng, float inset, Bounds local, string what, out Vector3 at, out Vector3 inward, float margin = 0f)
         {
             for (int tries = 0; tries < 10; tries++)
             {
@@ -80,6 +96,7 @@ namespace Deepbound.World
                 foreach (var hole in room.Holes)
                     if (Vector3.Distance(room.HoleFace(hole), spot) < WallHole.Width / 2f + 2.4f + margin) byHole = true;
                 if (byHole) continue;
+                if (!Occupancy.Take(Piece(spot, Quaternion.LookRotation(-outward), local, what), PieceRule)) continue;
                 at = spot;
                 inward = -outward;
                 return true;
@@ -161,11 +178,11 @@ namespace Deepbound.World
             if (ModelKit.Has("gothic_statue"))
             {
                 var rest = Quaternion.AngleAxis(-28f, along) * Quaternion.AngleAxis(-12f + (float)rng.NextDouble() * 24f, inward) * face;
-                if (b.AddModel("gothic_statue", 1.8f, Matrix4x4.TRS(at + inward * 0.25f - along * 0.4f, rest, Vector3.one)))
+                if (ModelLod.Add(b, "gothic_statue", 1.8f, Matrix4x4.TRS(at + inward * 0.25f - along * 0.4f, rest, Vector3.one), Centrepieces.StatueBudget))
                 {
                     b.AddBox(at + face * Vector3.back * 0.3f + Vector3.up * 0.2f - along * 1.6f, new Vector3(0.7f, 0.4f, 0.7f), Mat.Marble, face);
-                    b.AddModel("rock_moss_set_01", 0.22f, at - along * 1.3f + face * Vector3.forward * 0.5f, (float)rng.NextDouble() * 360f);
-                    b.AddModel("rock_moss_set_01", 0.16f, at + along * 1.2f + face * Vector3.forward * 0.2f, (float)rng.NextDouble() * 360f);
+                    ModelLod.Add(b, "rock_moss_set_01", 0.22f, at - along * 1.3f + face * Vector3.forward * 0.5f, (float)rng.NextDouble() * 360f, Centrepieces.RockSetBudget);
+                    ModelLod.Add(b, "rock_moss_set_01", 0.16f, at + along * 1.2f + face * Vector3.forward * 0.2f, (float)rng.NextDouble() * 360f, Centrepieces.RockSetBudget);
                     return;
                 }
             }

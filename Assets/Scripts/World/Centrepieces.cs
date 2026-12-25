@@ -7,6 +7,8 @@ namespace Deepbound.World
     {
         public enum Kind { None, Hearth, Bell, Columns, Statue, Well, Forge, Brimstone, Spires, Gibbet, Wreck, KelpBed, Shrine, Clam }
 
+        public const int StatueBudget = 12000, RockSetBudget = 2400;
+
         public static bool Off;
 
         public static float Radius(Kind k) => k switch { Kind.Hearth => 1.2f, Kind.Bell => 2.1f, Kind.Columns => 3.6f, Kind.Statue => 2.4f, Kind.Well => 1.4f, Kind.Forge => 2.4f, Kind.Brimstone => 2.1f, Kind.Spires => 2f, Kind.Gibbet => 2.2f,
@@ -46,58 +48,67 @@ namespace Deepbound.World
                     break;
                 case Kind.Hearth:
 
-                    b.Add(MeshKit.Cylinder(1.25f, 1.35f, 0.12f, 6), Mat.Flagstone, Matrix4x4.TRS(c + Vector3.up * 0.0f, rot, Vector3.one));
-                    b.Add(MeshKit.Cylinder(0.9f, 0.9f, 0.01f, 12), Mat.Dark, Matrix4x4.TRS(c + Vector3.up * 0.125f, rot, Vector3.one));
+                    for (int k = 0; k < 6; k++)
+                    {
+                        var q = rot * Quaternion.Euler(0f, k * 60f, 0f);
+                        b.Add(PropKit.Bevel(new Vector3(1.32f, 0.14f, 0.46f), 0.03f), Mat.Flagstone, Matrix4x4.TRS(c + Vector3.up * 0.07f + q * Vector3.forward * 1.12f, q, Vector3.one));
+                        b.Add(PropKit.Bevel(new Vector3(0.3f, 0.2f, 0.34f), 0.04f), Mat.StoneWall, Matrix4x4.TRS(c + Vector3.up * 0.12f + q * Quaternion.Euler(0f, 30f, 0f) * Vector3.forward * 1.3f, q * Quaternion.Euler(0f, 30f, 0f), Vector3.one));
+                    }
+                    b.Add(MeshKit.Cylinder(0.95f, 0.95f, 0.12f, 12), Mat.Flagstone, Matrix4x4.TRS(c, rot, Vector3.one));
+                    b.Add(MeshKit.Cylinder(0.9f, 0.9f, 0.01f, 12), Mat.Dark, Matrix4x4.TRS(c + Vector3.up * 0.12f, rot, Vector3.one));
                     break;
                 case Kind.Bell:
-                {
-                    var bell = MeshKit.Lathe("greatBell", new[]
-                    {
-                        new Vector2(0.01f, 2.3f), new Vector2(0.5f, 2.25f), new Vector2(0.8f, 1.95f), new Vector2(0.95f, 1.4f),
-                        new Vector2(1.15f, 0.7f), new Vector2(1.45f, 0.18f), new Vector2(1.55f, 0f),
-                    }, 18, true);
-                    var lay = rot * Quaternion.Euler(0f, 0f, 90f);
-                    var at = c + Vector3.up * 1.3f + rot * new Vector3(-1.1f, 0f, 0f);
-
-                    var bellGo = new GameObject("GreatBell");
-                    bellGo.transform.SetParent(lights, false);
-                    bellGo.transform.SetPositionAndRotation(at, lay);
-                    bellGo.isStatic = true;
-                    var outer = MeshKit.Part(bellGo.transform, "Bronze", bell, Mat.Marble, Vector3.zero);
-                    ArtLibrary.Tint(outer.GetComponent<Renderer>(), new Color(0.62f, 0.46f, 0.26f));
-                    var inner = MeshKit.Part(bellGo.transform, "Hollow", MeshKit.Lathe("greatBellIn", new[] { new Vector2(1.4f, 0.15f), new Vector2(1.05f, 0.7f), new Vector2(0.75f, 1.6f), new Vector2(0.01f, 2.1f) }, 18, true), Mat.Marble, Vector3.zero);
-                    ArtLibrary.Tint(inner.GetComponent<Renderer>(), new Color(0.26f, 0.18f, 0.11f));
-                    foreach (var c0 in bellGo.GetComponentsInChildren<Collider>()) Object.Destroy(c0);
-                    bellGo.AddComponent<MeshCollider>().sharedMesh = bell;
-                    bellGo.GetComponent<MeshCollider>().convex = true;
-                    b.AddBox(at + rot * new Vector3(0.6f, 0.55f, 0.7f), new Vector3(0.05f, 0.9f, 0.05f), Mat.Dark, rot * Quaternion.Euler(30f, 0f, 20f));
-
-                    var f = c + rot * new Vector3(1.6f, 0f, 1.2f);
-                    b.AddBox(f + Vector3.up * 1.1f, new Vector3(0.35f, 2.2f, 0.35f), Mat.Wood, rot);
-                    b.AddBox(f + rot * new Vector3(0.4f, 0.22f, -1.4f), new Vector3(0.3f, 0.3f, 3.2f), Mat.Wood, rot * Quaternion.Euler(0f, 18f, 6f));
-                    Props.Rubble(b, c + rot * new Vector3(0.6f, 0f, -1.6f), rng);
-
-                    Props.Candles(lights, c + rot * new Vector3(0.2f, 0f, 1.8f), new Color(1f, 0.72f, 0.4f));
-
-                    Landmark(lights, c + Vector3.up * 2.9f + rot * new Vector3(0.8f, 0f, 1.2f), new Color(1f, 0.78f, 0.5f), 8f, 5f);
+                    Bell(c, rot, b, lights, rng);
                     break;
-                }
                 case Kind.Columns:
                 {
+                    var colBase = MeshKit.Lathe("ruinColumnBase", new[]
+                    {
+                        new Vector2(0f, 0f), new Vector2(0.62f, 0f), new Vector2(0.62f, 0.16f), new Vector2(0.56f, 0.2f), new Vector2(0.58f, 0.26f), new Vector2(0.5f, 0.32f), new Vector2(0.47f, 0.36f), new Vector2(0f, 0.36f),
+                    }, 12, false);
+                    var shaft = MeshKit.Lathe("ruinColumnShaft", new[] { new Vector2(0f, 0f), new Vector2(0.44f, 0f), new Vector2(0.43f, 0.5f), new Vector2(0.41f, 1f), new Vector2(0f, 1f) }, 12, false);
+                    var flute = PropKit.Bevel(new Vector3(0.07f, 1f, 0.05f), 0.015f);
+                    var drum = MeshKit.Lathe("ruinColumnDrum", new[] { new Vector2(0f, 0f), new Vector2(0.42f, 0f), new Vector2(0.43f, 0.04f), new Vector2(0.43f, 0.76f), new Vector2(0.42f, 0.8f), new Vector2(0f, 0.8f) }, 12, false);
                     for (int i = 0; i < 6; i++)
                     {
                         if (i == 1 || i == 4) { if (rng.NextDouble() < 0.5) continue; }
                         float a = yaw + i * 60f;
                         var p = c + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 3.2f;
                         float hgt = 0.9f + (float)rng.NextDouble() * 1.9f;
-                        b.Add(MeshKit.Cylinder(0.42f, 0.46f, hgt, 10), Mat.StoneWall, Matrix4x4.TRS(p, Quaternion.Euler(0f, a, 0f), Vector3.one));
-                        b.Add(MeshKit.Cylinder(0.55f, 0.6f, 0.22f, 10), Mat.StoneWall, Matrix4x4.TRS(p, Quaternion.identity, Vector3.one));
-
+                        var q = Quaternion.Euler(0f, a, 0f);
+                        b.Add(PropKit.Bevel(new Vector3(1.3f, 0.14f, 1.3f), 0.03f), Mat.StoneWall, Matrix4x4.TRS(p + Vector3.up * 0.07f, q, Vector3.one));
+                        b.Add(colBase, Mat.StoneWall, Matrix4x4.TRS(p + Vector3.up * 0.14f, q, Vector3.one));
+                        float rise = Mathf.Max(0.3f, hgt - 0.5f);
+                        b.Add(shaft, Mat.StoneWall, Matrix4x4.TRS(p + Vector3.up * 0.5f, q, new Vector3(1f, rise, 1f)));
+                        for (int k = 0; k < 12; k++)
+                        {
+                            var fq = q * Quaternion.Euler(0f, k * 30f + 15f, 0f);
+                            b.Add(flute, Mat.StoneWall, Matrix4x4.TRS(p + Vector3.up * (0.5f + rise * 0.48f) + fq * Vector3.forward * 0.42f, fq, new Vector3(1f, rise * 0.92f, 1f)));
+                        }
+                        for (int k = 0; k < 3; k++)
+                        {
+                            var jq = q * Quaternion.Euler(0f, k * 120f + (float)rng.NextDouble() * 40f, 0f);
+                            b.Add(PropKit.Rock(rng.Next(12), 0.3f), Mat.StoneWall, Matrix4x4.TRS(p + Vector3.up * (0.5f + rise) + jq * Vector3.forward * 0.18f, jq, new Vector3(0.5f, 0.3f + (float)rng.NextDouble() * 0.3f, 0.45f)));
+                        }
                         if (rng.NextDouble() < 0.4)
-                            b.Add(MeshKit.Cylinder(0.4f, 0.4f, 0.8f, 10), Mat.StoneWall, Matrix4x4.TRS(p + Quaternion.Euler(0f, a + 90f, 0f) * Vector3.forward * 0.9f + Vector3.up * 0.4f, Quaternion.Euler(0f, a, 90f), Vector3.one));
+                        {
+                            var fallAt = p + Quaternion.Euler(0f, a + 90f, 0f) * Vector3.forward * 0.9f + Vector3.up * 0.42f;
+                            b.Add(drum, Mat.StoneWall, Matrix4x4.TRS(fallAt, Quaternion.Euler(0f, a, 90f), Vector3.one));
+                            for (int k = 0; k < 4; k++)
+                                b.Add(PropKit.Rock(rng.Next(12), 0.3f), Mat.StoneWall, Matrix4x4.TRS(fallAt + Quaternion.Euler(0f, a + k * 90f, 0f) * Vector3.forward * (0.7f + (float)rng.NextDouble() * 0.5f) + Vector3.down * 0.36f, Quaternion.Euler(0f, k * 70f, 0f), Vector3.one * (0.14f + (float)rng.NextDouble() * 0.12f)));
+                        }
                     }
-                    b.AddBox(c + Vector3.up * 0.45f, new Vector3(1.8f, 0.9f, 0.9f), Mat.StoneWall, rot);
-                    b.AddBox(c + Vector3.up * 0.93f, new Vector3(2f, 0.08f, 1.05f), Mat.StoneWall, rot);
+                    b.Add(PropKit.Bevel(new Vector3(1.8f, 0.7f, 0.9f), 0.04f), Mat.StoneWall, Matrix4x4.TRS(c + Vector3.up * 0.47f, rot, Vector3.one));
+                    b.Add(PropKit.Bevel(new Vector3(2.0f, 0.12f, 1.05f), 0.03f), Mat.StoneWall, Matrix4x4.TRS(c + Vector3.up * 0.06f, rot, Vector3.one));
+                    b.Add(PropKit.Bevel(new Vector3(2.04f, 0.1f, 1.08f), 0.025f), Mat.StoneWall, Matrix4x4.TRS(c + Vector3.up * 0.88f, rot, Vector3.one));
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        for (int k = 0; k < 3; k++)
+                            b.Add(PropKit.Bevel(new Vector3(0.44f, 0.42f, 0.04f), 0.012f), Mat.StoneWall, Matrix4x4.TRS(c + Vector3.up * 0.47f + rot * new Vector3(-0.56f + k * 0.56f, 0f, side * 0.46f), rot, Vector3.one));
+                        b.Add(PropKit.Bevel(new Vector3(0.04f, 0.42f, 0.7f), 0.012f), Mat.StoneWall, Matrix4x4.TRS(c + Vector3.up * 0.47f + rot * new Vector3(side * 0.91f, 0f, 0f), rot, Vector3.one));
+                    }
+                    b.Add(PropKit.Bevel(new Vector3(1.5f, 0.012f, 0.5f), 0.004f), Mat.Cloth + "#4A1416", Matrix4x4.TRS(c + Vector3.up * 0.94f, rot, Vector3.one));
+                    b.Add(PropKit.Bevel(new Vector3(0.5f, 0.3f, 0.012f), 0.004f), Mat.Cloth + "#4A1416", Matrix4x4.TRS(c + Vector3.up * 0.8f + rot * new Vector3(0f, 0f, 0.53f), rot, Vector3.one));
                     Props.Candles(lights, c + Vector3.up * 0.97f + rot * new Vector3(0.6f, 0f, 0f), new Color(1f, 0.72f, 0.4f));
                     Landmark(lights, c + Vector3.up * 2.8f, new Color(0.95f, 0.8f, 0.6f), 8.5f, 5f);
                     break;
@@ -108,11 +119,12 @@ namespace Deepbound.World
                     {
                         var fall = rot * Vector3.right;
                         var tilt = Quaternion.AngleAxis(74f, Vector3.Cross(Vector3.up, fall)) * Quaternion.LookRotation(rot * Vector3.forward);
-                        if (b.AddModel("gothic_statue", 5.4f, Matrix4x4.TRS(c - fall * 2.4f + Vector3.down * 0.35f, tilt, Vector3.one)))
+                        if (ModelLod.Add(b, "gothic_statue", 5.4f, Matrix4x4.TRS(c - fall * 2.4f + Vector3.down * 0.35f, tilt, Vector3.one), StatueBudget))
                         {
                             Props.Rubble(b, c - fall * 2.6f + rot * new Vector3(0f, 0f, 0.9f), rng);
                             Props.Rubble(b, c + fall * 2.2f + rot * new Vector3(0f, 0f, -0.8f), rng);
-                            b.AddModel("rock_moss_set_01", 0.45f, c + rot * new Vector3(0.4f, 0f, -1.4f), (float)rng.NextDouble() * 360f);
+                            ModelLod.Add(b, "rock_moss_set_01", 0.45f, c + rot * new Vector3(0.4f, 0f, -1.4f), (float)rng.NextDouble() * 360f, RockSetBudget);
+                            StatueDressing(c, rot, fall, lights, rng);
                             Landmark(lights, c + Vector3.up * 3.2f + rot * new Vector3(0.6f, 0f, 1.6f), new Color(0.85f, 0.85f, 0.95f), 8.5f, 5f);
                             break;
                         }
@@ -130,19 +142,8 @@ namespace Deepbound.World
                     break;
                 }
                 case Kind.Well:
-                {
-                    var stone = MeshKit.Lathe("roomWell", new[] { new Vector2(1.3f, 0f), new Vector2(1.3f, 1.05f), new Vector2(1.0f, 1.05f), new Vector2(1.0f, 0.1f) }, 16, true);
-                    b.Add(stone, Mat.StoneWall, Matrix4x4.TRS(c, rot, Vector3.one));
-                    b.Add(MeshKit.Cylinder(1.0f, 1.0f, 0.02f, 16), Mat.Dark, Matrix4x4.TRS(c + Vector3.up * 0.6f, Quaternion.identity, Vector3.one));
-
-                    foreach (float s in new[] { -1f, 1f }) b.AddBox(c + rot * new Vector3(s * 1.15f, 1.6f, 0f), new Vector3(0.16f, 1.3f, 0.16f), Mat.Wood, rot);
-                    b.AddBox(c + rot * new Vector3(0f, 2.2f, 0f), new Vector3(2.5f, 0.14f, 0.14f), Mat.Wood, rot);
-                    b.Add(MeshKit.Cylinder(0.18f, 0.15f, 0.3f, 8), Mat.Wood, Matrix4x4.TRS(c + rot * new Vector3(0.3f, 1.35f, 0f), rot, Vector3.one));
-
-                    Landmark(lights, c + Vector3.up * 0.5f, new Color(0.45f, 0.65f, 1f), 4.5f, 3f);
-                    Landmark(lights, c + Vector3.up * 2.9f, new Color(0.9f, 0.85f, 0.75f), 7f, 3.5f);
+                    Well(c, rot, b, lights);
                     break;
-                }
             }
         }
 

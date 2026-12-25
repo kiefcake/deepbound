@@ -246,9 +246,12 @@ namespace Deepbound.World
         {
             OfferLine = Relics.Name(OfferAt(0)) + "  ·  " + Relics.Name(OfferAt(1)) + "  ·  " + Relics.Name(OfferAt(2));
             built = MeshKit.Pivot(transform, "Triptych", Vector3.zero);
-            Solid(built, "Plinth", MeshKit.Box(new Vector3(1f, 0.16f, 0.36f)), Mat.Marble, Stone, new Vector3(0f, 0.08f, -0.04f));
-            Solid(built, "Slab", MeshKit.Box(new Vector3(1.06f, 0.04f, 0.42f)), Mat.Marble, Stone * 1.1f, new Vector3(0f, 0.18f, -0.04f));
-            Solid(built, "Trim", MeshKit.Box(new Vector3(1.07f, 0.016f, 0.016f)), Mat.Gold, Gilt, new Vector3(0f, 0.19f, 0.17f));
+            Solid(built, "Plinth", PropKit.Bevel(new Vector3(1f, 0.16f, 0.36f), 0.02f), Mat.Marble, Stone, new Vector3(0f, 0.08f, -0.04f));
+            Solid(built, "PlinthFoot", PropKit.Bevel(new Vector3(1.04f, 0.04f, 0.4f), 0.012f), Mat.Marble, Stone * 0.9f, new Vector3(0f, 0.02f, -0.04f));
+            PropKit.Moulding(built, "PlinthCap", new Vector3(0f, 0.13f, 0.12f), Quaternion.identity, 1.02f, 0.035f, 0.03f, Mat.Marble, Stone * 1.05f);
+            Solid(built, "Slab", PropKit.Bevel(new Vector3(1.06f, 0.04f, 0.42f), 0.012f), Mat.Marble, Stone * 1.1f, new Vector3(0f, 0.18f, -0.04f));
+            Solid(built, "Trim", PropKit.Bevel(new Vector3(1.07f, 0.016f, 0.016f), 0.004f), Mat.Gold, Gilt, new Vector3(0f, 0.19f, 0.17f));
+            for (int i = 0; i < 5; i++) Solid(built, "TrimBoss", ItemKit.Orb(0.012f, 10, 6), Mat.Gold, Gilt * 1.1f, new Vector3(-0.4f + i * 0.2f, 0.19f, 0.18f));
 
             var centre = MeshKit.Pivot(built, "Centre", new Vector3(0f, 0.2f, -0.12f));
             Panel(centre, 0f, 0.36f, 0.7f);
@@ -266,8 +269,9 @@ namespace Deepbound.World
             foreach (float side in new[] { -1f, 1f })
             {
                 var at = new Vector3(side * 0.49f, 0.2f, 0.12f);
-                Solid(built, "Candle", MeshKit.Cylinder(0.025f, 0.022f, 0.09f, 8), Mat.Bone, Wax, at);
-                var wick = MeshKit.Part(built, "CandleFlame", flame, Mat.Glow, at + Vector3.up * 0.095f);
+                Solid(built, "Stick", MeshKit.Lathe("tripStick", new[] { new Vector2(0f, 0f), new Vector2(0.04f, 0f), new Vector2(0.036f, 0.01f), new Vector2(0.012f, 0.025f), new Vector2(0.026f, 0.04f), new Vector2(0f, 0.04f) }, 10, false), Mat.Gold, Gilt, at);
+                var top = PropKit.Candle(built, "Candle", at + Vector3.up * 0.04f, 0.08f, 0.022f, Wax, side > 0f ? 2 : 5);
+                var wick = MeshKit.Part(built, "CandleFlame", flame, Mat.Glow, top);
                 ArtLibrary.SetGlow(wick.GetComponent<Renderer>(), new Color(1f, 0.62f, 0.25f) * 1.8f);
                 SpriteGlow.Attach(built, "flare_01", at + Vector3.up * 0.12f, 0.16f, new Color(1f, 0.7f, 0.35f, 0.6f), 0f, 0.05f);
             }
@@ -302,18 +306,23 @@ namespace Deepbound.World
 
         private static void Panel(Transform p, float x, float width, float height)
         {
-            Solid(p, "Board", MeshKit.Box(new Vector3(width, height, 0.04f)), Mat.Wood, Ebony, new Vector3(x, height / 2f, 0f));
-            Solid(p, "Velvet", MeshKit.Box(new Vector3(width - 0.06f, height - 0.1f, 0.01f)), Mat.Cloth, Velvet, new Vector3(x, height / 2f - 0.01f, 0.022f));
+            Solid(p, "Board", PropKit.Bevel(new Vector3(width, height, 0.04f), 0.008f), Mat.Wood, Ebony, new Vector3(x, height / 2f, 0f));
+            Solid(p, "Velvet", PropKit.Bevel(new Vector3(width - 0.06f, height - 0.1f, 0.01f), 0.003f), Mat.Cloth, Velvet, new Vector3(x, height / 2f - 0.01f, 0.022f));
+            Solid(p, "Bead", PropKit.Bevel(new Vector3(width - 0.05f, 0.008f, 0.012f), 0.002f), Mat.Gold, Gilt * 0.9f, new Vector3(x, height - 0.055f, 0.027f));
+            var post = MeshKit.Lathe("tripPost", new[] { new Vector2(0f, 0f), new Vector2(0.02f, 0f), new Vector2(0.02f, 0.02f), new Vector2(0.013f, 0.04f), new Vector2(0.012f, 0.9f), new Vector2(0.018f, 0.94f), new Vector2(0.022f, 1f), new Vector2(0f, 1f) }, 8, false);
             foreach (float side in new[] { -1f, 1f })
-                Solid(p, "Post", MeshKit.Box(new Vector3(0.03f, height + 0.02f, 0.05f)), Mat.Gold, Gilt, new Vector3(x + side * (width / 2f - 0.015f), (height + 0.02f) / 2f, 0.005f));
-            Solid(p, "Sill", MeshKit.Box(new Vector3(width + 0.02f, 0.03f, 0.06f)), Mat.Gold, Gilt, new Vector3(x, 0.015f, 0.01f));
+                Solid(p, "Post", post, Mat.Gold, Gilt, new Vector3(x + side * (width / 2f - 0.015f), 0f, 0.012f), Vector3.zero, new Vector3(1f, height + 0.02f, 1f));
+            Solid(p, "Sill", PropKit.Bevel(new Vector3(width + 0.02f, 0.03f, 0.06f), 0.008f), Mat.Gold, Gilt, new Vector3(x, 0.015f, 0.01f));
 
             float half = width / 2f, rise = width * 0.35f;
             float slant = Mathf.Sqrt(half * half + rise * rise), angle = Mathf.Atan2(rise, half) * Mathf.Rad2Deg;
             foreach (float side in new[] { -1f, 1f })
-                Solid(p, "Gable", MeshKit.Box(new Vector3(slant + 0.02f, 0.035f, 0.05f)), Mat.Gold, Gilt, new Vector3(x + side * half / 2f, height + rise / 2f, 0.005f), new Vector3(0f, 0f, -side * angle));
+                Solid(p, "Gable", PropKit.Bevel(new Vector3(slant + 0.02f, 0.035f, 0.05f), 0.008f), Mat.Gold, Gilt, new Vector3(x + side * half / 2f, height + rise / 2f, 0.005f), new Vector3(0f, 0f, -side * angle));
             Solid(p, "Tympanum", MeshKit.Cylinder(1f, 1f, 0.04f, 3), Mat.Wood, Ebony, new Vector3(x, height + rise / 3f, 0.02f), new Vector3(-90f, 0f, 0f), new Vector3((width - 0.04f) / 1.732f, 1f, rise / 1.5f));
-            Solid(p, "Finial", MeshKit.Ball(0.025f, 8, 6), Mat.Gold, Gilt, new Vector3(x, height + rise + 0.03f, 0f));
+            Solid(p, "Finial", ItemKit.Orb(0.022f, 12, 8), Mat.Gold, Gilt, new Vector3(x, height + rise + 0.03f, 0f));
+            Solid(p, "FinialSpike", ItemKit.Thorn(0.01f, 0.05f), Mat.Gold, Gilt, new Vector3(x, height + rise + 0.045f, 0f));
+            foreach (float side in new[] { -1f, 1f })
+                Solid(p, "Crocket", ItemKit.Orb(0.014f, 10, 6), Mat.Gold, Gilt, new Vector3(x + side * (half + 0.01f), height + 0.01f, 0.005f));
         }
 
         private static GameObject Solid(Transform p, string name, Mesh mesh, string mat, Color tint, Vector3 at, Vector3 euler = default, Vector3? size = null)

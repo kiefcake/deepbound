@@ -61,9 +61,11 @@ namespace Deepbound.World
                 if (Crowded(room, probe)) continue;
                 int pick = UnusedWallPiece(used, rng.Next(WallPiecesPerKit));
                 if (pick < 0) return;
+                var facing = Quaternion.LookRotation(-outward);
+                if (!Occupancy.Take(Piece(at, facing, WallPieceBounds(kit, pick, room.Height), WallPieceNames[kit][pick]), PieceRule)) continue;
                 used |= 1 << pick;
                 WallPieceSpots.Add((probe, -outward));
-                WallPiece(kit, pick, b, lights, at, Quaternion.LookRotation(-outward), room.Height, rng);
+                WallPiece(kit, pick, b, lights, at, facing, room.Height, rng);
                 Inscribe(kit, pick, at, -outward, rng);
                 want--;
             }

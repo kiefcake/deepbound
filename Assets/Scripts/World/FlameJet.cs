@@ -30,9 +30,38 @@ namespace Deepbound.World
             j.index = index;
             j.trap = trap;
 
+            string iron = Mat.Steel + "#" + ColorUtility.ToHtmlStringRGB(new Color(0.3f, 0.28f, 0.27f));
+            string soot = Mat.Dark + "#" + ColorUtility.ToHtmlStringRGB(new Color(0.05f, 0.045f, 0.04f));
+            string brass = Mat.Gold + "#" + ColorUtility.ToHtmlStringRGB(new Color(0.6f, 0.44f, 0.24f));
+            void Add(Mesh mesh, string mat, Vector3 at, Quaternion rot) => b.Add(mesh, mat, Matrix4x4.TRS(at, rot, Vector3.one));
             foreach (float s in new[] { -1f, 1f })
-                b.AddBox(trap.At + trap.Across * s * (DungeonLayout.CorridorWidth / 2f - 0.05f - DungeonBuilder.WallInset) + Vector3.up * 0.5f,
-                    trap.Across.x != 0f ? new Vector3(0.12f, 0.5f, 0.9f) : new Vector3(0.9f, 0.5f, 0.12f), Mat.Steel);
+            {
+                var rot = Quaternion.LookRotation(-trap.Across * s, Vector3.up);
+                var c = trap.At + trap.Across * s * (DungeonLayout.CorridorWidth / 2f - 0.05f - DungeonBuilder.WallInset) + Vector3.up * 0.5f;
+                Vector3 L(float x, float y, float z) => c + rot * new Vector3(x, y, z);
+                Add(PropKit.Bevel(new Vector3(0.9f, 0.5f, 0.12f), 0.02f), iron, L(0f, 0f, 0f), rot);
+                Add(PropKit.Bevel(new Vector3(1.02f, 0.07f, 0.22f), 0.015f), iron, L(0f, 0.28f, 0.05f), rot);
+                Add(PropKit.Bevel(new Vector3(1.02f, 0.05f, 0.18f), 0.012f), iron, L(0f, -0.27f, 0.03f), rot);
+                Add(MeshKit.Box(new Vector3(1.1f, 0.9f, 0.01f)), soot, L(0f, 0.75f, -0.055f), rot);
+                for (int k = 0; k < 4; k++) Add(PropKit.Bevel(new Vector3(0.72f, 0.024f, 0.012f), 0.003f), soot, L(0f, 0.06f + k * 0.05f, 0.062f), rot);
+                for (int k = -1; k <= 1; k++)
+                {
+                    Add(ItemKit.Tube(0.055f, 0.06f, 0.1f, 8), brass, L(k * 0.3f, -0.1f, 0.06f), rot * Quaternion.Euler(90f, 0f, 0f));
+                    Add(MeshKit.Cylinder(0.038f, 0.038f, 0.005f, 8), soot, L(k * 0.3f, -0.1f, 0.162f), rot * Quaternion.Euler(90f, 0f, 0f));
+                }
+                foreach (float x in new[] { -0.4f, 0.4f })
+                    foreach (float y in new[] { -0.18f, 0.18f })
+                        Add(PropKit.Rivet(0.02f), iron, L(x, y, 0.06f), rot * Quaternion.Euler(90f, 0f, 0f));
+            }
+            var run = Vector3.Cross(trap.Across, Vector3.up).normalized;
+            var grate = Quaternion.LookRotation(run, Vector3.up);
+            for (int k = 0; k < 17; k++)
+            {
+                float t = (k / 16f - 0.5f) * (DungeonLayout.CorridorWidth - 0.5f);
+                Add(PropKit.Bevel(new Vector3(0.05f, 0.03f, HalfWidth * 2f - 0.1f), 0.008f), iron, trap.At + trap.Across * t + Vector3.up * 0.045f, grate);
+            }
+            foreach (float s in new[] { -1f, 1f })
+                Add(PropKit.Bevel(new Vector3(DungeonLayout.CorridorWidth - 0.4f, 0.04f, 0.07f), 0.01f), iron, trap.At + run * s * (HalfWidth - 0.03f) + Vector3.up * 0.05f, grate);
             j.vents = MeshKit.Part(go.transform, "VentGlow", MeshKit.Box(trap.Across.x != 0f ? new Vector3(DungeonLayout.CorridorWidth - 0.05f, 0.04f, HalfWidth * 2f) : new Vector3(HalfWidth * 2f, 0.04f, DungeonLayout.CorridorWidth - 0.05f)),
                 Mat.Glow, Vector3.up * 0.02f).GetComponent<Renderer>();
             j.fire = MeshKit.Pivot(go.transform, "Fire", Vector3.zero);

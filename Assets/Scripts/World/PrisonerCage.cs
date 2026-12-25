@@ -232,26 +232,41 @@ namespace Deepbound.World
         {
             body = new GameObject("Prisoner").transform;
             body.SetParent(transform, false);
-            rig = CharacterArt.BuildKnight(body, new Color(0.38f, 0.36f, 0.33f));
+            rig = CharacterArt.BuildPrisoner(body);
             if (Now.Value == State.Caged) rig.PlayEmote(Emote.Kneel, 9999f);
             if (Now.Value == State.Dead || Now.Value == State.Bait) body.gameObject.SetActive(false);
 
             cage = new GameObject("PrisonCage").transform;
             cage.position = transform.position;
             cage.rotation = transform.rotation;
-            MeshKit.Part(cage, "Floor", MeshKit.Cylinder(0.85f, 0.85f, 0.08f, 12), Mat.Steel, Vector3.zero);
-            MeshKit.Part(cage, "Roof", MeshKit.Lathe("cageRoof", new[] { new Vector2(0.88f, 0f), new Vector2(0.2f, 0.45f), new Vector2(0f, 0.5f) }, 12), Mat.Steel, Vector3.up * 2.25f);
-            MeshKit.Part(cage, "Ring", MeshKit.Cylinder(0.12f, 0.12f, 0.12f, 6), Mat.Steel, Vector3.up * 2.75f);
+            var iron = PropKit.DarkIron;
+            PropKit.Put(cage, "Floor", ItemKit.Tube(0.86f, 0.86f, 0.06f, 16), Mat.Steel, iron * 0.85f, Vector3.zero);
+            for (int i = 0; i < 6; i++)
+                PropKit.Block(cage, "Slat", new Vector3(1.6f, 0.025f, 0.14f), Mat.Wood, PropKit.Grain(PropKit.DarkOak, i), new Vector3(0f, 0.07f, -0.5f + i * 0.2f), default, 0.006f);
+            foreach (float y in new[] { 0.06f, 2.22f })
+                PropKit.Put(cage, "Hoop", ItemKit.Torus(0.83f, 0.03f, 32, 4), Mat.Steel, iron, Vector3.up * y);
+            PropKit.Put(cage, "Hoop", ItemKit.Torus(0.83f, 0.03f, 28, 4, 300f), Mat.Steel, iron, Vector3.up * 1.15f, new Vector3(0f, 30f, 0f));
+            var bar = MeshKit.Lathe("cageBar", new[] { new Vector2(0f, 0f), new Vector2(0.024f, 0f), new Vector2(0.024f, 2.2f), new Vector2(0f, 2.2f) }, 6, false);
             for (int i = 0; i < 14; i++)
             {
                 float a = i * (360f / 14f);
                 if (a > 330f || a < 30f) continue;
-                MeshKit.Part(cage, "Bar", MeshKit.Cylinder(0.025f, 0.025f, 2.25f, 5), Mat.Steel, Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 0.82f));
+                PropKit.Put(cage, "Bar", bar, Mat.Steel, iron * 1.1f, Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0.04f, 0.82f));
+                PropKit.Put(cage, "Rivet", PropKit.Stud(0.02f, 0.016f), Mat.Steel, iron * 1.2f, Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 1.15f, 0.86f), (Quaternion.Euler(0f, a, 0f) * Quaternion.Euler(90f, 0f, 0f)).eulerAngles);
             }
+            for (int i = 0; i < 8; i++)
+                PropKit.Put(cage, "Rib", ItemKit.Torus(0.83f, 0.022f, 12, 4, 90f), Mat.Steel, iron * 1.05f, Vector3.up * 2.22f, new Vector3(0f, i * 45f, 90f), new Vector3(0.62f, 1f, 1f));
+            PropKit.Put(cage, "Roof", MeshKit.Lathe("cageCap", new[] { new Vector2(0f, 0.53f), new Vector2(0.16f, 0.5f), new Vector2(0.18f, 0.46f), new Vector2(0f, 0.44f) }, 12, false), Mat.Steel, iron, Vector3.up * 2.22f);
+            PropKit.Put(cage, "Ring", ItemKit.Torus(0.1f, 0.025f, 12, 4), Mat.Steel, iron * 1.2f, Vector3.up * 2.86f, new Vector3(90f, 0f, 0f));
+            PropKit.Put(cage, "Ring", ItemKit.Tube(0.04f, 0.04f, 0.1f, 8), Mat.Steel, iron, Vector3.up * 2.74f);
             door = MeshKit.Pivot(cage, "Door", Quaternion.Euler(0f, -30f, 0f) * new Vector3(0f, 0f, 0.82f));
             for (int i = 0; i < 4; i++)
-                MeshKit.Part(door, "DoorBar", MeshKit.Cylinder(0.025f, 0.025f, 2.2f, 5), Mat.Steel, new Vector3(0.18f * i + 0.05f, 0.04f, 0f));
-            MeshKit.Part(door, "Lock", MeshKit.Box(new Vector3(0.12f, 0.14f, 0.06f)), Mat.Gold, new Vector3(0.6f, 1.1f, 0.03f));
+                PropKit.Put(door, "DoorBar", bar, Mat.Steel, iron * 1.15f, new Vector3(0.18f * i + 0.05f, 0.04f, 0f));
+            foreach (float y in new[] { 0.12f, 1.15f, 2.12f })
+                PropKit.Block(door, "DoorRail", new Vector3(0.66f, 0.05f, 0.03f), Mat.Steel, iron, new Vector3(0.32f, y, 0.025f), default, 0.008f);
+            PropKit.Bar(door, "DoorBrace", new Vector3(0.05f, 0.14f, 0.03f), new Vector3(0.6f, 1.12f, 0.03f), 0.035f, Mat.Steel, iron);
+            foreach (float y in new[] { 0.3f, 1.9f }) PropKit.Put(door, "Hinge", ItemKit.Tube(0.034f, 0.034f, 0.14f, 8), Mat.Steel, iron * 0.9f, new Vector3(0f, y, 0f));
+            PropKit.LockPlate(door, "Lock", new Vector3(0.6f, 1.1f, 0.05f), Vector3.forward, Vector3.up, 0.13f, PropKit.Brass);
             if (Now.Value != State.Caged) door.localRotation = Quaternion.Euler(0f, 100f, 0f);
             MeshKit.MergeParts(cage);
         }

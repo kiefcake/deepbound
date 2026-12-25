@@ -20,6 +20,7 @@ namespace Deepbound.World
         private int cols, rows;
         private float tileW, tileH;
         private Transform[] tiles;
+        private readonly float[] floorAt = new float[MaxSide * MaxSide];
         private readonly float[] stood = new float[MaxSide * MaxSide];
         private readonly float[] fellAt = new float[MaxSide * MaxSide];
         private readonly bool[] occupied = new bool[MaxSide * MaxSide];
@@ -61,17 +62,20 @@ namespace Deepbound.World
             All.Add(this);
             var layout = DungeonDirector.Layout;
             if (layout == null || RoomId.Value < 0 || RoomId.Value >= layout.Rooms.Count) return;
-            pit = layout.Rooms[RoomId.Value].Pit;
+            var room = layout.Rooms[RoomId.Value];
+            pit = room.Pit;
             cols = Mathf.Clamp(Mathf.CeilToInt(pit.width / Tile), 1, MaxSide);
             rows = Mathf.Clamp(Mathf.CeilToInt(pit.height / Tile), 1, MaxSide);
             tileW = pit.width / cols;
             tileH = pit.height / rows;
+            for (int i = 0; i < Count; i++)
+                floorAt[i] = room.Center.y + DungeonLayout.FloorY(room, new Vector3(pit.xMin + (i % cols + 0.5f) * tileW, 0f, pit.yMin + (i / cols + 0.5f) * tileH));
             BuildTiles();
             Fallen.OnValueChanged += (was, now) => ShowFallen(was, now);
             ShowFallen(0, Fallen.Value);
         }
 
-        private Vector3 TileCentre(int i) => new Vector3(pit.xMin + (i % cols + 0.5f) * tileW, 0f, pit.yMin + (i / cols + 0.5f) * tileH);
+        private Vector3 TileCentre(int i) => new Vector3(pit.xMin + (i % cols + 0.5f) * tileW, floorAt[i], pit.yMin + (i / cols + 0.5f) * tileH);
 
         private void BuildTiles()
         {
@@ -85,15 +89,13 @@ namespace Deepbound.World
                 var box = t.gameObject.AddComponent<BoxCollider>();
                 box.size = new Vector3(tileW - 0.04f, Thick, tileH - 0.04f);
                 box.center = Vector3.down * Thick / 2f;
-                var slab = MeshKit.Part(t, "Slab", MeshKit.Box(new Vector3(tileW - Gap, Thick, tileH - Gap)), Mat.StoneWall, Vector3.down * Thick / 2f,
-                    new Vector3(((float)rng.NextDouble() - 0.5f) * 1.6f, ((float)rng.NextDouble() - 0.5f) * 3f, ((float)rng.NextDouble() - 0.5f) * 1.6f));
-                ArtLibrary.Tint(slab.GetComponent<Renderer>(), new Color(1f, 0.95f, 0.88f) * (0.92f + (float)rng.NextDouble() * 0.12f));
+                var tone = new Color(1f, 0.95f, 0.88f) * (0.92f + (float)rng.NextDouble() * 0.12f);
+                PropKit.Block(t, "Slab", new Vector3(tileW - Gap, Thick, tileH - Gap), Mat.StoneWall, tone, Vector3.down * Thick / 2f,
+                    new Vector3(((float)rng.NextDouble() - 0.5f) * 0.6f, ((float)rng.NextDouble() - 0.5f) * 3f, ((float)rng.NextDouble() - 0.5f) * 0.6f), 0.035f);
                 for (int k = 0; k < 2; k++)
-                {
-                    var crack = MeshKit.Part(t, "Crack", MeshKit.Box(new Vector3(0.03f, 0.01f, Mathf.Min(tileW, tileH) * (0.5f + (float)rng.NextDouble() * 0.4f))), Mat.Dark,
-                        new Vector3(((float)rng.NextDouble() - 0.5f) * tileW * 0.5f, 0.005f, ((float)rng.NextDouble() - 0.5f) * tileH * 0.5f), new Vector3(0f, (float)rng.NextDouble() * 180f, 0f));
-                    crack.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
+                    PropKit.Crack(t, "Crack", new Vector3(((float)rng.NextDouble() - 0.5f) * tileW * 0.5f, 0.002f, ((float)rng.NextDouble() - 0.5f) * tileH * 0.5f), Mathf.Min(tileW, tileH) * (0.45f + (float)rng.NextDouble() * 0.35f), (float)rng.NextDouble() * 360f, rng.Next(100));
+                PropKit.Put(t, "Chip", PropKit.Rock(rng.Next(12)), Mat.StoneWall, tone * 0.85f, new Vector3(((float)rng.NextDouble() - 0.5f) * tileW * 0.7f, 0.012f, ((float)rng.NextDouble() - 0.5f) * tileH * 0.7f),
+                    new Vector3(0f, (float)rng.NextDouble() * 360f, 0f), new Vector3(0.11f, 0.05f, 0.08f) * (0.7f + (float)rng.NextDouble() * 0.6f));
                 MeshKit.MergeParts(t);
                 tiles[i] = t;
             }
@@ -144,10 +146,12 @@ namespace Deepbound.World
 
         private int TileAt(Vector3 p)
         {
-            if (!pit.Contains(new Vector2(p.x, p.z)) || p.y < -0.6f || p.y > 1.2f) return -1;
+            if (!pit.Contains(new Vector2(p.x, p.z))) return -1;
             int cx = Mathf.Clamp(Mathf.FloorToInt((p.x - pit.xMin) / tileW), 0, cols - 1);
             int cz = Mathf.Clamp(Mathf.FloorToInt((p.z - pit.yMin) / tileH), 0, rows - 1);
-            return cz * cols + cx;
+            int i = cz * cols + cx;
+            float above = p.y - floorAt[i];
+            return above < -0.6f || above > 1.2f ? -1 : i;
         }
 
         private void ServerTick()

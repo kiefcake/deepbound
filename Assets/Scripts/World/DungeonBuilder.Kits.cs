@@ -472,9 +472,11 @@ namespace Deepbound.World
                 b.AddBox((p0 + p1) / 2f, new Vector3(0.5f, 0.5f, (p1 - p0).magnitude + 0.08f), Mat.StoneWall, Quaternion.LookRotation(p1 - p0, -normal));
             }
             b.AddBox(wallCenter + inward * 1.1f + Vector3.up * (springY + radius + 0.05f), new Vector3(0.42f, 0.6f, 0.3f), Mat.StoneWall, SeaDark, face);
-            b.AddBox(wallCenter + inward * 1.25f + Vector3.up * (ch - 0.05f), new Vector3(door + 0.2f, 0.14f, 0.1f), Mat.Steel, Rust, face);
+            b.AddBox(wallCenter + inward * 1.25f + Vector3.up * (ch + 0.02f), new Vector3(door + 0.2f, 0.14f, 0.1f), Mat.Steel, Rust, face);
+            var tooth = MeshKit.Cylinder(0.006f, 0.034f, 0.22f, 6);
+            string rust = Mat.Steel + "#" + ColorUtility.ToHtmlStringRGB(Rust);
             for (int k = 0; k < 6; k++)
-                b.AddBox(wallCenter + inward * 1.25f + tangent * ((k + 0.5f) / 6f - 0.5f) * door + Vector3.up * (ch - 0.3f), new Vector3(0.06f, 0.5f, 0.06f), Mat.Steel, Rust, face);
+                b.Add(tooth, rust, Matrix4x4.TRS(wallCenter + inward * 1.25f + tangent * ((k + 0.5f) / 6f - 0.5f) * door + Vector3.up * (ch - 0.25f), face, Vector3.one));
         }
 
         private static void ThemedCorridorRibs(Vector3 p, Vector3 axis, Vector3 side, float w, float h, MeshKit.Batcher dressing, Transform lights, System.Random rng)
@@ -582,6 +584,8 @@ namespace Deepbound.World
                         if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width) continue;
                         var at = room.Center + outward * (half - 0.5f) + tangent * t;
                         if (room.RaisedAt(at) > 0.05f || DungeonLayout.InLowArea(room, at)) continue;
+                        if (!Occupancy.Free(at, BoulderFoot, Occupancy.Rule.Spots | Occupancy.Rule.Hubs)) continue;
+                        Occupancy.Add(at, BoulderFoot, Occupancy.Hold.Prop);
                         for (int n = 0; n < 3; n++)
                         {
                             float r = 0.35f + R() * 0.45f;

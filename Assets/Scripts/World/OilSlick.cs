@@ -10,6 +10,8 @@ namespace Deepbound.World
     public class OilSlick : NetworkBehaviour
     {
         public static readonly List<OilSlick> All = new List<OilSlick>();
+        private readonly List<OilSlick> spreadTo = new List<OilSlick>();
+        private readonly List<Health> burning = new List<Health>();
         public const float Radius = 2.4f, BurnSeconds = 9f, Tick = 0.5f, SpreadDelay = 0.6f;
 
         public const float EnemyShare = 0.05f, PlayerShare = 0.045f;
@@ -75,19 +77,23 @@ namespace Deepbound.World
             if (spreadAt > 0f && Time.time >= spreadAt)
             {
                 spreadAt = -1f;
-                foreach (var other in All.ToArray())
+                spreadTo.Clear();
+                spreadTo.AddRange(All);
+                foreach (var other in spreadTo)
                     if (other != null && other != this && !other.Lit.Value && Vector3.Distance(other.transform.position, transform.position) < Radius * 2f + 0.3f)
                         other.ServerIgnite(litBy);
             }
             if (Time.time < nextTick) return;
             nextTick = Time.time + Tick;
             float tier = DungeonDirector.Tier(DungeonDirector.Layout != null ? DungeonDirector.Layout.Depth : 0);
-            foreach (var h in Health.All.ToArray())
+            burning.Clear();
+            burning.AddRange(Health.All);
+            foreach (var h in burning)
             {
                 if (h == null || !h.IsAlive || !Contains(h.transform.position)) continue;
                 if (h.Team == Team.Enemies)
                 {
-                    bool boss = h.GetComponent<BossBrain>() != null;
+                    bool boss = h.TryGetComponent<BossBrain>(out _);
                     float dmg = Mathf.Max(8f + 5f * tier, h.Max.Value * EnemyShare * (boss ? 0.2f : 1f));
                     h.Tag("Burning oil").ServerDamage(dmg, transform.position, litBy);
                     h.ServerScorch(1.5f, litBy);
@@ -108,19 +114,26 @@ namespace Deepbound.World
 
         private void BuildVisual()
         {
-            pool = MeshKit.Part(transform, "Oil", MeshKit.Cylinder(Radius, Radius, 0.012f, 20), Mat.Dark, Vector3.up * 0.015f).transform;
+            int seed = (int)(NetworkObjectId % 97);
+            pool = MeshKit.Part(transform, "Oil", PropKit.Puddle(Radius * 1.08f, seed, 0.014f, 32), Mat.Dark, Vector3.up * 0.012f, new Vector3(0f, seed * 37f, 0f)).transform;
             ArtLibrary.Tint(pool.GetComponent<Renderer>(), new Color(0.04f, 0.035f, 0.03f));
             pool.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var rng = new System.Random((int)(NetworkObjectId * 7919));
-            for (int i = 0; i < 6; i++)
+            var stain = new GameObject("Stains").transform;
+            stain.SetParent(transform, false);
+            for (int i = 0; i < 7; i++)
             {
-                float a = (float)rng.NextDouble() * Mathf.PI * 2f, r = (float)rng.NextDouble() * Radius * 0.75f;
-                var sheen = MeshKit.Part(transform, "Sheen", MeshKit.Cylinder(0.18f + (float)rng.NextDouble() * 0.25f, 0.18f, 0.004f, 8), Mat.Glow,
-                    new Vector3(Mathf.Cos(a) * r, 0.024f, Mathf.Sin(a) * r));
-                ArtLibrary.SetGlow(sheen.GetComponent<Renderer>(), new Color(0.35f, 0.3f, 0.2f) * 0.12f);
-                sheen.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f, r = Radius * (0.95f + (float)rng.NextDouble() * 0.35f);
+                PropKit.Put(stain, "Drop", PropKit.Puddle(0.08f + (float)rng.NextDouble() * 0.14f, seed + i, 0.008f, 14), Mat.Dark, new Color(0.05f, 0.04f, 0.035f), new Vector3(Mathf.Cos(a) * r, 0.01f, Mathf.Sin(a) * r), new Vector3(0f, i * 53f, 0f));
             }
-            rim = MeshKit.Part(transform, "Rim", MeshKit.Cylinder(Radius + 0.05f, Radius + 0.05f, 0.01f, 24), Mat.Glow, Vector3.up * 0.01f).transform;
+            for (int i = 0; i < 5; i++)
+            {
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f, r = (float)rng.NextDouble() * Radius * 0.6f;
+                PropKit.Glow(stain, "Sheen", PropKit.Puddle(0.16f + (float)rng.NextDouble() * 0.2f, seed + 20 + i, 0.004f, 16), new Color(0.32f, 0.28f, 0.2f) * 0.14f,
+                    new Vector3(Mathf.Cos(a) * r, 0.026f, Mathf.Sin(a) * r), new Vector3(0f, i * 71f, 0f), new Vector3(1f, 1f, 0.5f + (float)rng.NextDouble() * 0.4f));
+            }
+            MeshKit.MergeParts(stain);
+            rim = MeshKit.Part(transform, "Rim", PropKit.Puddle(Radius * 1.16f, seed, 0.004f, 32), Mat.Glow, Vector3.up * 0.008f, new Vector3(0f, seed * 37f, 0f)).transform;
             ArtLibrary.SetGlow(rim.GetComponent<Renderer>(), new Color(1f, 0.45f, 0.1f) * 0.9f);
             rim.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             rim.gameObject.SetActive(false);

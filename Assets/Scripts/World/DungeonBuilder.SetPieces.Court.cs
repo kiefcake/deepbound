@@ -299,31 +299,89 @@ namespace Deepbound.World
 
         private static void Confessional(Spot s)
         {
-            string wood = Tinted(Mat.Wood, new Color(0.26f, 0.15f, 0.08f)), dark = Tinted(Mat.Wood, new Color(0.15f, 0.08f, 0.05f));
+            string wood = Tinted(Mat.Wood, new Color(0.26f, 0.15f, 0.08f)), dark = Tinted(Mat.Wood, new Color(0.15f, 0.08f, 0.05f)), pale = Tinted(Mat.Wood, new Color(0.34f, 0.21f, 0.12f));
+            string gold = Tinted(Mat.Gold, Hue.Gilt * 0.6f), velvet = Tinted(Mat.Cloth, Hue.Velvet);
+            const float front = 0.4f, roofY = 2.3f;
             s.Box(wood, 0f, 0.05f, -0.15f, 2.6f, 0.1f, 1.1f);
-            foreach (float x in new[] { -1.25f, -0.42f, 0.42f, 1.25f }) s.Box(wood, x, 1.15f, -0.15f, 0.1f, 2.2f, 1.1f);
+            s.Box(dark, 0f, 0.13f, -0.15f, 2.66f, 0.06f, 1.16f);
+            foreach (float x in new[] { -1.25f, -0.42f, 0.42f, 1.25f })
+            {
+                s.Box(wood, x, 1.15f, -0.15f, 0.1f, 2.2f, 1.1f);
+                s.Box(pale, x, 1.17f, front + 0.03f, 0.15f, 1.9f, 0.05f);
+                s.Box(dark, x, 0.26f, front + 0.04f, 0.2f, 0.2f, 0.08f);
+                s.Box(dark, x, 2.1f, front + 0.04f, 0.2f, 0.1f, 0.08f);
+                s.Put(PropKit.Shard(0.07f, 0.5f, 4, 0.55f), wood, new Vector3(x, roofY + 0.06f, front), new Vector3(0f, 45f, 0f), Vector3.one);
+                for (int k = 0; k < 3; k++)
+                    foreach (float side in new[] { -1f, 1f })
+                        s.Put(PropKit.Stud(0.018f, 0.04f), wood, new Vector3(x + side * (0.055f - k * 0.016f), roofY + 0.14f + k * 0.11f, front), new Vector3(0f, 0f, -side * 70f), Vector3.one);
+                s.Put(PropKit.Stud(0.03f, 0.05f, 0.2f), gold, new Vector3(x, roofY + 0.54f, front), Vector3.zero, Vector3.one);
+            }
             s.Box(wood, 0f, 1.15f, -0.68f, 2.6f, 2.2f, 0.06f);
-            s.Box(wood, 0f, 2.3f, -0.15f, 2.7f, 0.12f, 1.2f);
-            s.Box(dark, 0f, 1.12f, 0.38f, 0.78f, 2.0f, 0.06f);
-            for (int r = 0; r < 4; r++)
-                for (int c = 0; c < 4; c++)
-                    if ((r + c) % 2 == 0) s.Box(Mat.Dark, -0.15f + c * 0.1f, 1.45f + r * 0.1f, 0.41f, 0.07f, 0.07f, 0.02f);
-            s.Box(Tinted(Mat.Gold, Hue.Gilt * 0.6f), 0.3f, 1.05f, 0.42f, 0.04f, 0.1f, 0.04f);
+            s.Box(wood, 0f, roofY, -0.15f, 2.7f, 0.12f, 1.2f);
+            s.Box(dark, 0f, roofY - 0.13f, front + 0.04f, 2.62f, 0.14f, 0.05f);
+            for (int i = 0; i < 22; i++) s.Box(pale, -1.26f + i * 0.12f, roofY - 0.08f, front + 0.08f, 0.05f, 0.05f, 0.04f);
+            var gable = PropKit.Extrude("confessGable", new[] { new Vector2(-0.36f, 0f), new Vector2(0.36f, 0f), new Vector2(0f, 0.42f) }, 0.05f);
+            var crocket = PropKit.Stud(0.016f, 0.035f);
+            foreach (float x in new[] { -0.84f, 0f, 0.84f })
+            {
+                s.Put(gable, wood, new Vector3(x, roofY + 0.06f, front + 0.02f), new Vector3(0f, 90f, 0f), Vector3.one);
+                s.Put(PropKit.Stud(0.06f, 0.012f, 0.9f), gold, new Vector3(x, roofY + 0.2f, front + 0.045f), new Vector3(90f, 45f, 0f), Vector3.one);
+                for (int k = 1; k <= 3; k++)
+                    foreach (float side in new[] { -1f, 1f })
+                        s.Put(crocket, wood, new Vector3(x + side * (0.36f - k * 0.09f), roofY + 0.06f + k * 0.105f + 0.02f, front + 0.02f), new Vector3(0f, 0f, -side * 50f), Vector3.one);
+                s.Put(PropKit.Shard(0.03f, 0.14f, 4), gold, new Vector3(x, roofY + 0.47f, front + 0.02f), new Vector3(0f, 45f, 0f), Vector3.one);
+                BayArch(s, gold, x, 1.64f, 0.68f, front + 0.06f);
+            }
+            s.Box(wood, 0f, roofY + 0.7f, 0.0f, 0.06f, 0.5f, 0.06f);
+            s.Box(wood, 0f, roofY + 0.8f, 0.0f, 0.3f, 0.06f, 0.06f);
+
+            s.Box(dark, 0f, 1.12f, front - 0.02f, 0.78f, 2.0f, 0.04f);
+            foreach (float x in new[] { -0.33f, 0.33f }) s.Box(wood, x, 1.12f, front + 0.01f, 0.1f, 2.0f, 0.04f);
+            foreach (float y in new[] { 0.16f, 0.95f, 2.06f }) s.Box(wood, 0f, y, front + 0.01f, 0.56f, 0.1f, 0.04f);
+            foreach (float x in new[] { -0.14f, 0.14f })
+            {
+                s.Box(wood, x, 0.555f, front + 0.005f, 0.2f, 0.66f, 0.03f);
+                s.Box(pale, x, 0.555f, front + 0.02f, 0.12f, 0.52f, 0.02f);
+            }
+            s.Box(Mat.Dark, 0f, 1.5f, front - 0.01f, 0.5f, 1.0f, 0.02f);
+            foreach (float k in new[] { -0.3f, -0.1f, 0.1f, 0.3f })
+            {
+                s.Rod(gold, new Vector3(k - 0.2f, 1.02f, front + 0.01f), new Vector3(k + 0.2f, 1.98f, front + 0.01f), 0.012f, 4);
+                s.Rod(gold, new Vector3(k + 0.2f, 1.02f, front + 0.01f), new Vector3(k - 0.2f, 1.98f, front + 0.01f), 0.012f, 4);
+            }
+            s.Box(dark, 0f, 1.5f, front + 0.02f, 0.56f, 0.06f, 0.03f);
+            s.Box(gold, 0.22f, 0.98f, front + 0.04f, 0.06f, 0.14f, 0.012f);
+            s.Put(MeshKit.Cylinder(0.022f, 0.022f, 0.05f, 8), gold, new Vector3(0.22f, 0.94f, front + 0.04f), new Vector3(90f, 0f, 0f), Vector3.one);
+
+            var curtain = PropKit.Surface("confessCurtain", (u, v) => new Vector3((u - 0.5f) * 0.7f, -v * 1.9f, Mathf.Sin(u * Mathf.PI * 9f) * 0.03f * (0.55f + v * 0.45f) + v * v * 0.04f), 18, 5, true);
             foreach (float x in new[] { -0.84f, 0.84f })
             {
-                for (int k = 0; k < 5; k++)
-                    s.Box(Tinted(Mat.Cloth, Hue.Velvet * (0.85f + (k % 2) * 0.2f)), x - 0.3f + k * 0.15f + (x > 0f ? 0.05f : -0.05f), 1.2f, 0.36f + (k % 2) * 0.03f, 0.16f, 1.95f, 0.03f, 0f, 0f, (k - 2) * 1.5f);
-                s.Box(Tinted(Mat.Gold, Hue.Gilt * 0.6f), x, 2.18f, 0.38f, 0.78f, 0.03f, 0.03f);
+                s.Put(curtain, velvet, new Vector3(x, 2.1f, front - 0.06f), Vector3.zero, Vector3.one);
+                s.Rod(gold, new Vector3(x - 0.38f, 2.12f, front - 0.05f), new Vector3(x + 0.38f, 2.12f, front - 0.05f), 0.014f, 6);
+                float tie = x > 0f ? x + 0.3f : x - 0.3f;
+                s.Put(MeshKit.Ball(0.03f, 6, 4), gold, new Vector3(tie, 1.15f, front - 0.01f), Vector3.zero, Vector3.one);
+                s.Put(PropKit.Shard(0.028f, 0.16f, 6, 0.5f), gold, new Vector3(tie, 1.14f, front - 0.01f), new Vector3(180f, 0f, 0f), Vector3.one);
                 s.Box(wood, x, 0.4f, -0.35f, 0.7f, 0.06f, 0.4f);
             }
-            for (int k = 0; k < 5; k++)
-            {
-                float x = -1.2f + k * 0.6f;
-                s.Put(MeshKit.Lathe("confessGable", new[] { new Vector2(0.1f, 0f), new Vector2(0.06f, 0.25f), new Vector2(0f, 0.42f) }, 4), wood, new Vector3(x, 2.36f, 0.38f), new Vector3(0f, 45f, 0f), Vector3.one);
-            }
-            s.Box(wood, 0f, 2.75f, 0.0f, 0.06f, 0.5f, 0.06f);
-            s.Box(wood, 0f, 2.85f, 0.0f, 0.3f, 0.06f, 0.06f);
-            s.Box(Tinted(Mat.Cloth, Hue.Velvet), 0f, 0.15f, 0.78f, 0.6f, 0.08f, 0.32f);
+
+            s.Box(wood, 0f, 0.06f, 0.8f, 0.72f, 0.12f, 0.38f);
+            s.Box(dark, 0f, 0.125f, 0.8f, 0.76f, 0.02f, 0.42f);
+            s.Box(velvet, 0f, 0.18f, 0.78f, 0.6f, 0.08f, 0.3f);
+            foreach (float x in new[] { -0.3f, 0.3f })
+                foreach (float z in new[] { 0.64f, 0.92f })
+                    s.Put(PropKit.Shard(0.015f, 0.07f, 4, 0.5f), gold, new Vector3(x, 0.17f, z), new Vector3(180f, 0f, 0f), Vector3.one);
+        }
+
+        private static void BayArch(Spot s, string mat, float x, float spring, float width, float z)
+        {
+            float r = width * 0.7f, offset = width * 0.2f;
+            float apex = Mathf.Atan2(offset, Mathf.Sqrt(r * r - offset * offset)) * Mathf.Rad2Deg;
+            var left = PropKit.Arc(r - 0.035f, r, -90f, -apex, 0.03f, 7);
+            var right = PropKit.Arc(r - 0.035f, r, apex, 90f, 0.03f, 7);
+            s.Put(left, mat, new Vector3(x + offset, spring, z), new Vector3(0f, 90f, 0f), Vector3.one);
+            s.Put(right, mat, new Vector3(x - offset, spring, z), new Vector3(0f, 90f, 0f), Vector3.one);
+            foreach (float side in new[] { -1f, 1f })
+                s.Put(PropKit.Stud(0.022f, 0.03f), mat, new Vector3(x + side * width / 2f, spring - 0.01f, z), new Vector3(180f, 0f, 0f), Vector3.one);
         }
 
         private static void ReliquaryCabinet(Spot s)

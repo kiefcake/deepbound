@@ -32,6 +32,7 @@ namespace Deepbound.World
     public class PokerDiceTable : Interactable
     {
         public const ulong NoOne = ulong.MaxValue;
+        private static readonly Color RowText = new Color(0.9f, 0.88f, 0.84f);
 
         public const ulong Wick = ulong.MaxValue - 1;
         public const string WickName = "Old Wick";
@@ -655,12 +656,11 @@ namespace Deepbound.World
             float pw = Mathf.Min(620f, W * 0.48f), ph = 410f;
             var r = new Rect(W - pw - 30f, H - ph - Mathf.Max(130f, H * 0.16f), pw, ph);
             UI.UiSkin.Panel(r, 0.95f);
-            var head = new GUIStyle(UI.UiSkin.Heading) { fontSize = 20 };
-            var small = new GUIStyle(UI.UiSkin.Small) { fontSize = 13 };
-            var gold = new GUIStyle(small) { normal = { textColor = UI.UiSkin.Gold } };
+            var head = UiSkin.Derive(UiSkin.Heading, UiSkin.Heading.normal.textColor, fontSize: 20, slot: 9204);
+            var small = UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, fontSize: 13, slot: 9205);
             GUI.Label(new Rect(r.x + 18, r.y + 8, pw - 36, 28), "SKULL POKER", head);
             GUI.Label(new Rect(r.x + 18, r.y + 10, pw - 36, 26), "POT " + s.Pot + "   ·   ANTE " + (phase == Phase.Idle ? Antes[anteIndex] : s.Ante) + "   ·   your gold " + prog.Gold.Value,
-                UiSkin.Derive(gold, gold.normal.textColor, fontSize: 15, align: TextAnchor.MiddleRight));
+                UiSkin.Derive(UiSkin.Small, UiSkin.Gold, fontSize: 15, align: TextAnchor.MiddleRight, slot: 9206));
             double left = Math.Max(0d, s.Deadline - Now);
 
             float y = r.y + 44f;
@@ -679,7 +679,7 @@ namespace Deepbound.World
                 else if (phase == Phase.Rolling) status = (s.DoneMask & bit) != 0 ? "kept " + Popcount(s.HeldOf(k)) + " dice" : "choosing...";
                 else if (phase == Phase.Betting) status = s.Turn == k ? "TO ACT (" + Mathf.CeilToInt((float)left) + "s)" : s.Bettor == k ? "BET" : (s.MatchMask & bit) != 0 ? "called" : (s.DoneMask & bit) != 0 ? "checked" : "waiting";
                 else status = (s.WinMask & bit) != 0 ? "WINS  -  " + HandName(Hand(s, k)) : HandName(Hand(s, k));
-                var rowStyle = new GUIStyle(UI.UiSkin.Body) { fontSize = 15, normal = { textColor = k == mySeat ? UI.UiSkin.Gold : new Color(0.9f, 0.88f, 0.84f) } };
+                var rowStyle = UiSkin.Derive(UiSkin.Body, k == mySeat ? UiSkin.Gold : RowText, fontSize: 15, slot: 9207);
                 GUI.Label(new Rect(r.x + 22, y, 200, 22), (s.Dealer == k && phase != Phase.Idle ? "◆ " : "   ") + name + (k == mySeat ? " (you)" : ""), rowStyle);
                 GUI.Label(new Rect(r.x + 230, y, pw - 250, 22), status + (p != null && k != mySeat ? "    " + p.Gold.Value + "g" : id == Wick ? "    " + WickGold.Value + "g" : ""), rowStyle);
                 y += 24f;
@@ -748,7 +748,7 @@ namespace Deepbound.World
                     GUI.enabled = true;
                     if (GUI.Button(right1, "X  Fold", UI.UiSkin.Button)) ActRpc(me.NetworkObject, (byte)Act.Fold);
                 }
-                GUI.Label(new Rect(r.x, y + 38, pw, 20), "Your turn  -  " + Mathf.CeilToInt((float)left) + "s", UiSkin.Derive(gold, gold.normal.textColor, align: TextAnchor.MiddleCenter));
+                GUI.Label(new Rect(r.x, y + 38, pw, 20), "Your turn  -  " + Mathf.CeilToInt((float)left) + "s", UiSkin.Derive(UiSkin.Small, UiSkin.Gold, fontSize: 13, align: TextAnchor.MiddleCenter, slot: 9208));
             }
             else
             {

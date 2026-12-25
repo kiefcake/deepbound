@@ -112,13 +112,25 @@ namespace Deepbound.World
             base.OnNetworkSpawn();
             All.Add(this);
 
-            MeshKit.Part(transform, "Foot", MeshKit.Cylinder(0.22f, 0.26f, 0.06f, 8), Mat.Steel, Vector3.zero);
-            MeshKit.Part(transform, "Stem", MeshKit.Cylinder(0.03f, 0.03f, 1.05f, 6), Mat.Steel, Vector3.up * 0.05f);
-            MeshKit.Part(transform, "Pan", MeshKit.Cylinder(0.14f, 0.1f, 0.05f, 8), Mat.Steel, Vector3.up * 1.08f);
-            MeshKit.Part(transform, "Candle", MeshKit.Cylinder(0.07f, 0.065f, 0.32f, 8), Mat.Bone, Vector3.up * 1.12f);
+            var iron = PropKit.DarkIron;
+            for (int i = 0; i < 3; i++)
+            {
+                var q = Quaternion.Euler(0f, i * 120f, 0f);
+                PropKit.Bar(transform, "Foot", q * new Vector3(0f, 0.16f, 0.03f), q * new Vector3(0f, 0.03f, 0.24f), 0.035f, Mat.Steel, iron);
+                PropKit.Put(transform, "Toe", ItemKit.Torus(0.04f, 0.011f, 12, 5, 260f), Mat.Steel, iron * 1.1f, q * new Vector3(0f, 0.04f, 0.27f), (q * Quaternion.Euler(0f, 0f, 90f)).eulerAngles);
+            }
+            PropKit.Put(transform, "Stem", MeshKit.Lathe("vigilStem", new[]
+            {
+                new Vector2(0f, 0.12f), new Vector2(0.06f, 0.12f), new Vector2(0.07f, 0.17f), new Vector2(0.03f, 0.22f), new Vector2(0.022f, 0.45f), new Vector2(0.045f, 0.5f), new Vector2(0.045f, 0.54f),
+                new Vector2(0.022f, 0.58f), new Vector2(0.02f, 0.9f), new Vector2(0.04f, 0.95f), new Vector2(0.026f, 1f), new Vector2(0.03f, 1.06f), new Vector2(0f, 1.06f),
+            }, 10, false), Mat.Steel, iron * 1.15f, Vector3.zero);
+            PropKit.Put(transform, "Pan", MeshKit.Lathe("vigilPan", new[] { new Vector2(0f, 1.04f), new Vector2(0.05f, 1.05f), new Vector2(0.15f, 1.1f), new Vector2(0.165f, 1.125f), new Vector2(0.15f, 1.12f), new Vector2(0f, 1.11f) }, 14, false),
+                Mat.Steel, iron * 1.2f, Vector3.zero);
+            PropKit.Put(transform, "Spill", ItemKit.Orb(1f, 12, 6), Mat.Cloth, PropKit.Wax * 0.95f, Vector3.up * 1.115f, Vector3.zero, new Vector3(0.12f, 0.012f, 0.11f));
+            PropKit.Candle(transform, "Candle", Vector3.up * 1.12f, 0.33f, 0.068f, PropKit.Wax, 5);
+            MeshKit.MergeParts(transform);
             flame = MeshKit.Pivot(transform, "FlamePivot", Vector3.up * 1.47f);
-            var f = MeshKit.Part(flame, "Flame", MeshKit.Lathe("vigilFlame", new[] { new Vector2(0f, 0f), new Vector2(0.035f, 0.04f), new Vector2(0f, 0.13f) }, 6), Mat.Glow, Vector3.zero);
-            ArtLibrary.SetGlow(f.GetComponent<Renderer>(), new Color(1f, 0.7f, 0.3f) * 2f);
+            PropKit.Glow(flame, "Flame", MeshKit.Lathe("vigilFlame", new[] { new Vector2(0f, 0f), new Vector2(0.03f, 0.025f), new Vector2(0.034f, 0.05f), new Vector2(0.016f, 0.1f), new Vector2(0f, 0.14f) }, 8, false), new Color(1f, 0.7f, 0.3f) * 2f, Vector3.zero);
             ring = MeshKit.Part(transform, "LitRing", MeshKit.Cylinder(0.55f, 0.55f, 0.006f, 16), Mat.Glow, Vector3.up * 0.01f).transform;
             ArtLibrary.SetGlow(ring.GetComponent<Renderer>(), new Color(1f, 0.75f, 0.35f) * 0.35f);
             ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

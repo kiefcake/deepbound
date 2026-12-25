@@ -694,9 +694,11 @@ namespace Deepbound.World
             }
             if (room.Feature == RoomFeature.Treasury)
             {
-                b.AddModel("treasure_chest", 0.75f, c + new Vector3(-room.Size.x / 2f + 1.4f, 0f, room.Size.y / 2f - 1.4f), 135f);
-                if (b.AddModel("GothicCommode_01", 0.95f, c + new Vector3(room.Size.x / 2f - 0.5f, 0f, room.Size.y / 2f - 2f), -90f))
-                    b.AddModel("marble_bust_01", 0.5f, c + new Vector3(room.Size.x / 2f - 0.5f, 0.95f, room.Size.y / 2f - 2f), -90f);
+                var hoard = c + new Vector3(-room.Size.x / 2f + 1.4f, 0f, room.Size.y / 2f - 1.4f);
+                var dresser = c + new Vector3(room.Size.x / 2f - 0.5f, 0f, room.Size.y / 2f - 2f);
+                if (TakeModel("treasure_chest", 0.75f, hoard, 135f)) b.AddModel("treasure_chest", 0.75f, hoard, 135f);
+                if (TakeModel("GothicCommode_01", 0.95f, dresser, -90f) && b.AddModel("GothicCommode_01", 0.95f, dresser, -90f))
+                    b.AddModel("marble_bust_01", 0.5f, dresser + Vector3.up * 0.95f, -90f);
             }
             if (room.Feature == RoomFeature.Treasury)
                 for (int k = 0; k < 10; k++)
@@ -753,27 +755,26 @@ namespace Deepbound.World
             bool wallX = rng.Next(2) == 0;
             var againstWall = wallX ? c + new Vector3(sx * (hx - 0.45f), 0f, sz * (hz - 1.6f)) : c + new Vector3(sx * (hx - 1.6f), 0f, sz * (hz - 0.45f));
             float wallFacing = wallX ? (sx > 0 ? -90f : 90f) : (sz > 0 ? 180f : 0f);
-            if (kind == 4 && b.AddModel("WoodenTable_01", 0.78f, p, inward + 90f))
+            var stool = p + Quaternion.Euler(0f, inward, 0f) * new Vector3(0f, 0f, 0.85f);
+            if (kind == 4 && Model("WoodenTable_01", 0.78f, p, inward + 90f, out var table) && Model("wooden_stool_02", 0.48f, stool, yaw, out var seat)
+                && Occupancy.Take(PieceRule, table, seat) && b.AddModel("WoodenTable_01", 0.78f, p, inward + 90f))
             {
                 var top = p + Vector3.up * 0.78f;
                 b.AddModel("brass_goblets", 0.2f, top + new Vector3(0.15f, 0f, 0.05f), yaw);
                 b.AddModel("carved_wooden_plate", 0.04f, top + new Vector3(-0.25f, 0f, -0.05f), yaw);
                 b.AddModel("decorative_book_set_01", 0.22f, top + Quaternion.Euler(0f, inward + 90f, 0f) * new Vector3(0.45f, 0f, 0f), inward + 90f);
-                b.AddModel("wooden_stool_02", 0.48f, p + Quaternion.Euler(0f, inward, 0f) * new Vector3(0f, 0f, 0.85f), yaw);
+                b.AddModel("wooden_stool_02", 0.48f, stool, yaw);
                 return true;
             }
-            if (kind == 5)
-            {
-                return b.AddModel("GothicCabinet_01", 1.9f, againstWall, wallFacing);
-            }
-            if (kind == 7 && b.AddModel("GothicCommode_01", 0.95f, againstWall, wallFacing))
+            if (kind == 5) return TakeModel("GothicCabinet_01", 1.9f, againstWall, wallFacing) && b.AddModel("GothicCabinet_01", 1.9f, againstWall, wallFacing);
+            if (kind == 7 && TakeModel("GothicCommode_01", 0.95f, againstWall, wallFacing) && b.AddModel("GothicCommode_01", 0.95f, againstWall, wallFacing))
             {
                 b.AddModel("brass_candleholders", 0.32f, againstWall + Vector3.up * 0.95f, wallFacing);
                 return true;
             }
-            if (kind == 6 && b.AddModel("gothic_statue", 2.2f, p, inward))
+            if (kind == 6 && TakeModel("gothic_statue", 2.2f, p, inward) && ModelLod.Add(b, "gothic_statue", 2.2f, Matrix4x4.TRS(p, Quaternion.Euler(0f, inward, 0f), Vector3.one), Centrepieces.StatueBudget))
             {
-                b.AddModel("rock_moss_set_01", 0.25f, p + Quaternion.Euler(0f, inward, 0f) * new Vector3(0.5f, 0f, 0.6f), yaw);
+                ModelLod.Add(b, "rock_moss_set_01", 0.25f, p + Quaternion.Euler(0f, inward, 0f) * new Vector3(0.5f, 0f, 0.6f), yaw, Centrepieces.RockSetBudget);
                 return true;
             }
             return false;
@@ -793,8 +794,9 @@ namespace Deepbound.World
                 int kind = rng.Next(8);
                 if (kind >= 4 && CornerFurniture(b, c, hx, hz, sx, sz, p, kind, rng)) continue;
                 if (kind >= 4) kind = rng.Next(4);
+                if (!Occupancy.Take(Square(p, CornerHalf, 1.1f, "Corner"), PieceRule)) continue;
 
-                if (kind == 1 && theme.WaterDepth > 0f && b.AddModel("rock_moss_set_01", 0.55f, p, yaw)) continue;
+                if (kind == 1 && theme.WaterDepth > 0f && ModelLod.Add(b, "rock_moss_set_01", 0.55f, p, yaw, Centrepieces.RockSetBudget)) continue;
                 if (kind == 2 && b.AddModel("wooden_bucket_01", 0.45f, p + new Vector3(-sx * 0.95f, 0f, 0.1f * sz), yaw)
                     && b.AddModel("wicker_basket_02", 0.4f, p + new Vector3(0.1f * sx, 0f, -sz * 0.95f), yaw + 40f))
                     Props.Crate(b, p, 0.8f, yaw);

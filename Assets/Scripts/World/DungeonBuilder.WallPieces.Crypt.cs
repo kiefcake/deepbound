@@ -191,7 +191,13 @@ namespace Deepbound.World
                 float a = s.R(200f, 340f) * Mathf.Deg2Rad, d = s.R(0.46f, 0.66f);
                 s.Put(barnacle, shell, c + new Vector3(Mathf.Cos(a) * d, Mathf.Sin(a) * d, 0.05f), new Vector3(90f + s.R(-15f, 15f), 0f, s.R(-15f, 15f)), Vector3.one * s.R(0.7f, 1.4f));
             }
-            s.Box(Tinted(Mat.Dark, new Color(0.25f, 0.18f, 0.12f)), 0.05f, 0.75f, 0.005f, 0.22f, 1.1f, 0.01f);
+            string rust = Tinted(Mat.Dark, new Color(0.25f, 0.18f, 0.12f));
+            for (int k = 0; k < 5; k++)
+            {
+                float x = -0.16f + k * 0.08f + s.R(-0.02f, 0.02f), len = s.R(0.35f, 0.85f) * (k % 2 == 0 ? 1f : 0.7f);
+                s.Put(PropKit.Puddle(0.05f, k, 0.002f, 10), rust, new Vector3(x, 1.04f - len / 2f, 0.004f + k * 0.0005f), new Vector3(90f, 0f, 0f), new Vector3(1f - k % 2 * 0.3f, 1f, len / 0.1f));
+                s.Put(PropKit.Puddle(0.03f, k + 5, 0.002f, 8), rust, new Vector3(x, 1.04f - len, 0.006f), new Vector3(90f, 0f, 0f), new Vector3(1.2f, 1f, 1.5f));
+            }
         }
 
         private static void WallAnchorChain(Spot s)
@@ -260,15 +266,27 @@ namespace Deepbound.World
         private static void WallLobsterPots(Spot s)
         {
             string wicker = Tinted(Mat.Wood, new Color(0.55f, 0.42f, 0.24f)), rope = Tinted(Mat.Cloth, CordHue), cork = Tinted(Mat.Wood, CorkHue);
-            var pot = MeshKit.Lathe("wallPot", new[] { new Vector2(0f, 0f), new Vector2(0.32f, 0f), new Vector2(0.34f, 0.12f), new Vector2(0.3f, 0.3f), new Vector2(0.18f, 0.42f), new Vector2(0f, 0.45f) }, 10, true, 180f);
-            foreach (var (x, y, z, yaw) in new[] { (-0.45f, 0f, 0.36f, 0f), (0.32f, 0f, 0.38f, 10f), (-0.08f, 0.44f, 0.36f, -8f) })
+            const float r = 0.33f, half = 0.36f;
+            var skin = PropKit.Surface("wallPotNet", (u, v) => new Vector3((u - 0.5f) * half * 2f, Mathf.Sin(v * Mathf.PI) * r, Mathf.Cos(v * Mathf.PI) * r), 4, 8, false);
+            var hoop = PropKit.Arc(r - 0.016f, r + 0.006f, -90f, 90f, 0.03f, 8);
+            var slat = PropKit.Bevel(new Vector3(half * 2f, 0.025f, 0.07f), 0.008f);
+            foreach (var (x, y, z, yaw) in new[] { (-0.45f, 0f, 0.36f, 0f), (0.32f, 0f, 0.38f, 10f), (-0.08f, 0.36f, 0.36f, -8f) })
             {
                 var at = new Vector3(x, y, z);
-                s.Put(pot, wicker, at, new Vector3(0f, 90f + yaw, 0f), new Vector3(1f, 1f, 1.3f));
-                s.Box(wicker, x, y + 0.02f, z, 0.7f, 0.03f, 0.84f, 0f, yaw, 0f);
+                var turn = Quaternion.Euler(0f, yaw, 0f);
+                s.Put(skin, Tinted(Mat.Cloth, CordHue * 0.55f), at + Vector3.up * 0.02f, turn, Vector3.one);
+                for (int k = 0; k < 9; k++)
+                    s.Put(slat, wicker, at + turn * new Vector3(0f, 0.0125f, -r + 0.035f + k * (r * 2f - 0.07f) / 8f), turn, Vector3.one);
                 for (int k = -2; k <= 2; k++)
-                    s.Box(rope, x + Mathf.Sin(yaw * Mathf.Deg2Rad) * k * 0.15f, y + 0.24f, z + k * 0.15f, 0.02f, 0.44f, 0.02f);
-                s.Put(MeshKit.Cylinder(0.11f, 0.05f, 0.16f, 8), Mat.Dark, at + new Vector3(0f, 0.18f, 0.42f), new Vector3(-90f, 0f, 0f), Vector3.one);
+                    s.Put(hoop, wicker, at + turn * new Vector3(k * (half - 0.02f) / 2f, 0.02f, 0f), turn, Vector3.one);
+                for (int k = 1; k < 6; k++)
+                {
+                    float a = k * Mathf.PI / 6f;
+                    var off = new Vector3(0f, 0.02f + Mathf.Sin(a) * (r + 0.004f), Mathf.Cos(a) * (r + 0.004f));
+                    s.Rod(rope, at + turn * (off + Vector3.left * half), at + turn * (off + Vector3.right * half), 0.007f, 4);
+                }
+                s.Put(MeshKit.Lathe("wallPotFunnel", new[] { new Vector2(0.15f, 0f), new Vector2(0.07f, 0.16f), new Vector2(0.06f, 0.18f), new Vector2(0.055f, 0.17f), new Vector2(0.13f, 0f) }, 8, false), wicker, at + turn * new Vector3(half, 0.17f, 0f), (turn * Quaternion.Euler(0f, 0f, 90f)).eulerAngles, Vector3.one);
+                s.Put(DiscMesh(0.055f, 0.01f, 8), Mat.Dark, at + turn * new Vector3(half - 0.18f, 0.17f, 0f), (turn * Quaternion.Euler(0f, 0f, 90f)).eulerAngles, Vector3.one);
             }
             s.Put(MeshKit.Ball(0.11f, 8, 6), Tinted(Mat.Cloth, new Color(0.72f, 0.18f, 0.12f)), new Vector3(0.62f, 0.62f, 0.2f), Vector3.zero, new Vector3(1f, 1.3f, 1f));
             s.Rod(rope, new Vector3(0.62f, 0.75f, 0.2f), new Vector3(0.6f, 1.6f, 0.05f), 0.01f, 4);

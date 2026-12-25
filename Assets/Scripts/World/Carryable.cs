@@ -159,7 +159,8 @@ namespace Deepbound.World
                 ServerCarrierHurt(lost, loose);
                 if (loose)
                 {
-                    DropWhy = "knocked loose by " + lost.ToString("F0") + " of " + life.Health.Max.Value.ToString("F0");
+                    DropWhy = "knocked loose by " + lost.ToString("F0") + " of " + life.Health.Max.Value.ToString("F0") + " from " + Combat.Health.NameOfHit(life.Health.LastHitFrom, life.Health)
+                        + (string.IsNullOrEmpty(life.Health.LastHitTag) ? "" : " (" + life.Health.LastHitTag + ")");
                     ServerDrop(carrier.transform.position + carrier.transform.forward * 0.8f);
                     KnockedLooseRpc(ItemName);
                     return;

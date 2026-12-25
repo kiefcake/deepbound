@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Deepbound.World
 {
-    public static class Props
+    public static partial class Props
     {
         public struct Footprint
         {
@@ -188,44 +188,7 @@ namespace Deepbound.World
             var facing = lookAt - floor;
             facing.y = 0f;
             root.rotation = Quaternion.LookRotation(facing);
-
-            var robe = MeshKit.Part(root, "Robe", MeshKit.Lathe("merchantRobe", new[]
-            {
-                new Vector2(0.42f, 0f), new Vector2(0.36f, 0.5f), new Vector2(0.3f, 1.05f), new Vector2(0.26f, 1.3f), new Vector2(0.12f, 1.42f), new Vector2(0f, 1.44f),
-            }, 9), Mat.Cloth, Vector3.zero);
-            ArtLibrary.Tint(robe.GetComponent<Renderer>(), new Color(0.2f, 0.3f, 0.18f));
-
-            var hood = MeshKit.Part(root, "Hood", MeshKit.Lathe("merchantHood", new[]
-            {
-                new Vector2(0.2f, 0f), new Vector2(0.22f, 0.12f), new Vector2(0.18f, 0.26f), new Vector2(0.08f, 0.34f), new Vector2(0f, 0.38f),
-            }, 9, true, 300f), Mat.Cloth, new Vector3(0f, 1.32f, 0.04f), new Vector3(16f, 30f, 0f));
-            ArtLibrary.Tint(hood.GetComponent<Renderer>(), new Color(0.16f, 0.24f, 0.14f));
-            MeshKit.Part(root, "Face", MeshKit.Ball(0.14f, 8, 6), Mat.Dark, new Vector3(0f, 1.46f, 0.08f));
-            var eyeL = MeshKit.Part(root, "EyeL", MeshKit.Ball(0.015f, 6, 4), Mat.Glow, new Vector3(-0.045f, 1.48f, 0.2f));
-            var eyeR = MeshKit.Part(root, "EyeR", MeshKit.Ball(0.015f, 6, 4), Mat.Glow, new Vector3(0.045f, 1.48f, 0.2f));
-            ArtLibrary.SetGlow(eyeL.GetComponent<Renderer>(), new Color(1f, 0.85f, 0.3f) * 2f);
-            ArtLibrary.SetGlow(eyeR.GetComponent<Renderer>(), new Color(1f, 0.85f, 0.3f) * 2f);
-
-            var pack = MeshKit.Pivot(root, "Pack", new Vector3(0f, 1.0f, -0.4f), new Vector3(-6f, 0f, 0f));
-            var leather = new Color(0.42f, 0.29f, 0.17f);
-            ArtLibrary.Tint(MeshKit.Part(pack, "Sack", MeshKit.Ball(0.5f, 12, 10), Mat.Leather, Vector3.zero, default, new Vector3(0.46f, 0.56f, 0.3f)).GetComponent<Renderer>(), leather);
-            ArtLibrary.Tint(MeshKit.Part(pack, "Flap", MeshKit.Ball(0.5f, 12, 8), Mat.Leather, new Vector3(0f, 0.17f, -0.03f), new Vector3(-12f, 0f, 0f), new Vector3(0.44f, 0.2f, 0.3f)).GetComponent<Renderer>(), leather * 0.8f);
-            MeshKit.Part(pack, "Buckle", MeshKit.Box(new Vector3(0.06f, 0.05f, 0.02f)), Mat.Gold, new Vector3(0f, 0.09f, -0.16f));
-            ArtLibrary.Tint(MeshKit.Part(pack, "Pouch", MeshKit.Ball(0.5f, 8, 6), Mat.Leather, new Vector3(0.22f, -0.08f, 0f), default, new Vector3(0.12f, 0.2f, 0.16f)).GetComponent<Renderer>(), leather * 0.9f);
-            MeshKit.Part(pack, "Pot", MeshKit.Cylinder(0.07f, 0.065f, 0.09f, 10), Mat.Steel, new Vector3(-0.24f, -0.12f, 0.02f), new Vector3(0f, 0f, 90f));
-            foreach (float sx in new[] { -0.12f, 0.12f })
-                ArtLibrary.Tint(MeshKit.Part(pack, "Strap", MeshKit.Box(new Vector3(0.045f, 0.5f, 0.02f)), Mat.Leather, new Vector3(sx, 0.08f, 0.17f), new Vector3(-8f, 0f, 0f)).GetComponent<Renderer>(), leather * 0.6f);
-            var roll = MeshKit.Pivot(pack, "Bedroll", new Vector3(0f, 0.33f, 0f), new Vector3(0f, 0f, 90f));
-            ArtLibrary.Tint(MeshKit.Part(roll, "Roll", MeshKit.Cylinder(0.1f, 0.1f, 0.5f, 10), Mat.Cloth, new Vector3(0f, -0.25f, 0f)).GetComponent<Renderer>(), new Color(0.45f, 0.38f, 0.28f));
-            foreach (float ry in new[] { -0.15f, 0.15f })
-                ArtLibrary.Tint(MeshKit.Part(roll, "Tie", MeshKit.Cylinder(0.106f, 0.106f, 0.03f, 10), Mat.Leather, new Vector3(0f, ry, 0f)).GetComponent<Renderer>(), leather * 0.55f);
-            MeshKit.MergeParts(pack);
-
-            MeshKit.Part(root, "Staff", MeshKit.Cylinder(0.025f, 0.03f, 2.1f, 6), Mat.Wood, new Vector3(0.48f, 0f, 0.15f));
-            MeshKit.Part(root, "Crook", MeshKit.Box(new Vector3(0.3f, 0.04f, 0.04f)), Mat.Wood, new Vector3(0.6f, 2.05f, 0.15f));
-            var lantern = MeshKit.Pivot(root, "Lantern", new Vector3(0.72f, 1.78f, 0.15f));
-            MeshKit.Part(lantern, "Cage", MeshKit.Cylinder(0.09f, 0.08f, 0.22f, 6), Mat.Steel, Vector3.zero);
-            AddFlame(lantern, new Vector3(0f, 0.04f, 0f), 0.45f, new Color(1f, 0.75f, 0.35f), 5f, 9f, true);
+            MerchantFigure(root);
 
             var table = root.position + root.forward * 0.9f;
             b.AddBox(table + Vector3.up * 0.85f, new Vector3(1.8f, 0.08f, 0.7f), Mat.Wood, root.rotation);
@@ -274,367 +237,9 @@ namespace Deepbound.World
                 var gem = MeshKit.Part(wares, "PendantGem", MeshKit.Ball(0.018f, 6, 4), Mat.Glow, hang + new Vector3(0f, -0.17f, 0.008f));
                 ArtLibrary.SetGlow(gem.GetComponent<Renderer>(), gems[i] * 1.4f);
             }
-            var silas = Art.FolkIdle.Attach(root, 1.36f, "Hood", "Face", "EyeL", "EyeR");
-            silas.Who = World.FolkId.Silas; silas.DisplayName = "Silas Crane"; silas.Trade = "Merchant";
         }
 
         public enum Folk { Smith, Priest, Tailor, Driver, Sergeant, Runewright, Barkeep, Lutist, Fiddler, Drummer, Drinker }
-
-        public static Transform Townsfolk(Transform parent, Vector3 floor, Vector3 lookAt, Folk folk)
-        {
-            var root = new GameObject(folk.ToString()).transform;
-            root.SetParent(parent, false);
-            root.position = floor;
-            var facing = lookAt - floor;
-            facing.y = 0f;
-            if (facing.sqrMagnitude > 0.01f) root.rotation = Quaternion.LookRotation(facing);
-            var skin = new Color(0.78f, 0.62f, 0.5f);
-            Color coat = folk == Folk.Smith ? new Color(0.35f, 0.28f, 0.22f) : folk == Folk.Priest ? new Color(0.42f, 0.42f, 0.45f)
-                : folk == Folk.Tailor ? new Color(0.42f, 0.14f, 0.4f) : folk == Folk.Sergeant ? new Color(0.38f, 0.22f, 0.16f)
-                : folk == Folk.Runewright ? new Color(0.14f, 0.2f, 0.3f) : folk == Folk.Barkeep ? new Color(0.36f, 0.16f, 0.12f)
-                : folk == Folk.Lutist ? new Color(0.2f, 0.32f, 0.2f) : folk == Folk.Fiddler ? new Color(0.45f, 0.32f, 0.12f)
-                : folk == Folk.Drummer ? new Color(0.22f, 0.2f, 0.32f) : folk == Folk.Drinker ? new Color(0.3f, 0.26f, 0.2f) : new Color(0.12f, 0.12f, 0.16f);
-            float bulk = folk == Folk.Smith || folk == Folk.Sergeant ? 1.2f : 1f;
-            FolkFigure(root, folk, coat, skin, bulk);
-            foreach (float s in new[] { -1f, 1f })
-            {
-                if (folk == Folk.Priest)
-                {
-                    var shoulder = new Vector3(s * 0.27f, 1.3f, 0f);
-                    var elbow = new Vector3(s * 0.22f, 1.02f, 0.17f);
-                    var wrist = new Vector3(s * 0.035f, 1.14f, 0.28f);
-                    ArtLibrary.Tint(Limb(root, "UpperArm", shoulder, elbow, 0.06f).GetComponent<Renderer>(), coat * 0.9f);
-                    ArtLibrary.Tint(Limb(root, "Forearm", elbow, wrist, 0.052f).GetComponent<Renderer>(), coat * 0.9f);
-                    var palm = MeshKit.Part(root, "Hand", MeshKit.Box(new Vector3(0.035f, 0.11f, 0.07f)), Mat.Bone, new Vector3(s * 0.018f, 1.2f, 0.3f), new Vector3(-10f, 0f, s * -6f));
-                    ArtLibrary.Tint(palm.GetComponent<Renderer>(), skin);
-                    continue;
-                }
-
-                var sh = new Vector3(s * 0.27f * bulk, 1.39f, 0f);
-                var el = new Vector3(s * 0.31f * bulk, 1.07f, 0.02f);
-                var wr = new Vector3(s * 0.31f * bulk, 0.83f, 0.08f);
-                ArtLibrary.Tint(Limb(root, "UpperArm", sh, el, 0.058f * bulk).GetComponent<Renderer>(), coat * 0.9f);
-                ArtLibrary.Tint(Limb(root, "Forearm", el, wr, 0.05f * bulk).GetComponent<Renderer>(), coat * 0.85f);
-                var cuff = MeshKit.Part(root, "Cuff", MeshKit.Cylinder(0.058f * bulk, 0.058f * bulk, 0.05f, 8), Mat.Cloth, Vector3.Lerp(el, wr, 0.85f));
-                ArtLibrary.Tint(cuff.GetComponent<Renderer>(), coat * 0.6f);
-                var hand = MeshKit.Part(root, "Hand", MeshKit.Ball(0.05f, 8, 6), Mat.Bone, wr + new Vector3(0f, -0.04f, 0.01f), default, new Vector3(0.8f, 1.15f, 1f));
-                ArtLibrary.Tint(hand.GetComponent<Renderer>(), skin);
-                var thumb = MeshKit.Part(root, "Thumb", MeshKit.Box(new Vector3(0.02f, 0.045f, 0.02f)), Mat.Bone, wr + new Vector3(-s * 0.025f, -0.03f, 0.04f), new Vector3(-20f, 0f, s * 20f));
-                ArtLibrary.Tint(thumb.GetComponent<Renderer>(), skin);
-            }
-            switch (folk)
-            {
-                case Folk.Smith:
-                    var apron = MeshKit.Part(root, "Apron", MeshKit.Box(new Vector3(0.46f, 0.8f, 0.03f)), Mat.Leather, new Vector3(0f, 0.85f, 0.3f));
-                    ArtLibrary.Tint(apron.GetComponent<Renderer>(), new Color(0.3f, 0.2f, 0.12f));
-                    var beard = MeshKit.Part(root, "Beard", MeshKit.Ball(0.1f, 8, 6), Mat.Cloth, new Vector3(0f, 1.53f, 0.09f), default, new Vector3(1f, 1.2f, 0.8f));
-                    ArtLibrary.Tint(beard.GetComponent<Renderer>(), new Color(0.35f, 0.22f, 0.12f));
-
-                    MeshKit.Part(root, "Haft", MeshKit.Cylinder(0.022f, 0.022f, 0.5f, 6), Mat.Wood, new Vector3(0.31f * bulk, 0.79f, 0.1f), new Vector3(90f, 0f, 0f));
-                    MeshKit.Part(root, "HammerHead", MeshKit.Box(new Vector3(0.17f, 0.08f, 0.09f)), Mat.Steel, new Vector3(0.31f * bulk, 0.79f, 0.58f));
-                    foreach (float bs in new[] { -1f, 1f })
-                    {
-                        var bracer = MeshKit.Part(root, "Bracer", MeshKit.Cylinder(0.062f * bulk, 0.058f * bulk, 0.14f, 8), Mat.Leather, new Vector3(bs * 0.31f * bulk, 0.88f, 0.06f), new Vector3(-8f, 0f, 0f));
-                        ArtLibrary.Tint(bracer.GetComponent<Renderer>(), new Color(0.24f, 0.15f, 0.09f));
-                        var strap = MeshKit.Part(root, "ApronStrap", MeshKit.Box(new Vector3(0.04f, 0.42f, 0.02f)), Mat.Leather, new Vector3(bs * 0.12f, 1.38f, 0.21f * bulk), new Vector3(0f, 0f, bs * 10f));
-                        ArtLibrary.Tint(strap.GetComponent<Renderer>(), new Color(0.3f, 0.2f, 0.12f));
-                    }
-                    var cap = MeshKit.Part(root, "Hair", MeshKit.Ball(0.135f, 10, 8), Mat.Cloth, new Vector3(0f, 1.67f, -0.015f), default, new Vector3(1f, 0.7f, 1f));
-                    ArtLibrary.Tint(cap.GetComponent<Renderer>(), new Color(0.32f, 0.2f, 0.11f));
-                    break;
-                case Folk.Priest:
-
-                    var hair = MeshKit.Part(root, "Tonsure", MeshKit.Cylinder(0.135f, 0.135f, 0.06f, 12), Mat.Cloth, new Vector3(0f, 1.66f, 0.01f));
-                    ArtLibrary.Tint(hair.GetComponent<Renderer>(), new Color(0.65f, 0.65f, 0.62f));
-                    var sash = MeshKit.Part(root, "Stole", MeshKit.Box(new Vector3(0.1f, 0.9f, 0.03f)), Mat.Cloth, new Vector3(0f, 0.95f, 0.27f));
-                    ArtLibrary.Tint(sash.GetComponent<Renderer>(), new Color(0.75f, 0.6f, 0.25f));
-
-                    var purse = MeshKit.Part(root, "Purse", MeshKit.Ball(0.07f, 8, 6), Mat.Leather, new Vector3(0.24f, 0.82f, 0.18f), default, new Vector3(1f, 1.2f, 0.9f));
-                    ArtLibrary.Tint(purse.GetComponent<Renderer>(), new Color(0.45f, 0.3f, 0.15f));
-                    MeshKit.Part(root, "PurseTie", MeshKit.Cylinder(0.025f, 0.025f, 0.02f, 8), Mat.Gold, new Vector3(0.24f, 0.9f, 0.18f));
-                    break;
-                case Folk.Sergeant:
-                {
-                    MeshKit.Part(root, "Helm", MeshKit.Cylinder(0.14f, 0.15f, 0.12f, 12), Mat.Steel, new Vector3(0f, 1.72f, 0f));
-                    MeshKit.Part(root, "HelmBrim", MeshKit.Cylinder(0.22f, 0.22f, 0.02f, 14), Mat.Steel, new Vector3(0f, 1.67f, 0f));
-                    MeshKit.Part(root, "Mail", MeshKit.Cylinder(0.2f, 0.26f, 0.14f, 10), Mat.Steel, new Vector3(0f, 1.38f, 0f));
-                    var tache = MeshKit.Part(root, "Moustache", MeshKit.Box(new Vector3(0.12f, 0.025f, 0.03f)), Mat.Cloth, new Vector3(0f, 1.57f, 0.12f));
-                    ArtLibrary.Tint(tache.GetComponent<Renderer>(), new Color(0.25f, 0.16f, 0.1f));
-                    MeshKit.Part(root, "PracticeSword", MeshKit.Box(new Vector3(0.05f, 0.02f, 0.8f)), Mat.Wood, new Vector3(0.31f * bulk, 0.79f, 0.5f));
-                    MeshKit.Part(root, "SwordGuard", MeshKit.Box(new Vector3(0.18f, 0.04f, 0.03f)), Mat.Wood, new Vector3(0.31f * bulk, 0.79f, 0.11f));
-
-                    var tabard = MeshKit.Part(root, "Tabard", MeshKit.Box(new Vector3(0.36f, 0.62f, 0.025f)), Mat.Cloth, new Vector3(0f, 1.0f, 0.25f * bulk));
-                    ArtLibrary.Tint(tabard.GetComponent<Renderer>(), new Color(0.42f, 0.08f, 0.08f));
-                    var chevron = MeshKit.Part(root, "Chevron", MeshKit.Box(new Vector3(0.22f, 0.05f, 0.01f)), Mat.Cloth, new Vector3(0f, 1.12f, 0.265f * bulk));
-                    ArtLibrary.Tint(chevron.GetComponent<Renderer>(), new Color(0.85f, 0.8f, 0.7f));
-                    break;
-                }
-                case Folk.Runewright:
-                {
-                    var hairY = MeshKit.Part(root, "Hair", MeshKit.Ball(0.135f, 10, 8), Mat.Cloth, new Vector3(0f, 1.66f, -0.02f));
-                    ArtLibrary.Tint(hairY.GetComponent<Renderer>(), new Color(0.78f, 0.78f, 0.82f));
-                    var braid = MeshKit.Part(root, "Braid", MeshKit.Cylinder(0.035f, 0.02f, 0.6f, 6), Mat.Cloth, new Vector3(0f, 1.3f, -0.15f));
-                    ArtLibrary.Tint(braid.GetComponent<Renderer>(), new Color(0.75f, 0.75f, 0.8f));
-                    MeshKit.Part(root, "Circlet", MeshKit.Cylinder(0.14f, 0.14f, 0.02f, 12), Mat.Gold, new Vector3(0f, 1.71f, 0f));
-                    var stone = MeshKit.Part(root, "CircletStone", MeshKit.Ball(0.022f, 6, 4), Mat.Glow, new Vector3(0f, 1.71f, 0.14f));
-                    ArtLibrary.SetGlow(stone.GetComponent<Renderer>(), new Color(0.4f, 0.8f, 1f) * 1.6f);
-                    foreach (float s in new[] { -1f, 1f })
-                    {
-                        var palm = MeshKit.Part(root, "PalmRune", MeshKit.Box(new Vector3(0.05f, 0.05f, 0.005f)), Mat.Glow, new Vector3(s * 0.31f, 0.8f, 0.09f), new Vector3(0f, 0f, 45f));
-                        ArtLibrary.SetGlow(palm.GetComponent<Renderer>(), new Color(0.45f, 0.85f, 1f) * 1.5f);
-                    }
-                    var rsash = MeshKit.Part(root, "Sash", MeshKit.Box(new Vector3(0.08f, 0.9f, 0.03f)), Mat.Cloth, new Vector3(0f, 0.95f, 0.27f));
-                    ArtLibrary.Tint(rsash.GetComponent<Renderer>(), new Color(0.6f, 0.7f, 0.9f));
-                    break;
-                }
-                case Folk.Barkeep:
-                {
-                    var hairB = MeshKit.Part(root, "Hair", MeshKit.Ball(0.13f, 10, 8), Mat.Cloth, new Vector3(0f, 1.67f, -0.03f));
-                    ArtLibrary.Tint(hairB.GetComponent<Renderer>(), new Color(0.55f, 0.25f, 0.1f));
-                    var kerchief = MeshKit.Part(root, "Kerchief", MeshKit.Cylinder(0.14f, 0.12f, 0.07f, 12), Mat.Cloth, new Vector3(0f, 1.73f, -0.01f));
-                    ArtLibrary.Tint(kerchief.GetComponent<Renderer>(), new Color(0.6f, 0.15f, 0.12f));
-                    var apronB = MeshKit.Part(root, "Apron", MeshKit.Box(new Vector3(0.44f, 0.75f, 0.03f)), Mat.Cloth, new Vector3(0f, 0.82f, 0.29f));
-                    ArtLibrary.Tint(apronB.GetComponent<Renderer>(), new Color(0.82f, 0.78f, 0.68f));
-                    var towel = MeshKit.Part(root, "Towel", MeshKit.Box(new Vector3(0.1f, 0.35f, 0.03f)), Mat.Cloth, new Vector3(0.24f, 1.3f, 0.12f), new Vector3(0f, 0f, -10f));
-                    ArtLibrary.Tint(towel.GetComponent<Renderer>(), new Color(0.75f, 0.72f, 0.62f));
-                    break;
-                }
-                case Folk.Drinker:
-                {
-                    var hatH = MeshKit.Part(root, "Hat", MeshKit.Cylinder(0.14f, 0.125f, 0.15f, 10), Mat.Cloth, new Vector3(0f, 1.71f, -0.01f), new Vector3(-5f, 0f, 4f));
-                    ArtLibrary.Tint(hatH.GetComponent<Renderer>(), new Color(0.22f, 0.18f, 0.14f));
-                    var brimH = MeshKit.Part(root, "Brim", MeshKit.Cylinder(0.22f, 0.22f, 0.02f, 12), Mat.Cloth, new Vector3(0f, 1.71f, -0.01f), new Vector3(-5f, 0f, 4f));
-                    ArtLibrary.Tint(brimH.GetComponent<Renderer>(), new Color(0.19f, 0.15f, 0.12f));
-                    var stubble = MeshKit.Part(root, "Beard", MeshKit.Ball(0.095f, 8, 6), Mat.Cloth, new Vector3(0f, 1.52f, 0.075f), default, new Vector3(1f, 0.75f, 0.75f));
-                    ArtLibrary.Tint(stubble.GetComponent<Renderer>(), new Color(0.5f, 0.48f, 0.45f));
-                    var patch = MeshKit.Part(root, "Patch", MeshKit.Box(new Vector3(0.12f, 0.12f, 0.02f)), Mat.Cloth, new Vector3(-0.1f, 1.12f, 0.25f), new Vector3(0f, 0f, 12f));
-                    ArtLibrary.Tint(patch.GetComponent<Renderer>(), new Color(0.38f, 0.3f, 0.18f));
-                    var hand = new Vector3(0.31f, 0.83f, 0.08f);
-                    MeshKit.Part(root, "Tankard", MeshKit.Cylinder(0.06f, 0.055f, 0.15f, 10), Mat.Steel, hand + new Vector3(0f, -0.1f, 0.07f));
-                    MeshKit.Part(root, "Tankard", MeshKit.Box(new Vector3(0.02f, 0.09f, 0.02f)), Mat.Steel, hand + new Vector3(0.07f, -0.03f, 0.07f));
-                    var froth = MeshKit.Part(root, "Tankard", MeshKit.Cylinder(0.052f, 0.052f, 0.015f, 10), Mat.Cloth, hand + new Vector3(0f, 0.045f, 0.07f));
-                    ArtLibrary.Tint(froth.GetComponent<Renderer>(), new Color(0.85f, 0.8f, 0.65f));
-                    break;
-                }
-                case Folk.Lutist:
-                {
-                    var feather = MeshKit.Part(root, "Cap", MeshKit.Cylinder(0.15f, 0.12f, 0.08f, 12), Mat.Cloth, new Vector3(0f, 1.73f, 0f));
-                    ArtLibrary.Tint(feather.GetComponent<Renderer>(), new Color(0.15f, 0.25f, 0.15f));
-                    MeshKit.Part(root, "Feather", MeshKit.Box(new Vector3(0.02f, 0.25f, 0.04f)), Mat.Bone, new Vector3(0.1f, 1.85f, -0.05f), new Vector3(-20f, 0f, -25f));
-                    var bowl = MeshKit.Part(root, "LuteBody", MeshKit.Ball(0.19f, 12, 8), Mat.Wood, new Vector3(0.08f, 1.0f, 0.3f), new Vector3(0f, 0f, 35f), new Vector3(1f, 1.25f, 0.55f));
-                    ArtLibrary.Tint(bowl.GetComponent<Renderer>(), new Color(0.55f, 0.33f, 0.15f));
-                    MeshKit.Part(root, "LuteNeck", MeshKit.Box(new Vector3(0.05f, 0.5f, 0.03f)), Mat.Wood, new Vector3(-0.17f, 1.3f, 0.32f), new Vector3(0f, 0f, 35f));
-                    MeshKit.Part(root, "LutePegbox", MeshKit.Box(new Vector3(0.05f, 0.14f, 0.03f)), Mat.Wood, new Vector3(-0.33f, 1.5f, 0.27f), new Vector3(-55f, 0f, 35f));
-                    MeshKit.Part(root, "LuteRose", MeshKit.Cylinder(0.04f, 0.04f, 0.005f, 10), Mat.Dark, new Vector3(0.06f, 1.03f, 0.41f), new Vector3(90f, 0f, 0f));
-                    break;
-                }
-                case Folk.Fiddler:
-                {
-                    var hairF = MeshKit.Part(root, "Hair", MeshKit.Ball(0.14f, 10, 8), Mat.Cloth, new Vector3(0f, 1.68f, -0.03f), default, new Vector3(1.1f, 0.9f, 1f));
-                    ArtLibrary.Tint(hairF.GetComponent<Renderer>(), new Color(0.62f, 0.6f, 0.58f));
-                    var fiddle = MeshKit.Part(root, "Fiddle", MeshKit.Ball(0.1f, 10, 6), Mat.Wood, new Vector3(-0.17f, 1.38f, 0.22f), new Vector3(10f, 30f, 60f), new Vector3(0.75f, 1.4f, 0.4f));
-                    ArtLibrary.Tint(fiddle.GetComponent<Renderer>(), new Color(0.6f, 0.28f, 0.1f));
-                    MeshKit.Part(root, "FiddleNeck", MeshKit.Box(new Vector3(0.025f, 0.22f, 0.02f)), Mat.Dark, new Vector3(-0.36f, 1.33f, 0.36f), new Vector3(10f, 30f, 60f));
-                    MeshKit.Part(root, "Bow", MeshKit.Box(new Vector3(0.012f, 0.6f, 0.012f)), Mat.Wood, new Vector3(0.05f, 1.3f, 0.36f), new Vector3(0f, 0f, -70f));
-                    break;
-                }
-                case Folk.Drummer:
-                {
-                    MeshKit.Part(root, "Brim", MeshKit.Cylinder(0.24f, 0.24f, 0.02f, 14), Mat.Leather, new Vector3(0f, 1.74f, 0f));
-                    MeshKit.Part(root, "Hat", MeshKit.Cylinder(0.12f, 0.13f, 0.14f, 12), Mat.Leather, new Vector3(0f, 1.8f, 0f));
-                    MeshKit.Part(root, "DrumRim", MeshKit.Cylinder(0.24f, 0.24f, 0.07f, 16), Mat.Wood, new Vector3(-0.2f, 1.1f, 0.3f), new Vector3(80f, 0f, 20f));
-                    var drumSkin = MeshKit.Part(root, "DrumSkin", MeshKit.Cylinder(0.23f, 0.23f, 0.075f, 16), Mat.Cloth, new Vector3(-0.2f, 1.1f, 0.31f), new Vector3(80f, 0f, 20f));
-                    ArtLibrary.Tint(drumSkin.GetComponent<Renderer>(), new Color(0.85f, 0.75f, 0.55f));
-                    MeshKit.Part(root, "Beater", MeshKit.Box(new Vector3(0.02f, 0.25f, 0.02f)), Mat.Wood, new Vector3(0.25f, 1.05f, 0.3f), new Vector3(-50f, 0f, 30f));
-                    break;
-                }
-                case Folk.Tailor:
-
-                    var bun = MeshKit.Part(root, "Hair", MeshKit.Ball(0.11f, 8, 6), Mat.Cloth, new Vector3(0f, 1.7f, -0.09f));
-                    ArtLibrary.Tint(bun.GetComponent<Renderer>(), new Color(0.16f, 0.1f, 0.07f));
-                    var hairCap = MeshKit.Part(root, "HairCap", MeshKit.Ball(0.138f, 10, 8), Mat.Cloth, new Vector3(0f, 1.665f, -0.012f), default, new Vector3(1f, 0.78f, 1f));
-                    ArtLibrary.Tint(hairCap.GetComponent<Renderer>(), new Color(0.16f, 0.1f, 0.07f));
-                    var shawl = MeshKit.Part(root, "Shawl", MeshKit.Lathe("folkShawl", new[] { new Vector2(0.3f, 1.2f), new Vector2(0.28f, 1.36f), new Vector2(0.17f, 1.47f), new Vector2(0.12f, 1.49f) }, 12, false), Mat.Cloth, Vector3.zero, default, new Vector3(1f, 1f, 0.82f));
-                    ArtLibrary.Tint(shawl.GetComponent<Renderer>(), new Color(0.75f, 0.68f, 0.5f));
-                    var pins = MeshKit.Part(root, "Pincushion", MeshKit.Ball(0.045f, 8, 6), Mat.Cloth, new Vector3(-0.31f, 0.86f, 0.1f), default, new Vector3(1f, 0.7f, 1f));
-                    ArtLibrary.Tint(pins.GetComponent<Renderer>(), new Color(0.65f, 0.1f, 0.12f));
-                    var tape = MeshKit.Part(root, "Tape", MeshKit.Box(new Vector3(0.03f, 0.7f, 0.02f)), Mat.Cloth, new Vector3(-0.12f, 1.1f, 0.25f), new Vector3(0f, 0f, 8f));
-                    ArtLibrary.Tint(tape.GetComponent<Renderer>(), new Color(0.9f, 0.82f, 0.4f));
-                    break;
-                default:
-                    var brim = MeshKit.Part(root, "Brim", MeshKit.Cylinder(0.2f, 0.2f, 0.02f, 12), Mat.Cloth, new Vector3(0f, 1.74f, 0f));
-                    var crown = MeshKit.Part(root, "Hat", MeshKit.Cylinder(0.12f, 0.13f, 0.28f, 12), Mat.Cloth, new Vector3(0f, 1.75f, 0f));
-                    ArtLibrary.Tint(brim.GetComponent<Renderer>(), new Color(0.08f, 0.08f, 0.1f));
-                    ArtLibrary.Tint(crown.GetComponent<Renderer>(), new Color(0.08f, 0.08f, 0.1f));
-                    MeshKit.Part(root, "Whip", MeshKit.Cylinder(0.01f, 0.006f, 1.1f, 4), Mat.Leather, new Vector3(0.32f, 0.8f, 0.2f), new Vector3(30f, 0f, 0f));
-                    var scarf = MeshKit.Part(root, "Scarf", MeshKit.Cylinder(0.14f, 0.12f, 0.08f, 10), Mat.Cloth, new Vector3(0f, 1.48f, 0f));
-                    ArtLibrary.Tint(scarf.GetComponent<Renderer>(), new Color(0.45f, 0.1f, 0.08f));
-                    break;
-            }
-            float neckY = 1.52f;
-            if (folk == Folk.Priest)
-            {
-                const float kneel = 0.42f;
-                foreach (Transform c in root) c.localPosition += Vector3.down * kneel;
-                neckY -= kneel;
-
-                var hem = MeshKit.Part(root, "Hem", MeshKit.Ball(0.36f, 12, 6), Mat.Cloth, new Vector3(0f, 0.15f, 0.02f), default, new Vector3(1.12f, 0.3f, 1.05f));
-                ArtLibrary.Tint(hem.GetComponent<Renderer>(), coat * 0.92f);
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    ArtLibrary.Tint(Limb(root, "Shin", new Vector3(s * 0.12f, 0.13f, 0.02f), new Vector3(s * 0.13f, 0.1f, -0.42f), 0.075f).GetComponent<Renderer>(), coat * 0.85f);
-                    var sole = MeshKit.Part(root, "Sole", MeshKit.Box(new Vector3(0.085f, 0.13f, 0.04f)), Mat.Leather, new Vector3(s * 0.13f, 0.08f, -0.47f), new Vector3(-12f, 0f, 0f));
-                    ArtLibrary.Tint(sole.GetComponent<Renderer>(), new Color(0.22f, 0.15f, 0.1f));
-                }
-                var cushion = MeshKit.Part(root, "Cushion", MeshKit.Box(new Vector3(0.62f, 0.1f, 0.48f)), Mat.Cloth, new Vector3(0f, 0.05f, 0.02f));
-                ArtLibrary.Tint(cushion.GetComponent<Renderer>(), new Color(0.45f, 0.08f, 0.1f));
-                foreach (float cx in new[] { -0.3f, 0.3f })
-                    foreach (float cz in new[] { -0.22f, 0.26f })
-                        MeshKit.Part(root, "Tassel", MeshKit.Ball(0.025f, 6, 4), Mat.Gold, new Vector3(cx, 0.07f, cz));
-                var censerAt = new Vector3(0.55f, 0f, 0.3f);
-                MeshKit.Part(root, "CenserFoot", MeshKit.Cylinder(0.06f, 0.05f, 0.05f, 8), Mat.Gold, censerAt);
-                MeshKit.Part(root, "Censer", MeshKit.Lathe("censerBowl", new[] { new Vector2(0.03f, 0f), new Vector2(0.08f, 0.04f), new Vector2(0.09f, 0.1f), new Vector2(0.05f, 0.14f), new Vector2(0f, 0.16f) }, 10), Mat.Gold, censerAt + Vector3.up * 0.05f);
-                var coals = MeshKit.Part(root, "Coals", MeshKit.Ball(0.03f, 6, 4), Mat.Glow, censerAt + Vector3.up * 0.2f);
-                ArtLibrary.SetGlow(coals.GetComponent<Renderer>(), new Color(1f, 0.5f, 0.2f) * 1.2f);
-            }
-            var idle = Art.FolkIdle.Attach(root, neckY, "Head", "Eye", "Beard", "Tonsure", "Hair", "HairCap", "Brim", "Hat", "Kerchief", "Cap", "Feather",
-                "EyeWhite", "Pupil", "Glint", "Cheek", "Brow", "Nose", "Mouth", "Ear", "Jaw", "Helm", "HelmBrim", "Moustache", "Circlet", "CircletStone");
-            if (folk == Folk.Priest) { idle.RestPitch = 26f; idle.Prays = true; idle.PrayAt = root.TransformPoint(new Vector3(0f, 1.2f - 0.42f, 0.32f)); idle.IncenseAt = root.TransformPoint(new Vector3(0.55f, 0.25f, 0.3f)); }
-
-            (idle.Who, idle.DisplayName, idle.Trade, idle.Work) = folk switch
-            {
-                Folk.Smith => ((World.FolkId?)World.FolkId.Hobb, "Hobb Ironside", "Smith", Art.FolkIdle.WorkKind.Hammer),
-                Folk.Priest => (World.FolkId.Aldric, "Brother Aldric", "Shrine", Art.FolkIdle.WorkKind.None),
-                Folk.Tailor => (World.FolkId.Vey, "Mistress Vey", "Tailor", Art.FolkIdle.WorkKind.Sew),
-                Folk.Driver => (World.FolkId.Corwin, "Corwin", "Carriage driver", Art.FolkIdle.WorkKind.None),
-                Folk.Sergeant => (World.FolkId.Brann, "Sergeant Brann", "Drillmaster", Art.FolkIdle.WorkKind.Drill),
-                Folk.Runewright => (World.FolkId.Ysolde, "Ysolde", "Runewright", Art.FolkIdle.WorkKind.Trace),
-                Folk.Barkeep => (World.FolkId.Marta, "Marta", "Alewife", Art.FolkIdle.WorkKind.Wipe),
-                Folk.Lutist => (null, "Pell", "Minstrel", Art.FolkIdle.WorkKind.None),
-                Folk.Fiddler => (null, "Old Garrow", "Minstrel", Art.FolkIdle.WorkKind.None),
-                Folk.Drummer => (null, "Tam", "Minstrel", Art.FolkIdle.WorkKind.None),
-                Folk.Drinker => (null, World.TavernRegular.Name, "Regular", Art.FolkIdle.WorkKind.Drink),
-                _ => (null, folk.ToString(), "", Art.FolkIdle.WorkKind.None),
-            };
-            idle.TurnsBody = folk != Folk.Priest && folk != Folk.Driver && folk != Folk.Lutist && folk != Folk.Fiddler && folk != Folk.Drummer;
-            if (idle.Work != Art.FolkIdle.WorkKind.None)
-            {
-                idle.ArmR = GroupArm(root, 1f, bulk, "Haft", "HammerHead", "PracticeSword", "SwordGuard", "PalmRune", "Bracer", "Tankard");
-                idle.ArmL = GroupArm(root, -1f, bulk, "PalmRune", "Bracer", "Pincushion");
-                var head = idle.ArmR.Find("HammerHead");
-                if (head != null) idle.Striker = head;
-            }
-            return root;
-        }
-
-        private static Transform GroupArm(Transform root, float side, float bulk, params string[] extra)
-        {
-            var pivot = new GameObject(side > 0f ? "ArmR" : "ArmL").transform;
-            pivot.SetParent(root, false);
-            pivot.localPosition = new Vector3(side * 0.27f * bulk, 1.39f, 0f);
-            var names = new System.Collections.Generic.HashSet<string>(extra) { "UpperArm", "Forearm", "Cuff", "Hand", "Thumb" };
-            var move = new System.Collections.Generic.List<Transform>();
-            foreach (Transform c in root)
-                if (c != pivot && names.Contains(c.name) && Mathf.Sign(c.localPosition.x) == Mathf.Sign(side) && Mathf.Abs(c.localPosition.x) > 0.05f) move.Add(c);
-            foreach (var c in move) c.SetParent(pivot, true);
-            return pivot;
-        }
-
-        private static void FolkFigure(Transform root, Folk folk, Color coat, Color skin, float bulk)
-        {
-            bool robed = folk == Folk.Priest || folk == Folk.Tailor || folk == Folk.Runewright || folk == Folk.Driver;
-            var hair = folk == Folk.Priest ? new Color(0.62f, 0.62f, 0.6f) : folk == Folk.Runewright ? new Color(0.8f, 0.8f, 0.84f)
-                : folk == Folk.Sergeant ? new Color(0.28f, 0.17f, 0.1f) : folk == Folk.Smith ? new Color(0.32f, 0.2f, 0.11f) : new Color(0.12f, 0.08f, 0.06f);
-            var trousers = new Color(0.2f, 0.17f, 0.14f);
-            var boots = new Color(0.17f, 0.11f, 0.07f);
-            if (robed)
-            {
-                var skirt = MeshKit.Part(root, "Body", MeshKit.Lathe("folkRobe", new[]
-                {
-                    new Vector2(0.31f, 0f), new Vector2(0.28f, 0.35f), new Vector2(0.235f, 0.8f), new Vector2(0.22f, 0.95f), new Vector2(0f, 0.96f),
-                }, 12), Mat.Cloth, Vector3.zero, default, new Vector3(bulk, 1f, bulk * 0.85f));
-                ArtLibrary.Tint(skirt.GetComponent<Renderer>(), coat * 0.92f);
-                var hem = MeshKit.Part(root, "Hem", MeshKit.Cylinder(0.315f * bulk, 0.315f * bulk, 0.05f, 12), Mat.Cloth, new Vector3(0f, 0.04f, 0f), default, new Vector3(1f, 1f, 0.85f));
-                ArtLibrary.Tint(hem.GetComponent<Renderer>(), coat * 0.55f);
-
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    var toe = MeshKit.Part(root, "Shoe", MeshKit.Ball(0.06f, 8, 6), Mat.Leather, new Vector3(s * 0.1f, 0.03f, 0.25f), default, new Vector3(1f, 0.55f, 1.4f));
-                    ArtLibrary.Tint(toe.GetComponent<Renderer>(), boots);
-                }
-            }
-            else
-            {
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    float x = s * 0.11f * bulk;
-                    var thigh = MeshKit.Part(root, "Thigh", MeshKit.Cylinder(0.085f * bulk, 0.07f, 0.42f, 8), Mat.Cloth, new Vector3(x, 0.68f, 0f));
-                    ArtLibrary.Tint(thigh.GetComponent<Renderer>(), trousers);
-                    var shin = MeshKit.Part(root, "Shin", MeshKit.Cylinder(0.068f, 0.06f, 0.36f, 8), Mat.Cloth, new Vector3(x, 0.3f, 0.01f));
-                    ArtLibrary.Tint(shin.GetComponent<Renderer>(), trousers * 0.9f);
-                    var boot = MeshKit.Part(root, "Boot", MeshKit.Box(new Vector3(0.13f, 0.13f, 0.25f)), Mat.Leather, new Vector3(x, 0.065f, 0.04f));
-                    ArtLibrary.Tint(boot.GetComponent<Renderer>(), boots);
-                    var bootTop = MeshKit.Part(root, "BootCuff", MeshKit.Cylinder(0.08f, 0.08f, 0.12f, 8), Mat.Leather, new Vector3(x, 0.2f, 0f));
-                    ArtLibrary.Tint(bootTop.GetComponent<Renderer>(), boots * 1.1f);
-                }
-                var tunic = MeshKit.Part(root, "Body", MeshKit.Lathe("folkTunic", new[]
-                {
-                    new Vector2(0.27f, 0.62f), new Vector2(0.255f, 0.78f), new Vector2(0.235f, 0.95f), new Vector2(0f, 0.96f),
-                }, 12), Mat.Cloth, Vector3.zero, default, new Vector3(bulk, 1f, bulk * 0.85f));
-                ArtLibrary.Tint(tunic.GetComponent<Renderer>(), coat * 0.95f);
-            }
-            var torso = MeshKit.Part(root, "Torso", MeshKit.Lathe("folkTorso", new[]
-            {
-                new Vector2(0.225f, 0.9f), new Vector2(0.25f, 1.08f), new Vector2(0.275f, 1.3f), new Vector2(0.245f, 1.42f), new Vector2(0.12f, 1.49f), new Vector2(0f, 1.5f),
-            }, 12), Mat.Cloth, Vector3.zero, default, new Vector3(bulk, 1f, bulk * 0.78f));
-            ArtLibrary.Tint(torso.GetComponent<Renderer>(), coat);
-
-            var placket = MeshKit.Part(root, "Placket", MeshKit.Box(new Vector3(0.05f, 0.5f, 0.012f)), Mat.Cloth, new Vector3(0f, 1.18f, 0.205f * bulk));
-            ArtLibrary.Tint(placket.GetComponent<Renderer>(), coat * 0.7f);
-            for (int i = 0; i < 4; i++) MeshKit.Part(root, "Button", MeshKit.Ball(0.012f, 5, 3), Mat.Gold, new Vector3(0f, 1.0f + i * 0.11f, 0.214f * bulk));
-            var belt = MeshKit.Part(root, "Belt", MeshKit.Cylinder(0.24f * bulk, 0.24f * bulk, 0.06f, 12), Mat.Leather, new Vector3(0f, 0.95f, 0f), default, new Vector3(1f, 1f, 0.8f));
-            ArtLibrary.Tint(belt.GetComponent<Renderer>(), new Color(0.22f, 0.14f, 0.08f));
-            MeshKit.Part(root, "Buckle", MeshKit.Box(new Vector3(0.06f, 0.05f, 0.015f)), Mat.Gold, new Vector3(0f, 0.95f, 0.195f * bulk));
-            var collar = MeshKit.Part(root, "Collar", MeshKit.Cylinder(0.13f, 0.11f, 0.06f, 10), Mat.Cloth, new Vector3(0f, 1.47f, 0f));
-            ArtLibrary.Tint(collar.GetComponent<Renderer>(), coat * 0.7f);
-            foreach (float s in new[] { -1f, 1f })
-            {
-                var shoulder = MeshKit.Part(root, "Shoulder", MeshKit.Ball(0.09f * bulk, 8, 6), Mat.Cloth, new Vector3(s * 0.25f * bulk, 1.4f, 0f));
-                ArtLibrary.Tint(shoulder.GetComponent<Renderer>(), coat * 0.95f);
-            }
-            var neck = MeshKit.Part(root, "NeckSkin", MeshKit.Cylinder(0.055f, 0.06f, 0.1f, 8), Mat.Bone, new Vector3(0f, 1.52f, 0.01f));
-            ArtLibrary.Tint(neck.GetComponent<Renderer>(), skin * 0.95f);
-
-            var head = MeshKit.Part(root, "Head", MeshKit.Ball(0.13f, 12, 10), Mat.Bone, new Vector3(0f, 1.63f, 0.02f), default, new Vector3(0.94f, 1.08f, 1f));
-            ArtLibrary.Tint(head.GetComponent<Renderer>(), skin);
-            var jaw = MeshKit.Part(root, "Jaw", MeshKit.Ball(0.095f, 10, 8), Mat.Bone, new Vector3(0f, 1.56f, 0.05f), default, new Vector3(1f, 0.7f, 0.95f));
-            ArtLibrary.Tint(jaw.GetComponent<Renderer>(), skin * 0.97f);
-            var nose = MeshKit.Part(root, "Nose", MeshKit.Lathe("folkNose", new[] { new Vector2(0.022f, 0f), new Vector2(0.016f, 0.03f), new Vector2(0f, 0.045f) }, 6), Mat.Bone, new Vector3(0f, 1.61f, 0.135f), new Vector3(80f, 0f, 0f));
-            ArtLibrary.Tint(nose.GetComponent<Renderer>(), skin * 0.93f);
-            var mouth = MeshKit.Part(root, "Mouth", MeshKit.Box(new Vector3(0.056f, 0.012f, 0.012f)), Mat.Cloth, new Vector3(0f, 1.565f, 0.13f));
-            ArtLibrary.Tint(mouth.GetComponent<Renderer>(), new Color(0.5f, 0.2f, 0.18f));
-            foreach (float s in new[] { -1f, 1f })
-            {
-                var ear = MeshKit.Part(root, "Ear", MeshKit.Ball(0.03f, 6, 5), Mat.Bone, new Vector3(s * 0.122f, 1.625f, 0.01f), default, new Vector3(0.45f, 1f, 0.75f));
-                ArtLibrary.Tint(ear.GetComponent<Renderer>(), skin * 0.93f);
-                var white = MeshKit.Part(root, "EyeWhite", MeshKit.Ball(0.024f, 8, 6), Mat.Bone, new Vector3(s * 0.044f, 1.655f, 0.112f), default, new Vector3(1.15f, 0.8f, 0.6f));
-                ArtLibrary.Tint(white.GetComponent<Renderer>(), new Color(0.95f, 0.93f, 0.88f));
-                var iris = MeshKit.Part(root, "Pupil", MeshKit.Ball(0.0135f, 6, 4), Mat.Cloth, new Vector3(s * 0.044f, 1.655f, 0.124f));
-                ArtLibrary.Tint(iris.GetComponent<Renderer>(), folk == Folk.Runewright ? new Color(0.35f, 0.55f, 0.75f) : new Color(0.22f, 0.15f, 0.09f));
-                var glint = MeshKit.Part(root, "Glint", MeshKit.Ball(0.004f, 4, 3), Mat.Glow, new Vector3(s * 0.044f + 0.005f, 1.66f, 0.1365f));
-                ArtLibrary.SetGlow(glint.GetComponent<Renderer>(), new Color(1f, 0.95f, 0.85f) * 0.8f);
-                var cheek = MeshKit.Part(root, "Cheek", MeshKit.Ball(0.03f, 6, 4), Mat.Bone, new Vector3(s * 0.07f, 1.6f, 0.1f), default, new Vector3(1f, 0.7f, 0.5f));
-                ArtLibrary.Tint(cheek.GetComponent<Renderer>(), Color.Lerp(skin, new Color(0.8f, 0.42f, 0.38f), 0.35f));
-                var brow = MeshKit.Part(root, "Brow", MeshKit.Box(new Vector3(0.055f, 0.013f, 0.016f)), Mat.Cloth, new Vector3(s * 0.046f, 1.685f, 0.118f), new Vector3(0f, 0f, s * -9f));
-                ArtLibrary.Tint(brow.GetComponent<Renderer>(), hair * 0.8f);
-            }
-        }
-
-        private static GameObject Limb(Transform parent, string name, Vector3 a, Vector3 b, float radius)
-        {
-            var d = b - a;
-            return MeshKit.Part(parent, name, MeshKit.Cylinder(radius, radius * 0.9f, d.magnitude, 6), Mat.Cloth, a, Quaternion.FromToRotation(Vector3.up, d).eulerAngles);
-        }
 
         public static void Gargoyle(MeshKit.Batcher b, Vector3 floor, Quaternion facing)
         {
@@ -947,12 +552,42 @@ namespace Deepbound.World
             root.position = wallPoint;
             root.rotation = Quaternion.LookRotation(outward);
 
-            MeshKit.Part(root, "Bracket", MeshKit.Box(new Vector3(0.08f, 0.25f, 0.05f)), Mat.Steel, new Vector3(0f, 0f, 0.03f));
-            MeshKit.Part(root, "Arm", MeshKit.Box(new Vector3(0.04f, 0.04f, 0.25f)), Mat.Steel, new Vector3(0f, -0.05f, 0.15f));
-            MeshKit.Part(root, "Shaft", MeshKit.Cylinder(0.03f, 0.04f, 0.45f, 6), Mat.Wood, new Vector3(0f, -0.15f, 0.27f), new Vector3(15f, 0f, 0f));
-            MeshKit.Part(root, "Cup", MeshKit.Cylinder(0.05f, 0.08f, 0.1f, 6), Mat.Steel, new Vector3(0f, 0.25f, 0.33f), new Vector3(15f, 0f, 0f));
+            var iron = PropKit.DarkIron * 1.3f;
+            PropKit.Put(root, "Plate", PropKit.Extrude("sconcePlate", new[]
+            {
+                new Vector2(0f, 0.21f), new Vector2(0.065f, 0.13f), new Vector2(0.075f, -0.09f), new Vector2(0f, -0.21f), new Vector2(-0.075f, -0.09f), new Vector2(-0.065f, 0.13f),
+            }, 0.022f), Mat.Steel, iron, new Vector3(0f, 0f, 0.011f), new Vector3(0f, 90f, 0f));
+            var stud = PropKit.Stud(0.014f, 0.012f);
+            foreach (float y in new[] { 0.15f, -0.15f })
+                PropKit.Put(root, "Nail", stud, Mat.Steel, iron * 1.3f, new Vector3(0f, y, 0.022f), new Vector3(90f, 0f, 0f));
+            var curl = PropKit.Scroll(0.02f, 0.032f, 1.2f, 0.016f, 0.01f, false);
+            var curlR = PropKit.Scroll(0.02f, 0.032f, 1.2f, 0.016f, 0.01f, true);
+            PropKit.Put(root, "Crest", curl, Mat.Steel, iron, new Vector3(-0.004f, 0.19f, 0.012f), new Vector3(0f, 0f, 90f));
+            PropKit.Put(root, "Crest", curlR, Mat.Steel, iron, new Vector3(0.004f, 0.19f, 0.012f), new Vector3(0f, 0f, 90f));
 
-            var torch = AddFlame(root, new Vector3(0f, 0.36f, 0.36f), 0.7f, fire ?? new Color(1f, 0.62f, 0.32f), 7f, 10f, shadows);
+            var dir = Quaternion.Euler(-15f, 0f, 0f) * Vector3.up;
+            var cup = new Vector3(0f, 0.11f, 0.3f);
+            var collar = cup - dir * 0.07f;
+            PropKit.Twist(root, "Arm", new Vector3(0f, -0.05f, 0.02f), collar, 0.026f, Mat.Steel, iron, 2.5f);
+            PropKit.Put(root, "Brace", PropKit.Scroll(0.07f, 0.06f, 1.1f, 0.018f, 0.014f, false), Mat.Steel, iron * 0.95f, new Vector3(0.007f, -0.16f, 0.02f), new Vector3(0f, -90f, 0f));
+            var tilt = Quaternion.FromToRotation(Vector3.up, dir);
+            PropKit.Put(root, "Collar", ItemKit.Torus(0.03f, 0.009f, 10, 4), Mat.Steel, iron * 1.2f, collar, tilt.eulerAngles);
+            PropKit.Put(root, "Ring", ItemKit.Torus(0.056f, 0.008f, 12, 4), Mat.Steel, iron * 1.2f, cup + dir * 0.03f, tilt.eulerAngles);
+            for (int i = 0; i < 4; i++)
+            {
+                var spoke = tilt * (Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward);
+                PropKit.Bar(root, "Prong", collar + spoke * 0.028f, cup + dir * 0.03f + spoke * 0.056f, 0.011f, Mat.Steel, iron);
+                PropKit.Put(root, "Tip", PropKit.Stud(0.008f, 0.03f, 0.1f), Mat.Steel, iron, cup + dir * 0.035f + spoke * 0.058f, (tilt * Quaternion.FromToRotation(Vector3.up, (Vector3.up * 1.4f + Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward).normalized)).eulerAngles);
+            }
+
+            var shaftBase = cup - dir * 0.24f;
+            PropKit.Put(root, "Shaft", MeshKit.Cylinder(0.019f, 0.027f, 0.42f, 7), Mat.Wood, PropKit.Grain(PropKit.DarkOak, 3), shaftBase, tilt.eulerAngles);
+            var rag = new Color(0.17f, 0.13f, 0.1f);
+            PropKit.Put(root, "Rag", PropKit.Rock(3, 0.18f), Mat.Cloth, rag, cup + dir * 0.15f, (tilt * Quaternion.Euler(0f, 30f, 0f)).eulerAngles, new Vector3(0.075f, 0.075f, 0.075f));
+            PropKit.Put(root, "Rag", PropKit.Rock(7, 0.2f), Mat.Cloth, rag * 0.7f, cup + dir * 0.2f, (tilt * Quaternion.Euler(0f, 100f, 0f)).eulerAngles, new Vector3(0.07f, 0.06f, 0.07f));
+            PropKit.Put(root, "Twine", ItemKit.Torus(0.031f, 0.006f, 10, 3), Mat.Cloth, rag * 1.6f, cup + dir * 0.11f, tilt.eulerAngles);
+
+            var torch = Fire(root, cup + dir * 0.22f, 0.72f, fire ?? new Color(1f, 0.62f, 0.32f), 7f, 10f, shadows, 0);
             MeshKit.MergeParts(root);
             return torch;
         }
@@ -963,27 +598,65 @@ namespace Deepbound.World
             root.SetParent(parent, false);
             root.position = floor;
 
-            for (int i = 0; i < 3; i++)
-            {
-                var dirL = Quaternion.Euler(0f, i * 120f, 0f);
-                MeshKit.Part(root, "Leg" + i, MeshKit.Box(new Vector3(0.06f, 1.0f, 0.06f)), Mat.Dark,
-                    dirL * new Vector3(0f, 0.5f, 0.25f), new Vector3(-12f, i * 120f, 0f));
-                MeshKit.Part(root, "Foot" + i, MeshKit.Box(new Vector3(0.09f, 0.05f, 0.2f)), Mat.Dark, dirL * new Vector3(0f, 0.025f, 0.38f), new Vector3(0f, i * 120f, 0f));
-            }
-            MeshKit.Part(root, "LegRing", MeshKit.Cylinder(0.27f, 0.27f, 0.04f, 10), Mat.Dark, new Vector3(0f, 0.45f, 0f));
-
-            ArtLibrary.Tint(MeshKit.Part(root, "Bowl", MeshKit.Lathe("brazierBowl", new[]
-            {
-                new Vector2(0.1f, 0f), new Vector2(0.42f, 0.15f), new Vector2(0.5f, 0.3f), new Vector2(0.44f, 0.3f), new Vector2(0f, 0.18f),
-            }, 10), Mat.Steel, new Vector3(0f, 0.95f, 0f)).GetComponent<Renderer>(), new Color(0.34f, 0.31f, 0.29f));
-            MeshKit.Part(root, "Coals", MeshKit.Cylinder(0.2f, 0.44f, 0.07f, 10), Mat.Glow, new Vector3(0f, 1.17f, 0f));
-
+            const float bowlY = 0.9f, radius = 0.46f, depth = 0.3f;
+            PropKit.Brazier(root, bowlY, radius, depth, 3, PropKit.DarkIron * 1.35f, Mat.Steel, 3);
             Color.RGBToHSV(fire, out float ch, out float cs, out _);
-            ArtLibrary.SetGlow(root.Find("Coals").GetComponent<Renderer>(), Color.HSVToRGB(ch, Mathf.Max(cs, 0.9f), 1f) * 0.55f);
+            var ember = Color.HSVToRGB(ch, Mathf.Max(cs, 0.9f), 1f);
+            float rim = bowlY + depth;
+            var bed = PropKit.Put(root, "Ash", PropKit.Puddle(radius * 0.9f, 5, 0.12f, 18), Mat.Rubble, new Color(0.11f, 0.1f, 0.1f), Vector3.up * (rim - 0.02f));
+            bed.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            PropKit.Glow(root, "Heart", PropKit.Puddle(radius * 0.46f, 8, 0.07f, 14), ember * 0.9f, Vector3.up * (rim + 0.035f));
+            PropKit.Coals(root, Vector3.up * (rim + 0.03f), radius * 0.72f, 18, 7, ember, 2);
+            PropKit.Coals(root, Vector3.up * (rim + 0.08f), radius * 0.36f, 7, 11, ember, 2);
 
-            var brazier = AddFlame(root, new Vector3(0f, 1.24f, 0f), 1.6f, fire, 12f, 14f, shadows);
+            var brazier = Fire(root, new Vector3(0f, rim + 0.09f, 0f), 1.6f, fire, 12f, 14f, shadows, 4);
             MeshKit.MergeParts(root);
             return brazier;
+        }
+
+        public static Torch Fire(Transform root, Vector3 at, float size, Color color, float intensity, float range, bool shadows, int licks)
+        {
+            var flame = MeshKit.Pivot(root, "Flame", at);
+            flame.localScale = Vector3.one * size;
+            Color.RGBToHSV(color, out float fh, out float fs, out _);
+            var hot = Color.HSVToRGB(fh, Mathf.Max(fs, 0.82f), 1f);
+            var deep = Color.Lerp(hot, hot * hot, 0.55f);
+            var flare = Color.Lerp(hot, deep, 0.45f);
+            PropKit.Glow(flame, "Outer", PropKit.Tongue(0.36f, 0.076f, 0.06f, 0.48f, 11, 10, 0.08f), flare * 1.1f, Vector3.zero, new Vector3(0f, 20f, 0f));
+            PropKit.Glow(flame, "Inner", PropKit.Tongue(0.27f, 0.05f, -0.08f, 0.5f, 10, 9, -0.06f), Color.Lerp(hot, Color.white, 0.3f) * 1.4f, new Vector3(0f, 0.005f, 0f), new Vector3(0f, 110f, 0f));
+            PropKit.Glow(flame, "Core", PropKit.Tongue(0.11f, 0.042f, 0.02f, 0.85f, 8, 9), Color.Lerp(hot, Color.white, 0.45f) * 1.7f, Vector3.zero, new Vector3(0f, 65f, 0f));
+            var lick = PropKit.Tongue(0.23f, 0.044f, 0.15f, 0.5f, 10, 8, 0.12f);
+            for (int i = 0; i < 3; i++)
+            {
+                float yaw = i * 120f + 30f;
+                var tongue = MeshKit.Pivot(flame, "Tongue" + i, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.035f, 0f, 0f), new Vector3(0f, yaw, 0f));
+                PropKit.Glow(tongue, "Lick", lick, deep * 1.1f, Vector3.zero, new Vector3(0f, 0f, 6f), new Vector3(0.85f + i * 0.1f, 0.8f + i * 0.15f, 0.85f));
+            }
+            var low = PropKit.Tongue(0.13f, 0.04f, 0.2f, 0.55f, 8, 7, -0.1f);
+            for (int i = 0; i < licks; i++)
+            {
+                float yaw = i * 360f / licks + 75f;
+                PropKit.Glow(flame, "Low", low, deep * 0.95f, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.055f, -0.01f, 0f), new Vector3(0f, yaw, 8f), Vector3.one * (0.8f + (i % 3) * 0.15f));
+            }
+            return Kindle(root, flame, at, color, intensity, range, shadows);
+        }
+
+        private static Torch Kindle(Transform root, Transform flame, Vector3 at, Color color, float intensity, float range, bool shadows)
+        {
+            var lamp = new GameObject("Light").AddComponent<Light>();
+            lamp.transform.SetParent(root, false);
+            lamp.transform.localPosition = at + Vector3.up * 0.25f;
+            lamp.type = LightType.Point;
+            lamp.color = color;
+            lamp.range = range;
+            lamp.intensity = intensity;
+            lamp.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+            lamp.shadowNearPlane = 0.3f;
+            var torch = root.gameObject.AddComponent<Torch>();
+            torch.Light = lamp;
+            torch.Flame = flame;
+            torch.BaseIntensity = intensity;
+            return torch;
         }
 
         public static Torch Bonfire(Transform parent, Vector3 floor, Color fire)
@@ -1063,26 +736,7 @@ namespace Deepbound.World
                 lick.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            Light lamp = null;
-            if (light)
-            {
-                lamp = new GameObject("Light").AddComponent<Light>();
-                lamp.transform.SetParent(root, false);
-                lamp.transform.localPosition = at + Vector3.up * 0.25f;
-                lamp.type = LightType.Point;
-                lamp.color = color;
-                lamp.range = range;
-                lamp.intensity = intensity;
-                lamp.shadows = shadows ? LightShadows.Soft : LightShadows.None;
-                lamp.shadowNearPlane = 0.3f;
-            }
-
-            if (!light) return null;
-            var torch = root.gameObject.AddComponent<Torch>();
-            torch.Light = lamp;
-            torch.Flame = flame;
-            torch.BaseIntensity = intensity;
-            return torch;
+            return light ? Kindle(root, flame, at, color, intensity, range, shadows) : null;
         }
     }
 }
