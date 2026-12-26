@@ -9,7 +9,16 @@ import subprocess
 import sys
 import time
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+def checkouts():
+    here = pathlib.Path(__file__).resolve().parent.parent
+    out = subprocess.run(["git", "-C", str(here), "worktree", "list", "--porcelain"], capture_output=True, text=True, encoding="utf-8")
+    return [pathlib.Path(l[9:]) for l in out.stdout.splitlines() if l.startswith("worktree ")] or [here]
+
+
+# git lists the main checkout first. Every worktree shares its lock and claims, or a session in one would see its own empty folder and a free lock.
+CHECKOUTS = checkouts()
+ROOT = CHECKOUTS[0]
 LOGS = ROOT / "Logs"
 LOCK = LOGS / "buildlock"
 OWNER = LOCK / "owner.txt"
@@ -33,16 +42,16 @@ def project_processes():
         return []
     rows = json.loads(out)
     rows = rows if isinstance(rows, list) else [rows]
-    root = str(ROOT).replace("\\", "/").lower()
+    roots = [str(c).replace("\\", "/").lower() for c in CHECKOUTS]
     found = []
     for r in rows:
         cmd = (r.get("CommandLine") or "").replace("\\", "/")
-        if r["Name"] == "Deepbound.exe" or root in cmd.lower():
+        if r["Name"] == "Deepbound.exe" or any(root in cmd.lower() for root in roots):
             found.append((r["ProcessId"], r["Name"], cmd))
     return found
 
 
-TOOL_FLAGS = ("-gallery", "-shots", "-camptour", "-bosstest", "-autoplay", "-navcheck", "-smoketest", "-testclient")
+TOOL_FLAGS = ("-gallery", "-shots", "-camptour", "-bosstest", "-autoplay", "-navcheck", "-smoketest", "-testclient", "-perfprobe")
 
 
 def kind(name, cmd):

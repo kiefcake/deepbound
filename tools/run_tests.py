@@ -19,7 +19,7 @@ build = os.path.abspath(args.build)
 REQUIRED = [
     'beggar blown up', 'no overlaps',
     'range target rails', 'knife board solid', 'tally goods stall', 'bartender cut off', 'fishing reel', 'tent and pond solid', 'torch set down',
-    'camp folk rounds', 'trade follows the person', 'folk hold still', 'npc dialogue', 'quests', 'quest progress', 'quests on the floor', 'bone reels pot', 'skull poker', 'dungeon interactables', 'camp memory', 'puzzle rooms', 'camp pastimes', 'camp weather', 'bell peal', 'arm wrestling', 'old wick', 'tavern regular', 'knight counter', 'rogue duelist and dash', 'rogue step window', 'workstations', 'build choices', 'enemy entrances', 'room eruption', 'stat draught', 'mechanic rooms', 'pillory yard', 'ore cart crush', 'bloodwell altar', 'clockwork blades', 'floodgate drain', 'gibbet cage drop', 'alchemist mix', 'ghoul kennel', 'ossuary lift', 'bell of warding', 'scrying pool', 'boss dash', 'vit regeneration', 'spawn telegraph', 'boss repulse', 'swarm by act', 'breach patrol', 'soul rift', 'spike jam', 'cellar vault', 'build identity', 'path triads', 'gilded skull', 'relic set down', 'boss swing locked', 'debuff foes', 'punish the opening', 'hearth brazier', 'expedition remains', 'boss one-hit cap', 'lair keepers', 'mother marrow threads', 'lantern fisher flushed', 'lantern fisher lights out', 'twice-crowned as one', 'mirror nun shattered', 'cinder pit', 'boss desperation', 'reliquary cases', 'vharoth kindling', 'vharoth bellows', 'verticality', 'mantle', 'no wall climbing', 'formations', 'hearing', 'noise draws the dead', 'unaware opener', 'swing turns', 'endless descent', 'endless laps', 'dilute vials', 'ranger deadeye', 'convergence', 'emberbound', 'cleric benediction and dawnbreak', 'perfect dodge', 'vial per stack', 'expunge', 'patient zero', 'festering blight', 'reborn in flame', 'cinder crown', 'last light', 'relic crucible', 'plague censer', 'pet perks', 'new pets', 'model library', 'feat unlocks', 'inscriptions', 'unstuck', 'arena devices placed', 'arena shifts', 'rank choices', 'ability rank', 'ultimate rank', 'ultimate upgrade', 'auto forge', 'mythic relics', 'mage paths',
+    'camp folk rounds', 'trade follows the person', 'folk hold still', 'npc dialogue', 'quests', 'quest progress', 'quests on the floor', 'bone reels pot', 'skull poker', 'floor registers', 'dungeon interactables', 'camp memory', 'puzzle rooms', 'camp pastimes', 'camp weather', 'bell peal', 'arm wrestling', 'old wick', 'tavern regular', 'knight counter', 'rogue duelist and dash', 'rogue step window', 'workstations', 'build choices', 'enemy entrances', 'room eruption', 'stat draught', 'mechanic rooms', 'pillory yard', 'ore cart crush', 'bloodwell altar', 'clockwork blades', 'floodgate drain', 'gibbet cage drop', 'alchemist mix', 'ghoul kennel', 'ossuary lift', 'bell of warding', 'scrying pool', 'boss dash', 'vit regeneration', 'spawn telegraph', 'boss repulse', 'swarm by act', 'breach patrol', 'soul rift', 'spike jam', 'cellar vault', 'build identity', 'path triads', 'gilded skull', 'relic set down', 'boss swing locked', 'debuff foes', 'expanding rings', 'reduced models', 'party on the floor', 'straight fronts', 'punish the opening', 'hearth brazier', 'expedition remains', 'boss one-hit cap', 'lair keepers', 'mother marrow threads', 'lantern fisher flushed', 'lantern fisher lights out', 'twice-crowned as one', 'mirror nun shattered', 'cinder pit', 'boss desperation', 'reliquary cases', 'vharoth kindling', 'vharoth bellows', 'verticality', 'mantle', 'no wall climbing', 'formations', 'hearing', 'noise draws the dead', 'unaware opener', 'swing turns', 'endless descent', 'endless laps', 'dilute vials', 'ranger deadeye', 'convergence', 'emberbound', 'cleric benediction and dawnbreak', 'perfect dodge', 'vial per stack', 'expunge', 'patient zero', 'festering blight', 'reborn in flame', 'cinder crown', 'last light', 'relic crucible', 'plague censer', 'pet perks', 'new pets', 'model library', 'feat unlocks', 'inscriptions', 'unstuck', 'arena devices placed', 'arena shifts', 'rank choices', 'ability rank', 'ultimate rank', 'ultimate upgrade', 'auto forge', 'mythic relics', 'mage paths',
     'fire logs', 'camp props clear', 'revive grace and tent roof', 'boss chain and crush', 'water ways', 'door spawns clear', 'gate lockpick', 'deadfall', 'battle pit layout', 'undervault layout', 'annex rooms', 'slime splits', 'siren lure', 'banner bearer', 'flagellant rage', 'splitter splits', 'lanternwight light', 'lanternwight relight', 'chain warden reel', 'stalker hunts', 'stalker retreats', 'pressure vault', 'ceiling lurker', 'molten floors', 'rubble placement', 'devils', 'sundered and confused', 'rubble walls', 'powder barrel carry', 'enemy dodges', 'enemies leave danger', 'ranged keep distance', 'retreat to healer', 'brute hurls barrel', 'elite rally', 'throwables', 'crumbling floor', 'sinkhole layout', 'layout plans', 'chasm fall', 'class reworks', 'proving path', 'guide and bestiary fill in', 'damage sheet', 'wisdom and wyrm aim', 'counter kept from ticks',
     'ui scale', 'ui space', 'options lists', 'wardrobe tabs', 'traps ignore dodge', 'trip wires', 'every sound recorded', 'enemy outlines', 'special tell glyph', 'party numbers', 'trap numbers', 'trap spacing', 'minimap layout', 'heirloom', 'locked coffer', 'curios', 'relic triptych', 'mirror shard', 'chalk of passage', 'enemy senses', 'resting foes',
     'pad Knight', 'pad Mage', 'pad Cleric', 'pad Rogue', 'pad Ranger', 'pad Flagellant', 'pad PlagueDoctor', 'pad Gaoler',
@@ -39,6 +39,15 @@ fails = []
 if subprocess.call([sys.executable, os.path.join(ROOT, 'tools', 'audit.py')]) != 0:
     fails.append('source audit')
 
+
+def broken_sequence(log):
+    try:
+        text = open(log, encoding='utf-8', errors='replace').read()
+    except OSError:
+        return False
+    return re.search(r'^\w*Exception.*\n(?:  at .*\n)*?  at Deepbound\.Networking\.SmokeTest\+<', text, re.M) is not None
+
+
 exe = os.path.join(build, 'Deepbound.exe')
 host_log, client_log = os.path.join(build, 'host.log'), os.path.join(build, 'client.log')
 common = ['-batchmode', '-nographics', '-port', args.port]
@@ -46,7 +55,20 @@ host = subprocess.Popen([exe] + common + ['-host', '-smoketest', '40', '-logFile
 time.sleep(4)
 client = subprocess.Popen([exe] + common + ['-client', '-smoketest', '34', '-logFile', client_log])
 try:
-    host.wait(timeout=1200)
+    # Counted in polls, not clock time, so a PC that sleeps mid-run does not use up the limit.
+    polls = 0
+    while host.poll() is None:
+        if polls >= 400:
+            raise subprocess.TimeoutExpired(host.args, 1200)
+        polls += 1
+        time.sleep(3)
+        # An exception inside a check ends the sequence, and the host would then idle until its watchdog.
+        if broken_sequence(host_log):
+            fails.append('an exception stopped the sequence')
+            time.sleep(2)
+            for p in (host, client):
+                if p.poll() is None:
+                    p.terminate()
     client.wait(timeout=60)
 except subprocess.TimeoutExpired:
     fails.append('the smoke test did not finish in time')

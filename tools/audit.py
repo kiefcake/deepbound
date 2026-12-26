@@ -26,7 +26,7 @@ def code_only(text):
 
 
 # Real pixels are only for these: everything else draws in UiScale's virtual space.
-PIXELS_OK = {'Networking/SmokeTest.cs', 'UI/UiScale.cs', 'UI/PadCursor.cs', 'UI/RetroLook.cs', 'UI/Settings.cs', 'Player/FirstPersonMotor.cs'}
+PIXELS_OK = {'Networking/SmokeTest.UI.cs', 'UI/UiScale.cs', 'UI/PadCursor.cs', 'UI/RetroLook.cs', 'UI/Settings.cs', 'Player/FirstPersonMotor.cs'}
 WORLD_OK = {'UI/UiScale.cs', 'Networking/SmokeTest.cs'}
 SYNTH_OK = {'Art/TavernMusic.cs', 'Player/PlayerVoice.cs'}  # the band's songs, and incoming voice chat
 NO_DRAWING = {'Networking/NetworkLauncher.cs'}              # its OnGUI draws nothing any more
