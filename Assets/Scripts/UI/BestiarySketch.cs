@@ -1,6 +1,12 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
+using Deepbound.Combat;
+using Deepbound.Enemies;
+using Deepbound.Player;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace Deepbound.UI
@@ -19,6 +25,7 @@ namespace Deepbound.UI
 
         private static Camera cam;
         private static Light lamp;
+        private static readonly HashSet<string> drawing = new HashSet<string>();
         private static Component wanted;
         private static string wantedType;
 
@@ -41,9 +48,21 @@ namespace Deepbound.UI
 
         public static bool Pending => wanted != null;
 
+        public static bool Drawing => drawing.Count > 0;
+
+        private const float HurtPause = 3f, Crowded = 6f;
+
+        private static bool Calm(NetworkPlayer player)
+        {
+            if (player.TryGetComponent<Health>(out var hp) && Time.time - hp.LastHurtTime < HurtPause) return false;
+            foreach (var e in EnemyBrain.All)
+                if (e != null && !e.IsDead && !e.IsResting && (e.transform.position - player.transform.position).sqrMagnitude < Crowded * Crowded) return false;
+            return true;
+        }
+
         public static void Want(Component subject, string type)
         {
-            if (wanted == null && For(type) == null) { wanted = subject; wantedType = type; }
+            if (wanted == null && !drawing.Contains(type) && For(type) == null) { wanted = subject; wantedType = type; }
         }
 
         public static void ResetTest()
@@ -53,18 +72,48 @@ namespace Deepbound.UI
             missing.Clear();
         }
 
-        public static void Tick()
+        public static void Tick(NetworkPlayer player)
         {
             if (wanted == null) return;
-            var subject = wanted;
-            string type = wantedType;
+            if (wanted is EnemyBrain foe && foe.IsDead || !wanted.gameObject.activeInHierarchy) { wanted = null; return; }
+            if (Drawing || !Calm(player)) return;
+            Capture(wanted, wantedType);
             wanted = null;
-            if (subject.gameObject.activeInHierarchy) Capture(subject, type);
         }
 
-        public static Texture2D Capture(Component subject, string type)
+        public static void Capture(Component subject, string type)
         {
-            if (subject == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return null;
+            if (subject == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !drawing.Add(type)) return;
+            var rt = Photograph(subject);
+            if (rt == null) { drawing.Remove(type); return; }
+            AsyncGPUReadback.Request(rt, 0, request =>
+            {
+                RenderTexture.ReleaseTemporary(rt);
+                if (request.hasError) drawing.Remove(type);
+                else Finish(type, request.GetData<Color32>().ToArray());
+            });
+        }
+
+        private static async void Finish(string type, Color32[] raw)
+        {
+            try
+            {
+                string path = Saving ? Path.Combine(Folder, type + ".png") : null;
+                var pixels = await Task.Run(() => Engrave(raw));
+                var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Sketch " + type };
+                tex.SetPixels32(pixels);
+                tex.Apply();
+                if (sketches.TryGetValue(type, out var old) && old != null) Object.Destroy(old);
+                sketches[type] = tex;
+                missing.Remove(type);
+                if (path != null) await Task.Run(() => Save(path, pixels));
+            }
+            catch (IOException e) { Debug.LogWarning("[Bestiary] could not save the sketch of " + type + ": " + e.Message); }
+            finally { drawing.Remove(type); }
+        }
+
+        private static RenderTexture Photograph(Component subject)
+        {
             renderers.Clear();
             var body = BodyBounds(subject);
             foreach (var r in subject.GetComponentsInChildren<Renderer>())
@@ -95,24 +144,11 @@ namespace Deepbound.UI
             var rt = RenderTexture.GetTemporary(Size, Size, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = rt;
             cam.Render();
-            var prev = RenderTexture.active;
-            RenderTexture.active = rt;
-            var raw = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
-            raw.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
-            RenderTexture.active = prev;
             cam.targetTexture = null;
-            RenderTexture.ReleaseTemporary(rt);
             lamp.enabled = false;
             Shader.SetGlobalFloat("_RetroOn", retro);
             for (int i = 0; i < renderers.Count; i++) if (renderers[i] != null) renderers[i].gameObject.layer = layers[i];
-
-            var tex = Engrave(raw);
-            Object.Destroy(raw);
-            if (sketches.TryGetValue(type, out var old) && old != null) Object.Destroy(old);
-            sketches[type] = tex;
-            missing.Remove(type);
-            if (Saving) Save(type, tex);
-            return tex;
+            return rt;
         }
 
         private static Bounds? BodyBounds(Component subject)
@@ -160,9 +196,9 @@ namespace Deepbound.UI
 
         private static bool Solid(Color c) => c.a > 0.5f && !(c.r > 0.9f && c.g < 0.1f && c.b > 0.9f);
 
-        private static Texture2D Engrave(Texture2D raw)
+        private static Color32[] Engrave(Color32[] raw)
         {
-            var src = raw.GetPixels();
+            var src = System.Array.ConvertAll(raw, c => (Color)c);
             var solid = new bool[src.Length];
             var lum = new float[src.Length];
             float lo = 1f, hi = 0f;
@@ -175,7 +211,7 @@ namespace Deepbound.UI
                 hi = Mathf.Max(hi, lum[i]);
             }
             float span = Mathf.Max(0.04f, hi - lo);
-            var dst = new Color[src.Length];
+            var dst = new Color32[src.Length];
             for (int y = 0; y < Size; y++)
                 for (int x = 0; x < Size; x++)
                 {
@@ -190,10 +226,7 @@ namespace Deepbound.UI
                     }
                     else dst[i] = Edge(solid, x, y) ? new Color(Ink.r, Ink.g, Ink.b, 0.95f) : Color.clear;
                 }
-            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            tex.SetPixels(dst);
-            tex.Apply();
-            return tex;
+            return dst;
         }
 
         private static bool Edge(bool[] solid, int x, int y)
@@ -207,14 +240,10 @@ namespace Deepbound.UI
             return false;
         }
 
-        private static void Save(string type, Texture2D tex)
+        private static void Save(string path, Color32[] pixels)
         {
-            try
-            {
-                Directory.CreateDirectory(Folder);
-                File.WriteAllBytes(Path.Combine(Folder, type + ".png"), tex.EncodeToPNG());
-            }
-            catch (IOException e) { Debug.LogWarning("[Bestiary] could not save the sketch of " + type + ": " + e.Message); }
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, ImageConversion.EncodeArrayToPNG(pixels, GraphicsFormat.R8G8B8A8_SRGB, Size, Size));
         }
     }
 }

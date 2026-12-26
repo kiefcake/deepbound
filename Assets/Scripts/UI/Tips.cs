@@ -91,7 +91,7 @@ namespace Deepbound.UI
             }
 
             bool party = PlayerLife.All.Count > 1;
-            foreach (var b in Object.FindObjectsByType<Breakable>(FindObjectsSortMode.None))
+            foreach (var b in Breakable.All)
             {
                 if (b == null || Vector3.Distance(b.transform.position, me) > 9f) continue;
                 if (b.Type.Value == Breakable.Kind.OilJar || b.Type.Value == Breakable.Kind.FireBowl)
@@ -100,14 +100,14 @@ namespace Deepbound.UI
                 if (b.Type.Value == Breakable.Kind.CrackedPillar)
                     Offer("pillar", "CRACKED PILLAR: break it to topple it away from your last hit, crushing anything in its path. The rubble remains as cover.");
             }
-            foreach (var c in Chandelier.FindObjectsByType<Chandelier>(FindObjectsSortMode.None))
-                if (c != null && !c.Fallen.Value && Vector3.Distance(c.HangAt.Value, me) < 12f)
+            foreach (var i in Interactable.All)
+                if (i is Chandelier c && !c.Fallen.Value && Vector3.Distance(c.HangAt.Value, me) < 12f)
                     Offer("chandelier", "CHANDELIER: press F at the wall cleat to drop it on anything below, crushing enemies and staggering bosses.");
             foreach (var v in VigilCandle.All)
                 if (v != null && !v.Kept.Value && Vector3.Distance(v.transform.position, me) < 10f)
                 { Offer("vigil", "VIGIL CANDLES: light all four (F) to be healed and blessed for the floor. Enemies snuff any lit candle they pass."); break; }
-            foreach (var pc in Object.FindObjectsByType<PrisonerCage>(FindObjectsSortMode.None))
-                if (pc != null && Vector3.Distance(pc.transform.position, me) < 10f)
+            foreach (var i in Interactable.All)
+                if (i is PrisonerCage pc && Vector3.Distance(pc.transform.position, me) < 10f)
                 { Offer("prisoner", "PRISONER: free them (F) to gain an ally for the floor. Occasionally, the prisoner is not what it seems."); break; }
             var questDir = DungeonDirector.Instance;
             if (questDir != null)
@@ -232,7 +232,7 @@ namespace Deepbound.UI
                 if (room.Feature == RoomFeature.Lavafield) Offer("lava", "LAVA: it burns fast. Keep to the rock bridges; jump to climb back out.");
                 if (room.Feature == RoomFeature.Cistern) Offer("cistern", "CISTERN: water slows everyone, and frost freezes anything standing in it.");
             }
-            if (Object.FindObjectsByType<BloodAltar>(FindObjectsSortMode.None).Any(b => !b.Spent.Value && Vector3.Distance(b.transform.position, me) < 9f))
+            if (Interactable.All.Any(i => i is BloodAltar b && !b.Spent.Value && Vector3.Distance(b.transform.position, me) < 9f))
                 Offer("altar", "BLOOD ALTAR: each offering (F) costs 10% max health for the run and grants +4% damage. Three offerings reward each contributor with a relic.");
             int act = DungeonDirector.Act(layout.Depth);
             if (act == 0) Offer("bones", "THE OSSUARY: fallen skeletons reassemble. Walk over bone piles to destroy them.");

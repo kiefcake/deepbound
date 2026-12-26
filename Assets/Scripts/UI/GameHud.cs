@@ -1550,7 +1550,7 @@ namespace Deepbound.UI
             Heartbeat();
             StateGrade();
             Tips.Check(player);
-            BestiarySketch.Tick();
+            BestiarySketch.Tick(player);
 
             var keyboard = Keyboard.current;
             var stall = StallHere();
@@ -1898,6 +1898,7 @@ namespace Deepbound.UI
         private float rangeCheckAt;
         private bool outOfRange;
         private int lastPromptFrame = -10;
+        private Vector2 promptAt;
 
         private void DrawOutOfRange(Vector2 c)
         {
@@ -2944,7 +2945,7 @@ namespace Deepbound.UI
             }
         }
 
-        private const float FeedSlack = 28f, FeedMinLum = 0.74f, IntroHintPad = 8f, IntroHintShade = 0.62f;
+        private const float FeedSlack = 28f, FeedPromptGap = 8f, FeedMinLum = 0.74f, IntroHintPad = 8f, IntroHintShade = 0.62f;
 
         private void DrawFeed(float h)
         {
@@ -2963,7 +2964,9 @@ namespace Deepbound.UI
                 string shownText = line.Count > 1 ? line.Text + "  x" + line.Count : line.Text;
                 float tw = Mathf.Min(maxW, Measure(feedStyle, shownText).x + FeedSlack);
                 float lh = Mathf.Max(22f, MeasureHeight(feedStyle, shownText, tw - 12f) + 4f);
-                float x = 18f - (1f - slide) * 60f, y = bottom - lh;
+                float x = 18f - (1f - slide) * 60f;
+                if (Time.frameCount - lastPromptFrame <= 1 && 18f + tw > promptAt.x - FeedPromptGap) bottom = Mathf.Min(bottom, promptAt.y - FeedPromptGap);
+                float y = bottom - lh;
 
                 if (Tips.BottomEdge > 0f && y < Tips.BottomEdge + 6f && x + tw > UiScale.W / 2f - 320f) break;
                 Rect(x, y, tw, lh, new Color(0.03f, 0.025f, 0.02f, 0.62f * a));
@@ -3001,6 +3004,7 @@ namespace Deepbound.UI
             float badge = key != null ? 30f : 0f;
             float total = tw + badge + 12f;
             float x = w / 2f - total / 2f, y = h / 2f + dy;
+            promptAt = new Vector2(x, y);
             Rect(x, y - 2, total, th + 4, new Color(0.02f, 0.02f, 0.02f, 0.62f));
             Rect(x, y + th + 1, total, 1, new Color(Gold.r, Gold.g, Gold.b, 0.45f));
             if (key != null)

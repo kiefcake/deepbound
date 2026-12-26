@@ -107,7 +107,7 @@ namespace Deepbound.UI
             if (Time.time >= nextListenerCheck)
             {
                 nextListenerCheck = Time.time + 1f;
-                var listener = FindFirstObjectByType<AudioListener>();
+                var listener = Sfx.Listener;
                 if (listener != null && (muffle == null || muffle.gameObject != listener.gameObject))
                     muffle = listener.TryGetComponent<AudioLowPassFilter>(out var lp) ? lp : listener.gameObject.AddComponent<AudioLowPassFilter>();
             }

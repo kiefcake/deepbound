@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Deepbound.Combat;
 using Deepbound.Loot;
 using Deepbound.Player;
@@ -36,12 +37,11 @@ namespace Deepbound.UI
         public void Init(NetworkPlayer owner) => player = owner;
 
         private float nextScan;
-        private Chest[] chests;
-        private Fountain[] fountains;
-        private LorePage[] pages;
-        private Reliquary[] reliquaries;
-        private CrackedWall[] crackedWalls;
-        private Lever[] levers;
+        private readonly List<Chest> chests = new List<Chest>();
+        private readonly List<Fountain> fountains = new List<Fountain>();
+        private readonly List<LorePage> pages = new List<LorePage>();
+        private readonly List<Reliquary> reliquaries = new List<Reliquary>();
+        private readonly List<Lever> levers = new List<Lever>();
 
         private static readonly Color[] FloorCol = { new Color(0.27f, 0.25f, 0.22f), new Color(0.17f, 0.25f, 0.24f), new Color(0.23f, 0.22f, 0.29f), new Color(0.3f, 0.17f, 0.16f), new Color(0.2f, 0.14f, 0.27f) };
         private static readonly Color Wall = new Color(0.62f, 0.56f, 0.46f), WallDim = new Color(0.4f, 0.37f, 0.32f), TriptychMark = new Color(1f, 0.82f, 0.4f);
@@ -84,13 +84,32 @@ namespace Deepbound.UI
             if (Time.time >= nextScan)
             {
                 nextScan = Time.time + 1f;
-                chests = FindObjectsByType<Chest>(FindObjectsSortMode.None);
-                fountains = FindObjectsByType<Fountain>(FindObjectsSortMode.None);
-                pages = FindObjectsByType<LorePage>(FindObjectsSortMode.None);
-                reliquaries = FindObjectsByType<Reliquary>(FindObjectsSortMode.None);
-                crackedWalls = FindObjectsByType<CrackedWall>(FindObjectsSortMode.None);
-                levers = FindObjectsByType<Lever>(FindObjectsSortMode.None);
+                Gather();
             }
+        }
+
+        private void Gather()
+        {
+            chests.Clear();
+            fountains.Clear();
+            pages.Clear();
+            reliquaries.Clear();
+            levers.Clear();
+            foreach (var i in Interactable.All)
+                switch (i)
+                {
+                    case Chest c: chests.Add(c); break;
+                    case Fountain f: fountains.Add(f); break;
+                    case LorePage p: pages.Add(p); break;
+                    case Reliquary r: reliquaries.Add(r); break;
+                    case Lever l: levers.Add(l); break;
+                }
+        }
+
+        public IEnumerable<Component> DebugGather()
+        {
+            Gather();
+            return chests.Cast<Component>().Concat(fountains).Concat(pages).Concat(reliquaries).Concat(levers).Concat(CrackedWall.All);
         }
 
         private bool Neighbour(DungeonLayout layout, DungeonLayout.Room room)
@@ -105,9 +124,8 @@ namespace Deepbound.UI
             var room = layout.RoomAt(p, 0f);
             if (room == null)
             {
-                if (crackedWalls != null)
-                    foreach (var w in crackedWalls)
-                        if (w != null && (w.transform.position - p).sqrMagnitude < 5f * 5f) return false;
+                foreach (var w in CrackedWall.All)
+                    if (w != null && (w.transform.position - p).sqrMagnitude < 5f * 5f) return false;
                 room = layout.RoomAt(p, 4f);
             }
             return room != null && explored.Contains(room.Id);
@@ -302,24 +320,24 @@ namespace Deepbound.UI
                 if (boss) MapIcons.Draw(MapIcons.Id.Skull, r.center, new Color(1f, 0.35f, 0.3f), px);
             }
 
-            if (chests != null) foreach (var ch in chests) if (ch != null && !ch.Opened.Value && Visible(layout, ch.transform.position)) MapIcons.Draw(MapIcons.Id.Chest, ToMap(ch.transform.position), new Color(1f, 0.8f, 0.35f), px);
-            if (fountains != null) foreach (var f in fountains) if (f != null && !f.Spent.Value && Visible(layout, f.transform.position)) MapIcons.Draw(MapIcons.Id.Fountain, ToMap(f.transform.position), new Color(0.45f, 0.78f, 1f), px);
-            if (pages != null) foreach (var pg in pages) if (pg != null && Visible(layout, pg.transform.position)) MapIcons.Draw(MapIcons.Id.Book, ToMap(pg.transform.position), new Color(0.93f, 0.86f, 0.66f), px);
-            if (levers != null) foreach (var lv in levers) if (lv != null && !lv.Pulled.Value && Visible(layout, lv.transform.position)) MapIcons.Draw(MapIcons.Id.Lever, ToMap(lv.transform.position), new Color(1f, 0.7f, 0.35f), px);
+            foreach (var ch in chests) if (ch != null && !ch.Opened.Value && Visible(layout, ch.transform.position)) MapIcons.Draw(MapIcons.Id.Chest, ToMap(ch.transform.position), new Color(1f, 0.8f, 0.35f), px);
+            foreach (var f in fountains) if (f != null && !f.Spent.Value && Visible(layout, f.transform.position)) MapIcons.Draw(MapIcons.Id.Fountain, ToMap(f.transform.position), new Color(0.45f, 0.78f, 1f), px);
+            foreach (var pg in pages) if (pg != null && Visible(layout, pg.transform.position)) MapIcons.Draw(MapIcons.Id.Book, ToMap(pg.transform.position), new Color(0.93f, 0.86f, 0.66f), px);
+            foreach (var lv in levers) if (lv != null && !lv.Pulled.Value && Visible(layout, lv.transform.position)) MapIcons.Draw(MapIcons.Id.Lever, ToMap(lv.transform.position), new Color(1f, 0.7f, 0.35f), px);
             if (layout.PeddlerSpot.HasValue && Visible(layout, layout.PeddlerSpot.Value)) MapIcons.Draw(MapIcons.Id.Coin, ToMap(layout.PeddlerSpot.Value), new Color(1f, 0.82f, 0.35f), px);
             MapIcons.Draw(MapIcons.Id.Waystone, ToMap(layout.WaystonePosition), new Color(0.55f, 0.85f, 1f), px);
 
             var me0 = player.GetComponent<Progression.PlayerProgress>();
 
-            if (Legacy.Has(player, Boon.TreasureSense) && chests != null)
+            if (Legacy.Has(player, Boon.TreasureSense))
                 foreach (var ch in chests)
                     if (ch != null && !ch.Opened.Value && (ch.transform.position - player.transform.position).sqrMagnitude < Legacy.ChestSenseRange * Legacy.ChestSenseRange)
                         MapIcons.Draw(MapIcons.Id.Chest, ToMap(ch.transform.position), new Color(1f, 0.8f, 0.35f, 0.8f), px);
 
             bool mageSense = me0 != null && me0.ClassId.Value == Classes.ClassId.Mage;
             float wallRange = Legacy.Has(player, Boon.Cartographer) ? Legacy.WallSenseRange : mageSense ? 12f : 0f;
-            if (wallRange > 0f && crackedWalls != null)
-                foreach (var cw in crackedWalls)
+            if (wallRange > 0f)
+                foreach (var cw in CrackedWall.All)
                 {
                     if (cw == null || !cw.isActiveAndEnabled || cw.Breach.Value || (cw.transform.position - player.transform.position).sqrMagnitude > wallRange * wallRange) continue;
                     var at = ToMap(cw.transform.position);
@@ -387,7 +405,7 @@ namespace Deepbound.UI
                 MapIcons.Draw(MapIcons.Id.Ping, at, pg.Color, px);
             }
 
-            if (reliquaries != null) foreach (var rq in reliquaries) if (rq != null && Visible(layout, rq.transform.position)) Pinned(ToMap(rq.transform.position), size, MapIcons.Id.Cross, new Color(1f, 0.86f, 0.45f), px);
+            foreach (var rq in reliquaries) if (rq != null && Visible(layout, rq.transform.position)) Pinned(ToMap(rq.transform.position), size, MapIcons.Id.Cross, new Color(1f, 0.86f, 0.45f), px);
             var dir = DungeonDirector.Instance;
             if (dir != null && dir.Scried.Value)
                 foreach (var carrier in Enemies.EnemyBrain.All)

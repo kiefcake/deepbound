@@ -224,9 +224,9 @@ namespace Deepbound.Player
                 nextMoth = Time.time + 2.5f;
                 Chest best = null;
                 float bd = MothReach * MothReach;
-                foreach (var c in FindObjectsByType<Chest>(FindObjectsSortMode.None))
+                foreach (var i in Interactable.All)
                 {
-                    if (c == null || c.Opened.Value || c.Mimic.Value) continue;
+                    if (!(i is Chest c) || c.Opened.Value || c.Mimic.Value) continue;
                     float d = (c.transform.position - at).sqrMagnitude;
                     if (d < bd) { bd = d; best = c; }
                 }
