@@ -31,16 +31,22 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
   shrine with a censer, Corwin on the box, Hollis and Gorm with tankards. Fixed after the first render: Silas's face
   rendered pale (Dark tinted white), Brann's mail mantle read as a steel barrel (now a short aventail), Aldric's tonsure
   read as a metal halo and his stoles were too wide, the shoulders were puffy and the torso barrel-shaped, and the women
-  read as men (new proportions, Ysolde's face-framing locks, Marta's bun). Fixed after the second render, NOT yet
-  re-rendered (playtest hold): skin moves from `Mat.Bone` to `Mat.Marble` (the bone cracks read as scars on every face),
-  women get finer brows and rosier lips (Vey read as moustached), Ysolde's locks are broader and less white (they read
-  as cords), Marta's hair is a darker auburn so her hairline does not read as a tall forehead under the kerchief, and
-  Vey's shawl is a dark moss wool (the cream one read as puffed sleeves). Still open: Ysolde's face is in shadow in her
-  use view (the obelisk light is behind her); Brann's face shot catches his back while he drills; Hobb's hammer held
-  level from the front can read as a rolling pin; Marta's kerchief is a plain dome.
+  read as men (new proportions, Ysolde's face-framing locks, Marta's bun). Second render (`Shots/camp_after_int1`, plus
+  the new lit close-ups `E_folk_<Folk>_<front|quarter|face|profile>` in `-galpart E`): finer brows and rosier lips for
+  the women, Ysolde's broader grey locks, Marta's auburn hair and Vey's moss shawl all read. Fixed after it, NOT yet
+  re-rendered: skin moves to a new `Mat.Skin` (a warm, veinless surface baked in `ArtBaker`), because the `Mat.Marble`
+  veins drew dark scar lines across every face in good light (Hobb, Corwin and Aldric were worst). The coat placket now
+  follows the chest up under the collar; it used to stop at the shoulder slope and stand off the cloth like a dark rod
+  with a button on its end. Brann's `face_Sergeant_Brann` shot hid his eyes under the hat
+  brim because folk watched the parked player's camera and stayed in their work pose, and he was off on his round in his
+  use view. Saved, NOT yet re-rendered: the tour sets `ViewCamera.Override` and keeps folk home, `CampInspector` waits for
+  heads to turn, and the yard lamp's post stands clear of the view. Ysolde's face is in shadow in her use view (the obelisk light is behind her). Hobb's hammer held level from
+  the front can read as a rolling pin. Marta's kerchief is a plain dome. Marta's bar hides her below the chest from
+  the use view.
 - [ ] Station inspector on the same tour: no new flags. Known ones: `tailor_vey` FRONT-INTO her own counter cloth (a
   false positive like Marta's bar), `omen_stone` and `carriage_corwin` NO-ROOM, `pond_dock` FACES-AWAY 130 degrees (it
-  looks out over the water), `fire_logs` BLOCKED-BY the bonfire. Light is 0.17-0.43 everywhere (nothing DIM or DARK).
+  looks out over the water), `fire_logs` BLOCKED-BY the bonfire. Light is 0.13-0.45 (`yard_brann` lowest at 0.128;
+  nothing DIM or DARK).
 - [ ] Pond in the courtyard (third pond pass, rendered with `-camptour -tourquick`): the user called the wall annex "the worst
   location possible", so the annex is gone (the curtain wall is whole) and the pond sits at `Lobby.PondSpot` (10.8, -6.8)
   east of the central road, between the road lamps (x 4.3), the shrine and its braziers (x 19+) and the gaming tent
@@ -76,3 +82,24 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
   those by eye on the plan sheets.
 - [ ] The first zone reviews (2026-11-07, Round 1) were made on the old layout and mostly superseded when the tavern,
   tent and yard moved. Run a full `-camptour <dir> -tourbot` and log what still reads wrong here.
+- [x] Prop quality pass, 2026-12-25 (before `Shots/camp_after_int1`, after `Shots/camp_iron_3`). Rebuilt and rendered:
+  every lamp post and lantern (white striped boxes: untinted Steel), the anvil and brazier, the gong and frame, the
+  forge, bellows, trough and grindstone, the training dummies, the hearth stones and log seats, the stall sacks and
+  hanging food, the blackjack lantern, the dock bucket and crate. The tailor's mirror went black past 14 m; it now shows
+  dull glass.
+- [x] Batch 2, seen in `Shots/camp_int5`: Silas's counter goods, the campfire and the fire bowls' colours.
+- [x] Seen in `Shots/camp_int8`: tavern tables, stools and goblets at 3,000 / 2,500 / 3,000 triangles (`ModelLod`,
+  which keeps texture seams) and lantern bars as plain boxes.
+- [x] Seen in `Shots/camp_int8` (the kite shield's trim still to be judged in the D gallery): the Omen Stone moved 2.7 m south, clear of the road brazier that stood in front of it;
+  hair caps lifted off the skull (short-haired folk had bald patches at the back, worst on Corwin from the wagon);
+  goblets on the tavern tables (never drawn before) and the kite shield's metal trim.
+- [x] Seen in `Shots/camp_int6`: townsfolk, dealer and blackjack table merged (one capsule per townsperson instead of a box
+  per part), the small flask's label scaled to its glass, no collider round the counter goods, deeper shelf flask colours.
+- [ ] Saved, NOT yet rendered: the tavern bar (panelled front, foot rail, mixed shelves, tapped cask, kegs on a rack
+  instead of 13 cm above the floor, the keg that filled Marta's spot stacked on two others) and the quest board (frame,
+  shingles, curled sheets with wax seals, set on the board instead of 18 cm in front of it).
+- [ ] The middle quest sheet washed out to white in `camp_int8`: judge it again without the tour's second light, then the
+  `BountyLamp` 1.3 m from it.
+- [ ] Still weak, not started: Hall of Records (plain bars for writing), the plain crates behind the range, the faceted
+  tree crowns.
+- [ ] Not seen from close up: the carriage lanterns, the bellows from its handle side, the grindstone turning.

@@ -77,15 +77,11 @@ namespace Deepbound.Networking
                 cam.orthographic = false;
                 cam.fieldOfView = 70f;
 
-                var carried = new GameObject("TourPresence").AddComponent<Light>();
-                carried.type = LightType.Point;
-                carried.range = Art.PresenceLight.Range;
-                carried.intensity = Art.PresenceLight.Intensity * 0.5f;
-                carried.color = new Color(1f, 0.86f, 0.7f);
-                carried.shadows = LightShadows.None;
-                var follow = carried.gameObject.AddComponent<TourFollow>();
-                follow.Cam = cam;
+                bool stayed = FolkRounds.StayHome;
+                restore = () => { Art.ViewCamera.Override = null; FolkRounds.StayHome = stayed; };
+                Art.ViewCamera.Override = cam;
                 yield return CampInspector.Run(cam, dir, Render, last);
+                Restore();
                 Application.Quit(0);
                 yield break;
             }
@@ -242,6 +238,17 @@ namespace Deepbound.Networking
             File.WriteAllLines(Path.Combine(dir, "tour.txt"), lines);
             Debug.Log("[CampTour] done: " + n + " views");
             Application.Quit(0);
+        }
+
+        private System.Action restore;
+
+        // A stopped coroutine never reaches its last lines, so the borrowed state is also handed back here.
+        private void OnDestroy() => Restore();
+
+        private void Restore()
+        {
+            restore?.Invoke();
+            restore = null;
         }
 
         private IEnumerator Render(Camera cam, string name, int w, int h)

@@ -56,7 +56,7 @@ namespace Deepbound.World
         {
             new Station(Job.Anvil, Lobby.AnvilSpot + new Vector3(0f, 0.5f, 0f), new Vector3(0.35f, 0.45f, 0.55f), Lobby.AnvilSpot + Vector3.right * 1.5f, "the anvil"),
             new Station(Job.Grindstone, GrindstoneSpot + new Vector3(0f, 0.55f, 0f), new Vector3(0.3f, 0.55f, 0.42f), GrindstoneSpot + Vector3.right * 1.4f, "the grindstone"),
-            new Station(Job.Hearth, HearthSpot + new Vector3(0f, 0.9f, 0f), new Vector3(0.9f, 0.9f, 0.7f), HearthSpot + new Vector3(1.0f, 0f, -1.7f), "the forge"),
+            new Station(Job.Hearth, HearthSpot + new Vector3(0f, 0.9f, 0f), new Vector3(0.9f, 0.9f, 0.7f), HearthSpot + new Vector3(-0.3f, 0f, 2.3f), "the forge"),
             new Station(Job.Merchant, SilasTable + new Vector3(0f, 0.8f, 0f), new Vector3(0.4f, 0.16f, 0.92f), SilasTable + Vector3.right * 1.4f, "Silas's table"),
             new Station(Job.Runes, RuneTable + new Vector3(0f, 0.78f, 0f), new Vector3(0.42f, 0.18f, 0.68f), RuneTable + Vector3.right * 1.3f, "Ysolde's rune table"),
             new Station(Job.Drills, DrillBoard + new Vector3(0f, 1.25f, 0f), new Vector3(0.12f, 0.42f, 0.64f), DrillBoard + Vector3.right * 1.5f, "Brann's drill board"),

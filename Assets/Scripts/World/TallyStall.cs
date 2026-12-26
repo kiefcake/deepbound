@@ -127,8 +127,8 @@ namespace Deepbound.World
                 var local = transform.InverseTransformPoint(DisplayPoint(s));
                 var foot = local - Vector3.up * 0.12f;
                 MeshKit.Part(transform, "Stand", MeshKit.Cylinder(0.11f, 0.13f, 0.03f, 10), Mat.Wood, foot);
-                MeshKit.Part(transform, "StandRod", MeshKit.Cylinder(0.012f, 0.012f, 0.55f, 5), Mat.Steel, foot);
-                MeshKit.Part(transform, "StandArm", MeshKit.Box(new Vector3(0.18f, 0.014f, 0.014f)), Mat.Steel, foot + Vector3.up * 0.55f);
+                PropKit.Put(transform, "StandRod", MeshKit.Cylinder(0.012f, 0.012f, 0.55f, 5), Mat.Steel, PropKit.Iron, foot);
+                PropKit.Put(transform, "StandArm", MeshKit.Box(new Vector3(0.18f, 0.014f, 0.014f)), Mat.Steel, PropKit.Iron, foot + Vector3.up * 0.55f);
                 var slotKind = TrinketArt.SlotOf(goods[s]);
                 var (scale, height, drop) = slotKind == TrinketArt.Slot.Back ? (1f, -0.12f, 0f) : slotKind == TrinketArt.Slot.Chest ? (1.8f, 0.56f, -0.2f) : (3.2f, 0.56f, 0f);
                 var show = MeshKit.Pivot(transform, "Display", foot + Vector3.up * height);
@@ -163,12 +163,12 @@ namespace Deepbound.World
             MeshKit.Part(e, "Hat", MeshKit.Cylinder(0.12f, 0.13f, 0.34f, 12), Mat.Dark, new Vector3(0f, 1.74f, -0.01f));
             MeshKit.Part(e, "Brim", MeshKit.Cylinder(0.23f, 0.23f, 0.02f, 16), Mat.Dark, new Vector3(0f, 1.74f, -0.01f));
             var lamp = MeshKit.Pivot(e, "Lantern", new Vector3(0.36f, 1.36f, 0f));
-            MeshKit.Part(lamp, "Chain", MeshKit.Box(new Vector3(0.01f, 0.16f, 0.01f)), Mat.Steel, new Vector3(0f, -0.08f, 0f));
-            MeshKit.Part(lamp, "Cap", MeshKit.Cylinder(0.07f, 0.02f, 0.05f, 6), Mat.Steel, new Vector3(0f, -0.2f, 0f));
+            PropKit.Put(lamp, "Chain", MeshKit.Box(new Vector3(0.01f, 0.16f, 0.01f)), Mat.Steel, PropKit.Iron, new Vector3(0f, -0.08f, 0f));
+            PropKit.Put(lamp, "Cap", MeshKit.Cylinder(0.07f, 0.02f, 0.05f, 6), Mat.Steel, PropKit.Iron, new Vector3(0f, -0.2f, 0f));
             var glass = MeshKit.Part(lamp, "Glass", MeshKit.Cylinder(0.05f, 0.05f, 0.14f, 6), Mat.Glow, new Vector3(0f, -0.34f, 0f));
             ArtLibrary.SetGlow(glass.GetComponent<Renderer>(), Green * 1.3f);
             glass.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            MeshKit.Part(lamp, "Base", MeshKit.Cylinder(0.07f, 0.07f, 0.03f, 6), Mat.Steel, new Vector3(0f, -0.37f, 0f));
+            PropKit.Put(lamp, "Base", MeshKit.Cylinder(0.07f, 0.07f, 0.03f, 6), Mat.Steel, PropKit.Iron, new Vector3(0f, -0.37f, 0f));
             var light = new GameObject("TallyLight").AddComponent<Light>();
             light.transform.SetParent(lamp, false);
             light.transform.localPosition = new Vector3(0f, -0.27f, 0f);

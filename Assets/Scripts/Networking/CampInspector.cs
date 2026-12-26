@@ -18,6 +18,7 @@ namespace Deepbound.Networking
             public Vector3 Front;
             public float Look;
             public float Stand;
+            public bool Side;
         }
 
         public static List<Station> Stations()
@@ -27,6 +28,8 @@ namespace Deepbound.Networking
             {
                 new Station { Name = "merchant_silas", At = Lobby.MerchantSpot, Front = Vector3.right },
                 new Station { Name = "smith_hobb", At = Lobby.HobbSpot, Front = Lobby.AnvilFacing, Stand = 2.9f },
+                new Station { Name = "forge", At = CampStations.HearthSpot, Front = F(CampStations.Get(CampStations.Job.Hearth).Stand - CampStations.HearthSpot), Look = 1.6f, Stand = 2.32f },
+                new Station { Name = "grindstone", At = CampStations.GrindstoneSpot, Front = new Vector3(0.7f, 0f, 0.7f), Stand = 1.9f },
                 new Station { Name = "tailor_vey", At = Lobby.VeySpot, Front = Lobby.TailorFacing, Stand = 1.9f },
                 new Station { Name = "mannequin", At = Lobby.MannequinSpot, Front = Vector3.right },
                 new Station { Name = "yard_brann", At = Lobby.YardSpot, Front = Vector3.right },
@@ -35,14 +38,14 @@ namespace Deepbound.Networking
                 new Station { Name = "shrine_aldric", At = Lobby.ShrineSpot, Front = Vector3.left },
                 new Station { Name = "omen_stone", At = Lobby.OmenSpot, Front = Vector3.left },
                 new Station { Name = "gong", At = Lobby.GongSpot, Front = Lobby.GongFacing },
-                new Station { Name = "bounty_board", At = Lobby.BountySpot, Front = Lobby.BountyFacing },
+                new Station { Name = "bounty_board", At = Lobby.BountySpot, Front = Lobby.BountyFacing, Side = true },
                 new Station { Name = "hall_of_records", At = Lobby.RecordsSpot, Front = Lobby.BountyFacing },
                 new Station { Name = "pond_dock", At = Lobby.DockSpot, Front = Vector3.right, Stand = 1.8f },
                 new Station { Name = "carriage_corwin", At = Lobby.CarriageStall, Front = Vector3.back, Look = 1.8f },
                 new Station { Name = "carriage_tailgate", At = Lobby.CarriageAt + Vector3.back * 2.2f, Front = Vector3.back },
                 new Station { Name = "range", At = Lobby.RangeCenter, Front = Vector3.left },
                 new Station { Name = "tavern_door", At = Lobby.TavernCenter + new Vector3(Lobby.TavernHalfX, 0f, 0f), Front = Vector3.right, Look = 1.6f, Stand = 3f },
-                new Station { Name = "tavern_keep_marta", At = Lobby.TavernKeepSpot, Front = Vector3.right },
+                new Station { Name = "tavern_keep_marta", At = Lobby.TavernKeepSpot, Front = Vector3.right, Side = true },
                 new Station { Name = "tavern_band", At = Lobby.TavernBandSpot, Front = Vector3.forward },
                 new Station { Name = "tent_mouth", At = Lobby.TentMouth, Front = Vector3.left, Look = 1.6f, Stand = 3f },
                 new Station { Name = "tent_coffer", At = Lobby.CofferSpot, Front = Lobby.TentFacing },
@@ -68,6 +71,7 @@ namespace Deepbound.Networking
             sb.AppendLine("light = mean brightness of the middle third of the use view (DARK < " + DarkLevel + ", DIM < " + DimLevel + ").");
             sb.AppendLine("turn = degrees between the station's front and the way to the fire (players come from the plaza).");
             sb.AppendLine();
+            FolkRounds.StayHome = true;
             var all = Stations();
             int mask = ~0;
             var thumbs = new List<Color32[]>();
@@ -80,7 +84,8 @@ namespace Deepbound.Networking
                 var look = s.At + Vector3.up * s.Look;
 
                 bool room = !Physics.CheckCapsule(standAt + Vector3.up * 0.45f, standAt + Vector3.up * 1.6f, 0.3f, mask, QueryTriggerInteraction.Ignore);
-                if (!room) flags.Add("NO-ROOM-TO-STAND");
+                // Corwin is judged from a rider's seat inside the wagon, where nobody stands.
+                if (!room && s.Name != "carriage_corwin") flags.Add("NO-ROOM-TO-STAND");
 
                 bool seen = !Physics.Linecast(eye, look + (eye - look).normalized * 0.6f, out var hitLine, mask, QueryTriggerInteraction.Ignore);
                 if (!seen) flags.Add("BLOCKED-BY " + Clean(hitLine.collider.name));
@@ -104,6 +109,7 @@ namespace Deepbound.Networking
 
                 cam.transform.position = eye;
                 cam.transform.rotation = Quaternion.LookRotation(look - eye);
+                yield return Settle(cam);
                 yield return render(cam, "insp_" + s.Name + "_use", 1280, 720);
                 float lum = Brightness(lastShot[0]);
                 thumbs.Add(Half(lastShot[0]));
@@ -122,6 +128,18 @@ namespace Deepbound.Networking
                 float lumFar = Brightness(lastShot[0]);
                 thumbs.Add(Half(lastShot[0]));
 
+                if (s.Side)
+                {
+                    cam.transform.position = s.At + front * 1.1f + Vector3.Cross(Vector3.up, front) * 2.3f + Vector3.up * 1.65f;
+                    cam.transform.rotation = Quaternion.LookRotation(s.At + Vector3.up * s.Look - cam.transform.position);
+                    yield return Settle(cam);
+                    yield return render(cam, "insp_" + s.Name + "_side", 1280, 720);
+                    int drawn = 0;
+                    foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                        if (r.enabled && r.bounds.SqrDistance(s.At + Vector3.up * s.Look) < 4f) drawn++;
+                    sb.AppendLine("renderers within 2 m of " + s.Name + ": " + drawn);
+                }
+
                 sb.Append(s.Name.PadRight(20)).Append(flags.Count == 0 ? "ok" : string.Join(", ", flags))
                   .Append("   | light ").Append(lum.ToString("F3")).Append(" (approach ").Append(lumFar.ToString("F3")).Append(")")
                   .Append(", turn ").Append(turn.ToString("F0"))
@@ -130,6 +148,29 @@ namespace Deepbound.Networking
                   .AppendLine();
             }
 
+            foreach (var (slug, height) in new[] { ("round_wooden_table_01", 0.78f), ("wooden_stool_01", 0.47f), ("wooden_stool_02", 0.47f), ("brass_goblets", 0.16f) })
+            {
+                var holder = new GameObject("LodPair");
+                var pair = new Art.MeshKit.Batcher();
+                var foot = Lobby.FirePit + Vector3.forward * 6.6f;
+                var at = foot + Vector3.up * SlabTop;
+                float apart = Mathf.Max(Art.ModelKit.Footprint(slug, height).x, height) * 0.6f;
+                pair.AddBox(foot + Vector3.up * SlabTop * 0.5f, new Vector3(apart * 4f + 0.2f, SlabTop, apart * 2f + 0.3f), Art.Mat.Wood, new Color(0.45f, 0.36f, 0.28f));
+                pair.AddModel(slug, height, at + Vector3.left * apart, 20f);
+                Art.ModelLod.Add(pair, slug, height, at + Vector3.right * apart, 20f);
+                pair.Build(holder.transform, "LodPair", collide: false);
+                // Seen from the fire's side, so its light falls on the pair: +x is on the right, the reduced model with it.
+                cam.transform.position = at + new Vector3(0f, height * 1.5f, -Mathf.Max(0.55f, apart * 2.4f));
+                cam.transform.rotation = Quaternion.LookRotation(at + Vector3.up * height * 0.5f - cam.transform.position);
+                yield return render(cam, "lod_" + slug, 1280, 720);
+                Object.Destroy(holder);
+                yield return null;
+            }
+            foreach (var shape in Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None))
+                if (shape.name.StartsWith("Lobby") && shape.sharedMesh != null) sb.AppendLine("collider " + shape.name + ": " + shape.sharedMesh.vertexCount + " vertices");
+            sb.AppendLine("lod_*: full model on the left, the reduced one the tavern uses on the right.");
+
+            FolkRounds.StayHome = false;
             foreach (var who in new List<FolkId>(FolkRounds.Walkers))
             {
                 foreach (var (along, tag) in new[] { (0.5f, "walking"), (-1f, "there") })
@@ -148,6 +189,7 @@ namespace Deepbound.Networking
                 }
             }
             FolkRounds.DebugShift = 0;
+            FolkRounds.StayHome = true;
             yield return new WaitForSeconds(0.6f);
 
             var faces = new List<Color32[]>();
@@ -159,6 +201,7 @@ namespace Deepbound.Networking
                 var fwd = f.transform.forward; fwd.y = 0f; fwd.Normalize();
                 cam.transform.position = head + fwd * 1.5f + Vector3.up * 0.05f;
                 cam.transform.rotation = Quaternion.LookRotation(head + Vector3.down * 0.25f - cam.transform.position);
+                yield return Settle(cam);
                 yield return render(cam, "face_" + f.DisplayName.Replace(" ", "_"), 1280, 720);
                 faces.Add(Half(lastShot[0]));
                 faceNames.Add(f.DisplayName + (f.Work != Art.FolkIdle.WorkKind.None ? " (" + f.Work + ")" : ""));
@@ -209,6 +252,22 @@ namespace Deepbound.Networking
             }
             File.WriteAllText(Path.Combine(dir, "inspect.txt"), sb.ToString());
             Debug.Log("[CampInspector] " + all.Count + " stations inspected");
+        }
+
+        // The compared models stand on a slab clear of the cobbles, which bulge higher than a goblet's foot.
+        private const float SlabTop = 0.2f;
+
+        private const float FolkNear = 5f, FolkSettle = 1.5f;
+
+        // Folk put their work down and turn their heads over about a second; a shot taken at once catches them looking at it.
+        private static IEnumerator Settle(Camera cam)
+        {
+            foreach (var f in Art.FolkIdle.All)
+                if (f != null && Flat(f.transform.position - cam.transform.position) < FolkNear)
+                {
+                    yield return new WaitForSeconds(FolkSettle);
+                    yield break;
+                }
         }
 
         private const int ThumbW = 640, ThumbH = 360;

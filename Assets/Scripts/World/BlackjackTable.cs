@@ -936,8 +936,8 @@ namespace Deepbound.World
                 ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 var sp = d * BlackjackView.StoolRadius;
                 MeshKit.Part(transform, "Stool", MeshKit.Cylinder(0.2f, 0.19f, 0.08f, 12), Mat.Leather, sp + Vector3.up * 0.66f);
-                MeshKit.Part(transform, "StoolLeg", MeshKit.Cylinder(0.04f, 0.05f, 0.66f, 6), Mat.Steel, sp);
-                MeshKit.Part(transform, "StoolFoot", MeshKit.Cylinder(0.2f, 0.2f, 0.03f, 10), Mat.Steel, sp);
+                PropKit.Put(transform, "StoolLeg", MeshKit.Cylinder(0.04f, 0.05f, 0.66f, 6), Mat.Steel, PropKit.Iron, sp);
+                PropKit.Put(transform, "StoolFoot", MeshKit.Cylinder(0.2f, 0.2f, 0.03f, 10), Mat.Steel, PropKit.Iron, sp);
             }
 
             var colours = new[] { new Color(0.08f, 0.08f, 0.09f), new Color(0.12f, 0.45f, 0.2f), new Color(0.62f, 0.1f, 0.1f), new Color(0.85f, 0.82f, 0.75f), new Color(0.15f, 0.2f, 0.55f) };
@@ -948,12 +948,15 @@ namespace Deepbound.World
                 ArtLibrary.Tint(stack.GetComponent<Renderer>(), colours[c]);
             }
             MeshKit.Part(transform, "Shoe", MeshKit.Box(new Vector3(0.12f, 0.1f, 0.24f)), Mat.Wood, BlackjackView.ShoeLocal + new Vector3(0f, -0.03f, 0.04f), new Vector3(-12f, -20f, 0f));
+            MeshKit.MergeParts(transform);
             dealerRig = CharacterArt.BuildSkeleton(transform, CharacterArt.SkeletonKind.Warrior);
             dealerRig.transform.localPosition = new Vector3(0f, 0f, 0.5f);
             dealerRig.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
             foreach (var part in dealerRig.GetComponentsInChildren<Transform>(true))
-                if (part != null && (part.name == "Grip" || part.name.Contains("Shield"))) Destroy(part.gameObject);
+                if (part != null && (part.name == "Grip" || part.name.Contains("Shield"))) DestroyImmediate(part.gameObject);
+            MeshKit.MergeRig(dealerRig);
+            RigLod.Build(dealerRig);
             Props.Candles(transform, transform.TransformPoint(new Vector3(-1.2f, fy, 0.25f)), new Color(1f, 0.6f, 0.3f));
 
             var lamp = new GameObject("TableLamp").AddComponent<Light>();
@@ -964,10 +967,11 @@ namespace Deepbound.World
             lamp.range = 4.5f;
             lamp.intensity = 2.2f;
             lamp.shadows = LightShadows.None;
-            MeshKit.Part(transform, "LampShade", MeshKit.Lathe("bjShade", new[] { new Vector2(0.28f, 0f), new Vector2(0.12f, 0.16f), new Vector2(0.03f, 0.2f) }, 12), Mat.Steel, new Vector3(0f, 2.35f, -0.35f));
-            var bulb = MeshKit.Part(transform, "LampGlow", MeshKit.Ball(0.07f, 8, 6), Mat.Glow, new Vector3(0f, 2.33f, -0.35f));
-            ArtLibrary.SetGlow(bulb.GetComponent<Renderer>(), new Color(1f, 0.75f, 0.45f) * 1.4f);
-            MeshKit.Part(transform, "LampChain", MeshKit.Box(new Vector3(0.015f, 0.6f, 0.015f)), Mat.Steel, new Vector3(0f, 2.85f, -0.35f));
+            var lantern = MeshKit.Pivot(transform, "Lantern", new Vector3(0f, 2.36f, -0.35f));
+            CampKit.Lantern(CampKit.Into(lantern, "Cage"), Vector3.zero, 0.85f);
+            PropKit.Links(lantern, "Cage", Vector3.up * 0.26f, Vector3.up * 0.8f, 0.045f, CampKit.Iron);
+            MeshKit.MergeParts(lantern);
+            CampKit.LanternGlass(lantern, "LampGlow", Vector3.zero, 0.85f, new Color(1f, 0.62f, 0.28f) * 0.85f);
             view = gameObject.AddComponent<BlackjackView>();
             view.Init(this);
         }

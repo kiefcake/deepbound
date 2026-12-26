@@ -100,26 +100,10 @@ namespace Deepbound.World
 
         private void BuildVisual()
         {
-            MeshKit.Part(transform, "Block", MeshKit.Box(new Vector3(0.7f, 0.55f, 0.55f)), Mat.StoneWall, new Vector3(0f, 0.275f, 0f));
-            MeshKit.Part(transform, "Waist", MeshKit.Box(new Vector3(0.35f, 0.18f, 0.3f)), Mat.Steel, new Vector3(0f, 0.64f, 0f));
-            MeshKit.Part(transform, "Face", MeshKit.Box(new Vector3(0.75f, 0.16f, 0.36f)), Mat.Steel, new Vector3(0.05f, 0.81f, 0f));
-            MeshKit.Part(transform, "Horn", MeshKit.Cylinder(0.12f, 0.02f, 0.35f, 8), Mat.Steel, new Vector3(-0.47f, 0.82f, 0f), new Vector3(0f, 0f, 90f));
-            MeshKit.Part(transform, "Hammer", MeshKit.Box(new Vector3(0.05f, 0.05f, 0.4f)), Mat.Wood, new Vector3(0.2f, 0.92f, 0.05f), new Vector3(0f, 25f, 0f));
-            MeshKit.Part(transform, "HammerHead", MeshKit.Box(new Vector3(0.14f, 0.09f, 0.09f)), Mat.Steel, new Vector3(0.28f, 0.92f, 0.22f), new Vector3(0f, 25f, 0f));
-
-            var brazier = new Vector3(1.05f, 0f, -0.15f);
-            MeshKit.Part(transform, "Brazier", MeshKit.Lathe("brazier", new[]
-            {
-                new Vector2(0.05f, 0f), new Vector2(0.12f, 0.02f), new Vector2(0.06f, 0.45f), new Vector2(0.32f, 0.6f), new Vector2(0.34f, 0.72f), new Vector2(0f, 0.66f),
-            }, 10), Mat.Steel, brazier);
-            for (int i = 0; i < 6; i++)
-            {
-                float a = i * 1.05f;
-                MeshKit.Part(transform, "Coal" + i, MeshKit.Ball(0.06f, 6, 4), Mat.Flame, brazier + new Vector3(Mathf.Cos(a) * 0.15f, 0.68f, Mathf.Sin(a) * 0.15f));
-            }
+            CampKit.Anvil(transform);
             var light = new GameObject("Coals").AddComponent<Light>();
             light.transform.SetParent(transform, false);
-            light.transform.localPosition = brazier + Vector3.up * 1f;
+            light.transform.localPosition = new Vector3(1.05f, 1f, -0.15f);
             light.type = LightType.Point;
             light.color = new Color(1f, 0.45f, 0.15f);
             light.range = 5f;

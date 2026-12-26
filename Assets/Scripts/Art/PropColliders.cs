@@ -12,6 +12,16 @@ namespace Deepbound.Art
             if (root == null) return 0;
             Physics.SyncTransforms();
             int added = 0;
+            foreach (var folk in root.GetComponentsInChildren<FolkIdle>(true))
+            {
+                if (folk.GetComponentInParent<Collider>() != null) continue;
+                // One body each: a box round every merged part would swell to the staff, the sword and both arms.
+                var body = folk.gameObject.AddComponent<CapsuleCollider>();
+                body.radius = 0.32f;
+                body.height = 1.8f;
+                body.center = Vector3.up * 0.9f;
+                added++;
+            }
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (r.GetComponentInParent<Collider>() != null) continue;

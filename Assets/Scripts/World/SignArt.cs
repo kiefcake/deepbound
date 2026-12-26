@@ -188,7 +188,7 @@ namespace Deepbound.World
             var board = MeshKit.Part(pivot, "SignBoard", MeshKit.Box(new Vector3(width + 0.06f, h + 0.06f, 0.05f)), Mat.Wood, pivot.InverseTransformPoint(centre));
             ArtLibrary.Tint(board.GetComponent<Renderer>(), new Color(0.3f, 0.2f, 0.13f));
             foreach (float s in new[] { -0.4f, 0.4f })
-                MeshKit.Part(pivot, "SignChain", MeshKit.Box(new Vector3(0.02f, 0.28f, 0.02f)), Mat.Steel, new Vector3(s * width, -0.14f, 0f));
+                PropKit.Put(pivot, "SignChain", MeshKit.Box(new Vector3(0.02f, 0.28f, 0.02f)), Mat.Steel, PropKit.Iron, new Vector3(s * width, -0.14f, 0f));
             var tex = Paint(word, icon);
             Face(pivot, tex, centre + facing * 0.027f, rot, new Vector2(width, h), false);
             Face(pivot, tex, centre - facing * 0.027f, rot, new Vector2(width, h), true);

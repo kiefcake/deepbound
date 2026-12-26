@@ -169,7 +169,7 @@ namespace Deepbound.World
             return crown;
         }
 
-        public static readonly Vector3 OmenSpot = Origin + S(5.2f, 0f, 14.5f);
+        public static readonly Vector3 OmenSpot = Origin + S(5.2f, 0f, 12.5f);
 
         public static readonly Vector3 TailorSpot = Origin + S(-14.6f, 0f, -4f);
         public static readonly Vector3 TailorFacing = Vector3.right;
@@ -220,7 +220,9 @@ namespace Deepbound.World
             return Mathf.Abs(d.y) < 2f && new Vector2(d.x, d.z).magnitude <= BoardingRadius;
         }
 
-        private static readonly Color Fire = new Color(1f, 0.6f, 0.3f);
+        private static readonly Color Fire = new Color(1f, 0.6f, 0.3f), LampGlow = new Color(1f, 0.72f, 0.4f);
+
+        private static Transform lampPanes;
 
         public static GameObject Build()
         {
@@ -230,6 +232,7 @@ namespace Deepbound.World
             var structure = new MeshKit.Batcher();
             var dressing = new MeshKit.Batcher();
             var lights = root.transform;
+            lampPanes = MeshKit.Pivot(lights, "LampPanes", Vector3.zero);
             var o = Origin;
 
             BuildGround(o, structure, dressing);
@@ -252,6 +255,7 @@ namespace Deepbound.World
             BuildGreenery(o, dressing, root.transform);
             PondBuilder.Build(root.transform);
             BuildSky(lights);
+            MeshKit.MergeParts(lampPanes);
 
             var fire = o + S(0f, 0f, -14f);
             BuildHearthStones(dressing, fire);
@@ -261,10 +265,9 @@ namespace Deepbound.World
                 float a = FireLogAngle(i);
                 var p = fire + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * FireLogRadius;
                 var along = Vector3.Cross(Vector3.up, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)));
-
-                dressing.Add(MeshKit.Cylinder(0.25f, 0.25f, 1.8f, 8), Mat.Wood, Matrix4x4.TRS(p - along * 0.9f + Vector3.up * 0.25f, Quaternion.Euler(0f, -a * Mathf.Rad2Deg - 90f, 90f), Vector3.one));
+                CampKit.LogSeat(dressing, p - along * 0.9f, along, 1.8f, i);
             }
-            Props.Bonfire(lights, fire, new Color(1f, 0.55f, 0.25f));
+            CampKit.Campfire(lights, fire, new Color(1f, 0.55f, 0.25f));
 
             CarriageRide.Build(root.transform, CarriageAt, Vector3.forward);
 
@@ -275,9 +278,9 @@ namespace Deepbound.World
             Props.Townsfolk(lights, RunewrightSpot, RunewrightSpot + new Vector3(-4f, 0f, -1f), Props.Folk.Runewright);
             BuildRuneStones(dressing, lights);
 
-            structure.Build(root.transform, "LobbyStructure", collide: true);
+            structure.Build(root.transform, "LobbyStructure", collide: true, tint: CampKit.BatchTint);
             Art.AmbientLife.Ravens(lights, Origin, Radius, WallHeight);
-            dressing.Build(root.transform, "LobbyDressing", collide: true);
+            dressing.Build(root.transform, "LobbyDressing", collide: true, tint: CampKit.BatchTint, area: 12f);
             root.AddComponent<UI.CampChatter>();
             root.AddComponent<CampMemory>();
             root.AddComponent<CampWeather>();
@@ -295,7 +298,6 @@ namespace Deepbound.World
 
         private static void BuildHearthStones(MeshKit.Batcher d, Vector3 fire)
         {
-            var stone = MeshKit.Ball(0.5f, 8, 6);
             for (int i = 0; i < HearthStoneCount; i++)
             {
                 float yaw = i * 360f / HearthStoneCount + (i % 3) * 4f;
@@ -303,7 +305,7 @@ namespace Deepbound.World
                 float width = 0.4f + (i % 3) * 0.04f, height = 0.22f + (i % 2) * 0.05f;
                 var at = fire + outward * HearthRadius + Vector3.up * height * 0.42f;
                 var rot = Quaternion.LookRotation(outward) * Quaternion.Euler((i % 2) * 6f - 3f, 0f, (i % 3) * 5f - 5f);
-                d.Add(stone, Mat.Rubble, Matrix4x4.TRS(at, rot, new Vector3(width, height, 0.32f)));
+                CampKit.HearthStone(d, at, rot, new Vector3(width, height * 1.35f, 0.34f), i);
             }
         }
 
@@ -477,29 +479,9 @@ namespace Deepbound.World
 
         private static void BuildPlaza(Vector3 o, MeshKit.Batcher d, Transform lights)
         {
-            var lamp = new Color(1f, 0.72f, 0.4f);
-
             for (float z = -22f; z <= 24f; z += 9f)
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    var foot = o + new Vector3(s * 4.6f, 0f, z);
-                    d.AddBox(foot + Vector3.up * 0.1f, new Vector3(0.4f, 0.2f, 0.4f), Mat.StoneWall);
-                    d.AddBox(foot + Vector3.up * 1.6f, new Vector3(0.12f, 3f, 0.12f), Mat.Steel);
-                    d.AddBox(foot + new Vector3(-s * 0.3f, 3.05f, 0f), new Vector3(0.65f, 0.08f, 0.08f), Mat.Steel);
-                    var lanternAt = foot + new Vector3(-s * 0.55f, 2.7f, 0f);
-                    d.AddBox(lanternAt, new Vector3(0.26f, 0.36f, 0.26f), Mat.Steel);
-                    var glass = MeshKit.Part(lights, "LampGlass", MeshKit.Box(new Vector3(0.2f, 0.28f, 0.2f)), Mat.Glow, lanternAt);
-                    ArtLibrary.SetGlow(glass.GetComponent<Renderer>(), lamp * 1.3f);
-                    glass.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    var l = new GameObject("LampLight").AddComponent<Light>();
-                    l.transform.SetParent(lights, false);
-                    l.transform.position = lanternAt;
-                    l.type = LightType.Point;
-                    l.color = lamp;
-                    l.range = 10f;
-                    l.intensity = 2.2f;
-                    l.shadows = LightShadows.None;
-                }
+                foreach (float side in new[] { -1f, 1f })
+                    LampPost(d, lights, o + new Vector3(side * 4.6f, 0f, z), Vector3.left * side, 10f, 2.2f);
 
             foreach (var (x, z, r) in new[] { (-18f, -16f, 3.2f), (18f, -15f, 2.8f), (-19f, -9f, 2.5f), (19f, 1f, 3f) })
             {
@@ -606,12 +588,9 @@ namespace Deepbound.World
             }
 
             var lampAt = front + back * 0.15f + Vector3.up * 2.12f;
-            d.AddBox(lampAt + Vector3.up * 0.3f, new Vector3(0.025f, 0.32f, 0.025f), Mat.Steel);
-            d.AddBox(lampAt + Vector3.up * 0.13f, new Vector3(0.2f, 0.04f, 0.2f), Mat.Steel);
-            d.AddBox(lampAt + Vector3.down * 0.13f, new Vector3(0.18f, 0.035f, 0.18f), Mat.Steel);
-            var pane = MeshKit.Part(parent, "StallLantern", MeshKit.Box(new Vector3(0.13f, 0.21f, 0.13f)), Mat.Glow, lampAt);
-            pane.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ArtLibrary.SetGlow(pane.GetComponent<Renderer>(), new Color(1f, 0.6f, 0.22f) * 0.75f);
+            CampKit.Lantern(CampKit.Into(d), lampAt, 0.85f);
+            d.AddBox(lampAt + Vector3.up * 0.36f, new Vector3(0.018f, 0.2f, 0.018f), Mat.Steel);
+            CampKit.LanternGlass(parent, "StallLantern", lampAt, 0.85f, new Color(1f, 0.6f, 0.22f) * 0.75f);
             var lamp = new GameObject("StallLamp").AddComponent<Light>();
             lamp.transform.SetParent(parent, false);
             lamp.transform.position = lampAt + Vector3.down * 0.1f;
@@ -622,8 +601,8 @@ namespace Deepbound.World
 
             Props.Crate(d, front + right * 2.25f + facing * 0.15f, 0.55f, 12f);
             Props.Crate(d, front + right * 2.25f + facing * 0.15f + Vector3.up * 0.55f, 0.42f, -20f);
-            d.Add(MeshKit.Ball(0.5f, 10, 8), Mat.Cloth, Matrix4x4.TRS(front - right * 2.2f + facing * 0.1f + Vector3.up * 0.3f, rot, new Vector3(0.42f, 0.6f, 0.38f)));
-            d.Add(MeshKit.Ball(0.5f, 10, 8), Mat.Cloth, Matrix4x4.TRS(front - right * 2.45f + back * 0.35f + Vector3.up * 0.25f, rot * Quaternion.Euler(0f, 30f, 8f), new Vector3(0.38f, 0.5f, 0.36f)));
+            CampKit.Sack(CampKit.Into(d), front - right * 2.2f + facing * 0.1f, 20f, 0.66f);
+            CampKit.Sack(CampKit.Into(d), front - right * 2.5f + back * 0.38f, 75f, 0.54f);
 
             if (kind == StallKind.Merchant) MerchantShelves(parent, d, front, rot, right, back, timber);
             else if (kind == StallKind.Smith) SmithToolWall(parent, d, front, rot, right, back, timber);
@@ -644,7 +623,7 @@ namespace Deepbound.World
             {
                 new Vector2(0f, 0f), new Vector2(0.08f, 0.02f), new Vector2(0.11f, 0.08f), new Vector2(0.1f, 0.15f),
                 new Vector2(0.04f, 0.2f), new Vector2(0.035f, 0.28f), new Vector2(0f, 0.28f),
-            }, 10);
+            }, 18, false);
             var rng = new System.Random(7);
             for (int sh = 0; sh < shelves.Length; sh++)
                 for (int k = 0; k < 9; k++)
@@ -654,10 +633,16 @@ namespace Deepbound.World
                     var at = wall + right * x + Vector3.up * (shelves[sh] + 0.025f);
                     var c = colours[(sh * 3 + k * 2 + rng.Next(2)) % colours.Length];
                     bool jar = rng.NextDouble() < 0.25;
-                    var part = MeshKit.Part(bottles, "Bottle", jar ? MeshKit.Cylinder(0.075f, 0.075f, 0.14f, 8) : flask, Mat.Glow, at, default, jar ? Vector3.one : Vector3.one * 0.75f);
+                    var part = MeshKit.Part(bottles, "Bottle", jar ? ItemKit.Tube(0.075f, 0.075f, 0.14f, 10) : flask, Mat.Glow, at, default, jar ? Vector3.one : Vector3.one * 0.75f);
                     part.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    ArtLibrary.SetGlow(part.GetComponent<Renderer>(), c * 0.55f);
-                    if (jar) d.AddBox(at + Vector3.up * 0.155f, new Vector3(0.1f, 0.03f, 0.1f), Mat.Wood, timber);
+                    ArtLibrary.SetGlow(part.GetComponent<Renderer>(), PropKit.Emissive(c, 0.75f));
+                    if (jar)
+                    {
+                        d.AddBox(at + Vector3.up * 0.155f, new Vector3(0.1f, 0.03f, 0.1f), Mat.Wood, timber);
+                        continue;
+                    }
+                    CampKit.Into(d)(MeshKit.Cylinder(0.021f, 0.025f, 0.045f, 10), Mat.Wood, timber, at + Vector3.up * 0.195f, Quaternion.identity);
+                    PropKit.Glow(bottles, "Glint", ItemKit.Orb(0.008f, 8, 5), PropKit.Emissive(new Color(0.9f, 0.85f, 0.8f), 0.7f), at + (right * 0.5f - back).normalized * 0.079f + Vector3.up * 0.082f, rot.eulerAngles, new Vector3(0.6f, 1.9f, 0.6f));
                 }
             MeshKit.MergeParts(bottles);
 
@@ -666,7 +651,7 @@ namespace Deepbound.World
                 var top = front + back * 0.1f + right * x + Vector3.up * 2.55f;
                 d.AddBox(top + Vector3.down * 0.12f, new Vector3(0.012f, 0.24f, 0.012f), Mat.Cloth, new Color(0.5f, 0.42f, 0.3f));
                 bool garlic = Mathf.Abs(x) > 1.2f;
-                d.Add(MeshKit.Ball(0.5f, 6, 5), Mat.Cloth, Matrix4x4.TRS(top + Vector3.down * 0.36f, rot, garlic ? new Vector3(0.13f, 0.28f, 0.13f) : new Vector3(0.16f, 0.3f, 0.12f)));
+                CampKit.Hanging(CampKit.Into(d), top + Vector3.down * 0.23f, garlic);
             }
         }
 
@@ -693,7 +678,7 @@ namespace Deepbound.World
             }
 
             for (int k = 0; k < 3; k++)
-                d.Add(MeshKit.Cylinder(0.07f, 0.07f, 0.02f, 10), Mat.Steel, Matrix4x4.TRS(wall + right * (-0.45f + k * 0.45f) + Vector3.up * 1.3f, rot * Quaternion.Euler(90f, 0f, 0f), Vector3.one));
+                CampKit.Horseshoe(CampKit.Into(d), wall + right * (-0.45f + k * 0.45f) + Vector3.up * 1.3f, rot);
 
             d.AddBox(wall + Vector3.up * 0.42f, new Vector3(1.4f, 0.06f, 0.45f), Mat.Wood, timber, rot);
             foreach (float sx in new[] { -0.6f, 0.6f }) d.AddBox(wall + right * sx + Vector3.up * 0.2f, new Vector3(0.07f, 0.4f, 0.4f), Mat.Wood, timber, rot);
@@ -702,9 +687,8 @@ namespace Deepbound.World
 
             var bracket = wall + right * 0.65f + Vector3.up * 1.95f + back * -0.12f;
             d.AddBox(bracket + Vector3.up * 0.12f, new Vector3(0.04f, 0.04f, 0.25f), Mat.Steel, rot);
-            var wallLamp = MeshKit.Part(parent, "ToolWallLamp", MeshKit.Box(new Vector3(0.09f, 0.14f, 0.09f)), Mat.Glow, bracket);
-            wallLamp.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ArtLibrary.SetGlow(wallLamp.GetComponent<Renderer>(), new Color(1f, 0.6f, 0.22f) * 0.6f);
+            CampKit.Lantern(CampKit.Into(d), bracket - Vector3.up * 0.08f, 0.6f);
+            CampKit.LanternGlass(parent, "ToolWallLamp", bracket - Vector3.up * 0.08f, 0.6f, new Color(1f, 0.6f, 0.22f) * 0.6f);
             var wl = new GameObject("ToolWallLight").AddComponent<Light>();
             wl.transform.SetParent(parent, false);
             wl.transform.position = bracket - back * 0.5f;
@@ -798,9 +782,9 @@ namespace Deepbound.World
 
             Stall(lights, d, AnvilSpot + S(0.8f, 0f, 0f), Vector3.right, new Color(0.2f, 0.2f, 0.24f), new Color(0.6f, 0.35f, 0.15f), counter: false, kind: StallKind.Smith);
             var forge = AnvilSpot + S(-2.6f, 0f, -1.6f);
-            d.AddBox(forge + Vector3.up * 0.7f, new Vector3(1.8f, 1.4f, 1.4f), Mat.StoneWall);
-            d.AddBox(forge + Vector3.up * 1.42f, new Vector3(1.4f, 0.05f, 1f), Mat.Flame);
-            ForgeChimney = HollowStack(d, forge + new Vector3(0f, 1.4f, -0.3f), new Vector3(0.8f, 4f, 0.8f));
+            var ember = new Color(1f, 0.35f, 0.08f) * 1.1f;
+            var coals = CampKit.Forge(d, lights, forge, ember);
+            ForgeChimney = HollowStack(d, forge + new Vector3(0f, 3.04f, -0.3f), new Vector3(0.8f, 2.36f, 0.8f));
             var forgeLight = new GameObject("ForgeGlow").AddComponent<Light>();
             forgeLight.transform.SetParent(lights, false);
             forgeLight.transform.position = forge + Vector3.up * 2f;
@@ -809,47 +793,10 @@ namespace Deepbound.World
             forgeLight.range = 7f;
             forgeLight.intensity = 3f;
 
-            d.AddBox(forge + new Vector3(0f, 2.15f, -0.1f), new Vector3(1.7f, 0.35f, 1.25f), Mat.StoneWall);
-            d.AddBox(forge + new Vector3(0f, 2.48f, -0.2f), new Vector3(1.2f, 0.32f, 1.0f), Mat.StoneWall);
-            d.AddBox(forge + new Vector3(0f, 1.0f, 0.69f), new Vector3(1.0f, 0.5f, 0.04f), Mat.Dark);
-            var coals = MeshKit.Part(lights, "ForgeCoals", MeshKit.Ball(0.5f, 10, 6), Mat.Glow, forge + Vector3.up * 1.43f, default, new Vector3(1.0f, 0.18f, 0.7f));
-            coals.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ArtLibrary.SetGlow(coals.GetComponent<Renderer>(), new Color(1f, 0.35f, 0.08f) * 1.1f);
-            var bellows = forge + new Vector3(1.15f, 0.95f, 0f);
-            d.Add(MeshKit.Ball(0.5f, 10, 6), Mat.Leather, Matrix4x4.TRS(bellows, Quaternion.Euler(0f, 0f, 20f), new Vector3(0.22f, 0.5f, 0.6f)));
-            d.AddBox(bellows + new Vector3(0f, -0.26f, 0f), new Vector3(0.3f, 0.04f, 0.62f), Mat.Wood, Quaternion.Euler(0f, 0f, 20f));
-            d.AddBox(bellows + new Vector3(-0.32f, 0.22f, 0f), new Vector3(0.4f, 0.06f, 0.06f), Mat.Steel, Quaternion.Euler(0f, 0f, 35f));
-            var trough = forge + new Vector3(0.2f, 0f, 1.35f);
-            d.AddBox(trough + Vector3.up * 0.3f, new Vector3(1.2f, 0.6f, 0.55f), Mat.StoneWall);
-            d.AddBox(trough + Vector3.up * 0.58f, new Vector3(1.02f, 0.03f, 0.4f), Mat.Dark, new Color(0.08f, 0.1f, 0.12f));
-            for (int k = 0; k < 2; k++) d.AddBox(trough + new Vector3(-0.3f + k * 0.18f, 0.63f, 0.18f), new Vector3(0.05f, 0.04f, 0.5f), Mat.Steel, Quaternion.Euler(0f, 70f + k * 12f, 0f));
-
-            var gs = CampStations.GrindstoneSpot;
-            var gWood = new Color(0.3f, 0.2f, 0.12f);
-            foreach (float sx in new[] { -0.2f, 0.2f })
-            {
-                d.AddBox(gs + new Vector3(sx, 0.39f, 0.22f), new Vector3(0.07f, 0.82f, 0.07f), Mat.Wood, gWood, Quaternion.Euler(-15f, 0f, 0f));
-                d.AddBox(gs + new Vector3(sx, 0.39f, -0.22f), new Vector3(0.07f, 0.82f, 0.07f), Mat.Wood, gWood, Quaternion.Euler(15f, 0f, 0f));
-                d.AddBox(gs + new Vector3(sx, 0.78f, 0f), new Vector3(0.07f, 0.07f, 0.24f), Mat.Wood, gWood);
-                d.AddBox(gs + new Vector3(sx, 0.2f, 0f), new Vector3(0.05f, 0.05f, 0.62f), Mat.Wood, gWood);
-            }
-            d.AddBox(gs + new Vector3(0f, 0.3f, 0f), new Vector3(0.3f, 0.14f, 0.5f), Mat.Wood);
-            d.AddBox(gs + new Vector3(0f, 0.375f, 0f), new Vector3(0.24f, 0.01f, 0.44f), Mat.Dark, new Color(0.08f, 0.1f, 0.12f));
-            d.AddBox(gs + new Vector3(0f, 0.78f, 0f), new Vector3(0.56f, 0.04f, 0.04f), Mat.Steel);
-            d.AddBox(gs + new Vector3(0.29f, 0.7f, 0f), new Vector3(0.03f, 0.18f, 0.03f), Mat.Steel);
-            d.AddBox(gs + new Vector3(0.36f, 0.62f, 0f), new Vector3(0.13f, 0.035f, 0.035f), Mat.Wood);
-            d.AddBox(gs + new Vector3(0.05f, 0.05f, -0.42f), new Vector3(0.42f, 0.04f, 0.13f), Mat.Wood, gWood);
-            var wheelPivot = MeshKit.Pivot(lights, "GrindWheel", gs + new Vector3(0f, 0.78f, 0f), new Vector3(0f, 0f, 90f));
-            MeshKit.Part(wheelPivot, "Stone", MeshKit.Cylinder(0.32f, 0.32f, 0.1f, 16), Mat.StoneWall, Vector3.zero);
-            for (int k = 0; k < 4; k++)
-            {
-                float a = k * Mathf.PI / 2f;
-                var notch = MeshKit.Part(wheelPivot, "Notch" + k, MeshKit.Box(new Vector3(0.07f, 0.12f, 0.05f)), Mat.Wood, new Vector3(Mathf.Cos(a) * 0.27f, 0f, Mathf.Sin(a) * 0.27f), new Vector3(0f, -a * Mathf.Rad2Deg, 0f));
-                ArtLibrary.Tint(notch.GetComponent<Renderer>(), new Color(0.2f, 0.14f, 0.09f));
-            }
+            var wheelPivot = CampKit.Grindstone(d, lights, CampStations.GrindstoneSpot);
             var smithy = new GameObject("SmithyFx").AddComponent<SmithyFx>();
             smithy.transform.SetParent(lights, false);
-            smithy.Init(wheelPivot, forgeLight, coals.GetComponent<Renderer>(), new Color(1f, 0.35f, 0.08f) * 1.1f);
+            smithy.Init(wheelPivot, forgeLight, coals, ember);
             Props.Barrel(d, AnvilSpot + S(-1.2f, 0f, 1.8f));
             Props.WeaponRack(d, AnvilSpot + S(-3f, 0f, 1.6f), Quaternion.Euler(0f, 90f, 0f));
 
@@ -858,8 +805,7 @@ namespace Deepbound.World
                 d.AddBox(bs + new Vector3(-0.1f, 1.3f, z), new Vector3(0.2f, 2.6f, 0.2f), Mat.Wood);
             d.AddBox(bs + new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.1f, 1.3f, 3f), Mat.Wood);
             d.AddBox(bs + new Vector3(-0.1f, 2.7f, 0f), new Vector3(0.9f, 0.08f, 3.4f), Mat.Wood, Quaternion.Euler(0f, 0f, -12f));
-            var sign = MeshKit.Part(lights, "BountySign", MeshKit.Box(new Vector3(0.06f, 0.3f, 1.4f)), Mat.Wood, bs + new Vector3(0.0f, 2.42f, 0f));
-            ArtLibrary.Tint(sign.GetComponent<Renderer>(), new Color(0.55f, 0.18f, 0.12f));
+            CampKit.NoticeBoard(d, bs);
             var bl = new GameObject("BountyLamp").AddComponent<Light>();
             bl.transform.SetParent(lights, false);
             bl.transform.position = bs + new Vector3(1.2f, 2.4f, 0f);
@@ -882,9 +828,7 @@ namespace Deepbound.World
             d.AddBox(MannequinSpot + new Vector3(0f, 0.05f, 0f), new Vector3(0.9f, 0.1f, 0.9f), Mat.Wood);
 
             var g = GongSpot;
-            foreach (float z in new[] { -1.5f, 1.5f })
-                d.AddBox(g + new Vector3(0.3f, 1.8f, z), new Vector3(0.25f, 3.6f, 0.25f), Mat.Wood);
-            d.AddBox(g + new Vector3(0.3f, 3.65f, 0f), new Vector3(0.3f, 0.3f, 3.6f), Mat.Wood);
+            CampKit.GongFrame(d, g);
             d.AddBox(g + new Vector3(-1.4f, 0.05f, 0f), new Vector3(1.6f, 0.1f, 2.4f), Mat.Rubble);
 
             d.AddBox(g + new Vector3(0.3f, 1.9f, 2.95f), new Vector3(0.14f, 3.8f, 0.14f), Mat.Wood);
@@ -894,23 +838,13 @@ namespace Deepbound.World
         private static void LampPost(MeshKit.Batcher d, Transform lights, Vector3 foot, Vector3 arm, float range = 9f, float intensity = 2.6f)
         {
             arm.y = 0f; arm.Normalize();
-            var lamp = new Color(1f, 0.72f, 0.4f);
-            var rot = Quaternion.LookRotation(arm);
-            d.AddBox(foot + Vector3.up * 0.1f, new Vector3(0.4f, 0.2f, 0.4f), Mat.StoneWall);
-            d.AddBox(foot + Vector3.up * 1.55f, new Vector3(0.11f, 2.9f, 0.11f), Mat.Steel);
-            d.AddBox(foot + arm * 0.3f + Vector3.up * 2.95f, new Vector3(0.07f, 0.07f, 0.66f), Mat.Steel, rot);
-            var at = foot + arm * 0.55f + Vector3.up * 2.62f;
-            d.AddBox(at + Vector3.up * 0.25f, new Vector3(0.03f, 0.18f, 0.03f), Mat.Steel);
-            d.AddBox(at, new Vector3(0.26f, 0.34f, 0.26f), Mat.Steel);
-            d.AddBox(at + Vector3.up * 0.2f, new Vector3(0.32f, 0.05f, 0.32f), Mat.Steel);
-            var glass = MeshKit.Part(lights, "LampGlass", MeshKit.Box(new Vector3(0.2f, 0.27f, 0.2f)), Mat.Glow, at);
-            ArtLibrary.SetGlow(glass.GetComponent<Renderer>(), lamp * 1.3f);
-            glass.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var at = CampKit.LampPost(CampKit.Into(d), foot, arm);
+            CampKit.LanternGlass(lampPanes, "LampGlass", at, 1f, LampGlow * 1.1f);
             var l = new GameObject("StationLamp").AddComponent<Light>();
             l.transform.SetParent(lights, false);
             l.transform.position = at;
             l.type = LightType.Point;
-            l.color = lamp;
+            l.color = LampGlow;
             l.range = range;
             l.intensity = intensity;
             l.shadows = LightShadows.None;
@@ -929,7 +863,7 @@ namespace Deepbound.World
             SignArt.Flat(lights, d, TavernCenter + new Vector3(TavernHalfX + 0.24f, 2.86f, 0f), Vector3.right, "Tavern", SignArt.Icon.Mug, 1.3f);
             SignArt.Hang(lights, TentMouth + new Vector3(-0.25f, TentWall + 0.06f, 0f), Vector3.left, "Games", SignArt.Icon.Dice);
             SignArt.Flat(lights, d, BountySpot + new Vector3(0.07f, 2.42f, 0f), BountyFacing, "Quests", SignArt.Icon.Scroll, 1.3f);
-            SignArt.Flat(lights, d, GongSpot + new Vector3(0.3f, 4.02f, 0f), GongFacing, "Might", SignArt.Icon.Bell, 1.2f);
+            SignArt.Flat(lights, d, GongSpot + new Vector3(0f, 4.2f, 0f), GongFacing, "Might", SignArt.Icon.Bell, 1.2f);
             SignArt.Flat(lights, d, Origin + S(10f, 0f, 11f) + new Vector3(-0.07f, 2.2f, -3.4f), Vector3.left, "Archery", SignArt.Icon.Target, 0.95f);
         }
 
@@ -952,11 +886,8 @@ namespace Deepbound.World
             for (int i = 1; i <= 3; i++)
             {
                 var at = Vector3.Lerp(wireA, wireB, i / 4f) + Vector3.down * 0.35f;
-                d.AddBox(at + Vector3.up * 0.18f, new Vector3(0.02f, 0.2f, 0.02f), Mat.Steel);
-                d.AddBox(at, new Vector3(0.22f, 0.3f, 0.22f), Mat.Steel);
-                var glass = MeshKit.Part(lights, "RangeLantern", MeshKit.Box(new Vector3(0.17f, 0.23f, 0.17f)), Mat.Glow, at);
-                ArtLibrary.SetGlow(glass.GetComponent<Renderer>(), new Color(1f, 0.72f, 0.4f) * 1.3f);
-                glass.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                CampKit.Lantern(CampKit.Into(d), at, 1f);
+                CampKit.LanternGlass(lampPanes, "RangeLantern", at, 1f, LampGlow * 1.1f);
                 var l = new GameObject("RangeLight").AddComponent<Light>();
                 l.transform.SetParent(lights, false);
                 l.transform.position = at;
@@ -1104,24 +1035,21 @@ namespace Deepbound.World
             var bar = TavernKeepSpot + new Vector3(-0.4f, 0f, 0f);
             d.AddBox(bar + new Vector3(0f, 0.55f, 0f), new Vector3(0.6f, 1.1f, 3.4f), Mat.Wood, plank * 0.8f);
             d.AddBox(bar + new Vector3(0.05f, 1.12f, 0f), new Vector3(0.75f, 0.06f, 3.5f), Mat.Wood, timber);
-            for (int i = 0; i < 5; i++)
+            foreach (var spot in CampKit.Kegs)
             {
-                var keg = c + new Vector3(-hx + 0.55f, 0.45f, -1.8f + i * 0.9f);
-
+                var keg = bar + spot;
                 d.Add(MeshKit.Cylinder(0.32f, 0.32f, 0.75f, 12), Mat.Wood, Matrix4x4.TRS(keg + new Vector3(0.375f, 0f, 0f), Quaternion.Euler(0f, 0f, 90f), Vector3.one));
                 d.Add(MeshKit.Cylinder(0.33f, 0.33f, 0.05f, 12), Mat.Steel, Matrix4x4.TRS(keg + new Vector3(0.225f, 0f, 0f), Quaternion.Euler(0f, 0f, 90f), Vector3.one));
                 d.Add(MeshKit.Cylinder(0.33f, 0.33f, 0.05f, 12), Mat.Steel, Matrix4x4.TRS(keg + new Vector3(-0.175f, 0f, 0f), Quaternion.Euler(0f, 0f, 90f), Vector3.one));
             }
             foreach (float y in new[] { 1.75f, 2.35f })
-            {
                 d.AddBox(c + new Vector3(-hx + 0.3f, y, 0f), new Vector3(0.3f, 0.05f, 4.6f), Mat.Wood, timber);
-                for (int i = 0; i < 10; i++) d.Add(MeshKit.Cylinder(0.05f, 0.05f, 0.14f, 8), Mat.Wood, Matrix4x4.Translate(c + new Vector3(-hx + 0.3f, y + 0.1f, -2.05f + i * 0.45f)));
-            }
+            CampKit.TavernBar(d, bar, 1.775f, 2.375f, plank * 0.8f, timber);
 
             d.AddBox(TavernBandSpot + new Vector3(0f, 0.12f, -0.95f), new Vector3(3.2f, 0.25f, 1.6f), Mat.Wood, plank * 0.9f);
             foreach (var at in new[] { c + new Vector3(-0.6f, 0f, 2.6f), c + new Vector3(2.9f, 0f, 2.9f), c + new Vector3(-1.3f, 0f, -2.6f), c + new Vector3(0.7f, 0f, -0.9f), c + new Vector3(4.4f, 0f, -1.1f) })
             {
-                if (!d.AddModel("round_wooden_table_01", 0.78f, at, at.x * 37f))
+                if (!ModelLod.Add(d, "round_wooden_table_01", 0.78f, at, at.x * 37f))
                 {
                     d.Add(MeshKit.Cylinder(0.08f, 0.14f, 0.75f, 8), Mat.Wood, Matrix4x4.Translate(at));
                     d.Add(MeshKit.Cylinder(0.6f, 0.6f, 0.06f, 14), Mat.Wood, Matrix4x4.Translate(at + Vector3.up * 0.75f));
@@ -1130,10 +1058,10 @@ namespace Deepbound.World
                 {
                     float a = k * 120f * Mathf.Deg2Rad + 0.4f;
                     var stool = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.95f;
-                    if (!d.AddModel(k == 1 ? "wooden_stool_02" : "wooden_stool_01", 0.47f, stool, k * 50f + at.z * 20f))
+                    if (!ModelLod.Add(d, k == 1 ? "wooden_stool_02" : "wooden_stool_01", 0.47f, stool, k * 50f + at.z * 20f))
                         d.Add(MeshKit.Cylinder(0.18f, 0.16f, 0.45f, 8), Mat.Wood, Matrix4x4.Translate(stool));
                 }
-                if (!d.AddModel("brass_goblets", 0.16f, at + new Vector3(0.15f, 0.78f, 0.1f), at.x * 50f))
+                if (!ModelLod.Add(d, "brass_goblets", 0.16f, at + new Vector3(0.15f, 0.78f, 0.1f), at.x * 50f))
                     d.Add(MeshKit.Cylinder(0.05f, 0.05f, 0.13f, 8), Mat.Wood, Matrix4x4.Translate(at + new Vector3(0.15f, 0.78f, 0.1f)));
 
                 d.Add(MeshKit.Cylinder(0.03f, 0.03f, 0.1f, 6), Mat.Bone, Matrix4x4.Translate(at + new Vector3(-0.2f, 0.78f, -0.1f)));
@@ -1178,11 +1106,9 @@ namespace Deepbound.World
             stageLamp.color = new Color(1f, 0.62f, 0.34f);
             stageLamp.range = 7f;
             stageLamp.intensity = 1.6f;
-            d.AddBox(lampAt + new Vector3(0f, 0.45f, 0f), new Vector3(0.03f, 0.6f, 0.03f), Mat.Steel);
-            d.AddBox(lampAt + new Vector3(0f, 0.12f, 0f), new Vector3(0.2f, 0.05f, 0.2f), Mat.Steel);
-            d.AddBox(lampAt + new Vector3(0f, -0.14f, 0f), new Vector3(0.18f, 0.04f, 0.18f), Mat.Steel);
-            var lampPane = MeshKit.Part(lights, "BarLantern", MeshKit.Box(new Vector3(0.13f, 0.2f, 0.13f)), Mat.Glow, lampAt);
-            ArtLibrary.SetGlow(lampPane.GetComponent<Renderer>(), new Color(1f, 0.55f, 0.18f) * 0.8f);
+            d.AddBox(lampAt + new Vector3(0f, 0.5f, 0f), new Vector3(0.022f, 0.5f, 0.022f), Mat.Steel);
+            CampKit.Lantern(CampKit.Into(d), lampAt, 0.9f);
+            CampKit.LanternGlass(lights, "BarLantern", lampAt, 0.9f, new Color(1f, 0.55f, 0.18f) * 0.8f);
 
             var signArm = c + new Vector3(hx + 0.6f, doorH + 0.5f, -door - 0.5f);
             d.AddBox(signArm, new Vector3(1.2f, 0.06f, 0.06f), Mat.Steel);
@@ -1216,15 +1142,13 @@ namespace Deepbound.World
             d.Add(MeshKit.Cylinder(0.18f, 0.15f, 0.32f, 10), Mat.Wood, Matrix4x4.Translate(YardSpot + new Vector3(-0.9f, 0f, -0.8f)));
             for (int i = 0; i < 4; i++) d.AddBox(YardSpot + new Vector3(-1.05f, 0.6f, -0.3f + i * 0.18f), new Vector3(0.04f, 1.2f, 0.03f), Mat.Wood, Quaternion.Euler(0f, 0f, 10f));
 
-            var post = YardSpot + new Vector3(0.45f, 0f, -1.7f);
+            var post = YardSpot + new Vector3(0.45f, 0f, -2.55f);
             d.AddBox(post + Vector3.up * 1.2f, new Vector3(0.12f, 2.4f, 0.12f), Mat.Wood);
-            d.AddBox(post + new Vector3(0f, 2.35f, 0.3f), new Vector3(0.06f, 0.06f, 0.6f), Mat.Wood);
-            var yardLamp = post + new Vector3(0f, 2.05f, 0.55f);
-            d.AddBox(yardLamp + Vector3.up * 0.13f, new Vector3(0.18f, 0.04f, 0.18f), Mat.Steel);
-            d.AddBox(yardLamp + Vector3.down * 0.12f, new Vector3(0.16f, 0.03f, 0.16f), Mat.Steel);
-            var yardPane = MeshKit.Part(lights, "YardLantern", MeshKit.Box(new Vector3(0.12f, 0.2f, 0.12f)), Mat.Glow, yardLamp);
-            yardPane.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ArtLibrary.SetGlow(yardPane.GetComponent<Renderer>(), new Color(1f, 0.6f, 0.22f) * 0.75f);
+            d.AddBox(post + new Vector3(0f, 2.35f, 0.72f), new Vector3(0.06f, 0.06f, 1.44f), Mat.Wood);
+            d.AddBox(post + new Vector3(0f, 2.1f, 0.25f), new Vector3(0.05f, 0.05f, 0.66f), Mat.Wood, Quaternion.Euler(-45f, 0f, 0f));
+            var yardLamp = post + new Vector3(0f, 2.05f, 1.4f);
+            CampKit.Lantern(CampKit.Into(d), yardLamp, 0.9f);
+            CampKit.LanternGlass(lights, "YardLantern", yardLamp, 0.9f, new Color(1f, 0.6f, 0.22f) * 0.75f);
             var yl = new GameObject("YardLamp").AddComponent<Light>();
             yl.transform.SetParent(lights, false);
             yl.transform.position = yardLamp + Vector3.down * 0.1f;

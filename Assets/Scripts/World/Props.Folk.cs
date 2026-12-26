@@ -8,6 +8,7 @@ namespace Deepbound.World
     {
         private static readonly Color FolkBoots = new Color(0.17f, 0.11f, 0.07f), FolkTrousers = new Color(0.2f, 0.17f, 0.14f);
         private static readonly Color FolkBrass = new Color(0.72f, 0.56f, 0.3f), FolkIron = new Color(0.42f, 0.42f, 0.45f);
+        private const float SkullBack = 1.04f;
         private static readonly Vector3 FolkHeadAt = new Vector3(0f, 1.63f, 0.02f), FolkHeadR = new Vector3(0.118f, 0.14f, 0.13f);
 
         public static Transform Townsfolk(Transform parent, Vector3 floor, Vector3 lookAt, Folk folk)
@@ -66,8 +67,10 @@ namespace Deepbound.World
                 idle.ArmR = GroupArm(root, 1f, bulk, "Haft", "HammerHead", "PracticeSword", "SwordGuard", "PalmRune", "Bracer", "Tankard");
                 idle.ArmL = GroupArm(root, -1f, bulk, "PalmRune", "Bracer", "Pincushion");
                 var striker = idle.ArmR.Find("HammerHead");
-                if (striker != null) idle.Striker = striker;
+                // Merging deletes the hammer head itself, so the sparks fly from an empty pivot left in its place.
+                if (striker != null) idle.Striker = MeshKit.Pivot(idle.ArmR, "Striker", striker.localPosition);
             }
+            MeshKit.MergeParts(root);
             return root;
         }
 
@@ -101,14 +104,16 @@ namespace Deepbound.World
 
         private static Mesh HairCap(string key, float front, float back, float puff)
         {
-            var r = FolkHeadR + Vector3.one * (0.006f + puff);
+            // Both meshes are faceted, so a thinner cap, or one without the skull's longer back, lets the scalp show through.
+            var r = FolkHeadR + Vector3.one * (0.009f + puff);
             return BeastKit.Blob("folkHair" + key, r, 16, 12, p =>
             {
+                if (p.z < 0f) p.z *= SkullBack;
                 float a = Mathf.Abs(Mathf.Atan2(p.x, p.z)) / Mathf.PI;
                 float line = Mathf.Lerp(front, back, Mathf.SmoothStep(0f, 1f, a));
                 float tuck = Mathf.Clamp01((line - p.y) / 0.02f);
                 p *= Mathf.Lerp(1f, 0.86f, tuck);
-                p += p.normalized * 0.004f * Mathf.Sin(Mathf.Atan2(p.x, p.z) * 14f + p.y * 60f) * (1f - tuck);
+                p += p.normalized * 0.002f * (1f + Mathf.Sin(Mathf.Atan2(p.x, p.z) * 14f + p.y * 60f)) * (1f - tuck);
                 return p;
             });
         }
@@ -165,7 +170,7 @@ namespace Deepbound.World
             if (folk != Folk.Priest && folk != Folk.Runewright)
             {
                 float front = wz[2] - 0.004f;
-                BeastKit.Put(root, "Placket", BeastKit.Sweep("folkPlacket" + bk + (woman ? "w" : ""), BeastKit.Curve(6, new Vector3(0f, 0.97f, wz[0] + 0.002f), new Vector3(0f, 1.2f, front + 0.008f), new Vector3(0f, 1.42f, wz[4] + 0.004f)), BeastKit.Fill(6, 0.022f), BeastKit.Fill(6, 0.005f), 4, Vector3.forward), Mat.Cloth, coat * 0.7f, Vector3.zero);
+                BeastKit.Put(root, "Placket", BeastKit.Sweep("folkPlacketTop" + bk + (woman ? "w" : ""), BeastKit.Curve(8, new Vector3(0f, 0.97f, wz[0] + 0.002f), new Vector3(0f, 1.2f, front + 0.008f), new Vector3(0f, 1.4f, wz[4] + 0.003f), new Vector3(0f, 1.475f, Mathf.Lerp(wz[5], wz[6], 0.4f) + 0.002f)), BeastKit.Taper(8, 0.022f, 0.017f), BeastKit.Taper(8, 0.004f, 0.003f), 4, Vector3.forward), Mat.Cloth, coat * 0.7f, Vector3.zero);
                 for (int i = 0; i < 4; i++)
                 {
                     float y = 1.02f + i * 0.11f;
@@ -178,7 +183,7 @@ namespace Deepbound.World
             BeastKit.Put(root, "Collar", BeastKit.Drape("folkCollar", new[] { new Vector2(0.068f, 1.548f), new Vector2(0.098f, 1.518f), new Vector2(0.13f, 1.497f) }, 0f, 360f, 8, 0.008f, 0f, 4, 0.9f, 0.007f, 22, 3), Mat.Cloth, coat * 0.7f, Vector3.zero);
             foreach (float s in new[] { -1f, 1f })
                 BeastKit.Put(root, "Shoulder", BeastKit.Egg(new Vector3(0.068f, 0.064f, 0.072f) * bulk * (woman ? 0.88f : 1f), 10, 7), Mat.Cloth, coat * 0.95f, new Vector3(s * 0.252f * bulk * (woman ? 0.93f : 1f), 1.395f, 0f));
-            BeastKit.Put(root, "NeckSkin", BeastKit.Sweep("folkNeck", new[] { new Vector3(0f, 1.47f, 0.005f), new Vector3(0f, 1.52f, 0.012f), new Vector3(0f, 1.57f, 0.02f) }, new[] { 0.058f, 0.052f, 0.05f }, new[] { 0.054f, 0.048f, 0.047f }, 9), Mat.Marble, skin * 0.95f, Vector3.zero);
+            BeastKit.Put(root, "NeckSkin", BeastKit.Sweep("folkNeck", new[] { new Vector3(0f, 1.47f, 0.005f), new Vector3(0f, 1.52f, 0.012f), new Vector3(0f, 1.57f, 0.02f) }, new[] { 0.058f, 0.052f, 0.05f }, new[] { 0.054f, 0.048f, 0.047f }, 9), Mat.Skin, skin * 0.95f, Vector3.zero);
             FolkHead(root, folk, skin, hair, woman);
         }
 
@@ -191,29 +196,29 @@ namespace Deepbound.World
             {
                 float low = Mathf.Clamp01(-p.y / FolkHeadR.y);
                 p.x *= 1f - 0.22f * low * low;
-                if (p.z < 0f) p.z *= 1.04f;
+                if (p.z < 0f) p.z *= SkullBack;
                 foreach (float ex in new[] { -0.042f, 0.042f })
                 {
                     float d = new Vector2((p.x - ex) / 0.026f, (p.y - 0.025f) / 0.018f).magnitude;
                     if (p.z > 0.05f && d < 1f) p.z -= 0.012f * (1f - d * d);
                 }
                 return p;
-            }), Mat.Marble, skin, c);
-            BeastKit.Put(root, "Jaw", woman ? BeastKit.Blob("folkJawW", new Vector3(0.066f, 0.038f, 0.068f), 12, 7, p => { if (p.y < 0f) p.x *= 1f - 0.4f * -p.y / 0.038f; return p; }) : BeastKit.Blob("folkJaw", new Vector3(0.078f, 0.045f, 0.075f), 12, 7, p => { if (p.y < 0f) p.x *= 1f - 0.25f * -p.y / 0.045f; return p; }), Mat.Marble, skin * 0.98f, new Vector3(0f, woman ? 1.562f : 1.555f, woman ? 0.062f : 0.058f));
-            BeastKit.Put(root, "Nose", BeastKit.Sweep("folkNoseBridge", BeastKit.Curve(5, new Vector3(0f, 1.665f, 0.136f), new Vector3(0f, 1.635f, 0.15f), new Vector3(0f, 1.606f, 0.158f)), new[] { 0.009f, 0.011f, 0.013f, 0.016f, 0.018f }, new[] { 0.008f, 0.011f, 0.013f, 0.014f, 0.014f }, 6), Mat.Marble, skin * 0.94f, Vector3.zero);
+            }), Mat.Skin, skin, c);
+            BeastKit.Put(root, "Jaw", woman ? BeastKit.Blob("folkJawW", new Vector3(0.066f, 0.038f, 0.068f), 12, 7, p => { if (p.y < 0f) p.x *= 1f - 0.4f * -p.y / 0.038f; return p; }) : BeastKit.Blob("folkJaw", new Vector3(0.078f, 0.045f, 0.075f), 12, 7, p => { if (p.y < 0f) p.x *= 1f - 0.25f * -p.y / 0.045f; return p; }), Mat.Skin, skin * 0.98f, new Vector3(0f, woman ? 1.562f : 1.555f, woman ? 0.062f : 0.058f));
+            BeastKit.Put(root, "Nose", BeastKit.Sweep("folkNoseBridge", BeastKit.Curve(5, new Vector3(0f, 1.665f, 0.136f), new Vector3(0f, 1.635f, 0.15f), new Vector3(0f, 1.606f, 0.158f)), new[] { 0.009f, 0.011f, 0.013f, 0.016f, 0.018f }, new[] { 0.008f, 0.011f, 0.013f, 0.014f, 0.014f }, 6), Mat.Skin, skin * 0.94f, Vector3.zero);
             foreach (float s in new[] { -1f, 1f })
-                BeastKit.Put(root, "Nose", BeastKit.Egg(new Vector3(0.011f, 0.009f, 0.01f), 7, 4), Mat.Marble, skin * 0.92f, new Vector3(s * 0.014f, 1.603f, 0.15f));
-            BeastKit.Put(root, "Mouth", BeastKit.Sweep("folkLipU", BeastKit.Curve(5, new Vector3(-0.027f, 1.566f, 0.13f), new Vector3(0f, 1.571f, 0.139f), new Vector3(0.027f, 1.566f, 0.13f)), new[] { 0.004f, 0.007f, 0.008f, 0.007f, 0.004f }, BeastKit.Fill(5, 0.0045f), 4, Vector3.up), Mat.Marble, Color.Lerp(skin, woman ? new Color(0.76f, 0.34f, 0.34f) : new Color(0.62f, 0.3f, 0.28f), woman ? 0.5f : 0.55f), Vector3.zero);
-            BeastKit.Put(root, "Mouth", BeastKit.Sweep("folkLipL", BeastKit.Curve(5, new Vector3(-0.022f, 1.561f, 0.129f), new Vector3(0f, 1.556f, 0.137f), new Vector3(0.022f, 1.561f, 0.129f)), new[] { 0.004f, 0.007f, 0.009f, 0.007f, 0.004f }, BeastKit.Fill(5, 0.005f), 4, Vector3.up), Mat.Marble, Color.Lerp(skin, woman ? new Color(0.8f, 0.4f, 0.38f) : new Color(0.66f, 0.36f, 0.32f), 0.45f), Vector3.zero);
+                BeastKit.Put(root, "Nose", BeastKit.Egg(new Vector3(0.011f, 0.009f, 0.01f), 7, 4), Mat.Skin, skin * 0.92f, new Vector3(s * 0.014f, 1.603f, 0.15f));
+            BeastKit.Put(root, "Mouth", BeastKit.Sweep("folkLipU", BeastKit.Curve(5, new Vector3(-0.027f, 1.566f, 0.13f), new Vector3(0f, 1.571f, 0.139f), new Vector3(0.027f, 1.566f, 0.13f)), new[] { 0.004f, 0.007f, 0.008f, 0.007f, 0.004f }, BeastKit.Fill(5, 0.0045f), 4, Vector3.up), Mat.Skin, Color.Lerp(skin, woman ? new Color(0.76f, 0.34f, 0.34f) : new Color(0.62f, 0.3f, 0.28f), woman ? 0.5f : 0.55f), Vector3.zero);
+            BeastKit.Put(root, "Mouth", BeastKit.Sweep("folkLipL", BeastKit.Curve(5, new Vector3(-0.022f, 1.561f, 0.129f), new Vector3(0f, 1.556f, 0.137f), new Vector3(0.022f, 1.561f, 0.129f)), new[] { 0.004f, 0.007f, 0.009f, 0.007f, 0.004f }, BeastKit.Fill(5, 0.005f), 4, Vector3.up), Mat.Skin, Color.Lerp(skin, woman ? new Color(0.8f, 0.4f, 0.38f) : new Color(0.66f, 0.36f, 0.32f), 0.45f), Vector3.zero);
             foreach (float s in new[] { -1f, 1f })
             {
                 float ex = s * 0.042f;
-                BeastKit.Put(root, "Ear", BeastKit.Blob("folkEar" + s, new Vector3(0.012f, 0.032f, 0.022f), 8, 6, p => { if (p.x * s > 0f) p.x *= 0.5f; return p; }), Mat.Marble, skin * 0.93f, new Vector3(s * 0.116f, 1.622f, 0.004f), new Vector3(0f, s * 14f, 0f));
-                BeastKit.Put(root, "EyeWhite", BeastKit.Egg(new Vector3(0.019f, 0.013f, 0.012f), 9, 6), Mat.Marble, new Color(0.93f, 0.9f, 0.85f), new Vector3(ex, 1.655f, 0.127f));
+                BeastKit.Put(root, "Ear", BeastKit.Blob("folkEar" + s, new Vector3(0.012f, 0.032f, 0.022f), 8, 6, p => { if (p.x * s > 0f) p.x *= 0.5f; return p; }), Mat.Skin, skin * 0.93f, new Vector3(s * 0.116f, 1.622f, 0.004f), new Vector3(0f, s * 14f, 0f));
+                BeastKit.Put(root, "EyeWhite", BeastKit.Egg(new Vector3(0.019f, 0.013f, 0.012f), 9, 6), Mat.Skin, new Color(0.93f, 0.9f, 0.85f), new Vector3(ex, 1.655f, 0.127f));
                 BeastKit.Put(root, "Pupil", BeastKit.Egg(new Vector3(0.0092f, 0.0092f, 0.004f), 8, 4), Mat.Cloth, folk == Folk.Runewright ? new Color(0.35f, 0.55f, 0.75f) : new Color(0.22f, 0.15f, 0.09f), new Vector3(ex, 1.655f, 0.137f));
                 BeastKit.Lit(root, "Glint", BeastKit.Egg(new Vector3(0.0028f, 0.0028f, 0.0015f), 4, 3), new Color(1f, 0.95f, 0.85f) * 0.6f, new Vector3(ex + 0.004f, 1.659f, 0.1405f));
-                BeastKit.Put(root, "Eye", BeastKit.Sweep("folkLid" + s, BeastKit.Curve(5, new Vector3(ex - 0.021f, 1.656f, 0.127f), new Vector3(ex, 1.668f, 0.137f), new Vector3(ex + 0.021f, 1.656f, 0.127f)), new[] { 0.003f, 0.006f, 0.007f, 0.006f, 0.003f }, BeastKit.Fill(5, 0.0045f), 4, Vector3.up), Mat.Marble, skin * 0.9f, Vector3.zero);
-                BeastKit.Put(root, "Cheek", BeastKit.Egg(new Vector3(0.026f, 0.018f, 0.014f), 7, 5), Mat.Marble, Color.Lerp(skin, new Color(0.8f, 0.42f, 0.38f), 0.3f), new Vector3(s * 0.068f, 1.612f, 0.112f));
+                BeastKit.Put(root, "Eye", BeastKit.Sweep("folkLid" + s, BeastKit.Curve(5, new Vector3(ex - 0.021f, 1.656f, 0.127f), new Vector3(ex, 1.668f, 0.137f), new Vector3(ex + 0.021f, 1.656f, 0.127f)), new[] { 0.003f, 0.006f, 0.007f, 0.006f, 0.003f }, BeastKit.Fill(5, 0.0045f), 4, Vector3.up), Mat.Skin, skin * 0.9f, Vector3.zero);
+                BeastKit.Put(root, "Cheek", BeastKit.Egg(new Vector3(0.026f, 0.018f, 0.014f), 7, 5), Mat.Skin, Color.Lerp(skin, new Color(0.8f, 0.42f, 0.38f), 0.3f), new Vector3(s * 0.068f, 1.612f, 0.112f));
                 float bw = woman ? 0.6f : 1f;
                 BeastKit.Put(root, "Brow", BeastKit.Sweep("folkBrow" + s + (woman ? "w" : ""), BeastKit.Curve(5, new Vector3(ex - s * 0.024f * bw, 1.68f, 0.131f), new Vector3(ex, 1.688f, 0.136f), new Vector3(ex + s * 0.026f, 1.682f, 0.124f)), new[] { 0.003f * bw, 0.006f * bw, 0.0065f * bw, 0.005f * bw, 0.002f }, BeastKit.Fill(5, 0.004f), 4, Vector3.forward), Mat.Cloth, hair * (woman ? 1f : 0.85f), Vector3.zero);
             }
@@ -231,26 +236,26 @@ namespace Deepbound.World
             if (praying)
             {
                 var palm = wr + new Vector3(-s * 0.017f, 0.06f, 0.02f);
-                BeastKit.Put(root, "Hand", BeastKit.Blob("folkPrayPalm", new Vector3(0.012f, 0.045f, 0.033f), 9, 6), Mat.Marble, skin, palm, new Vector3(-10f, 0f, s * -6f));
+                BeastKit.Put(root, "Hand", BeastKit.Blob("folkPrayPalm", new Vector3(0.012f, 0.045f, 0.033f), 9, 6), Mat.Skin, skin, palm, new Vector3(-10f, 0f, s * -6f));
                 for (int f = 0; f < 4; f++)
                 {
                     var b0 = new Vector3(-s * 0.002f, 0.035f, 0.022f - f * 0.014f);
-                    BeastKit.Put(root, "Hand", BeastKit.Sweep("folkPrayFinger" + f + "_" + s, new[] { b0, b0 + new Vector3(0f, 0.025f - f * 0.002f, 0.004f), b0 + new Vector3(0f, 0.046f - f * 0.006f, 0.006f) }, new[] { 0.0075f, 0.0068f, 0.006f }, new[] { 0.0072f, 0.0065f, 0.0055f }, 5), Mat.Marble, skin * 0.98f, palm);
+                    BeastKit.Put(root, "Hand", BeastKit.Sweep("folkPrayFinger" + f + "_" + s, new[] { b0, b0 + new Vector3(0f, 0.025f - f * 0.002f, 0.004f), b0 + new Vector3(0f, 0.046f - f * 0.006f, 0.006f) }, new[] { 0.0075f, 0.0068f, 0.006f }, new[] { 0.0072f, 0.0065f, 0.0055f }, 5), Mat.Skin, skin * 0.98f, palm);
                 }
-                BeastKit.Put(root, "Thumb", BeastKit.Sweep("folkPrayThumb" + s, new[] { new Vector3(0f, -0.01f, 0.03f), new Vector3(0f, 0.012f, 0.044f), new Vector3(-s * 0.002f, 0.03f, 0.048f) }, new[] { 0.009f, 0.008f, 0.007f }, new[] { 0.009f, 0.008f, 0.007f }, 5), Mat.Marble, skin, palm);
+                BeastKit.Put(root, "Thumb", BeastKit.Sweep("folkPrayThumb" + s, new[] { new Vector3(0f, -0.01f, 0.03f), new Vector3(0f, 0.012f, 0.044f), new Vector3(-s * 0.002f, 0.03f, 0.048f) }, new[] { 0.009f, 0.008f, 0.007f }, new[] { 0.009f, 0.008f, 0.007f }, 5), Mat.Skin, skin, palm);
                 return;
             }
             var turn = Quaternion.FromToRotation(Vector3.down, axis);
             var hand = wr + turn * new Vector3(0f, -0.05f, 0.012f);
             var handEuler = turn.eulerAngles;
-            BeastKit.Put(root, "Hand", BeastKit.Blob("folkPalm", new Vector3(0.022f, 0.04f, 0.034f), 9, 6, p => { p.x *= 1f - 0.2f * Mathf.Clamp01(p.y / 0.04f); return p; }), Mat.Marble, skin, hand, handEuler);
+            BeastKit.Put(root, "Hand", BeastKit.Blob("folkPalm", new Vector3(0.022f, 0.04f, 0.034f), 9, 6, p => { p.x *= 1f - 0.2f * Mathf.Clamp01(p.y / 0.04f); return p; }), Mat.Skin, skin, hand, handEuler);
             for (int f = 0; f < 4; f++)
             {
                 var b0 = new Vector3(s * 0.002f, -0.034f, 0.024f - f * 0.016f);
                 var tip = b0 + new Vector3(-s * 0.012f, -0.038f + f * 0.003f, 0.012f);
-                BeastKit.Put(root, "Hand", BeastKit.Sweep("folkFinger" + f + "_" + s, BeastKit.Curve(4, b0, b0 + new Vector3(0f, -0.024f, 0.002f), tip), new[] { 0.0085f, 0.0078f, 0.007f, 0.006f }, new[] { 0.0082f, 0.0075f, 0.0068f, 0.0058f }, 5), Mat.Marble, skin * 0.98f, hand, handEuler);
+                BeastKit.Put(root, "Hand", BeastKit.Sweep("folkFinger" + f + "_" + s, BeastKit.Curve(4, b0, b0 + new Vector3(0f, -0.024f, 0.002f), tip), new[] { 0.0085f, 0.0078f, 0.007f, 0.006f }, new[] { 0.0082f, 0.0075f, 0.0068f, 0.0058f }, 5), Mat.Skin, skin * 0.98f, hand, handEuler);
             }
-            BeastKit.Put(root, "Thumb", BeastKit.Sweep("folkThumb" + s, BeastKit.Curve(4, new Vector3(-s * 0.016f, 0.012f, 0.026f), new Vector3(-s * 0.024f, -0.012f, 0.04f), new Vector3(-s * 0.018f, -0.034f, 0.046f)), new[] { 0.011f, 0.0095f, 0.0085f, 0.007f }, new[] { 0.0105f, 0.009f, 0.008f, 0.0065f }, 5), Mat.Marble, skin, hand, handEuler);
+            BeastKit.Put(root, "Thumb", BeastKit.Sweep("folkThumb" + s, BeastKit.Curve(4, new Vector3(-s * 0.016f, 0.012f, 0.026f), new Vector3(-s * 0.024f, -0.012f, 0.04f), new Vector3(-s * 0.018f, -0.034f, 0.046f)), new[] { 0.011f, 0.0095f, 0.0085f, 0.007f }, new[] { 0.0105f, 0.009f, 0.008f, 0.0065f }, 5), Mat.Skin, skin, hand, handEuler);
         }
 
         private static Transform GroupArm(Transform root, float side, float bulk, params string[] extra)
@@ -325,9 +330,9 @@ namespace Deepbound.World
                 }
                 case Folk.Sergeant:
                 {
-                    BeastKit.Put(root, "Helm", BeastKit.Shell("folkKettleHat", new Vector3(0.14f, 0.13f, 0.15f), 0f, 90f, -180f, 180f, 0.008f, 20, 6), Mat.Steel, FolkIron, FolkHeadAt + new Vector3(0f, 0.035f, -0.008f));
-                    BeastKit.Put(root, "HelmBrim", BeastKit.Blob("folkKettleBrim", new Vector3(0.23f, 0.01f, 0.24f), 24, 4, p => { p.y -= 0.03f * (new Vector2(p.x, p.z).magnitude / 0.23f); return p; }), Mat.Steel, FolkIron * 0.9f, FolkHeadAt + new Vector3(0f, 0.035f, -0.008f));
-                    BeastKit.Put(root, "HelmBrim", Ring("kettleRidge", FolkHeadAt + new Vector3(0f, 0.04f, -0.008f), 0.142f, 0.152f, 0.008f, 0.01f, 22), Mat.Steel, FolkIron * 1.2f, Vector3.zero);
+                    BeastKit.Put(root, "Helm", BeastKit.Shell("folkKettleHat", new Vector3(0.14f, 0.13f, 0.15f), 0f, 90f, -180f, 180f, 0.008f, 20, 6), Mat.Steel, FolkIron, FolkHeadAt + new Vector3(0f, 0.062f, -0.012f));
+                    BeastKit.Put(root, "HelmBrim", BeastKit.Blob("folkKettleBrim", new Vector3(0.23f, 0.01f, 0.24f), 24, 4, p => { p.y -= 0.03f * (new Vector2(p.x, p.z).magnitude / 0.23f); return p; }), Mat.Steel, FolkIron * 0.9f, FolkHeadAt + new Vector3(0f, 0.062f, -0.012f));
+                    BeastKit.Put(root, "HelmBrim", Ring("kettleRidge", FolkHeadAt + new Vector3(0f, 0.067f, -0.012f), 0.142f, 0.152f, 0.008f, 0.01f, 22), Mat.Steel, FolkIron * 1.2f, Vector3.zero);
                     BeastKit.Put(root, "Hair", HairCap("sergeant", 0.04f, -0.06f, 0f), Mat.Cloth, hair, FolkHeadAt);
                     BeastKit.Put(root, "Mail", BeastKit.Drape("folkAventail", new[] { new Vector2(0.085f, 1.57f), new Vector2(0.16f, 1.5f), new Vector2(0.3f, 1.45f), new Vector2(0.345f, 1.4f) }, 0f, 360f, 16, 0.006f, 0.015f, 9, 0.75f, 0.008f, 32, 4), Mat.Steel, FolkIron * 0.62f, Vector3.zero);
                     BeastKit.Put(root, "Moustache", BeastKit.Sweep("folkSergeantTache", BeastKit.Curve(7, new Vector3(-0.055f, 1.55f, 0.115f), new Vector3(-0.02f, 1.578f, 0.142f), new Vector3(0.02f, 1.578f, 0.142f), new Vector3(0.055f, 1.55f, 0.115f)), new[] { 0.004f, 0.009f, 0.012f, 0.013f, 0.012f, 0.009f, 0.004f }, BeastKit.Fill(7, 0.008f), 4, Vector3.up), Mat.Cloth, new Color(0.25f, 0.16f, 0.1f), Vector3.zero);
@@ -622,7 +627,6 @@ namespace Deepbound.World
             }
             BeastKit.Put(pack, "Ladle", BeastKit.Rod(new Vector3(-0.2f, 0.1f, -0.14f), new Vector3(-0.23f, -0.12f, -0.15f), 0.006f, 0.005f, 5), Mat.Wood, new Color(0.5f, 0.36f, 0.22f), Vector3.zero);
             BeastKit.Put(pack, "Ladle", BeastKit.Shell("silasLadleBowl", new Vector3(0.03f, 0.03f, 0.03f), -90f, 0f, -180f, 180f, 0.004f, 10, 4), Mat.Wood, new Color(0.5f, 0.36f, 0.22f), new Vector3(-0.232f, -0.14f, -0.152f), new Vector3(180f, 0f, 0f));
-            MeshKit.MergeParts(pack);
             foreach (float s in new[] { -1f, 1f })
             {
                 var strap = BeastKit.Curve(8, new Vector3(s * 0.12f, 1.28f, -0.29f), new Vector3(s * 0.15f, 1.5f, -0.08f), new Vector3(s * 0.17f, 1.42f, 0.2f), new Vector3(s * 0.13f, 1.12f, 0.27f));
@@ -633,6 +637,7 @@ namespace Deepbound.World
             silas.Who = FolkId.Silas;
             silas.DisplayName = "Silas Crane";
             silas.Trade = "Merchant";
+            MeshKit.MergeParts(root);
         }
 
         private static void FolkKneel(Transform root, Color coat)

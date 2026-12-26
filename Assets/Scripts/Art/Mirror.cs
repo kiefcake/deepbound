@@ -13,6 +13,7 @@ namespace Deepbound.Art
         private Camera cam;
         private RenderTexture rt;
         private Renderer glass;
+        private bool dulled;
         private readonly List<Renderer> shown = new List<Renderer>();
 
         public static Mirror Build(Transform parent, Vector3 centre, Vector3 facing, Vector2 size)
@@ -46,6 +47,7 @@ namespace Deepbound.Art
             if (baseMat == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) { glass.enabled = false; return; }
             var mat = new Material(baseMat) { name = "MirrorGlass" };
             rt = new RenderTexture(Mathf.RoundToInt(360 * Size.x / Size.y * 1.6f), 576, 24) { name = "MirrorRT", filterMode = FilterMode.Point };
+            Dull();
             mat.mainTexture = rt;
             if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", rt);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.9f));
@@ -65,6 +67,24 @@ namespace Deepbound.Art
             data.antialiasing = AntialiasingMode.None;
             data.requiresDepthTexture = false;
             data.requiresColorTexture = false;
+        }
+
+        // Out of range the camera stops, which would leave the glass black or showing a frozen old view.
+        private void Update()
+        {
+            if (rt == null || ViewCamera.Current == null) return;
+            bool far = (ViewCamera.Current.transform.position - transform.position).sqrMagnitude >= Range * Range;
+            if (far && !dulled) Dull();
+            dulled = far;
+        }
+
+        private void Dull()
+        {
+            var active = RenderTexture.active;
+            RenderTexture.active = rt;
+            GL.Clear(true, true, new Color(0.022f, 0.026f, 0.036f));
+            RenderTexture.active = active;
+            dulled = true;
         }
 
         private void OnEnable()

@@ -159,7 +159,7 @@ namespace Deepbound.World
             W(body, "BeamR", new Vector3(0.14f, 0.16f, 4.2f), new Vector3(0.7f, 0.86f, 0f), default, 0.7f);
             W(body, "Deck", new Vector3(2.2f, 0.1f, 4f), new Vector3(0f, 1.0f, 0f));
             for (int i = 0; i < 7; i++) W(body, "Plank" + i, new Vector3(0.02f, 0.11f, 4f), new Vector3(-0.95f + i * 0.32f, 1.01f, 0f), default, 0.6f);
-            foreach (float z in new[] { -1.9f, 1.9f }) MeshKit.Part(body, "Band", MeshKit.Box(new Vector3(2.26f, 0.06f, 0.06f)), Mat.Steel, new Vector3(0f, 1.0f, z));
+            foreach (float z in new[] { -1.9f, 1.9f }) PropKit.Put(body, "Band", MeshKit.Box(new Vector3(2.26f, 0.06f, 0.06f)), Mat.Steel, PropKit.Iron, new Vector3(0f, 1.0f, z));
 
             foreach (float s in new[] { -1f, 1f })
             {
@@ -192,7 +192,7 @@ namespace Deepbound.World
             ArtLibrary.Tint(trunk.GetComponent<Renderer>(), new Color(0.35f, 0.18f, 0.12f));
 
             W(body, "Step", new Vector3(1.4f, 0.06f, 0.3f), new Vector3(0f, 0.5f, -2.15f), default, 0.7f);
-            foreach (float s in new[] { -0.6f, 0.6f }) MeshKit.Part(body, "StepIron", MeshKit.Box(new Vector3(0.04f, 0.5f, 0.04f)), Mat.Steel, new Vector3(s, 0.75f, -2.1f));
+            foreach (float s in new[] { -0.6f, 0.6f }) PropKit.Put(body, "StepIron", MeshKit.Box(new Vector3(0.04f, 0.5f, 0.04f)), Mat.Steel, PropKit.Iron, new Vector3(s, 0.75f, -2.1f));
 
             seats = new Transform[SeatCount];
             for (int i = 0; i < SeatCount; i++)
@@ -208,23 +208,23 @@ namespace Deepbound.World
                 var hub = MeshKit.Pivot(root, "Wheel" + i, new Vector3(1.18f * side, 0.62f, z));
                 MeshKit.Part(hub, "Rim", MeshKit.Lathe("wheelRim2", new[] { new Vector2(0.62f, -0.06f), new Vector2(0.62f, 0.06f), new Vector2(0.55f, 0.06f), new Vector2(0.55f, -0.06f), new Vector2(0.62f, -0.06f) }, 18),
                     Mat.Wood, Vector3.zero, new Vector3(0f, 0f, 90f));
-                MeshKit.Part(hub, "Tyre", MeshKit.Lathe("wheelTyre", new[] { new Vector2(0.64f, -0.05f), new Vector2(0.64f, 0.05f), new Vector2(0.615f, 0.05f), new Vector2(0.615f, -0.05f), new Vector2(0.64f, -0.05f) }, 18),
-                    Mat.Steel, Vector3.zero, new Vector3(0f, 0f, 90f));
-                MeshKit.Part(hub, "Hub", MeshKit.Cylinder(0.11f, 0.11f, 0.24f, 8), Mat.Steel, new Vector3(0.12f, 0f, 0f), new Vector3(0f, 0f, 90f));
+                PropKit.Put(hub, "Tyre", MeshKit.Lathe("wheelTyre", new[] { new Vector2(0.64f, -0.05f), new Vector2(0.64f, 0.05f), new Vector2(0.615f, 0.05f), new Vector2(0.615f, -0.05f), new Vector2(0.64f, -0.05f) }, 18),
+                    Mat.Steel, PropKit.Iron, Vector3.zero, new Vector3(0f, 0f, 90f));
+                PropKit.Put(hub, "Hub", MeshKit.Cylinder(0.11f, 0.11f, 0.24f, 8), Mat.Steel, PropKit.Iron, new Vector3(0.12f, 0f, 0f), new Vector3(0f, 0f, 90f));
                 for (int k = 0; k < 6; k++) W(hub, "Spoke", new Vector3(0.05f, 1.12f, 0.05f), Vector3.zero, new Vector3(k * 30f, 0f, 0f), 0.85f);
                 wheels.Add(hub);
             }
-            MeshKit.Part(root, "AxleF", MeshKit.Cylinder(0.05f, 0.05f, 2.36f, 6), Mat.Steel, new Vector3(1.18f, 0.62f, 1.25f), new Vector3(0f, 0f, 90f));
-            MeshKit.Part(root, "AxleR", MeshKit.Cylinder(0.05f, 0.05f, 2.36f, 6), Mat.Steel, new Vector3(1.18f, 0.62f, -1.3f), new Vector3(0f, 0f, 90f));
+            PropKit.Put(root, "AxleF", MeshKit.Cylinder(0.05f, 0.05f, 2.36f, 6), Mat.Steel, PropKit.Iron, new Vector3(1.18f, 0.62f, 1.25f), new Vector3(0f, 0f, 90f));
+            PropKit.Put(root, "AxleR", MeshKit.Cylinder(0.05f, 0.05f, 2.36f, 6), Mat.Steel, PropKit.Iron, new Vector3(1.18f, 0.62f, -1.3f), new Vector3(0f, 0f, 90f));
 
             foreach (float s in new[] { -0.45f, 0.45f }) W(body, "Shaft", new Vector3(0.08f, 0.08f, 2.8f), new Vector3(s, 1.05f, 3.4f), new Vector3(-4f, 0f, 0f), 0.75f);
 
             foreach (var (x, z) in new[] { (1.12f, 2.0f), (-1.12f, 2.0f), (1.12f, -1.95f), (-1.12f, -1.95f) })
             {
                 var hook = MeshKit.Pivot(root, "Lantern", new Vector3(x, 2.15f, z));
-                MeshKit.Part(hook, "Bracket", MeshKit.Box(new Vector3(0.03f, 0.25f, 0.03f)), Mat.Steel, new Vector3(0f, 0.12f, 0f));
-                MeshKit.Part(hook, "Cage", MeshKit.Cylinder(0.1f, 0.085f, 0.24f, 6), Mat.Steel, new Vector3(0f, -0.14f, 0f));
-                MeshKit.Part(hook, "Cap", MeshKit.Lathe("lanternCap", new[] { new Vector2(0.12f, 0f), new Vector2(0f, 0.08f) }, 6), Mat.Steel, new Vector3(0f, -0.02f, 0f));
+                PropKit.Put(hook, "Bracket", MeshKit.Box(new Vector3(0.03f, 0.25f, 0.03f)), Mat.Steel, CampKit.Iron, new Vector3(0f, 0.12f, 0f));
+                CampKit.Lantern(CampKit.Into(hook, "Cage"), new Vector3(0f, -0.2f, 0f), 0.85f);
+                MeshKit.MergeParts(hook);
                 Props.AddFlame(hook, new Vector3(0f, -0.2f, 0f), 0.35f, new Color(1f, 0.7f, 0.35f), z > 0 ? 3.5f : 2.5f, 6f, false);
             }
 
@@ -311,7 +311,7 @@ namespace Deepbound.World
             MeshKit.Part(collarRig, "Collar", MeshKit.Lathe("horseCollar", new[] { new Vector2(0.11f, 0f), new Vector2(0.155f, 0.05f), new Vector2(0.155f, 0.11f), new Vector2(0.11f, 0.16f) }, 10),
                 Mat.Leather, Vector3.zero, Vector3.zero, new Vector3(1.1f, 1f, 0.9f));
             foreach (float s in new[] { -1f, 1f })
-                MeshKit.Part(collarRig, "Hame", MeshKit.Box(new Vector3(0.025f, 0.24f, 0.04f)), Mat.Steel, new Vector3(s * 0.17f, 0.1f, 0f));
+                PropKit.Put(collarRig, "Hame", MeshKit.Box(new Vector3(0.025f, 0.24f, 0.04f)), Mat.Steel, PropKit.Iron, new Vector3(s * 0.17f, 0.1f, 0f));
 
             horseSkull = MeshKit.Pivot(horseHead, "Skull", np[6], new Vector3(50f, 0f, 0f));
             var sk = horseSkull;
@@ -331,7 +331,7 @@ namespace Deepbound.World
                 HBone(sk, "CheekStrap", new Vector3(s * 0.075f, -0.075f, 0.42f), new Vector3(s * 0.085f, 0.04f, 0.12f), 0.007f, 0.007f, Mat.Leather, 4);
             }
             MeshKit.Part(sk, "Browband", MeshKit.Box(new Vector3(0.19f, 0.018f, 0.018f)), Mat.Leather, new Vector3(0f, 0.075f, 0.15f));
-            MeshKit.Part(sk, "Bit", MeshKit.Box(new Vector3(0.15f, 0.012f, 0.012f)), Mat.Steel, new Vector3(0f, -0.078f, 0.42f));
+            PropKit.Put(sk, "Bit", MeshKit.Box(new Vector3(0.15f, 0.012f, 0.012f)), Mat.Steel, PropKit.Iron, new Vector3(0f, -0.078f, 0.42f));
             horseJaw = MeshKit.Pivot(sk, "Jaw", new Vector3(0f, -0.05f, 0.06f));
             MeshKit.Part(horseJaw, "Ramus", MeshKit.Box(new Vector3(0.13f, 0.09f, 0.06f)), Mat.Bone, new Vector3(0f, 0f, -0.01f));
             HBone(horseJaw, "LowerJaw", new Vector3(0f, -0.035f, 0f), new Vector3(0f, -0.06f, 0.36f), 0.04f, 0.025f, Mat.Bone, 6);

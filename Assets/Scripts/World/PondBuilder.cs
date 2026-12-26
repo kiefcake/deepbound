@@ -248,11 +248,8 @@ namespace Deepbound.World
             d.AddBox(lampBase + Vector3.up * 1.05f, new Vector3(0.1f, 2.1f, 0.1f), Mat.Wood, new Color(0.22f, 0.16f, 0.1f));
             d.AddBox(lampBase + new Vector3(0.18f, 2.0f, 0f), new Vector3(0.4f, 0.06f, 0.06f), Mat.Wood, new Color(0.22f, 0.16f, 0.1f));
             var lanternAt = lampBase + new Vector3(0.34f, 1.82f, 0f);
-            d.AddBox(lanternAt + Vector3.up * 0.2f, new Vector3(0.2f, 0.04f, 0.2f), Mat.Steel);
-            d.AddBox(lanternAt + Vector3.down * 0.17f, new Vector3(0.18f, 0.03f, 0.18f), Mat.Steel);
-            var pane = MeshKit.Part(pond, "PondLantern", MeshKit.Box(new Vector3(0.14f, 0.28f, 0.14f)), Mat.Glow, lanternAt);
-            pane.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ArtLibrary.SetGlow(pane.GetComponent<Renderer>(), new Color(1f, 0.6f, 0.25f) * 0.55f);
+            CampKit.Lantern(CampKit.Into(d), lanternAt, 0.9f);
+            CampKit.LanternGlass(pond, "PondLantern", lanternAt, 0.9f, new Color(1f, 0.6f, 0.25f) * 0.7f);
             var glow = new GameObject("PondLanternLight").AddComponent<Light>();
             glow.transform.SetParent(pond, false);
             glow.transform.position = lanternAt + Vector3.down * 0.05f;
@@ -263,12 +260,9 @@ namespace Deepbound.World
             glow.shadows = LightShadows.None;
 
             var bucket = new Vector3(headX - 0.55f, top, z - DockWidth * 0.5f + 0.35f);
-            d.Add(MeshKit.Cylinder(0.2f, 0.16f, 0.32f, 10), Tinted(Mat.Wood, new Color(0.32f, 0.22f, 0.14f)), Matrix4x4.Translate(bucket));
-            d.Add(MeshKit.Cylinder(0.17f, 0.17f, 0.02f, 10), Tinted(Mat.Water, new Color(0.14f, 0.34f, 0.4f)), Matrix4x4.Translate(bucket + Vector3.up * 0.27f));
-            d.AddBox(bucket + new Vector3(0f, 0.2f, -0.25f), new Vector3(0.05f, 0.05f, 0.25f), Mat.Steel);
+            CampKit.Bucket(CampKit.Into(d), bucket);
             var crate = new Vector3(headX - 1.7f, top, z - DockWidth * 0.5f + 0.4f);
-            d.AddBox(crate + Vector3.up * 0.17f, new Vector3(0.6f, 0.34f, 0.42f), Mat.Wood, new Color(0.36f, 0.26f, 0.17f), Quaternion.Euler(0f, 8f, 0f));
-            d.AddBox(crate + new Vector3(0.05f, 0.36f, 0f), new Vector3(0.5f, 0.04f, 0.34f), Mat.Cloth, new Color(0.5f, 0.42f, 0.3f), Quaternion.Euler(0f, 8f, 0f));
+            Props.Crate(d, crate, 0.42f, 8f);
             foreach (var (lean, yaw) in new[] { (14f, 6f), (20f, -4f) })
                 d.AddBox(lampBase + new Vector3(-0.38f, 0.95f, (yaw > 0f ? 0.12f : -0.1f)), new Vector3(0.025f, 1.9f, 0.025f), Mat.Wood, new Color(0.34f, 0.24f, 0.15f), Quaternion.Euler(yaw, 0f, lean));
         }

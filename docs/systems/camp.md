@@ -10,7 +10,13 @@ square (Silas and Hobb on the trade row west, the pond and dock east of the cent
 and Aldric, the tailor shop with a live mirror, the Gutted Lantern tavern, the gaming tent, the bounty board, the Hall
 of Records slab, the Omen Stone, the spawn fire with log seats, the Tally Goods stall. Every literal position goes
 through `Lobby.S(x,y,z)` (`Radius` 35, `Spread` 1.35). `Lobby.Footprints` + smoke "camp props clear" catch clutter that
-overlaps. The tavern and forge chimneys are hollow stacks (`Lobby.HollowStack`: four walls, a dark sooted throat, a lip)
+overlaps. Ironwork, lamps and workstation props are built in `World/CampKit*.cs` (lamp posts, lanterns, anvil and
+brazier, gong and frame; `.Smithy`: forge, bellows, grindstone; `.Yard`: training dummy, hearth stones, log seats; `.Counter`: Silas's
+wares; `.Fire`: the campfire; `.Tavern`: Marta's bar, shelves and kegs; `.Notices`: the quest board and its sheets). Glow colours are read as linear light, so the kit converts them with `PropKit.Emissive`. Its
+builders write to a `Sink`, so one shape can go into the static batch or under a transform. `IntoDecor` (`Batcher.AddDecor`)
+draws a part with the batch but leaves it out of the collider and the navmesh: only for trim in front of something solid. The baked Steel albedo is
+near white: steel in the lobby batch takes `CampKit.Iron` through `BatchTint`, and any other camp steel part needs its
+own tint or it blows out under the lamps. The tavern and forge chimneys are hollow stacks (`Lobby.HollowStack`: four walls, a dark sooted throat, a lip)
 and the smoke rises out of the open top. Two oaks (`Lobby.Tree`, one by the training yard) stand on the ground with a
 tapered, flared trunk, roots, limbs and layered canopy clumps; the camp has no hinged doors (the tavern doorway is
 open, the gate is a barrier).
