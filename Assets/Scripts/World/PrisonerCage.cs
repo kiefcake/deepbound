@@ -233,6 +233,7 @@ namespace Deepbound.World
             body = new GameObject("Prisoner").transform;
             body.SetParent(transform, false);
             rig = CharacterArt.BuildPrisoner(body);
+            MeshKit.MergeRig(rig);
             if (Now.Value == State.Caged) rig.PlayEmote(Emote.Kneel, 9999f);
             if (Now.Value == State.Dead || Now.Value == State.Bait) body.gameObject.SetActive(false);
 
@@ -268,6 +269,8 @@ namespace Deepbound.World
             foreach (float y in new[] { 0.3f, 1.9f }) PropKit.Put(door, "Hinge", ItemKit.Tube(0.034f, 0.034f, 0.14f, 8), Mat.Steel, iron * 0.9f, new Vector3(0f, y, 0f));
             PropKit.LockPlate(door, "Lock", new Vector3(0.6f, 1.1f, 0.05f), Vector3.forward, Vector3.up, 0.13f, PropKit.Brass);
             if (Now.Value != State.Caged) door.localRotation = Quaternion.Euler(0f, 100f, 0f);
+            PropKit.Unify(cage);
+            PropKit.Unify(door);
             MeshKit.MergeParts(cage);
         }
     }

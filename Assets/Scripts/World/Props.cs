@@ -199,44 +199,7 @@ namespace Deepbound.World
             wares.SetParent(root.parent, false);
             wares.SetPositionAndRotation(root.position, root.rotation);
 
-            Vector3 Local(float along) => root.InverseTransformPoint(table + root.right * along + Vector3.up * 0.89f);
-            foreach (float along in new[] { -0.65f, -0.4f })
-            {
-                var flask = MeshKit.Part(wares, "Draught" + along, MeshKit.Lathe("flask", new[]
-                {
-                    new Vector2(0f, 0f), new Vector2(0.08f, 0.02f), new Vector2(0.11f, 0.08f), new Vector2(0.1f, 0.15f),
-                    new Vector2(0.04f, 0.2f), new Vector2(0.035f, 0.28f), new Vector2(0f, 0.28f),
-                }, 10), Mat.Glow, Local(along));
-                ArtLibrary.SetGlow(flask.GetComponent<Renderer>(), new Color(0.95f, 0.15f, 0.15f) * 1.4f);
-            }
-            MeshKit.Part(wares, "EmberBowl", MeshKit.Lathe("emberBowl", new[]
-            {
-                new Vector2(0f, 0f), new Vector2(0.14f, 0.01f), new Vector2(0.18f, 0.09f), new Vector2(0f, 0.06f),
-            }, 10), Mat.Wood, Local(-0.05f));
-            for (int i = 0; i < 4; i++)
-            {
-                var ember = MeshKit.Part(wares, "BowlEmber" + i, MeshKit.Ball(0.04f, 5, 4), Mat.Glow, Local(-0.05f) + new Vector3(Mathf.Cos(i * 1.6f) * 0.07f, 0.08f, Mathf.Sin(i * 1.6f) * 0.07f));
-                ArtLibrary.SetGlow(ember.GetComponent<Renderer>(), Loot.LootInfo.EmberColor * 1.6f);
-            }
-            MeshKit.Part(wares, "SigilTablet", MeshKit.Box(new Vector3(0.18f, 0.24f, 0.05f)), Mat.StoneWall, Local(0.3f) + new Vector3(0f, 0.12f, 0f), new Vector3(-12f, 0f, 0f));
-            var glyph = MeshKit.Part(wares, "SigilGlyph", MeshKit.Box(new Vector3(0.04f, 0.16f, 0.06f)), Mat.Glow, Local(0.3f) + new Vector3(0f, 0.12f, 0.005f), new Vector3(-12f, 0f, 0f));
-            ArtLibrary.SetGlow(glyph.GetComponent<Renderer>(), Loot.LootInfo.SigilColor * 1.6f);
-            MeshKit.Part(wares, "Charm", MeshKit.Cylinder(0.08f, 0.08f, 0.03f, 12), Mat.Gold, Local(0.6f) + new Vector3(0f, 0.02f, 0f));
-            var stone = MeshKit.Part(wares, "CharmStone", MeshKit.Ball(0.05f, 8, 6), Mat.Glow, Local(0.6f) + new Vector3(0f, 0.05f, 0f));
-            ArtLibrary.SetGlow(stone.GetComponent<Renderer>(), new Color(0.45f, 0.7f, 1f) * 1.6f);
-
-            var rack = root.InverseTransformPoint(table + root.right * 0.95f + Vector3.up * 0.89f);
-            MeshKit.Part(wares, "PendantRackPost", MeshKit.Box(new Vector3(0.03f, 0.45f, 0.03f)), Mat.Wood, rack + new Vector3(0f, 0.22f, 0f));
-            MeshKit.Part(wares, "PendantRackBar", MeshKit.Box(new Vector3(0.36f, 0.025f, 0.025f)), Mat.Wood, rack + new Vector3(0f, 0.44f, 0f));
-            var gems = new[] { new Color(0.9f, 0.2f, 0.25f), new Color(0.35f, 0.9f, 0.5f), new Color(0.6f, 0.45f, 1f) };
-            for (int i = 0; i < 3; i++)
-            {
-                var hang = rack + new Vector3(-0.13f + i * 0.13f, 0.44f, 0f);
-                MeshKit.Part(wares, "PendantChain", MeshKit.Box(new Vector3(0.006f, 0.16f, 0.006f)), Mat.Gold, hang + Vector3.down * 0.08f);
-                MeshKit.Part(wares, "PendantSetting", MeshKit.Cylinder(0.03f, 0.03f, 0.012f, 10), Mat.Gold, hang + Vector3.down * 0.17f, new Vector3(90f, 0f, 0f));
-                var gem = MeshKit.Part(wares, "PendantGem", MeshKit.Ball(0.018f, 6, 4), Mat.Glow, hang + new Vector3(0f, -0.17f, 0.008f));
-                ArtLibrary.SetGlow(gem.GetComponent<Renderer>(), gems[i] * 1.4f);
-            }
+            CampKit.SilasWares(wares);
         }
 
         public enum Folk { Smith, Priest, Tailor, Driver, Sergeant, Runewright, Barkeep, Lutist, Fiddler, Drummer, Drinker }
@@ -547,10 +510,16 @@ namespace Deepbound.World
 
         public static Torch WallTorch(Transform parent, Vector3 wallPoint, Vector3 outward, bool shadows, Color? fire = null)
         {
+            var colour = fire ?? new Color(1f, 0.62f, 0.32f);
+            return PropTemplates.Place("torch" + ColorUtility.ToHtmlStringRGBA(colour) + shadows, h => BuildWallTorch(h, colour, shadows), parent, wallPoint, Quaternion.LookRotation(outward)).GetComponent<Torch>();
+        }
+
+        private const float FarShare = 0.3f, FarHeight = 0.06f;
+
+        private static GameObject BuildWallTorch(Transform holder, Color fire, bool shadows)
+        {
             var root = new GameObject("Torch").transform;
-            root.SetParent(parent, false);
-            root.position = wallPoint;
-            root.rotation = Quaternion.LookRotation(outward);
+            root.SetParent(holder, false);
 
             var iron = PropKit.DarkIron * 1.3f;
             PropKit.Put(root, "Plate", PropKit.Extrude("sconcePlate", new[]
@@ -559,7 +528,7 @@ namespace Deepbound.World
             }, 0.022f), Mat.Steel, iron, new Vector3(0f, 0f, 0.011f), new Vector3(0f, 90f, 0f));
             var stud = PropKit.Stud(0.014f, 0.012f);
             foreach (float y in new[] { 0.15f, -0.15f })
-                PropKit.Put(root, "Nail", stud, Mat.Steel, iron * 1.3f, new Vector3(0f, y, 0.022f), new Vector3(90f, 0f, 0f));
+                PropKit.Put(root, "Nail", stud, Mat.Steel, iron, new Vector3(0f, y, 0.022f), new Vector3(90f, 0f, 0f));
             var curl = PropKit.Scroll(0.02f, 0.032f, 1.2f, 0.016f, 0.01f, false);
             var curlR = PropKit.Scroll(0.02f, 0.032f, 1.2f, 0.016f, 0.01f, true);
             PropKit.Put(root, "Crest", curl, Mat.Steel, iron, new Vector3(-0.004f, 0.19f, 0.012f), new Vector3(0f, 0f, 90f));
@@ -569,10 +538,10 @@ namespace Deepbound.World
             var cup = new Vector3(0f, 0.11f, 0.3f);
             var collar = cup - dir * 0.07f;
             PropKit.Twist(root, "Arm", new Vector3(0f, -0.05f, 0.02f), collar, 0.026f, Mat.Steel, iron, 2.5f);
-            PropKit.Put(root, "Brace", PropKit.Scroll(0.07f, 0.06f, 1.1f, 0.018f, 0.014f, false), Mat.Steel, iron * 0.95f, new Vector3(0.007f, -0.16f, 0.02f), new Vector3(0f, -90f, 0f));
+            PropKit.Put(root, "Brace", PropKit.Scroll(0.07f, 0.06f, 1.1f, 0.018f, 0.014f, false), Mat.Steel, iron, new Vector3(0.007f, -0.16f, 0.02f), new Vector3(0f, -90f, 0f));
             var tilt = Quaternion.FromToRotation(Vector3.up, dir);
-            PropKit.Put(root, "Collar", ItemKit.Torus(0.03f, 0.009f, 10, 4), Mat.Steel, iron * 1.2f, collar, tilt.eulerAngles);
-            PropKit.Put(root, "Ring", ItemKit.Torus(0.056f, 0.008f, 12, 4), Mat.Steel, iron * 1.2f, cup + dir * 0.03f, tilt.eulerAngles);
+            PropKit.Put(root, "Collar", ItemKit.Torus(0.03f, 0.009f, 10, 4), Mat.Steel, iron, collar, tilt.eulerAngles);
+            PropKit.Put(root, "Ring", ItemKit.Torus(0.056f, 0.008f, 12, 4), Mat.Steel, iron, cup + dir * 0.03f, tilt.eulerAngles);
             for (int i = 0; i < 4; i++)
             {
                 var spoke = tilt * (Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward);
@@ -584,59 +553,62 @@ namespace Deepbound.World
             PropKit.Put(root, "Shaft", MeshKit.Cylinder(0.019f, 0.027f, 0.42f, 7), Mat.Wood, PropKit.Grain(PropKit.DarkOak, 3), shaftBase, tilt.eulerAngles);
             var rag = new Color(0.17f, 0.13f, 0.1f);
             PropKit.Put(root, "Rag", PropKit.Rock(3, 0.18f), Mat.Cloth, rag, cup + dir * 0.15f, (tilt * Quaternion.Euler(0f, 30f, 0f)).eulerAngles, new Vector3(0.075f, 0.075f, 0.075f));
-            PropKit.Put(root, "Rag", PropKit.Rock(7, 0.2f), Mat.Cloth, rag * 0.7f, cup + dir * 0.2f, (tilt * Quaternion.Euler(0f, 100f, 0f)).eulerAngles, new Vector3(0.07f, 0.06f, 0.07f));
-            PropKit.Put(root, "Twine", ItemKit.Torus(0.031f, 0.006f, 10, 3), Mat.Cloth, rag * 1.6f, cup + dir * 0.11f, tilt.eulerAngles);
+            PropKit.Put(root, "Rag", PropKit.Rock(7, 0.2f), Mat.Cloth, rag, cup + dir * 0.2f, (tilt * Quaternion.Euler(0f, 100f, 0f)).eulerAngles, new Vector3(0.07f, 0.06f, 0.07f));
+            PropKit.Put(root, "Twine", ItemKit.Torus(0.031f, 0.006f, 10, 3), Mat.Cloth, rag, cup + dir * 0.11f, tilt.eulerAngles);
 
-            var torch = Fire(root, cup + dir * 0.22f, 0.72f, fire ?? new Color(1f, 0.62f, 0.32f), 7f, 10f, shadows, 0);
+            Fire(root, cup + dir * 0.22f, 0.72f, fire, 7f, 10f, shadows, 0, 2);
             MeshKit.MergeParts(root);
-            return torch;
+            ModelLod.AddDistanceLod(root, FarShare, FarHeight, "Flame");
+            return root.gameObject;
         }
 
-        public static Torch Brazier(Transform parent, Vector3 floor, Color fire, bool shadows)
+        public static Torch Brazier(Transform parent, Vector3 floor, Color fire, bool shadows) =>
+            PropTemplates.Place("brazier" + ColorUtility.ToHtmlStringRGBA(fire) + shadows, h => BuildBrazier(h, fire, shadows), parent, floor, Quaternion.identity).GetComponent<Torch>();
+
+        private static GameObject BuildBrazier(Transform holder, Color fire, bool shadows)
         {
             var root = new GameObject("Brazier").transform;
-            root.SetParent(parent, false);
-            root.position = floor;
+            root.SetParent(holder, false);
 
             const float bowlY = 0.9f, radius = 0.46f, depth = 0.3f;
             PropKit.Brazier(root, bowlY, radius, depth, 3, PropKit.DarkIron * 1.35f, Mat.Steel, 3);
-            Color.RGBToHSV(fire, out float ch, out float cs, out _);
-            var ember = Color.HSVToRGB(ch, Mathf.Max(cs, 0.9f), 1f);
+            var ember = PropKit.Emissive(PropKit.FirePick(fire, 0.9f), 1.4f);
             float rim = bowlY + depth;
-            var bed = PropKit.Put(root, "Ash", PropKit.Puddle(radius * 0.9f, 5, 0.12f, 18), Mat.Rubble, new Color(0.11f, 0.1f, 0.1f), Vector3.up * (rim - 0.02f));
-            bed.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            PropKit.Glow(root, "Heart", PropKit.Puddle(radius * 0.46f, 8, 0.07f, 14), ember * 0.9f, Vector3.up * (rim + 0.035f));
+            PropKit.Put(root, "Ash", PropKit.Puddle(radius * 0.9f, 5, 0.12f, 18), Mat.Rubble, PropKit.CoalTint, Vector3.up * (rim - 0.02f));
+            PropKit.Glow(root, "Heart", PropKit.Puddle(radius * 0.46f, 8, 0.07f, 14), ember * PropKit.EmberGlow, Vector3.up * (rim + 0.035f));
             PropKit.Coals(root, Vector3.up * (rim + 0.03f), radius * 0.72f, 18, 7, ember, 2);
             PropKit.Coals(root, Vector3.up * (rim + 0.08f), radius * 0.36f, 7, 11, ember, 2);
 
-            var brazier = Fire(root, new Vector3(0f, rim + 0.09f, 0f), 1.6f, fire, 12f, 14f, shadows, 4);
+            Fire(root, new Vector3(0f, rim + 0.09f, 0f), 1.6f, fire, 12f, 14f, shadows, 4, 2);
             MeshKit.MergeParts(root);
-            return brazier;
+            ModelLod.AddDistanceLod(root, FarShare, FarHeight, "Flame");
+            return root.gameObject;
         }
 
-        public static Torch Fire(Transform root, Vector3 at, float size, Color color, float intensity, float range, bool shadows, int licks)
+        public static Torch Fire(Transform root, Vector3 at, float size, Color color, float intensity, float range, bool shadows, int licks, int tongues = 3)
         {
             var flame = MeshKit.Pivot(root, "Flame", at);
             flame.localScale = Vector3.one * size;
-            Color.RGBToHSV(color, out float fh, out float fs, out _);
-            var hot = Color.HSVToRGB(fh, Mathf.Max(fs, 0.82f), 1f);
-            var deep = Color.Lerp(hot, hot * hot, 0.55f);
-            var flare = Color.Lerp(hot, deep, 0.45f);
-            PropKit.Glow(flame, "Outer", PropKit.Tongue(0.36f, 0.076f, 0.06f, 0.48f, 11, 10, 0.08f), flare * 1.1f, Vector3.zero, new Vector3(0f, 20f, 0f));
-            PropKit.Glow(flame, "Inner", PropKit.Tongue(0.27f, 0.05f, -0.08f, 0.5f, 10, 9, -0.06f), Color.Lerp(hot, Color.white, 0.3f) * 1.4f, new Vector3(0f, 0.005f, 0f), new Vector3(0f, 110f, 0f));
-            PropKit.Glow(flame, "Core", PropKit.Tongue(0.11f, 0.042f, 0.02f, 0.85f, 8, 9), Color.Lerp(hot, Color.white, 0.45f) * 1.7f, Vector3.zero, new Vector3(0f, 65f, 0f));
+            var pick = PropKit.FirePick(color);
+            var shade = Color.Lerp(pick, pick * pick, 0.55f);
+            var deep = PropKit.Emissive(shade, 1.3f);
+            var flare = PropKit.Emissive(Color.Lerp(pick, shade, 0.45f), 1.5f);
+            var inner = PropKit.Emissive(Color.Lerp(pick, Color.white, 0.35f), 1.8f);
+            PropKit.Glow(flame, "Outer", PropKit.Tongue(0.36f, 0.076f, 0.06f, 0.48f, 11, 10, 0.08f), flare, Vector3.zero, new Vector3(0f, 20f, 0f));
+            PropKit.Glow(flame, "Inner", PropKit.Tongue(0.27f, 0.05f, -0.08f, 0.5f, 10, 9, -0.06f), inner, new Vector3(0f, 0.005f, 0f), new Vector3(0f, 110f, 0f));
+            PropKit.Glow(flame, "Core", PropKit.Tongue(0.11f, 0.042f, 0.02f, 0.85f, 8, 9), inner, Vector3.zero, new Vector3(0f, 65f, 0f));
             var lick = PropKit.Tongue(0.23f, 0.044f, 0.15f, 0.5f, 10, 8, 0.12f);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < tongues; i++)
             {
-                float yaw = i * 120f + 30f;
+                float yaw = i * 360f / tongues + 30f;
                 var tongue = MeshKit.Pivot(flame, "Tongue" + i, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.035f, 0f, 0f), new Vector3(0f, yaw, 0f));
-                PropKit.Glow(tongue, "Lick", lick, deep * 1.1f, Vector3.zero, new Vector3(0f, 0f, 6f), new Vector3(0.85f + i * 0.1f, 0.8f + i * 0.15f, 0.85f));
+                PropKit.Glow(tongue, "Lick", lick, deep, Vector3.zero, new Vector3(0f, 0f, 6f), new Vector3(0.85f + i * 0.1f, 0.8f + i * 0.15f, 0.85f));
             }
             var low = PropKit.Tongue(0.13f, 0.04f, 0.2f, 0.55f, 8, 7, -0.1f);
             for (int i = 0; i < licks; i++)
             {
                 float yaw = i * 360f / licks + 75f;
-                PropKit.Glow(flame, "Low", low, deep * 0.95f, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.055f, -0.01f, 0f), new Vector3(0f, yaw, 8f), Vector3.one * (0.8f + (i % 3) * 0.15f));
+                PropKit.Glow(flame, "Low", low, flare, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.055f, -0.01f, 0f), new Vector3(0f, yaw, 8f), Vector3.one * (0.8f + (i % 3) * 0.15f));
             }
             return Kindle(root, flame, at, color, intensity, range, shadows);
         }
@@ -656,50 +628,6 @@ namespace Deepbound.World
             torch.Light = lamp;
             torch.Flame = flame;
             torch.BaseIntensity = intensity;
-            return torch;
-        }
-
-        public static Torch Bonfire(Transform parent, Vector3 floor, Color fire)
-        {
-            var root = new GameObject("Bonfire").transform;
-            root.SetParent(parent, false);
-            root.position = floor;
-            MeshKit.Part(root, "Ash", MeshKit.Cylinder(1.05f, 1.1f, 0.04f, 14), Mat.Rubble, new Vector3(0f, 0.02f, 0f));
-            ArtLibrary.Tint(root.Find("Ash").GetComponent<Renderer>(), new Color(0.32f, 0.3f, 0.29f));
-            var bed = MeshKit.Part(root, "Embers", MeshKit.Cylinder(0.55f, 0.7f, 0.08f, 12), Mat.Glow, new Vector3(0f, 0.06f, 0f));
-            Color.RGBToHSV(fire, out float ch, out float cs, out _);
-            ArtLibrary.SetGlow(bed.GetComponent<Renderer>(), Color.HSVToRGB(ch, Mathf.Max(cs, 0.92f), 1f) * 0.5f);
-            bed.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            for (int i = 0; i < 7; i++)
-            {
-                float yaw = i * (360f / 7f) + (i % 2) * 9f;
-                var dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-                var foot = dir * 0.72f;
-                var top = Vector3.up * 1.05f + dir * 0.06f;
-                var mid = (foot + top) * 0.5f;
-                var rot = Quaternion.FromToRotation(Vector3.up, (top - foot).normalized) * Quaternion.Euler(0f, yaw, 0f);
-                float len = Vector3.Distance(foot, top);
-                MeshKit.Part(root, "Log" + i, MeshKit.Cylinder(0.09f, 0.07f + (i % 3) * 0.01f, len, 7), Mat.Wood, foot, rot.eulerAngles);
-                MeshKit.Part(root, "Char" + i, MeshKit.Cylinder(0.078f, 0.07f, len * 0.35f, 7), Mat.Dark, Vector3.Lerp(foot, top, 0.65f), rot.eulerAngles);
-            }
-
-            for (int i = 0; i < 2; i++)
-            {
-                var p = new Vector3(i == 0 ? 0.12f : -0.1f, 0.13f, i == 0 ? 0.08f : -0.12f);
-                float yaw = i * 70f + 20f;
-                MeshKit.Part(root, "Lying" + i, MeshKit.Cylinder(0.1f, 0.1f, 1.2f, 8), Mat.Dark, p + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.6f, 0f, 0f), new Vector3(0f, yaw, 90f));
-            }
-            var torch = AddFlame(root, new Vector3(0f, 0.12f, 0f), 3.4f, fire, 15f, 18f, true);
-
-            for (int i = 0; i < 3; i++)
-            {
-                var at = Quaternion.Euler(0f, i * 120f + 40f, 0f) * new Vector3(0f, 0.1f, 0.34f);
-                AddFlame(root, at, 1.6f + i * 0.25f, fire, 0f, 1f, false, light: false);
-            }
-            foreach (Transform c in root)
-                if (c.name == "Flame" && c != torch.Flame) c.gameObject.AddComponent<Art.FlameLick>();
-            MeshKit.MergeParts(root);
             return torch;
         }
 

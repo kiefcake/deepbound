@@ -7,8 +7,6 @@ namespace Deepbound.World
     {
         public enum Kind { None, Hearth, Bell, Columns, Statue, Well, Forge, Brimstone, Spires, Gibbet, Wreck, KelpBed, Shrine, Clam }
 
-        public const int StatueBudget = 12000, RockSetBudget = 2400;
-
         public static bool Off;
 
         public static float Radius(Kind k) => k switch { Kind.Hearth => 1.2f, Kind.Bell => 2.1f, Kind.Columns => 3.6f, Kind.Statue => 2.4f, Kind.Well => 1.4f, Kind.Forge => 2.4f, Kind.Brimstone => 2.1f, Kind.Spires => 2f, Kind.Gibbet => 2.2f,
@@ -119,11 +117,11 @@ namespace Deepbound.World
                     {
                         var fall = rot * Vector3.right;
                         var tilt = Quaternion.AngleAxis(74f, Vector3.Cross(Vector3.up, fall)) * Quaternion.LookRotation(rot * Vector3.forward);
-                        if (ModelLod.Add(b, "gothic_statue", 5.4f, Matrix4x4.TRS(c - fall * 2.4f + Vector3.down * 0.35f, tilt, Vector3.one), StatueBudget))
+                        if (ModelLod.Add(b, "gothic_statue", 5.4f, Matrix4x4.TRS(c - fall * 2.4f + Vector3.down * 0.35f, tilt, Vector3.one)))
                         {
                             Props.Rubble(b, c - fall * 2.6f + rot * new Vector3(0f, 0f, 0.9f), rng);
                             Props.Rubble(b, c + fall * 2.2f + rot * new Vector3(0f, 0f, -0.8f), rng);
-                            ModelLod.Add(b, "rock_moss_set_01", 0.45f, c + rot * new Vector3(0.4f, 0f, -1.4f), (float)rng.NextDouble() * 360f, RockSetBudget);
+                            ModelLod.Add(b, "rock_moss_set_01", 0.45f, c + rot * new Vector3(0.4f, 0f, -1.4f), (float)rng.NextDouble() * 360f);
                             StatueDressing(c, rot, fall, lights, rng);
                             Landmark(lights, c + Vector3.up * 3.2f + rot * new Vector3(0.6f, 0f, 1.6f), new Color(0.85f, 0.85f, 0.95f), 8.5f, 5f);
                             break;

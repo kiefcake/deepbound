@@ -28,16 +28,25 @@ namespace Deepbound.World
 
         private void Awake() => health = GetComponent<Health>();
 
+        public static readonly System.Collections.Generic.List<Breakable> All = new System.Collections.Generic.List<Breakable>();
         public static readonly System.Collections.Generic.List<Breakable> Pylons = new System.Collections.Generic.List<Breakable>();
         public bool IsPylon => Type.Value == Kind.HealPylon;
         public Health Health => health;
 
         public readonly NetworkVariable<bool> Feeding = new NetworkVariable<bool>();
 
-        public override void OnNetworkDespawn() { Pylons.Remove(this); base.OnNetworkDespawn(); }
+        public override void OnNetworkDespawn() { All.Remove(this); Pylons.Remove(this); base.OnNetworkDespawn(); }
+
+        public override void OnDestroy()
+        {
+            All.Remove(this);
+            Pylons.Remove(this);
+            base.OnDestroy();
+        }
 
         public override void OnNetworkSpawn()
         {
+            All.Add(this);
             BuildVisual();
             if (Type.Value == Kind.HealPylon && !Pylons.Contains(this)) Pylons.Add(this);
             if (Type.Value == Kind.HealPylon && TryGetComponent<CapsuleCollider>(out var cap))

@@ -17,6 +17,8 @@ namespace Deepbound.World
 
         public const float SecretHealth = 60f, Bashed = 2f, JoltSeconds = 0.18f;
 
+        public static readonly List<CrackedWall> All = new List<CrackedWall>();
+
         private Health health;
         private bool broken, triggered;
         private Transform visual;
@@ -28,8 +30,17 @@ namespace Deepbound.World
 
         private void Awake() => health = GetComponent<Health>();
 
+        public override void OnNetworkDespawn() => All.Remove(this);
+
+        public override void OnDestroy()
+        {
+            All.Remove(this);
+            base.OnDestroy();
+        }
+
         public override void OnNetworkSpawn()
         {
+            All.Add(this);
             BuildVisual();
             nextDraught = Time.time + UnityEngine.Random.Range(2f, 6f);
             if (!IsServer) return;

@@ -13,6 +13,8 @@ namespace Deepbound.World
         public const int Slots = 3;
         public const float Linger = 1.7f;
         private const float AimReach = 4.2f, OpenAngle = 35f, FoldDelay = 0.25f, FoldSeconds = 0.6f, SinkAfter = 1f, BeaconHide = 3f, LampIntensity = 2.2f;
+        private const int RelicBudget = 2900;
+        private static readonly Dictionary<(Relic, int), Mesh> RelicLods = new Dictionary<(Relic, int), Mesh>();
         private static readonly float[] ClosedAngle = { 160f, -170f };
         private static readonly Color Gilt = new Color(1f, 0.78f, 0.32f), Ebony = new Color(0.16f, 0.11f, 0.09f), Velvet = new Color(0.42f, 0.06f, 0.08f),
             Stone = new Color(0.5f, 0.47f, 0.43f), Wax = new Color(0.92f, 0.88f, 0.75f), Ash = new Color(0.6f, 0.55f, 0.5f);
@@ -290,7 +292,44 @@ namespace Deepbound.World
             ArtLibrary.Tint(column.GetComponent<Renderer>(), new Color(1f, 0.85f, 0.5f, 0.1f));
             column.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            PropKit.Unify(built);
+            PropKit.Unify(centre);
+            foreach (var wing in wings) PropKit.Unify(wing);
             MeshKit.MergeParts(built);
+        }
+
+        private static void Flatten(Transform model)
+        {
+            foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
+                if (r.transform.parent != model) r.transform.SetParent(model, true);
+        }
+
+        private static void Thin(Transform model, Relic relic)
+        {
+            var filters = model.GetComponentsInChildren<MeshFilter>();
+            int total = 0;
+            foreach (var f in filters) if (f.sharedMesh != null) total += WornLod.Triangles(f.sharedMesh);
+            if (total <= RelicBudget) return;
+            for (int k = 0; k < filters.Length; k++)
+            {
+                var f = filters[k];
+                if (f.sharedMesh == null) continue;
+                int tris = WornLod.Triangles(f.sharedMesh), share = Mathf.Max(8, tris * RelicBudget / total);
+                if (tris <= share) continue;
+                if (!RelicLods.TryGetValue((relic, k), out var lod) || lod == null)
+                {
+                    lod = WornLod.Simplify(f.sharedMesh, share);
+                    lod.name = relic + "_lod" + k;
+                    lod.RecalculateTangents();
+                    RelicLods[(relic, k)] = lod;
+                }
+                if (f.TryGetComponent<MergedMesh>(out var owner) && owner.Mesh == f.sharedMesh)
+                {
+                    Destroy(owner.Mesh);
+                    owner.Mesh = null;
+                }
+                f.sharedMesh = lod;
+            }
         }
 
         private void AddSlot(int i, Transform panel, Vector3 at, float halo)
@@ -301,6 +340,8 @@ namespace Deepbound.World
             slots[i] = MeshKit.Pivot(panel, "Slot" + i, at);
             slotRest[i] = at;
             models[i] = RelicArt.Build(slots[i], relic, 1.3f);
+            Thin(models[i], relic);
+            Flatten(models[i]);
             glows[i] = SpriteGlow.Attach(slots[i], "flare_01", new Vector3(0f, 0f, -0.06f), 0.5f, new Color(c.r, c.g, c.b, 0.55f));
         }
 

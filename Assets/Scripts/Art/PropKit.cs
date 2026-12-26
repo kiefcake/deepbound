@@ -6,6 +6,7 @@ namespace Deepbound.Art
 {
     public static class PropKit
     {
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         public static readonly Color Iron = new Color(0.36f, 0.35f, 0.36f), DarkIron = new Color(0.22f, 0.21f, 0.22f), Brass = new Color(0.86f, 0.66f, 0.34f),
             Oak = new Color(0.82f, 0.66f, 0.5f), DarkOak = new Color(0.5f, 0.38f, 0.28f), Wax = new Color(0.93f, 0.88f, 0.74f), Soot = new Color(0.08f, 0.07f, 0.07f);
 
@@ -36,7 +37,9 @@ namespace Deepbound.Art
             {
                 var n = Vector3.Cross(b - a, c - a);
                 if (Vector3.Dot(n, outward) < 0f) { (b, c) = (c, b); n = -n; }
-                n.Normalize();
+                float m = n.magnitude;
+                // Not Normalize(): Unity returns zero below a length of 1e-5, which small triangles fall under.
+                n = m > 1e-12f ? n / m : outward.normalized;
                 int s = V.Count;
                 V.Add(a); V.Add(b); V.Add(c);
                 for (int i = 0; i < 3; i++) N.Add(n);
@@ -238,9 +241,37 @@ namespace Deepbound.Art
         public static GameObject Block(Transform p, string name, Vector3 size, string mat, Color tint, Vector3 at, Vector3 euler = default, float chamfer = 0.012f) =>
             Put(p, name, Bevel(size, chamfer), mat, tint, at, euler);
 
+        public static void Unify(Transform root)
+        {
+            var first = new Dictionary<string, Renderer>();
+            foreach (Transform c in root)
+            {
+                if (!c.TryGetComponent<MeshRenderer>(out var r) || r.sharedMaterial == null || r.sharedMaterial.name == Mat.Glow) continue;
+                // Tints are cached material clones that keep the base name, so the name groups every tint of one base material.
+                if (!first.TryGetValue(r.sharedMaterial.name, out var lead)) { first[r.sharedMaterial.name] = r; continue; }
+                r.sharedMaterial = lead.sharedMaterial;
+                r.shadowCastingMode = lead.shadowCastingMode;
+            }
+        }
+
+        public static void Bake(Transform root, MeshKit.Batcher into)
+        {
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                var c = root.GetChild(i);
+                if (!c.TryGetComponent<MeshFilter>(out var f) || f.sharedMesh == null || !c.TryGetComponent<MeshRenderer>(out var r)) continue;
+                var m = r.sharedMaterial;
+                if (m == null || m.name == Mat.Glow || !m.HasProperty(BaseColorId)) continue;
+                into.Add(f.sharedMesh, m.name + "#" + ColorUtility.ToHtmlStringRGB(m.GetColor(BaseColorId)), c.localToWorldMatrix);
+                // Detached first: Destroy waits for the frame's end, and MergeParts runs on the root before then.
+                c.SetParent(null, false);
+                Object.Destroy(c.gameObject);
+            }
+        }
+
         public static Color Grain(Color tint, int seed, float spread = 0.12f)
         {
-            float k = 1f + ((seed * 7919 + 13) % 17 / 16f - 0.5f) * spread * 2f;
+            float k = 1f + ((seed & 1) == 0 ? -spread : spread) * 0.5f;
             return new Color(tint.r * k, tint.g * k, tint.b * k * (1f - spread * 0.2f));
         }
 
@@ -257,8 +288,8 @@ namespace Deepbound.Art
             }
         }
 
-        public static void RivetAt(Transform p, string name, Vector3 at, Vector3 normal, float radius, Color tint) =>
-            Put(p, name, Rivet(radius), Mat.Steel, tint, at, Quaternion.FromToRotation(Vector3.up, normal).eulerAngles);
+        public static void RivetAt(Transform p, string name, Vector3 at, Vector3 normal, float radius, Color tint, string mat = Mat.Steel) =>
+            Put(p, name, Rivet(radius), mat, tint, at, Quaternion.FromToRotation(Vector3.up, normal).eulerAngles);
 
         public static void RivetRow(Transform p, string name, Vector3 from, Vector3 to, Vector3 normal, int count, float radius, Color tint)
         {
@@ -286,16 +317,16 @@ namespace Deepbound.Art
             Put(p, name + "Knuckle", MeshKit.Cylinder(width * 0.32f, width * 0.32f, width * 1.6f, 8), Mat.Steel, tint * 0.9f, knuckle - cross * width * 0.8f, Quaternion.FromToRotation(Vector3.up, cross).eulerAngles);
         }
 
-        public static void LockPlate(Transform p, string name, Vector3 at, Vector3 normal, Vector3 up, float size, Color tint)
+        public static void LockPlate(Transform p, string name, Vector3 at, Vector3 normal, Vector3 up, float size, Color tint, string plate = Mat.Gold, string rivets = Mat.Steel)
         {
             var rot = Quaternion.LookRotation(normal, up);
-            Put(p, name, Bevel(new Vector3(size, size * 1.2f, 0.014f), 0.006f), Mat.Gold, tint, at, rot.eulerAngles);
-            Put(p, name + "Boss", Bevel(new Vector3(size * 0.62f, size * 0.74f, 0.01f), 0.004f), Mat.Gold, tint * 1.1f, at + normal * 0.011f, rot.eulerAngles);
+            Put(p, name, Bevel(new Vector3(size, size * 1.2f, 0.014f), 0.006f), plate, tint, at, rot.eulerAngles);
+            Put(p, name + "Boss", Bevel(new Vector3(size * 0.62f, size * 0.74f, 0.01f), 0.004f), plate, tint * 1.1f, at + normal * 0.011f, rot.eulerAngles);
             Put(p, name + "Hole", MeshKit.Cylinder(size * 0.09f, size * 0.09f, 0.006f, 8), Mat.Dark, Soot, at + normal * 0.014f + rot * new Vector3(0f, size * 0.08f, 0f), (rot * Quaternion.Euler(90f, 0f, 0f)).eulerAngles);
             Put(p, name + "Slot", Bevel(new Vector3(size * 0.07f, size * 0.22f, 0.006f), 0.001f), Mat.Dark, Soot, at + normal * 0.014f + rot * new Vector3(0f, -size * 0.06f, 0f), rot.eulerAngles);
             foreach (float x in new[] { -1f, 1f })
                 foreach (float y in new[] { -1f, 1f })
-                    RivetAt(p, name + "Rivet", at + normal * 0.007f + rot * new Vector3(x * size * 0.39f, y * size * 0.49f, 0f), normal, size * 0.06f, tint * 1.15f);
+                    RivetAt(p, name + "Rivet", at + normal * 0.007f + rot * new Vector3(x * size * 0.39f, y * size * 0.49f, 0f), normal, size * 0.06f, tint * 1.15f, rivets);
         }
 
         public static void RingPull(Transform p, string name, Vector3 at, Vector3 normal, float radius, Color tint)
@@ -431,6 +462,19 @@ namespace Deepbound.Art
             return Put(p, name, Bevel(new Vector3(thick, d.magnitude + thick * 0.4f, thick), thick * 0.22f), mat, tint, (a + b) * 0.5f, rot.eulerAngles);
         }
 
+        public const float EmberGlow = 0.62f;
+
+        // Emission is HDR, so Unity does not convert it from sRGB: a colour picked by eye goes in as linear or it washes out pale.
+        // Lit reads emission as linear light: a colour picked by eye shows pale unless it is converted first.
+        public static Color Emissive(Color picked, float strength) => picked.linear * strength;
+
+        public static Color FirePick(Color fire, float minSaturation = 0.82f)
+        {
+            Color.RGBToHSV(fire, out float h, out float s, out _);
+            return Color.HSVToRGB(h, Mathf.Max(s, minSaturation), 1f);
+        }
+        public static readonly Color CoalTint = new Color(0.12f, 0.1f, 0.09f);
+
         public static void Coals(Transform p, Vector3 centre, float radius, int count, int seed, Color? ember = null, int glowEvery = 3)
         {
             var rng = new System.Random(seed);
@@ -442,9 +486,9 @@ namespace Deepbound.Art
                 var euler = new Vector3((float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 360f, 0f);
                 var scale = new Vector3(size, size * 0.62f, size * 0.82f) * 2f;
                 if (ember.HasValue && i % glowEvery == 1)
-                    Glow(p, "Ember", Rock(i + seed), ember.Value * (0.45f + (float)rng.NextDouble() * 0.35f), at, euler, scale * 0.9f);
+                    Glow(p, "Ember", Rock(i + seed), ember.Value * EmberGlow, at, euler, scale * 0.9f);
                 else
-                    Put(p, "Coal", Rock(i + seed, 0.3f), Mat.Rubble, new Color(0.12f, 0.1f, 0.09f) * (0.8f + (float)rng.NextDouble() * 0.5f), at, euler, scale);
+                    Put(p, "Coal", Rock(i + seed, 0.3f), Mat.Rubble, CoalTint, at, euler, scale);
             }
         }
 
@@ -458,14 +502,14 @@ namespace Deepbound.Art
                 new Vector2(radius * 0.5f, depth * 0.3f), new Vector2(0f, depth * 0.25f),
             }, 16), mat, iron, Vector3.up * bowlY);
             float rod = Mathf.Max(0.016f, radius * 0.032f);
-            Put(p, "Lip", ItemKit.Torus(radius * 1.045f, rod, 24, 5), mat, iron * 1.15f, Vector3.up * (bowlY + depth * 1.02f));
-            Put(p, "Girdle", ItemKit.Torus(radius * 0.88f, rod * 0.8f, 24, 4), mat, iron * 0.85f, Vector3.up * (bowlY + depth * 0.62f));
+            Put(p, "Lip", ItemKit.Torus(radius * 1.045f, rod, 24, 5), mat, iron * 1.2f, Vector3.up * (bowlY + depth * 1.02f));
+            Put(p, "Girdle", ItemKit.Torus(radius * 0.88f, rod * 0.8f, 24, 4), mat, iron, Vector3.up * (bowlY + depth * 0.62f));
             var stud = Stud(rod * 0.7f, rod * 0.8f);
             for (int i = 0; i < 10; i++)
             {
                 float a = (i + 0.5f) * 36f * Mathf.Deg2Rad;
                 var n = new Vector3(Mathf.Sin(a), 0.25f, Mathf.Cos(a)).normalized;
-                Put(p, "BowlRivet", stud, mat, iron * 1.25f, new Vector3(Mathf.Sin(a) * radius * 0.86f, bowlY + depth * 0.68f, Mathf.Cos(a) * radius * 0.86f) + n * rod * 0.6f, Quaternion.FromToRotation(Vector3.up, n).eulerAngles);
+                Put(p, "BowlRivet", stud, mat, iron * 1.2f, new Vector3(Mathf.Sin(a) * radius * 0.86f, bowlY + depth * 0.68f, Mathf.Cos(a) * radius * 0.86f) + n * rod * 0.6f, Quaternion.FromToRotation(Vector3.up, n).eulerAngles);
             }
             Put(p, "Knop", MeshKit.Lathe("pkKnop", new[] { new Vector2(0f, 0f), new Vector2(0.5f, 0.1f), new Vector2(0.7f, 0.5f), new Vector2(0.4f, 0.9f), new Vector2(0f, 1f) }, 10, false), mat, iron, Vector3.up * (bowlY - radius * 0.22f), Vector3.zero, Vector3.one * radius * 0.24f);
             float thick = Mathf.Max(0.04f, radius * 0.08f);
@@ -479,32 +523,34 @@ namespace Deepbound.Art
                 var knee = q * new Vector3(0f, bowlY * 0.5f, radius * 0.97f);
                 var foot = q * new Vector3(0f, thick * 0.6f, radius * 1.08f);
                 Twist(p, "Leg", top, knee, thick, mat, iron, 1.5f);
-                Bar(p, "Leg", knee, foot, thick * 0.92f, mat, iron * 0.94f);
+                Bar(p, "Leg", knee, foot, thick * 0.92f, mat, iron);
                 Put(p, "Collar", Bevel(new Vector3(thick * 1.5f, thick * 0.8f, thick * 1.5f), thick * 0.2f), mat, iron * 1.2f, knee, Quaternion.LookRotation(radial).eulerAngles);
                 var tangent = Vector3.Cross(Vector3.up, radial);
                 Put(p, "Foot", Scroll(thick * 0.8f, thick * 1.6f, 1.25f, thick * 1.1f, thick * 0.8f, false), mat, iron, foot + tangent * thick * 0.4f + Vector3.down * thick * 0.05f, Quaternion.LookRotation(-tangent, Vector3.up).eulerAngles);
                 var crest = q * new Vector3(0f, bowlY + depth + thick * 1.6f, radius * 1.1f);
                 Bar(p, "Upright", top, crest, thick * 0.8f, mat, iron);
-                Put(p, "Finial", knob, mat, iron * 1.15f, crest, Vector3.zero, Vector3.one * thick * 1.3f);
+                Put(p, "Finial", knob, mat, iron * 1.2f, crest, Vector3.zero, Vector3.one * thick * 1.3f);
                 var under = q * new Vector3(0f, bowlY + depth * 0.05f, radius * 0.4f);
-                Put(p, "Bracket", Scroll(0f, radius * 0.18f, 0.9f, thick * 0.7f, thick * 0.55f, true), mat, iron * 0.9f, under + tangent * thick * 0.28f, Quaternion.LookRotation(-tangent, Vector3.up).eulerAngles + new Vector3(0f, 0f, -18f));
+                Put(p, "Bracket", Scroll(0f, radius * 0.18f, 0.9f, thick * 0.7f, thick * 0.55f, true), mat, iron, under + tangent * thick * 0.28f, Quaternion.LookRotation(-tangent, Vector3.up).eulerAngles + new Vector3(0f, 0f, -18f));
             }
-            Put(p, "Stay", ItemKit.Torus(stayR, thick * 0.28f, 24, 4), mat, iron * 0.9f, Vector3.up * stayY);
+            Put(p, "Stay", ItemKit.Torus(stayR, thick * 0.28f, 24, 4), mat, iron, Vector3.up * stayY);
         }
 
-        public static void Arcade(Transform p, string name, Vector3 centre, Quaternion rot, int count, float width, float height, string mat, Color stone)
+        public static void Arcade(Transform p, string name, Vector3 centre, Quaternion rot, int count, float width, float height, string mat, Color stone, Color? recessTint = null, Color? trimTint = null)
         {
             float bay = width / count, r = bay * 0.36f;
-            var recess = stone * 0.42f;
+            var recess = recessTint ?? stone * 0.42f;
+            var rim = trimTint ?? stone * 1.08f;
+            var column = trimTint ?? stone * 1.06f;
             for (int i = 0; i < count; i++)
             {
                 var at = centre + rot * new Vector3(-width / 2f + bay * (i + 0.5f), 0f, 0f);
                 float spring = height / 2f - r - 0.03f;
                 Put(p, name, Bevel(new Vector3(r * 2f, height - r - 0.06f, 0.02f), 0.003f), mat, recess, at + rot * new Vector3(0f, -r / 2f, 0f), rot.eulerAngles);
                 Put(p, name, Extrude("arcadeHead" + r.ToString("F3"), Segment(r, 90f, 8, 0f), 0.02f), mat, recess, at + rot * new Vector3(0f, spring, 0f), (rot * Quaternion.Euler(0f, 90f, 0f)).eulerAngles);
-                Put(p, name, Arc(r, r + 0.025f, -90f, 90f, 0.035f, 8), mat, stone * 1.08f, at + rot * new Vector3(0f, spring, 0.008f), (rot * Quaternion.Euler(0f, 90f, 0f)).eulerAngles);
+                Put(p, name, Arc(r, r + 0.025f, -90f, 90f, 0.035f, 8), mat, rim, at + rot * new Vector3(0f, spring, 0.008f), (rot * Quaternion.Euler(0f, 90f, 0f)).eulerAngles);
                 foreach (float sx in new[] { -1f, 1f })
-                    Put(p, name, Bevel(new Vector3(0.035f, spring + height / 2f - 0.04f, 0.035f), 0.008f), mat, stone * 1.06f, at + rot * new Vector3(sx * (r + 0.0125f), (spring - height / 2f + 0.04f) / 2f, 0.012f), rot.eulerAngles);
+                    Put(p, name, Bevel(new Vector3(0.035f, spring + height / 2f - 0.04f, 0.035f), 0.008f), mat, column, at + rot * new Vector3(sx * (r + 0.0125f), (spring - height / 2f + 0.04f) / 2f, 0.012f), rot.eulerAngles);
             }
         }
 
@@ -731,7 +777,9 @@ namespace Deepbound.Art
                 var du = at(Mathf.Min(1f, u + e), v) - at(Mathf.Max(0f, u - e), v);
                 var dv = at(u, Mathf.Min(1f, v + e)) - at(u, Mathf.Max(0f, v - e));
                 var n = Vector3.Cross(du, dv);
-                return n.sqrMagnitude > 1e-12f ? n.normalized : Vector3.up;
+                float m = n.magnitude;
+                // Not .normalized: Unity returns zero below a length of 1e-5, which a cross product on a small patch falls under.
+                return m > 1e-12f ? n / m : Vector3.up;
             }
             for (int i = 0; i < nu; i++)
                 for (int j = 0; j < nv; j++)

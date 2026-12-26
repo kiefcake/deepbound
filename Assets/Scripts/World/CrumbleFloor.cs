@@ -7,6 +7,7 @@ namespace Deepbound.World
 {
     public class CrumbleFloor : NetworkBehaviour
     {
+        private static readonly Color[] Shades = { new Color(0.93f, 0.88f, 0.82f), new Color(0.97f, 0.92f, 0.85f), new Color(1.02f, 0.97f, 0.9f) };
         public const float Tile = 2.2f, CrackSeconds = 0.9f, RegrowSeconds = 14f, Thick = 0.3f, Settle = 0.4f, Gap = 0.24f;
         public const int MaxSide = 8;
 
@@ -89,12 +90,12 @@ namespace Deepbound.World
                 var box = t.gameObject.AddComponent<BoxCollider>();
                 box.size = new Vector3(tileW - 0.04f, Thick, tileH - 0.04f);
                 box.center = Vector3.down * Thick / 2f;
-                var tone = new Color(1f, 0.95f, 0.88f) * (0.92f + (float)rng.NextDouble() * 0.12f);
+                var tone = Shades[Mathf.Min(Shades.Length - 1, (int)(rng.NextDouble() * Shades.Length))];
                 PropKit.Block(t, "Slab", new Vector3(tileW - Gap, Thick, tileH - Gap), Mat.StoneWall, tone, Vector3.down * Thick / 2f,
                     new Vector3(((float)rng.NextDouble() - 0.5f) * 0.6f, ((float)rng.NextDouble() - 0.5f) * 3f, ((float)rng.NextDouble() - 0.5f) * 0.6f), 0.035f);
                 for (int k = 0; k < 2; k++)
                     PropKit.Crack(t, "Crack", new Vector3(((float)rng.NextDouble() - 0.5f) * tileW * 0.5f, 0.002f, ((float)rng.NextDouble() - 0.5f) * tileH * 0.5f), Mathf.Min(tileW, tileH) * (0.45f + (float)rng.NextDouble() * 0.35f), (float)rng.NextDouble() * 360f, rng.Next(100));
-                PropKit.Put(t, "Chip", PropKit.Rock(rng.Next(12)), Mat.StoneWall, tone * 0.85f, new Vector3(((float)rng.NextDouble() - 0.5f) * tileW * 0.7f, 0.012f, ((float)rng.NextDouble() - 0.5f) * tileH * 0.7f),
+                PropKit.Put(t, "Chip", PropKit.Rock(rng.Next(12)), Mat.StoneWall, tone, new Vector3(((float)rng.NextDouble() - 0.5f) * tileW * 0.7f, 0.012f, ((float)rng.NextDouble() - 0.5f) * tileH * 0.7f),
                     new Vector3(0f, (float)rng.NextDouble() * 360f, 0f), new Vector3(0.11f, 0.05f, 0.08f) * (0.7f + (float)rng.NextDouble() * 0.6f));
                 MeshKit.MergeParts(t);
                 tiles[i] = t;

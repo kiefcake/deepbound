@@ -105,10 +105,6 @@ namespace Deepbound.World
             Instance = this;
 
             Props.Townsfolk(transform, transform.position - transform.forward * 0.9f, transform.position + transform.forward * 3f, Props.Folk.Barkeep);
-            MeshKit.Part(transform, "Horn", MeshKit.Lathe("meadHorn", new[] { new Vector2(0.045f, 0f), new Vector2(0.06f, 0.12f), new Vector2(0.07f, 0.2f) }, 10, false), Mat.Bone,
-                new Vector3(0.25f, 1.12f, -0.2f), new Vector3(0f, 0f, 10f));
-            var mug = MeshKit.Part(transform, "Tankard", MeshKit.Cylinder(0.06f, 0.06f, 0.14f, 10), Mat.Wood, new Vector3(-0.3f, 1.12f, -0.15f));
-            ArtLibrary.Tint(mug.GetComponent<Renderer>(), new Color(0.45f, 0.3f, 0.18f));
         }
     }
 }

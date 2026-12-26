@@ -89,10 +89,29 @@ namespace Deepbound.Networking
                 holder.SetParent(stage, false);
                 holder.SetPositionAndRotation(PropStageAt, src.rotation);
                 holder.localScale = src.lossyScale;
+                var twins = new Dictionary<Transform, Transform>();
                 foreach (Transform c in src)
                 {
                     if (c.GetComponent<NetworkObject>() != null) continue;
-                    Instantiate(c.gameObject, holder, false);
+                    twins[c] = Instantiate(c.gameObject, holder, false).transform;
+                }
+                if (src.TryGetComponent<LODGroup>(out var lods))
+                {
+                    Renderer Twin(Renderer r)
+                    {
+                        if (r == null || r.transform == src || !r.transform.IsChildOf(src)) return null;
+                        var path = new List<int>();
+                        var top = r.transform;
+                        for (; top.parent != src; top = top.parent) path.Add(top.GetSiblingIndex());
+                        if (!twins.TryGetValue(top, out var at)) return null;
+                        for (int k = path.Count - 1; k >= 0; k--) at = at.GetChild(path[k]);
+                        return at.GetComponent<Renderer>();
+                    }
+                    var levels = lods.GetLODs();
+                    for (int l = 0; l < levels.Length; l++) levels[l].renderers = levels[l].renderers.Select(Twin).Where(r => r != null).ToArray();
+                    var group = holder.gameObject.AddComponent<LODGroup>();
+                    group.SetLODs(levels);
+                    group.RecalculateBounds();
                 }
                 foreach (var m in holder.GetComponentsInChildren<Art.MergedMesh>(true)) m.Mesh = null;
                 foreach (var col in holder.GetComponentsInChildren<Collider>(true)) col.enabled = false;
@@ -126,9 +145,18 @@ namespace Deepbound.Networking
                 var backing = wall ? Backing(holder, f) : null;
                 yield return new WaitForSeconds(0.25f);
                 var at = BoundsOf(holder);
-                int tris = 0;
-                foreach (var mf in holder.GetComponentsInChildren<MeshFilter>()) if (mf.sharedMesh != null) tris += mf.sharedMesh.triangles.Length / 3;
-                Debug.Log("[Gallery] tris " + name + " " + tris);
+                var farOnly = new HashSet<Renderer>();
+                foreach (var group in holder.GetComponentsInChildren<LODGroup>())
+                {
+                    var levels = group.GetLODs();
+                    for (int l = 1; l < levels.Length; l++) foreach (var r in levels[l].renderers) farOnly.Add(r);
+                    foreach (var r in levels[0].renderers) farOnly.Remove(r);
+                }
+                int Tris(IEnumerable<Renderer> set) => set.Sum(r => r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null ? mf.sharedMesh.triangles.Length / 3 : 0);
+                var drawn = holder.GetComponentsInChildren<Renderer>().Where(r => !(r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) && !farOnly.Contains(r)).ToList();
+                var far = holder.GetComponentsInChildren<LODGroup>().SelectMany(g => g.GetLODs().Last().renderers).Where(r => r != null).Distinct().ToList();
+                Debug.Log("[Gallery] tris " + name + " " + Tris(drawn) + " renderers " + drawn.Count + " materials " + drawn.SelectMany(r => r.sharedMaterials).Distinct().Count()
+                    + (far.Count > 0 ? " far " + Tris(far) : ""));
                 yield return Frame(at, "D_" + name + "_a", Yaw(f, 32f), 16f);
                 yield return Frame(at, "D_" + name + "_b", Yaw(f, -48f), 30f);
                 Destroy(holder.gameObject);
@@ -243,6 +271,21 @@ namespace Deepbound.Networking
             for (float t = 0f; t < 3f && !FlameJet.Lit(0, Pendulum.Clock); t += 0.05f) yield return new WaitForSeconds(0.05f);
             yield return Shoot(jetRoot, Vector3.forward, "flame_jet");
             Destroy(jetRoot.gameObject);
+
+            foreach (var (name, build) in new (string, System.Action<Art.MeshKit.Batcher>)[]
+            {
+                ("kite_shield", b => DungeonBuilder.LeanArm(b, Vector3.zero, 0)),
+                ("laid_table", b => DungeonBuilder.LayTable(b, Vector3.zero, 0f, Vector3.back, Vector3.right, 30f)),
+                ("reading_table", b => DungeonBuilder.ReadingTable(b, Vector3.zero, true, 12f)),
+            })
+            {
+                var piece = new GameObject("FurnitureShot").transform;
+                var pieceBatch = new Art.MeshKit.Batcher();
+                build(pieceBatch);
+                pieceBatch.Build(piece, "Furniture", collide: false);
+                yield return Shoot(piece, Vector3.back, name);
+                Destroy(piece.gameObject);
+            }
 
             foreach (Centrepieces.Kind kind in System.Enum.GetValues(typeof(Centrepieces.Kind)))
             {
