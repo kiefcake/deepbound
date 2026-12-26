@@ -74,22 +74,20 @@ namespace Deepbound.Networking
 
         private IEnumerator CheckWindUpTell()
         {
-            var tellFoe = FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).FirstOrDefault(e => !(e is BossBrain) && !e.IsDead && !e.IsStunned && !(e is GargoyleBrain) && !(e is MournerBrain) && !(e is HoarderBrain) && !(e is MimicBrain));
-            if (tellFoe != null)
+            yield return TakeOpenGround(local, "wind-up tell", 6f);
+            var tellFoe = DungeonDirector.Instance.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 1.8f, false);
+            bool sawTell = false;
+            for (float t = 0f; t < 6f && tellFoe != null && !sawTell; t += 0.05f)
             {
-                fm2.Teleport(tellFoe.transform.position + tellFoe.transform.forward * 1.6f + Vector3.up * 0.1f, local.transform.rotation);
-                bool sawTell = false;
-                for (float t = 0f; t < 4f && !sawTell; t += 0.05f)
-                {
-                    sawTell = (tellFoe.Status.Value & 4) != 0;
-                    local.GetComponent<Health>().ServerSetFraction(1f);
-                    yield return new WaitForSeconds(0.05f);
-                }
-                Log("wind-up tell", "saw the wind-up flag " + sawTell, sawTell);
-                fm2.Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
-                foreach (var pl in PlayerLife.All) { if (pl.Downed.Value) pl.ServerRevive(1f); pl.Health.ServerSetFraction(1f); }
-                yield return new WaitForSeconds(0.2f);
+                sawTell = (tellFoe.Status.Value & 4) != 0;
+                local.GetComponent<Health>().ServerSetFraction(1f);
+                yield return new WaitForSeconds(0.05f);
             }
+            Log("wind-up tell", tellFoe == null ? "no skeleton" : "saw the wind-up flag " + sawTell + " (" + tellFoe.TacticState + ", " + Vector3.Distance(tellFoe.transform.position, local.transform.position).ToString("F1") + " m away)", sawTell);
+            if (tellFoe != null && !tellFoe.IsDead) tellFoe.GetComponent<Health>().ServerDamage(1e6f, tellFoe.transform.position);
+            fm2.Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
+            foreach (var pl in PlayerLife.All) { if (pl.Downed.Value) pl.ServerRevive(1f); pl.Health.ServerSetFraction(1f); }
+            yield return new WaitForSeconds(0.2f);
         }
 
         private IEnumerator CheckAfflictions()

@@ -104,6 +104,8 @@ namespace Deepbound.Networking
                     Art.CharacterArt.BuildWeaponModel(slot, Weapons.FirstId + (int)cls * Weapons.PerClass + k, 1f, WeaponMark.None, 2);
                 }
                 string n = "W_rack_" + cls.ToString().ToLowerInvariant();
+                yield return null;
+                for (int k = 1; k <= 2; k++) Debug.Log($"[Gallery] model {n}_{k} {ModelStats(row.Find("Slot" + k))}");
                 yield return Frame(row, n);
                 yield return Frame(row, n + "_head", 0.45f, 25f);
                 Destroy(row.gameObject);
@@ -115,6 +117,7 @@ namespace Deepbound.Networking
                 var grip = Art.MeshKit.Pivot(row, "Grip", Vector3.zero, new Vector3(-90f, 0f, 0f));
                 if (Art.CharacterArt.BuildHeirloomProp(cls, grip, row, new Color(0.55f, 0.15f, 0.12f)) == null) { Destroy(row.gameObject); continue; }
                 yield return null;
+                Debug.Log($"[Gallery] model W_heirloom_{cls.ToString().ToLowerInvariant()} {ModelStats(row)}");
                 yield return Frame(row, "W_heirloom_" + cls.ToString().ToLowerInvariant(), 1f, 35f);
                 Destroy(row.gameObject);
             }
@@ -206,6 +209,7 @@ namespace Deepbound.Networking
                     pet.localPosition = new Vector3((i - 1f) * 0.75f, 0f, 0f);
                     pet.localRotation = Quaternion.Euler(0f, 205f, 0f);
                     pet.localScale = Vector3.one * PetCompanion.Size;
+                    Debug.Log($"[Gallery] model W_pet_{(PetCompanion.Kind)kind} {ModelStats(pet)}");
                 }
                 yield return Frame(row, "W_pets_" + s.ToString("00"), 1f, 10f);
                 Destroy(row.gameObject);
@@ -229,6 +233,7 @@ namespace Deepbound.Networking
             var legend = GearDrop.ServerSpawn(new GearItem(GearId.WardensBulwark, 3, 1), me, origin + new Vector3(1f, 0.05f, -2.4f));
             drops.AddRange(new NetworkBehaviour[] { armor, charm, legend }.Where(g => g != null));
             yield return new WaitForSeconds(1.5f);
+            for (int i = 0; i < drops.Count; i++) if (drops[i] != null) Debug.Log($"[Gallery] model W_drop_{i:00}_{drops[i].GetType().Name} {ModelStats(drops[i].transform)}");
             IEnumerator FrameDrops(IEnumerable<NetworkBehaviour> picked, string name)
             {
                 var list = picked.Where(d => d != null).ToList();
@@ -293,17 +298,37 @@ namespace Deepbound.Networking
         {
             int tris = 0;
             var parts = new Dictionary<string, int>();
+            var renderers = new List<Renderer>();
             foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
             {
                 if (mf.sharedMesh == null || !Art.WeaponPulse.OnWeapon(mf.transform, root)) continue;
-                int n = (int)mf.sharedMesh.GetIndexCount(0) / 3;
+                int n = MeshTris(mf.sharedMesh);
                 tris += n;
                 string key = System.Text.RegularExpressions.Regex.Replace(mf.name, "[0-9]+$", "");
                 parts.TryGetValue(key, out int had);
                 parts[key] = had + n;
+                if (mf.TryGetComponent<Renderer>(out var r)) renderers.Add(r);
             }
-            return tris + " " + string.Join(" ", parts.OrderByDescending(kv => kv.Value).Take(8).Select(kv => kv.Key + "=" + kv.Value));
+            return tris + " " + RendererStats(renderers) + " " + string.Join(" ", parts.OrderByDescending(kv => kv.Value).Take(8).Select(kv => kv.Key + "=" + kv.Value));
         }
+
+        private static string ModelStats(Transform root)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>().Where(r => r is MeshRenderer || r is SkinnedMeshRenderer).ToList();
+            int tris = 0;
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>()) if (mf.sharedMesh != null) tris += MeshTris(mf.sharedMesh);
+            return tris + " " + RendererStats(renderers);
+        }
+
+        private static int MeshTris(Mesh mesh)
+        {
+            long n = 0;
+            for (int i = 0; i < mesh.subMeshCount; i++) n += mesh.GetIndexCount(i);
+            return (int)(n / 3);
+        }
+
+        private static string RendererStats(List<Renderer> renderers) =>
+            "renderers=" + renderers.Count + " materials=" + renderers.SelectMany(r => r.sharedMaterials).Where(m => m != null).Distinct().Count();
 
         private static IEnumerator RebuildVisuals(NetworkPlayer local)
         {

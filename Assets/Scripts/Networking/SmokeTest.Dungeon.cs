@@ -137,10 +137,11 @@ namespace Deepbound.Networking
 
                     bool propInWay = fh.collider != null && !fh.collider.transform.IsChildOf(st) && fh.distance < Vector3.Distance(from, target) - 0.4f;
                     Arrows.ServerFire(from, target - from, 5f, Team.Enemies, local.NetworkObjectId, 21f, null, false, 12f);
-                    yield return new WaitForSeconds(0.45f);
+                    float flown = 0f;
+                    while (flown < 1.5f && secret != null && secret.IsSpawned && sh.Current.Value >= before) { yield return null; flown += Time.deltaTime; }
 
                     if (secret == null || !secret.IsSpawned || sh.Current.Value < before || first.StartsWith("Breakable") || foeInWay || propInWay) landed++;
-                    else Debug.Log("[Smoke] wall shot missed at " + aimAt + ", first thing on the line: " + first);
+                    else Debug.Log("[Smoke] wall shot missed at " + aimAt + " after " + flown.ToString("F1") + " s, first thing on the line: " + first);
 
                     if (secret == null || !secret.IsSpawned || sh.Current.Value <= 0f) { landed = aims.Length; break; }
                 }
@@ -750,6 +751,7 @@ namespace Deepbound.Networking
                     }
 
                     {
+                        yield return TakeOpenGround(local, "floodgate drain", 13f);
                         var wf = local.transform.forward;
                         var wr = local.transform.right;
                         var wh = local.GetComponent<Health>();
@@ -851,6 +853,7 @@ namespace Deepbound.Networking
                     }
 
                     {
+                        yield return TakeOpenGround(local, "ghoul kennel", 14f);
                         var kf = local.transform.forward;
                         var kr = local.transform.right;
                         var kbase = local.transform.position + kf * 12f;

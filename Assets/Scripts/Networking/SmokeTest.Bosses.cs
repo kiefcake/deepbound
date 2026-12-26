@@ -372,8 +372,12 @@ namespace Deepbound.Networking
             {
                 int hits1 = sd.ArenaShiftHits;
                 motor.Teleport(grid.Centre(cell) + Vector3.up * 0.1f, local.transform.rotation);
-                yield return new WaitForSeconds(0.5f);
-                rescued = grid.IndexAt(local.transform.position) != cell && sd.ArenaShiftHits > hits1;
+                // The void may have opened under the player already, and a second fall only counts after the cooldown.
+                for (float t = 0f; t < DungeonDirector.VoidFallCooldown + 0.5f && !rescued; t += 0.1f)
+                {
+                    yield return new WaitForSeconds(0.1f);
+                    rescued = grid.IndexAt(local.transform.position) != cell && sd.ArenaShiftHits > hits1;
+                }
             }
             sd.ServerDebugEndShifts();
             yield return null;
@@ -509,13 +513,19 @@ namespace Deepbound.Networking
             hugHp.ServerSetFraction(1f);
             local.GetComponent<PlayerDebuffs>().ServerResetGrace();
             var chainRoom = DungeonDirector.Layout.BossRoom;
-            var farAt = boss.transform.position + Flat3(local.transform.position - boss.transform.position).normalized * 14f;
-            for (int fa = 0; fa < 32; fa++)
+            bool openPath = ChainSpot(chainRoom, out var farAt), centred = false;
+            if (!openPath && UnityEngine.AI.NavMesh.SamplePosition(chainRoom.Center, out var middle, 3f, UnityEngine.AI.NavMesh.AllAreas))
             {
-                var tryAt = boss.transform.position + Quaternion.Euler(0f, fa * 22.5f, 0f) * Vector3.forward * (fa < 16 ? 14f : BossBrain.ReachRange + 1f);
-                if (!chainRoom.Contains(tryAt, -1.5f) || !UnityEngine.AI.NavMesh.SamplePosition(tryAt, out var tryHit, 1.5f, UnityEngine.AI.NavMesh.AllAreas)) continue;
-                farAt = tryHit.position;
-                break;
+                boss.ServerDebugPlace(middle.position);
+                centred = true;
+                yield return new WaitForSeconds(0.2f);
+                openPath = ChainSpot(chainRoom, out farAt);
+            }
+            if (!openPath)
+            {
+                Log("boss chain and crush", "no open spot with a clear NavMesh line to the boss in the arena" + (centred ? ", even with the boss moved to the centre" : ", and the arena centre has no NavMesh") + "; boss at " + boss.transform.position.ToString("F1"), false);
+                hugHp.ServerSetFraction(1f);
+                yield break;
             }
             bossFm.Teleport(farAt + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(boss.transform.position - farAt)));
             yield return new WaitForSeconds(0.2f);
@@ -553,9 +563,24 @@ namespace Deepbound.Networking
             float farAfter = Vector3.Distance(Flat3(local.transform.position), Flat3(boss.transform.position));
             float catchUp = boss.LoneCatchUp;
             Log("boss chain and crush", "crush " + crushIn.ToString("F0") + " before modifiers, " + crushOut.ToString("F0") + " after" + (crushCuts.Count != 0 ? " (" + string.Join(", ", crushCuts) + ")" : "") + ", took " + crushTook.ToString("F0") + " of " + hugHp.Max.Value.ToString("F0") + "; chain thrown " + (boss.ChainsThrown > chains0) + ", hp " + chainHp0.ToString("F0") + " -> " + hugHp.Current.Value.ToString("F0")
-                + ", pulled " + farBefore.ToString("F1") + " -> " + farAfter.ToString("F1") + " m (you moved " + Vector3.Distance(chainMeAt, local.transform.position).ToString("F1") + ", it moved " + Vector3.Distance(chainBossAt, boss.transform.position).ToString("F1") + ", lowest y " + lowest.ToString("F1") + ", biggest step " + biggestStep.ToString("F1") + ", floor catches " + (Player.FirstPersonMotor.Unsinks - unsinks0) + sinkTrace + (boss.ChainsThrown > chains0 ? "" : ", " + bossState) + ", " + chainMeter + ", in the way " + chainBlocker + "), lone catch-up x" + catchUp.ToString("F2"),
+                + (centred ? ", boss moved to the centre" : "") + ", pulled " + farBefore.ToString("F1") + " -> " + farAfter.ToString("F1") + " m (you moved " + Vector3.Distance(chainMeAt, local.transform.position).ToString("F1") + ", it moved " + Vector3.Distance(chainBossAt, boss.transform.position).ToString("F1") + ", lowest y " + lowest.ToString("F1") + ", biggest step " + biggestStep.ToString("F1") + ", floor catches " + (Player.FirstPersonMotor.Unsinks - unsinks0) + sinkTrace + (boss.ChainsThrown > chains0 ? "" : ", " + bossState) + ", " + chainMeter + ", in the way " + chainBlocker + "), lone catch-up x" + catchUp.ToString("F2"),
                 crushTook >= hugHp.Max.Value / 3f && boss.ChainsThrown > chains0 && hugHp.Current.Value < chainHp0 && farAfter < farBefore - 2f && catchUp >= 1f);
             hugHp.ServerSetFraction(1f);
+        }
+
+        private bool ChainSpot(DungeonLayout.Room arena, out Vector3 at)
+        {
+            at = boss.transform.position;
+            if (!UnityEngine.AI.NavMesh.SamplePosition(boss.transform.position, out var bossHit, 2f, UnityEngine.AI.NavMesh.AllAreas)) return false;
+            for (int fa = 0; fa < 32; fa++)
+            {
+                var tryAt = boss.transform.position + Quaternion.Euler(0f, fa * 22.5f, 0f) * Vector3.forward * (fa < 16 ? 14f : BossBrain.ReachRange + 1f);
+                if (!arena.Contains(tryAt, -1.5f) || !UnityEngine.AI.NavMesh.SamplePosition(tryAt, out var tryHit, 1.5f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                if (UnityEngine.AI.NavMesh.Raycast(tryHit.position, bossHit.position, out _, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                at = tryHit.position;
+                return true;
+            }
+            return false;
         }
 
         private IEnumerator CheckBossRepositions()

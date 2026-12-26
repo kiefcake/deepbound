@@ -346,6 +346,7 @@ namespace Deepbound.Networking
                 CheckTripWires();
                 CheckWardrobeTabs();
                 CheckModelLibrary();
+                CheckReducedModels();
                 CheckEnemyOutlines();
 
                 CheckEverySoundRecorded();
@@ -396,6 +397,7 @@ namespace Deepbound.Networking
 
             if (net.IsServer && local != null && layout != null)
             {
+                yield return WaitForPartyOnFloor();
                 yield return CheckRage();
 
                 yield return CheckChat();
@@ -497,6 +499,7 @@ namespace Deepbound.Networking
                 yield return CheckChampionTraits();
 
                 yield return CheckSlimeSplits();
+                yield return TakeOpenGround(local, "siren lure", 12f);
                 yield return CheckSirenLure();
 
                 yield return CheckBannerBearer();
@@ -504,7 +507,9 @@ namespace Deepbound.Networking
                 yield return CheckFlagellantRage();
                 yield return CheckSplitterSplits();
 
+                yield return TakeOpenGround(local, "keepers", 18f);
                 yield return KeeperChecks(local, dd);
+                yield return TakeOpenGround(local, "stalker", 14f);
                 yield return StalkerChecks(local, dd);
                 yield return RelicAuditChecks(local, dd);
 
@@ -521,9 +526,11 @@ namespace Deepbound.Networking
 
                 yield return CheckRangedKeepDistance();
 
+                yield return TakeOpenGround(local, "retreat to healer", 12f);
                 yield return CheckRetreatToHealer();
                 yield return CheckBruteHurlsBarrel();
                 yield return CheckEliteRally();
+                yield return TakeOpenGround(local, "room core", 16f);
                 yield return CheckRoomCore();
                 yield return CheckGrabDragBreak();
                 yield return CheckSeizeBodyMotion();
@@ -536,6 +543,7 @@ namespace Deepbound.Networking
                 yield return CheckHearthBrazier();
                 CheckDebuffFoes();
 
+                yield return CheckExpandingRings();
                 yield return CheckHushingAndConcussive();
 
                 yield return CheckSoulboundTwins();
@@ -613,6 +621,7 @@ namespace Deepbound.Networking
                 yield return CheckBossEntrance();
                 yield return CheckArenaDevicesPlaced();
                 yield return CheckArenaShifts();
+                yield return CheckStraightFronts();
                 CheckArena();
                 yield return CheckArenaMachinery();
                 yield return CheckBossDash();
@@ -703,6 +712,7 @@ namespace Deepbound.Networking
 
                 yield return CheckQuestsOnTheFloor();
 
+                CheckFloorRegisters();
                 yield return CheckDungeonInteractables();
 
                 yield return CheckPuzzleRooms();

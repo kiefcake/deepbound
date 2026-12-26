@@ -89,6 +89,19 @@ namespace Deepbound.Networking
             return any ? first.collider.name + " (" + first.collider.GetType().Name + ", parent " + (first.collider.transform.parent != null ? first.collider.transform.parent.name : "-") + ") at " + first.point.ToString("F1") + ", " + first.distance.ToString("F1") + " m" : "none";
         }
 
+        // Killed rather than despawned, so the floor's room bookkeeping still closes.
+        private static int ClearBystanders(Vector3 centre, float radius)
+        {
+            int cleared = 0;
+            foreach (var e in EnemyBrain.All.ToArray())
+            {
+                if (e == null || e.IsDead || e is BossBrain || Vector3.Distance(e.transform.position, centre) > radius) continue;
+                e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
+                cleared++;
+            }
+            return cleared;
+        }
+
         private static void ClearPlayerState(NetworkPlayer local)
         {
             var life = local.GetComponent<PlayerLife>();
@@ -205,6 +218,7 @@ namespace Deepbound.Networking
                 if (dying.IsSpawned) dying.NetworkObject.Despawn();
             }
 
+            int bystanders = ClearBystanders(home, 14f);
             var warden = dd.ServerDebugSpawn("warden", LanePoint(home, fwd, 9f, out float wardenLane), false, true) as ChainWardenBrain;
             if (warden == null) Log("chain warden reel", "no chain warden", false);
             else
@@ -236,7 +250,7 @@ namespace Deepbound.Networking
                 }
                 reelTime = reelStart < 0f ? 0f : Time.time - reelStart;
                 string reelWhy = " (peak pull " + warden.PeakPull.ToString("F1") + " m/s, " + reelFrames + " samples over " + reelTime.ToString("F1") + " s, motor off " + motorOff + ", ironbark or stasis " + held
-                    + ", fps " + (1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString("F0") + ", " + meter + ", in the way " + blocker + ", slam landed " + warden.LastSlamLanded + " at " + warden.LastSlamGap.ToString("F1") + " m)";
+                    + ", fps " + (1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString("F0") + ", " + meter + ", bystanders cleared " + bystanders + ", in the way " + blocker + ", slam landed " + warden.LastSlamLanded + " at " + warden.LastSlamGap.ToString("F1") + " m)";
                 float lost = hp0 - life.Health.Current.Value;
                 float dealt = warden.LastSlam;
                 bool slammed = warden.Slams == 1 && dealt > 0f && dealt <= warden.SlamHit + 0.01f && dealt < life.Health.Max.Value * 0.9f;
@@ -297,14 +311,15 @@ namespace Deepbound.Networking
 
             var lane = home;
             if (UnityEngine.AI.NavMesh.SamplePosition(home, out var laneStart, 2f, UnityEngine.AI.NavMesh.AllAreas)) lane = laneStart.position;
-            float reach = UnityEngine.AI.NavMesh.Raycast(lane, lane + fwd * 18f, out var laneHit, UnityEngine.AI.NavMesh.AllAreas) ? laneHit.distance : 18f;
+            var laneDir = OpenLane(lane, fwd, 18f);
+            float reach = UnityEngine.AI.NavMesh.Raycast(lane, lane + laneDir * 18f, out var laneHit, UnityEngine.AI.NavMesh.AllAreas) ? laneHit.distance : 18f;
             float span = Mathf.Clamp(reach - 1f, 8f, 17f) / 17f;
-            var coffer = lane + fwd * 12f * span;
-            var plateA = lane + fwd * 7f * span;
-            var plateB = lane + fwd * 17f * span;
+            var coffer = lane + laneDir * 12f * span;
+            var plateA = lane + laneDir * 7f * span;
+            var plateB = lane + laneDir * 17f * span;
             var slide = (plateB - plateA).normalized;
             var brazier = plateB - slide * SideShrine.VaultShove;
-            var vault = dd.ServerDebugVault(coffer, plateA, plateB, brazier, new List<Vector3> { home + fwd * 3f });
+            var vault = dd.ServerDebugVault(coffer, plateA, plateB, brazier, new List<Vector3> { lane + laneDir * 3f });
             const int vaultGroup = 9987;
             yield return new WaitForSeconds(0.5f);
             local.RescueRpc(plateA + Vector3.up * 0.1f);
@@ -331,7 +346,7 @@ namespace Deepbound.Networking
             }
             bool open = dd.VaultOpened(vaultGroup);
             float offPlate = Vector3.Distance(Flat3(local.transform.position), Flat3(plateA));
-            Log("pressure vault", "one plate alone leaves it shut " + shut + ", " + trickled + " foes trickled in, the brazier shoves onto the far plate " + pushed + " (navmesh " + onMesh + ")" + ", both plates open the coffer " + open
+            Log("pressure vault", "one plate alone leaves it shut " + shut + ", " + trickled + " foes trickled in, the brazier shoves onto the far plate " + pushed + " (navmesh " + onMesh + ", open lane " + reach.ToString("F1") + " m)" + ", both plates open the coffer " + open
                 + (open ? "" : " (held " + vault.VaultHeld.Value.ToString("F1") + " s, you " + offPlate.ToString("F1") + " m from the plate, brazier " + (cart != null ? Vector3.Distance(Flat3(cart.Slide.Value), Flat3(plateB)).ToString("F1") : "-") + " m from its plate)"),
                 shut && trickled >= 1 && pushed && open);
             foreach (var s in SideShrine.All.ToList()) if (s != null && s.IsSpawned && s.Group.Value == vaultGroup) s.NetworkObject.Despawn();

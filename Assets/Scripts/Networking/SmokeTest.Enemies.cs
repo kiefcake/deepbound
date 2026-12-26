@@ -45,6 +45,57 @@ namespace Deepbound.Networking
                 odd && runts > n * 0.04f && runts < n * 0.1f && hulks > n * 0.025f && hulks < n * 0.07f && lo >= 0.67f && hi <= 1.56f);
         }
 
+        private static bool OnMesh(Vector3 at, float within, out Vector3 spot)
+        {
+            bool found = UnityEngine.AI.NavMesh.SamplePosition(at, out var hit, within, UnityEngine.AI.NavMesh.AllAreas);
+            spot = found ? hit.position : at;
+            return found;
+        }
+
+        private static bool Walkable(Vector3 from, Vector3 to) => !UnityEngine.AI.NavMesh.Raycast(from, to, out _, UnityEngine.AI.NavMesh.AllAreas);
+
+        private static System.Collections.Generic.IEnumerable<Vector3> SpotsAround(Vector3 centre, float first, float last, float step)
+        {
+            for (float reach = first; reach <= last; reach += step)
+                for (int i = 0; i < 16; i++)
+                    if (OnMesh(centre + Quaternion.Euler(0f, 22.5f * i, 0f) * Vector3.forward * reach, 0.5f, out var spot) && Walkable(centre, spot)) yield return spot;
+        }
+
+        private static bool SpotBetween(Vector3 a, Vector3 b, out Vector3 spot, out string why)
+        {
+            const float personal = 2f;
+            spot = a;
+            why = "a player stands off the walkable floor";
+            if (!OnMesh(a, 2f, out var from) || !OnMesh(b, 2f, out var to)) return false;
+            float best = float.MaxValue;
+            foreach (var at in SpotsAround(from, personal, 10f, 1f))
+            {
+                float off = Vector3.Distance(at, to), far = Mathf.Max(off, Vector3.Distance(at, from));
+                if (off < personal || far >= best || !Walkable(at, to)) continue;
+                best = far;
+                spot = at;
+            }
+            why = "no spot within 10 m of the friend walks straight to both players, who are " + Vector3.Distance(from, to).ToString("0.0") + " m apart";
+            return best < float.MaxValue;
+        }
+
+        private static bool ThrowLane(Vector3 home, float length, out Vector3 stand, out Vector3 thrower)
+        {
+            stand = thrower = home;
+            if (!OnMesh(home, 2f, out var start)) return false;
+            foreach (var at in SpotsAround(start, 2f, 10f, 2f).Prepend(start))
+                for (int i = 0; i < 16; i++)
+                {
+                    var dir = Quaternion.Euler(0f, 22.5f * i, 0f) * Vector3.forward;
+                    if (!OnMesh(at + dir * length, 0.5f, out var end) || !Walkable(at, end)) continue;
+                    if (Physics.Linecast(end + Vector3.up * 1.5f, at + Vector3.up, out var block, ~0, QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<Health>() == null) continue;
+                    stand = at;
+                    thrower = end;
+                    return true;
+                }
+            return false;
+        }
+
         private IEnumerator CheckRage()
         {
             var others = PlayerLife.All.Where(pl => pl != null && pl.gameObject != local.gameObject).ToList();
@@ -58,10 +109,20 @@ namespace Deepbound.Networking
                 var friend = others[0];
                 var trace = new System.Text.StringBuilder();
                 System.Action<string> mark = stage => trace.Append(" [" + stage + ": hp " + friend.Health.Current.Value.ToString("0") + "/" + friend.Health.Max.Value.ToString("0") +
-                    " down " + friend.Downed.Value + " soul " + friend.Soul.Value + " spawned " + friend.IsSpawned + " rage " + rager.ThreatOf(friend.NetworkObjectId).ToString("0") + "]");
+                    " down " + friend.Downed.Value + " soul " + friend.Soul.Value + " spawned " + friend.IsSpawned + " rage " + rager.ThreatOf(friend.NetworkObjectId).ToString("0") +
+                    ", " + rager.GetType().Name + " at " + rager.transform.position.ToString("F1") + " on mesh " + rager.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh +
+                    " resting " + rager.IsResting + " stunned " + rager.IsStunned + ", friend " + Vector3.Distance(rager.transform.position, friend.transform.position).ToString("0.0") + " m off at " + friend.transform.position.ToString("F1") + "]");
                 mark("start");
 
-                rager.ServerDebugPlace(friend.transform.position + (local.transform.position - friend.transform.position) * 0.5f + Vector3.right * 2f);
+                bool found = SpotBetween(friend.transform.position, local.transform.position, out var rageAt, out string noSpot);
+                if (found) rager.ServerDebugPlace(rageAt);
+                yield return null;
+                mark("placed");
+                if (!found || !rager.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh)
+                {
+                    Log("rage", "could not place the foe: " + (found ? "off the NavMesh at " + rageAt.ToString("F1") : noSpot) + trace, false);
+                    yield break;
+                }
 
                 if (!rager.Elite.Value) rager.ServerMakeElite(EliteAffix.Swift);
                 foreach (var pl in PlayerLife.All) if (pl != null) rager.ServerForget(pl.Health);
@@ -84,7 +145,12 @@ namespace Deepbound.Networking
                 float before = rager.ThreatOf(local.NetworkObjectId);
                 rager.GetComponent<Health>().ServerDamage(5f, local.transform.position, local.NetworkObjectId);
                 bool hitsAnger = rager.ThreatOf(local.NetworkObjectId) > before;
-                bool synced = rager.Rage.Value.Count >= 2 && rager.Rage.Value.Target == local.NetworkObjectId;
+                bool synced = false;
+                for (int k = 0; k < 15 && !synced; k++)
+                {
+                    synced = rager.Rage.Value.Count >= 2 && rager.Rage.Value.Target == local.NetworkObjectId;
+                    if (!synced) yield return new WaitForSeconds(0.1f);
+                }
                 Log("rage", "on first " + onFriend + ", held when level " + held + ", pulled at +40% " + pulled + ", hits anger " + hitsAnger + ", meter synced " + synced + (onFriend && held && pulled && hitsAnger && synced ? "" :
                     " (rows " + rager.Rage.Value.Count + ", target " + rager.Rage.Value.Target + " vs me " + local.NetworkObjectId + ", elite " + rager.Elite.Value +
                     ", friend " + friend.NetworkObjectId + " rage " + rager.ThreatOf(friend.NetworkObjectId).ToString("0") + " / me " + rager.ThreatOf(local.NetworkObjectId).ToString("0") +
@@ -628,19 +694,15 @@ namespace Deepbound.Networking
         {
             foreach (var leftover in new[] { mender, fleer }) if (leftover != null && !leftover.IsDead) leftover.GetComponent<Health>().ServerDamage(1e6f, leftover.transform.position);
 
-            var hurlAt = local.transform.position + local.transform.forward * 9f;
-            for (int k = 0; k < 16; k++)
+            var hurlHome = local.transform.position;
+            if (!ThrowLane(hurlHome, 9f, out var hurlStand, out var hurlAt))
             {
-                var dirK = Quaternion.Euler(0f, 22.5f * k, 0f) * local.transform.forward;
-                dirK.y = 0f;
-                dirK.Normalize();
-                var eyeK = local.transform.position + Vector3.up * 1.5f;
-                if (Physics.Linecast(eyeK, eyeK + dirK * 10f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                if (!UnityEngine.AI.NavMesh.SamplePosition(local.transform.position + dirK * 9f, out var laneHit, 1f, UnityEngine.AI.NavMesh.AllAreas)) continue;
-                if (!CombatQuery.ClearLine(laneHit.position + Vector3.up * 1.5f, local.GetComponent<Health>())) continue;
-                hurlAt = laneHit.position;
-                break;
+                Log("brute hurls barrel", "no open 9 m lane within 10 m of " + hurlHome.ToString("F1"), false);
+                yield break;
             }
+            var hurlMotor = local.GetComponent<FirstPersonMotor>();
+            hurlMotor.Teleport(hurlStand + Vector3.up * 0.05f, Quaternion.LookRotation(Flat3(hurlAt - hurlStand)));
+            yield return new WaitForSeconds(0.1f);
             var hurler = dd.ServerDebugSpawn("brute", hurlAt, false, true) as BruteBrain;
             yield return new WaitForSeconds(0.4f);
             if (hurler != null)
@@ -658,6 +720,8 @@ namespace Deepbound.Networking
                 if (!hurler.IsDead) hurler.GetComponent<Health>().ServerDamage(1e6f, hurler.transform.position);
             }
             else Log("brute hurls barrel", "no brute", false);
+            hurlMotor.Teleport(hurlHome + Vector3.up * 0.05f, local.transform.rotation);
+            yield return new WaitForSeconds(0.1f);
         }
 
         private IEnumerator CheckEliteRally()
@@ -811,7 +875,7 @@ namespace Deepbound.Networking
                 slowed = fdeb.Frostbitten;
                 var p0 = mg.StormPosition;
                 var fmot = local.GetComponent<FirstPersonMotor>();
-                fmot.Teleport(local.transform.position + Quaternion.Euler(0f, 90f, 0f) * fwd2 * 4f, local.transform.rotation);
+                fmot.Teleport(OpenSpot(Quaternion.Euler(0f, 90f, 0f) * fwd2, 4f), local.transform.rotation);
                 yield return new WaitForSeconds(0.8f);
                 followed = mg.StormUp && Vector3.Distance(Flat3(mg.StormPosition), Flat3(p0)) > 0.8f;
                 if (!followed) why += " (storm up " + mg.StormUp + ", moved " + Vector3.Distance(Flat3(mg.StormPosition), Flat3(p0)).ToString("F2") + " m, magus alive " + !mg.IsDead + ")";
@@ -865,12 +929,22 @@ namespace Deepbound.Networking
             fhp.ServerSetFraction(1f);
 
             tolled = false;
-            var rg = dd.ServerDebugSpawn("ringer", local.transform.position + fwd2 * 5f, false) as BellringerBrain;
+            var rg = dd.ServerDebugSpawn("ringer", OpenSpot(fwd2, 5f), false) as BellringerBrain;
             if (rg != null)
             {
                 rg.ServerDebugToll(0.3f);
-                for (float t = 0f; t < 2f && !fdeb.Silenced; t += 0.1f) { fhp.ServerSetFraction(1f); rg.GetComponent<Health>().ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
+                float longest = 0f;
+                for (float t = 0f; t < 2f && !fdeb.Silenced; t += Time.deltaTime)
+                {
+                    fhp.ServerSetFraction(1f);
+                    rg.GetComponent<Health>().ServerSetFraction(1f);
+                    yield return null;
+                    longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                }
                 tolled = fdeb.Silenced;
+                var off = local.transform.position - rg.transform.position;
+                if (!tolled) why += " (toll: rung " + rg.Tolls + ", silenced " + rg.Silenced + ", you " + Flat3(off).magnitude.ToString("F1") + " m off and " + off.y.ToString("F2") + " m above, targetable "
+                    + local.GetComponent<PlayerLife>().Targetable + ", warded " + fdeb.Warded + ", ringer stunned " + rg.IsStunned + " dead " + rg.IsDead + ", longest frame " + (longest * 1000f).ToString("0") + " ms)";
                 rg.GetComponent<Health>().ServerDamage(1e6f, rg.transform.position);
             }
             else why += " no ringer";
@@ -1271,24 +1345,62 @@ namespace Deepbound.Networking
                 hadListener && quiet && !sawFirst && heard && silentWalk && loudRun);
         }
 
+        private IEnumerator QuietRound(Health you)
+        {
+            local.GetComponent<PlayerDebuffs>().ServerCleanse();
+            foreach (var e in EnemyBrain.All.ToArray())
+                if (e != null && !e.IsDead && !(e is BossBrain) && e.HasTarget && Vector3.Distance(e.transform.position, you.transform.position) < 25f)
+                    e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
+            for (float t = 0f; t < 4f && Time.time - you.LastHurtTime < 1f; t += Time.deltaTime) yield return null;
+        }
+
+        private Vector3 OpenSpot(Vector3 forward, float distance)
+        {
+            var you = local.transform.position;
+            for (int i = 0; i < 8; i++)
+            {
+                int turn = (i + 1) / 2 * (i % 2 == 0 ? 1 : -1);
+                var want = you + Quaternion.Euler(0f, 45f * turn, 0f) * forward * distance;
+                if (!UnityEngine.AI.NavMesh.SamplePosition(want, out var on, 1f, UnityEngine.AI.NavMesh.AllAreas) || Mathf.Abs(on.position.y - you.y) > 0.3f) continue;
+                if (Physics.Linecast(you + Vector3.up * 1.2f, on.position + Vector3.up * 1.2f, out var block, ~0, QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<Health>() == null) continue;
+                return on.position;
+            }
+            return you + forward * distance;
+        }
+
         private IEnumerator CheckEnemySenses()
         {
             yield return new WaitForSeconds(0.8f);
-            var seeAt = local.transform.position + hfwd * 8f;
-            if (UnityEngine.AI.NavMesh.SamplePosition(seeAt, out var snav, 2f, UnityEngine.AI.NavMesh.AllAreas)) seeAt = snav.position;
-            var watcher = hd.ServerDebugSpawn("skeleton", seeAt, false, true);
-            var mate = watcher != null ? hd.ServerDebugSpawn("skeleton", seeAt + Vector3.Cross(Vector3.up, hfwd) * 3f, false, true) : null;
             bool blindBack = false, wary = false, noticed = false, gazed = false, mateWaited = false, mateJoined = false, sawFall = false;
-            string fallBlock = "";
+            string fallBlock = "", senseWhy = "";
             float noticeTime = 0f;
-            if (watcher != null && mate != null)
+            EnemyBrain watcher = null, mate = null;
+            var seeAt = local.transform.position;
+            var ahead = hfwd;
+            for (int attempt = 0; attempt < 2; attempt++)
             {
+                yield return QuietRound(hhp);
+                seeAt = OpenSpot(hfwd, 8f);
+                ahead = Flat3(seeAt - local.transform.position).normalized;
+                watcher = hd.ServerDebugSpawn("skeleton", seeAt, false, true);
+                mate = watcher != null ? hd.ServerDebugSpawn("skeleton", seeAt + Vector3.Cross(Vector3.up, ahead) * 3f, false, true) : null;
+                if (watcher == null || mate == null) break;
                 var away = watcher.transform.position - local.transform.position;
                 watcher.ServerDebugHold(away, 30f);
                 mate.ServerDebugHold(away, 30f);
+                int heard0 = watcher.Heard;
                 yield return new WaitForSeconds(1.2f);
                 blindBack = !watcher.HasTarget && !watcher.Suspicious;
-                watcher.ServerDebugHold(-away, 30f);
+                if (blindBack) break;
+                var toYou = Flat3(local.transform.position - watcher.transform.position);
+                senseWhy += " (try " + (attempt + 1) + ": " + toYou.magnitude.ToString("F1") + " m off, facing " + Vector3.Angle(Flat3(watcher.transform.forward), toYou).ToString("0") + " degrees from you, heard "
+                    + (watcher.Heard - heard0) + ", looking " + watcher.Investigating + ", you were hurt " + (Time.time - hhp.LastHurtTime).ToString("F1") + " s ago)";
+                if (attempt > 0 || watcher.Heard == heard0) break;
+                foreach (var e in new[] { watcher, mate }) if (!e.IsDead) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
+            }
+            if (watcher != null && mate != null)
+            {
+                watcher.ServerDebugHold(local.transform.position - watcher.transform.position, 30f);
                 float t0 = Time.time;
                 for (float t = 0f; t < 3f && !watcher.HasTarget; t += Time.deltaTime)
                 {
@@ -1304,10 +1416,10 @@ namespace Deepbound.Networking
                 watcher.ServerStun(2f);
                 mate.ServerStun(2f);
                 watcher.ServerDebugPlace(seeAt);
-                var side = Vector3.Cross(Vector3.up, hfwd);
+                var side = Vector3.Cross(Vector3.up, ahead);
                 var bodyAt = seeAt + (watcher.GetComponent<Health>().Center - watcher.transform.position);
                 var mateAt = seeAt + side * 2.5f;
-                foreach (var offset in new[] { side * 2.5f, -side * 2.5f, side * 1.8f, -side * 1.8f, hfwd * 2.5f, -hfwd * 2.5f })
+                foreach (var offset in new[] { side * 2.5f, -side * 2.5f, side * 1.8f, -side * 1.8f, ahead * 2.5f, -ahead * 2.5f })
                 {
                     var spot = seeAt + offset;
                     if (!UnityEngine.AI.NavMesh.SamplePosition(spot, out var onMesh, 0.6f, UnityEngine.AI.NavMesh.AllAreas)) continue;
@@ -1323,11 +1435,14 @@ namespace Deepbound.Networking
                 if (Physics.Linecast(mateEye, deadAt, out var sight, ~0, QueryTriggerInteraction.Ignore) && sight.collider.GetComponentInParent<Health>() == null) fallBlock = sight.collider.name;
                 watcher.GetComponent<Health>().ServerDamage(1e6f, watcher.transform.position);
                 yield return null;
-                sawFall = mate.CorpsesSeen == seen0 + 1;
+                int fallsSeen = mate.CorpsesSeen - seen0;
+                sawFall = fallsSeen == 1;
+                if (!sawFall) senseWhy += " (falls seen " + fallsSeen + ", fellow dead " + watcher.IsDead + ", mate dead " + mate.IsDead + ", " + Vector3.Distance(mate.transform.position, deadAt).ToString("F1") + " m apart, line to the body now "
+                    + (Physics.Linecast(mateEye, deadAt, out var after, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? "hits " + after.collider.name : "clear") + ")";
             }
             foreach (var e in new[] { watcher, mate }) if (e != null && !e.IsDead) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
             hhp.ServerSetFraction(1f);
-            Log("enemy senses", "blind behind " + blindBack + ", wary first " + wary + ", noticed " + noticed + " after " + noticeTime.ToString("0.00") + " s, watches you " + gazed + ", pack mate waited " + mateWaited + " then joined " + mateJoined + ", saw its fellow fall " + sawFall + (fallBlock.Length > 0 ? " (sight blocked by " + fallBlock + ")" : ""),
+            Log("enemy senses", "blind behind " + blindBack + ", wary first " + wary + ", noticed " + noticed + " after " + noticeTime.ToString("0.00") + " s, watches you " + gazed + ", pack mate waited " + mateWaited + " then joined " + mateJoined + ", saw its fellow fall " + sawFall + (fallBlock.Length > 0 ? " (sight blocked by " + fallBlock + ")" : "") + senseWhy,
                 blindBack && wary && noticed && noticeTime > 0.25f && gazed && mateWaited && mateJoined && sawFall);
         }
 

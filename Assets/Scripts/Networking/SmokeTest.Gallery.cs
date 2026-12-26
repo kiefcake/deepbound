@@ -1791,6 +1791,7 @@ namespace Deepbound.Networking
             if (part.Contains("L")) yield return LineupShots(dir);
             if (part.Contains("E")) yield return BestiaryShots(dir);
             if (part.Contains("O")) yield return SpacingShots(dir, motor, dd);
+            if (part.Contains("N")) yield return NearLightShots(dir, local, motor, dd);
             int go = System.Array.IndexOf(cl, "-galonly");
             if (part.Contains("o")) yield return ModelLineup(dir, go >= 0 && go + 1 < cl.Length ? cl[go + 1] : "piece wall pet foe trinket");
             Debug.Log("[Gallery] done");

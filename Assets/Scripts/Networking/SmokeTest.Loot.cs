@@ -149,6 +149,7 @@ namespace Deepbound.Networking
 
                     local.GetComponent<PlayerLife>().ServerDebugInvulnerable(8f);
                     skullT.ServerDebugCarry(local.GetComponent<PlayerProgress>());
+                    DungeonDirector.Instance.ServerDebugSkull(otherLife.transform.position, otherLife.NetworkObjectId);
                     yield return new WaitForSeconds(0.2f);
                     bool slowed = SoulSkull.IsCarrying(local.NetworkObjectId) && !local.GetComponent<PlayerLife>().CanAct;
                     var way = layout.WaystonePosition;
@@ -159,9 +160,15 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.1f);
                     }
                     yield return new WaitForSeconds(0.3f);
+                    if (otherLife == null || !otherLife.IsSpawned)
+                    {
+                        Log("soul skull", "the client left before its soul was returned", false);
+                        yield break;
+                    }
                     string skullWhy = skullT != null ? ", carried " + skullT.Carried + ", rite " + skullT.Ritual.Value.ToString("F1") + ", " + Vector3.Distance(skullT.transform.position, layout.WaystonePosition).ToString("F1") + " m from the waystone, me " + Vector3.Distance(local.transform.position, layout.WaystonePosition).ToString("F1") + " m" : "";
+                    skullWhy += ", revived by " + otherLife.LastRevivedBy + ", skulls for them " + SoulSkull.Skulls.Count(s => s != null && s.Soul.Value == otherLife.NetworkObjectId);
                     Log("soul skull", "down " + wentDown + ", skull " + (skullT != null) + ", F-revive blocked " + noFRevive + ", carrying slows " + slowed + ", returned " + !otherLife.Downed.Value + skullWhy,
-                        wentDown && noFRevive && slowed && !otherLife.Downed.Value && SoulSkull.For(otherLife.NetworkObjectId) == null);
+                        wentDown && noFRevive && slowed && !otherLife.Downed.Value && otherLife.LastRevivedBy == "ServerDelivered" && SoulSkull.For(otherLife.NetworkObjectId) == null);
                 }
                 else Log("soul skull", "no skull spawned (down " + wentDown + ")", false);
                 foreach (var pl in PlayerLife.All) { if (pl.Downed.Value) pl.ServerRevive(1f); pl.Health.ServerSetFraction(1f); }

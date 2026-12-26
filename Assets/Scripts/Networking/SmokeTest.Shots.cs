@@ -2290,6 +2290,7 @@ namespace Deepbound.Networking
                     UI.Bestiary.See(kind);
                     UI.BestiarySketch.Capture(e, kind);
                 }
+                while (UI.BestiarySketch.Drawing) yield return null;
                 Debug.Log("[Smoke] bestiary sketches drawn: " + string.Join(", ", drawn));
                 UI.PauseMenu.DebugShowGuide(PauseMenuOf(local), 3);
                 yield return null;

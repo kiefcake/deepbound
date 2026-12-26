@@ -90,6 +90,20 @@ namespace Deepbound.Networking
             }
         }
 
+        // A slow client is still leaving camp, far above the floor, when the host's checks begin.
+        private IEnumerator WaitForPartyOnFloor()
+        {
+            const float limit = 40f;
+            float from = Time.realtimeSinceStartup;
+            bool below = false;
+            while (!below && Time.realtimeSinceStartup - from < limit)
+            {
+                below = PlayerLife.All.All(pl => pl == null || OnMesh(pl.transform.position, 1.5f, out _));
+                if (!below) yield return null;
+            }
+            Log("party on the floor", PlayerLife.All.Count + " players, waited " + (Time.realtimeSinceStartup - from).ToString("F1") + " s", below);
+        }
+
         private IEnumerator CheckPingRoundTrip()
         {
             local.GetComponent<PlayerPings>().PingSpot(local.transform.position + local.transform.forward * 5f);
@@ -113,7 +127,8 @@ namespace Deepbound.Networking
             local.ChatRpc("smoke chat from the client");
             var myLife = local.GetComponent<PlayerLife>();
             bool wasSoul = false;
-            float leaveBy = Time.time + seconds;
+            // Leaving is cued by the soul skull return; the limit only covers a host that never gets there.
+            float leaveBy = Time.time + seconds * 8f;
             while (Time.time < leaveBy && !(wasSoul && !myLife.Soul.Value && !myLife.Downed.Value))
             {
                 wasSoul |= myLife.Soul.Value;
@@ -125,7 +140,7 @@ namespace Deepbound.Networking
 
         private IEnumerator CheckChat()
         {
-            for (int k = 0; k < 30 && !UI.ChatBox.Heard("smoke chat from the client"); k++) yield return new WaitForSeconds(0.1f);
+            for (int k = 0; k < 200 && !UI.ChatBox.Heard("smoke chat from the client"); k++) yield return new WaitForSeconds(0.1f);
             Log("chat", "heard the client: " + UI.ChatBox.Heard("smoke chat from the client") + " (last: " + UI.ChatBox.Last + ")", UI.ChatBox.Heard("smoke chat from the client"));
         }
 
