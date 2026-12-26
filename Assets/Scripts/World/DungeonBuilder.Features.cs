@@ -88,7 +88,7 @@ namespace Deepbound.World
             {
                 outDir = Mathf.Abs(outDir.x) > Mathf.Abs(outDir.z) ? new Vector3(Mathf.Sign(outDir.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(outDir.z));
                 float reach = (Mathf.Abs(outDir.x) > 0.5f ? r.width : r.height) / 2f - 0.8f;
-                Props.Brazier(lights, new Vector3(r.center.x, top, r.center.y) + outDir * reach, theme.TorchColor, false);
+                StandBrazier(lights, new Vector3(r.center.x, top, r.center.y) + outDir * reach, false);
             }
 
             if (top >= 2.5f)
@@ -469,14 +469,7 @@ namespace Deepbound.World
             {
                 if (Mathf.Abs(t) < DungeonLayout.CorridorWidth / 2f + 1.8f) continue;
                 var at = room.Center + (ax ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
-                if (b.AddModel("WoodenTable_01", 0.6f, at, ax ? 0f : 90f))
-                    b.AddModel("decorative_book_set_01", 0.22f, at + Vector3.up * 0.6f + (ax ? new Vector3(-0.35f, 0f, 0f) : new Vector3(0f, 0f, -0.35f)), ax ? 0f : 90f);
-                else
-                {
-                    b.AddBox(at + Vector3.up * 0.55f, new Vector3(1.1f, 0.08f, 0.7f), Mat.Wood, Quaternion.Euler(0f, ax ? 0f : 90f, 0f));
-                    b.AddBox(at + Vector3.up * 0.27f, new Vector3(0.12f, 0.55f, 0.12f), Mat.Wood);
-                }
-                b.AddBox(at + Vector3.up * 0.62f, new Vector3(0.4f, 0.05f, 0.3f), Mat.Bone, Quaternion.Euler(0f, (float)rng.NextDouble() * 40f - 20f, 0f));
+                ReadingTable(b, at, ax, (float)rng.NextDouble() * 40f - 20f);
                 Props.Candles(lights, at + Vector3.up * 0.6f + (ax ? new Vector3(0.38f, 0f, 0.2f) : new Vector3(0.2f, 0f, 0.38f)), theme.TorchColor);
             }
             for (int i = 0; i < 14; i++)
@@ -541,13 +534,31 @@ namespace Deepbound.World
                     float a = (float)rng.NextDouble() * Mathf.PI * 2f;
                     var p = c + new Vector3(Mathf.Cos(a) * (rr.width / 2f + 0.35f), 0f, Mathf.Sin(a) * (rr.height / 2f + 0.35f));
                     float s = 0.25f + (float)rng.NextDouble() * 0.3f;
-                    b.AddBox(p + Vector3.up * s * 0.4f, new Vector3(s * 1.4f, s * 0.8f, s), Mat.Rubble, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 18f));
+                    var turn = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 18f);
+                    if (!RubbleLeavesPass(room, rr, p, s * 0.7f)) continue;
+                    b.AddBox(p + Vector3.up * s * 0.4f, new Vector3(s * 1.4f, s * 0.8f, s), Mat.Rubble, turn);
                 }
 
-                if (top > 2.5f) Props.Brazier(lights, c + Vector3.up * top - new Vector3(rr.width * 0.2f, 0f, 0f), theme.TorchColor, false);
+                if (top > 2.5f) StandBrazier(lights, c + Vector3.up * top - new Vector3(rr.width * 0.2f, 0f, 0f), false);
                 if (top > 2.5f) b.AddBox(c + Vector3.up * (top + 0.35f) + new Vector3(rr.width * 0.2f, 0f, 0f), new Vector3(rr.width * 0.4f, 0.7f, Mathf.Min(rr.height, 0.8f)), Mat.StoneWall);
             }
             DressRoom(room, b, lights, rng, pillars: false);
+        }
+
+        private const float RubblePass = 1.3f;
+
+        private static bool RubbleLeavesPass(DungeonLayout.Room room, Rect own, Vector3 p, float reach)
+        {
+            float clear = reach + RubblePass;
+            if (!room.Contains(p, -clear) || OnDeckOrRamp(room, p, clear)) return false;
+            var flat = new Vector2(p.x, p.z);
+            foreach (var (other, _) in room.Raised)
+            {
+                if (other == own) continue;
+                var nearest = new Vector2(Mathf.Clamp(flat.x, other.xMin, other.xMax), Mathf.Clamp(flat.y, other.yMin, other.yMax));
+                if ((nearest - flat).sqrMagnitude < clear * clear) return false;
+            }
+            return true;
         }
 
         private static void DressRampart(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
@@ -607,7 +618,7 @@ namespace Deepbound.World
 
         private static void DressZiggurat(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
         {
-            if (room.FeatureSpots.Count > 0) Props.Brazier(lights, room.FeatureSpots[0], theme.TorchColor, true);
+            if (room.FeatureSpots.Count > 0) StandBrazier(lights, room.FeatureSpots[0], true);
             for (int i = 0; i < room.Raised.Count; i++)
             {
                 var (rr, top) = room.Raised[i];
@@ -620,7 +631,7 @@ namespace Deepbound.World
             }
             var baseR = room.Raised.Count > 0 ? room.Raised[0].r : new Rect(room.Center.x, room.Center.z, 1f, 1f);
             foreach (var (sx, sz) in new[] { (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
-                Props.Brazier(lights, new Vector3(baseR.center.x + sx * (baseR.width / 2f + 1.6f), 0f, baseR.center.y + sz * (baseR.height / 2f + 1.6f)), theme.TorchColor, false);
+                StandBrazier(lights, new Vector3(baseR.center.x + sx * (baseR.width / 2f + 1.6f), 0f, baseR.center.y + sz * (baseR.height / 2f + 1.6f)), false);
         }
 
         private static void DressPanoply(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
@@ -684,11 +695,7 @@ namespace Deepbound.World
                 {
                     float t = -room.Size.x / 2f + 2f + k * (room.Size.x - 4f) / 5f;
                     var foot = new Vector3(c.x + t, 0f, c.z + room.Size.y / 2f - 0.45f);
-                    string slug = k % 3 == 1 ? (k == 1 ? "ornate_war_hammer" : "ornate_medieval_mace") : k % 3 == 2 ? "antique_estoc" : "kite_shield";
-                    float h = slug == "kite_shield" ? 1.05f : slug == "antique_estoc" ? 1.15f : 0.95f;
-
-                    var lean = Quaternion.Euler(0f, 180f + (k % 2 == 0 ? 8f : -8f), 0f) * Quaternion.Euler(-12f, 0f, 0f);
-                    if (!b.AddModel(slug, h, Matrix4x4.TRS(foot, lean, Vector3.one)))
+                    if (!LeanArm(b, foot, k))
                         b.AddBox(new Vector3(c.x + t, 1f, c.z + room.Size.y / 2f - 0.3f), new Vector3(0.08f, 2f, 0.1f), Mat.Steel, Quaternion.Euler(0f, 0f, (k % 2 == 0 ? 6f : -6f)));
                 }
             }
@@ -748,6 +755,95 @@ namespace Deepbound.World
             return placed;
         }
 
+        private const float BrazierFoot = 0.7f;
+
+        private static void StandBrazier(Transform lights, Vector3 floor, bool shadows)
+        {
+            Occupancy.Add(floor, BrazierFoot);
+            Props.Brazier(lights, floor, theme.TorchColor, shadows);
+        }
+
+        private const float TableHeight = 0.78f, TableWall = 0.08f, StoolHeight = 0.48f, BooksHeight = 0.22f, GobletsHeight = 0.2f, PlateHeight = 0.04f;
+        private const float ItemGap = 0.06f, TableEdge = 0.05f, StatueHeight = 2.2f, RockHeight = 0.25f, RockSide = 0.25f;
+
+        // Arms of an armoury's back wall, in order: shield, hammer, sword, shield, mace, sword. The wall is on +Z.
+        public static bool LeanArm(MeshKit.Batcher b, Vector3 foot, int k)
+        {
+            string slug = k % 3 == 1 ? (k == 1 ? "ornate_war_hammer" : "ornate_medieval_mace") : k % 3 == 2 ? "antique_estoc" : "kite_shield";
+            float h = slug == "kite_shield" ? 1.05f : slug == "antique_estoc" ? 1.15f : 0.95f;
+            var lean = Quaternion.Euler(0f, 180f + (k % 2 == 0 ? 8f : -8f), 0f) * Quaternion.Euler(-12f, 0f, 0f);
+            return b.AddModel(slug, h, Matrix4x4.TRS(foot, lean, Vector3.one));
+        }
+
+        // A library's free-standing table. At 0.16 m high the row of books is 1.4 m long: it ends on the table and leaves the middle to the loose page.
+        public static void ReadingTable(MeshKit.Batcher b, Vector3 at, bool alongX, float pageYaw)
+        {
+            float yaw = alongX ? 0f : 90f;
+            if (b.AddModel("WoodenTable_01", 0.6f, at, yaw))
+                b.AddModel("decorative_book_set_01", 0.16f, at + Vector3.up * 0.6f + (alongX ? new Vector3(-0.23f, 0f, -0.2f) : new Vector3(-0.2f, 0f, -0.23f)), yaw);
+            else
+            {
+                b.AddBox(at + Vector3.up * 0.55f, new Vector3(1.1f, 0.08f, 0.7f), Mat.Wood, Quaternion.Euler(0f, yaw, 0f));
+                b.AddBox(at + Vector3.up * 0.27f, new Vector3(0.12f, 0.55f, 0.12f), Mat.Wood);
+            }
+            b.AddBox(at + Vector3.up * 0.62f + (alongX ? Vector3.forward : Vector3.right) * 0.11f, new Vector3(0.4f, 0.05f, 0.3f), Mat.Bone, Quaternion.Euler(0f, pageYaw, 0f));
+        }
+
+        private static float ModelReach(string slug, float height)
+        {
+            var size = ModelKit.Footprint(slug, height);
+            return size.magnitude / 2f;
+        }
+
+        private static bool CornerTable(MeshKit.Batcher b, Vector3 c, float hx, float hz, float sx, float sz, bool wallX, float yaw)
+        {
+            var size = ModelKit.Footprint("WoodenTable_01", TableHeight);
+            if (size.x <= 0f) return false;
+            bool longX = size.x >= size.y;
+            float length = Mathf.Max(size.x, size.y), depth = Mathf.Min(size.x, size.y);
+            float tableYaw = wallX == longX ? 90f : 0f;
+            var at = wallX ? c + new Vector3(sx * (hx - depth / 2f - TableWall), 0f, sz * (hz - length / 2f - TableWall))
+                           : c + new Vector3(sx * (hx - length / 2f - TableWall), 0f, sz * (hz - depth / 2f - TableWall));
+            var outward = wallX ? new Vector3(-sx, 0f, 0f) : new Vector3(0f, 0f, -sz);
+            var along = wallX ? new Vector3(0f, 0f, -sz) : new Vector3(-sx, 0f, 0f);
+            var stool = StoolAt(at, outward, depth);
+            if (!Model("WoodenTable_01", TableHeight, at, tableYaw, out var table) || !Model("wooden_stool_02", StoolHeight, stool, yaw, out var seat)
+                || !Occupancy.Take(PieceRule, table, seat)) return false;
+            LayTable(b, at, tableYaw, outward, along, yaw);
+            return true;
+        }
+
+        private static Vector3 StoolAt(Vector3 table, Vector3 outward, float depth) => table + outward * (depth / 2f + ModelReach("wooden_stool_02", StoolHeight) + ItemGap);
+
+        // The book model's spines are on its +z side, so they turn to face outward. Books stand along the wall side; the goblets need the free half in front of them.
+        public static void LayTable(MeshKit.Batcher b, Vector3 at, float tableYaw, Vector3 outward, Vector3 along, float yaw)
+        {
+            var size = ModelKit.Footprint("WoodenTable_01", TableHeight);
+            bool longX = size.x >= size.y;
+            float length = Mathf.Max(size.x, size.y), depth = Mathf.Min(size.x, size.y);
+            PutModel(b, "WoodenTable_01", TableHeight, at, tableYaw);
+            PutModel(b, "wooden_stool_02", StoolHeight, StoolAt(at, outward, depth), yaw);
+
+            var top = at + Vector3.up * TableHeight;
+            var bookSize = ModelKit.Footprint("decorative_book_set_01", BooksHeight);
+            float bookAlong = (longX ? bookSize.x : bookSize.y) / 2f, plateReach = ModelReach("carved_wooden_plate", PlateHeight), gobletReach = ModelReach("brass_goblets", GobletsHeight);
+            float bookAt = length / 2f - TableEdge - bookAlong, plateAt = -(length / 2f - TableEdge - plateReach);
+            float bookAcross = (longX ? bookSize.y : bookSize.x) / 2f;
+            bool books = bookAlong > 0f && bookAt > 0f && (bookAcross + TableEdge) * 2f <= depth;
+            if (books) PutModel(b, "decorative_book_set_01", BooksHeight, top + along * bookAt - outward * (depth / 2f - TableEdge - bookAcross), Mathf.Atan2(outward.x, outward.z) * Mathf.Rad2Deg);
+            float bookInner = books ? bookAt - bookAlong - ItemGap : length / 2f;
+            if (plateReach * 2f > depth || plateAt + plateReach > bookInner) return;
+            PutModel(b, "carved_wooden_plate", PlateHeight, top + along * plateAt, yaw);
+            float front = depth - TableEdge * 2f - (books ? bookAcross * 2f + ItemGap : 0f);
+            if (gobletReach * 2f <= front) PutModel(b, "brass_goblets", GobletsHeight, top + outward * (depth / 2f - TableEdge - gobletReach) + along * (plateAt + plateReach + ItemGap + gobletReach), yaw);
+        }
+
+        private static void PutModel(MeshKit.Batcher b, string slug, float height, Vector3 floor, float yaw)
+        {
+            if (!(ModelBudgets.All.ContainsKey(slug) ? ModelLod.Add(b, slug, height, floor, yaw) : b.AddModel(slug, height, floor, yaw))) return;
+            if (Recording) RecordModel(slug, height, floor, yaw);
+        }
+
         private static bool CornerFurnitureInner(MeshKit.Batcher b, Vector3 c, float hx, float hz, float sx, float sz, Vector3 p, int kind, System.Random rng)
         {
             float yaw = rng.Next(360);
@@ -755,26 +851,28 @@ namespace Deepbound.World
             bool wallX = rng.Next(2) == 0;
             var againstWall = wallX ? c + new Vector3(sx * (hx - 0.45f), 0f, sz * (hz - 1.6f)) : c + new Vector3(sx * (hx - 1.6f), 0f, sz * (hz - 0.45f));
             float wallFacing = wallX ? (sx > 0 ? -90f : 90f) : (sz > 0 ? 180f : 0f);
-            var stool = p + Quaternion.Euler(0f, inward, 0f) * new Vector3(0f, 0f, 0.85f);
-            if (kind == 4 && Model("WoodenTable_01", 0.78f, p, inward + 90f, out var table) && Model("wooden_stool_02", 0.48f, stool, yaw, out var seat)
-                && Occupancy.Take(PieceRule, table, seat) && b.AddModel("WoodenTable_01", 0.78f, p, inward + 90f))
-            {
-                var top = p + Vector3.up * 0.78f;
-                b.AddModel("brass_goblets", 0.2f, top + new Vector3(0.15f, 0f, 0.05f), yaw);
-                b.AddModel("carved_wooden_plate", 0.04f, top + new Vector3(-0.25f, 0f, -0.05f), yaw);
-                b.AddModel("decorative_book_set_01", 0.22f, top + Quaternion.Euler(0f, inward + 90f, 0f) * new Vector3(0.45f, 0f, 0f), inward + 90f);
-                b.AddModel("wooden_stool_02", 0.48f, stool, yaw);
-                return true;
-            }
+            if (kind == 4) return CornerTable(b, c, hx, hz, sx, sz, wallX, yaw);
             if (kind == 5) return TakeModel("GothicCabinet_01", 1.9f, againstWall, wallFacing) && b.AddModel("GothicCabinet_01", 1.9f, againstWall, wallFacing);
             if (kind == 7 && TakeModel("GothicCommode_01", 0.95f, againstWall, wallFacing) && b.AddModel("GothicCommode_01", 0.95f, againstWall, wallFacing))
             {
                 b.AddModel("brass_candleholders", 0.32f, againstWall + Vector3.up * 0.95f, wallFacing);
+                if (Recording)
+                {
+                    RecordModel("GothicCommode_01", 0.95f, againstWall, wallFacing);
+                    RecordModel("brass_candleholders", 0.32f, againstWall + Vector3.up * 0.95f, wallFacing);
+                }
                 return true;
             }
-            if (kind == 6 && TakeModel("gothic_statue", 2.2f, p, inward) && ModelLod.Add(b, "gothic_statue", 2.2f, Matrix4x4.TRS(p, Quaternion.Euler(0f, inward, 0f), Vector3.one), Centrepieces.StatueBudget))
+            if (kind == 6 && TakeModel("gothic_statue", StatueHeight, p, inward) && ModelLod.Add(b, "gothic_statue", StatueHeight, Matrix4x4.TRS(p, Quaternion.Euler(0f, inward, 0f), Vector3.one)))
             {
-                ModelLod.Add(b, "rock_moss_set_01", 0.25f, p + Quaternion.Euler(0f, inward, 0f) * new Vector3(0.5f, 0f, 0.6f), yaw, Centrepieces.RockSetBudget);
+                var plinth = ModelKit.Footprint("gothic_statue", StatueHeight);
+                var rocks = p + Quaternion.Euler(0f, inward, 0f) * new Vector3(plinth.x * RockSide, 0f, plinth.y / 2f + ModelReach("rock_moss_set_01", RockHeight) + ItemGap);
+                ModelLod.Add(b, "rock_moss_set_01", RockHeight, rocks, yaw);
+                if (Recording)
+                {
+                    RecordModel("gothic_statue", StatueHeight, p, inward);
+                    RecordModel("rock_moss_set_01", RockHeight, rocks, yaw);
+                }
                 return true;
             }
             return false;
@@ -796,7 +894,7 @@ namespace Deepbound.World
                 if (kind >= 4) kind = rng.Next(4);
                 if (!Occupancy.Take(Square(p, CornerHalf, 1.1f, "Corner"), PieceRule)) continue;
 
-                if (kind == 1 && theme.WaterDepth > 0f && ModelLod.Add(b, "rock_moss_set_01", 0.55f, p, yaw, Centrepieces.RockSetBudget)) continue;
+                if (kind == 1 && theme.WaterDepth > 0f && ModelLod.Add(b, "rock_moss_set_01", 0.55f, p, yaw)) continue;
                 if (kind == 2 && b.AddModel("wooden_bucket_01", 0.45f, p + new Vector3(-sx * 0.95f, 0f, 0.1f * sz), yaw)
                     && b.AddModel("wicker_basket_02", 0.4f, p + new Vector3(0.1f * sx, 0f, -sz * 0.95f), yaw + 40f))
                     Props.Crate(b, p, 0.8f, yaw);

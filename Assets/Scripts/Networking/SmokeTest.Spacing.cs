@@ -109,29 +109,46 @@ namespace Deepbound.Networking
 
         private static Bounds Encapsulate(Bounds a, Bounds b) { a.Encapsulate(b); return a; }
 
-        private static bool SpaceLook(Transform root, out Props.Footprint body)
+        private const float SpaceSpread = 1.6f;
+
+        private static readonly List<Bounds> spaceLooks = new List<Bounds>();
+
+        // A compact thing is judged by the same box the game placed it with; a wide one by each of its meshes.
+        private static void SpaceLook(Transform root, List<Props.Footprint> bodies, out Props.Footprint whole)
         {
+            bodies.Clear();
+            if (!Occupancy.Looks(root.gameObject, "", out whole)) return;
+            if (Mathf.Max(whole.Half.x, whole.Half.y) <= SpaceSpread)
+            {
+                bodies.Add(SpaceShrink(whole));
+                return;
+            }
+            spaceLooks.Clear();
             var frame = Matrix4x4.TRS(root.position, Quaternion.Euler(0f, root.eulerAngles.y, 0f), Vector3.one).inverse;
-            var look = new Bounds();
-            bool any = false;
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
             {
                 if (!r.enabled || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
                 var mesh = mf.sharedMesh.bounds;
-                if (mesh.size.y < 0.02f) continue;
+                if (mesh.size.y < Occupancy.FlatMesh) continue;
                 var m = frame * mf.transform.localToWorldMatrix;
-                for (int k = 0; k < 8; k++)
-                {
-                    var w = m.MultiplyPoint3x4(mesh.center + Vector3.Scale(mesh.extents, new Vector3((k & 1) == 0 ? -1f : 1f, (k & 2) == 0 ? -1f : 1f, (k & 4) == 0 ? -1f : 1f)));
-                    if (any) look.Encapsulate(w);
-                    else { look = new Bounds(w, Vector3.zero); any = true; }
-                }
+                var look = new Bounds(m.MultiplyPoint3x4(mesh.center - mesh.extents), Vector3.zero);
+                for (int k = 1; k < 8; k++)
+                    look.Encapsulate(m.MultiplyPoint3x4(mesh.center + Vector3.Scale(mesh.extents, new Vector3((k & 1) == 0 ? -1f : 1f, (k & 2) == 0 ? -1f : 1f, (k & 4) == 0 ? -1f : 1f))));
+                spaceLooks.Add(look);
             }
             var face = Quaternion.Euler(0f, root.eulerAngles.y, 0f);
-            var centre = root.position + face * new Vector3(look.center.x, 0f, look.center.z);
-            centre.y = root.position.y + look.min.y;
-            body = new Props.Footprint { At = centre, Half = new Vector2(Mathf.Max(0f, look.extents.x - SpaceLookShrink), Mathf.Max(0f, look.extents.z - SpaceLookShrink)), Yaw = face.eulerAngles.y, Height = look.size.y };
-            return any;
+            foreach (var look in spaceLooks)
+            {
+                var centre = root.position + face * new Vector3(look.center.x, 0f, look.center.z);
+                centre.y = root.position.y + look.min.y;
+                bodies.Add(SpaceShrink(new Props.Footprint { At = centre, Half = new Vector2(look.extents.x, look.extents.z), Yaw = face.eulerAngles.y, Height = look.size.y }));
+            }
+        }
+
+        private static Props.Footprint SpaceShrink(Props.Footprint body)
+        {
+            body.Half = new Vector2(Mathf.Max(0f, body.Half.x - SpaceLookShrink), Mathf.Max(0f, body.Half.y - SpaceLookShrink));
+            return body;
         }
 
         private static int SpaceCore(Collider c, float shrink)
@@ -267,10 +284,10 @@ namespace Deepbound.Networking
                             if (nn == "NetworkPlayer" || nn == "DungeonDirector" || no.TryGetComponent<BossBrain>(out _)) continue;
                             if (pairs.Add(((long)t.Root.GetInstanceID() << 32) ^ (uint)no.GetInstanceID())) faults.Add(new SpaceFault(t.Name + " inside " + nn, at, t.Role == SpaceRole.Enemy || no.TryGetComponent<EnemyBrain>(out _)));
                         }
-                        else if (t.Role != SpaceRole.Mounted && !inGeometry)
+                        else if (t.Role != SpaceRole.Mounted && !inGeometry && !(t.Role == SpaceRole.Enemy && h.GetComponentInParent<SpikeGauntlet>() != null))
                         {
                             inGeometry = true;
-                            faults.Add(new SpaceFault(t.Name + " inside " + GeometryName(h), at, t.Role == SpaceRole.Enemy));
+                            faults.Add(new SpaceFault(t.Name + " inside " + GeometryName(h) + SpaceFoeBody(t.Root, h), at, t.Role == SpaceRole.Enemy));
                         }
                     }
                 }
@@ -289,15 +306,20 @@ namespace Deepbound.Networking
             for (int i = 0; i < pieces.Count; i++)
                 for (int j = i + 1; j < pieces.Count; j++)
                     if (Occupancy.ClusterOf(i) != Occupancy.ClusterOf(j) && Props.Overlap(pieces[i], pieces[j], SpacePieceSlack)) faults.Add(new SpaceFault(pieces[i].What + " inside " + pieces[j].What, pieces[i].At));
+            SpaceParts(faults);
+            var bodies = new List<Props.Footprint>();
             foreach (var t in things)
             {
                 if (t.Role != SpaceRole.Solid) continue;
-                if (!SpaceLook(t.Root, out var body)) continue;
+                SpaceLook(t.Root, bodies, out var whole);
                 var root = t.Root.position;
-                foreach (var piece in pieces)
+                bool hit = false;
+                for (int p = 0; p < pieces.Count && !hit; p++)
                 {
-                    if (new Vector2(piece.At.x - root.x, piece.At.z - root.z).sqrMagnitude < 0.0025f) continue;
-                    if (Props.Overlap(body, piece, SpacePieceSlack)) { faults.Add(new SpaceFault(t.Name + " inside " + piece.What, root)); break; }
+                    var piece = pieces[p];
+                    if (SpaceSame(piece, whole) || new Vector2(piece.At.x - root.x, piece.At.z - root.z).sqrMagnitude < 0.0025f) continue;
+                    foreach (var body in bodies)
+                        if (Props.Overlap(body, piece, SpacePieceSlack)) { faults.Add(new SpaceFault(t.Name + " inside " + piece.What + SpacePieceWhy(whole, pieces, p), root)); hit = true; break; }
                 }
             }
             foreach (var thing in Interactable.All)
@@ -335,12 +357,46 @@ namespace Deepbound.Networking
             return sb.ToString();
         }
 
+        private const float SpaceRest = 0.03f;
+
+        private static void SpaceParts(List<SpaceFault> faults)
+        {
+            var parts = DungeonBuilder.Parts;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var a = parts[i].Part;
+                bool raised = false, held = false;
+                for (int j = 0; j < parts.Count; j++)
+                {
+                    if (i == j || parts[i].Cluster != parts[j].Cluster) continue;
+                    var b = parts[j].Part;
+                    if (j > i && Props.Overlap(a, b, SpacePieceSlack)) faults.Add(new SpaceFault(a.What + " inside " + b.What + " (group)", a.At));
+                    if (Mathf.Abs(a.At.y - (b.At.y + b.Height)) < SpaceRest)
+                    {
+                        raised = true;
+                        if (SpaceOver(b, a.At)) held = true;
+                    }
+                }
+                if (raised && !held) faults.Add(new SpaceFault(a.What + " off the edge (group)", a.At));
+            }
+        }
+
+        private static bool SpaceOver(Props.Footprint support, Vector3 at)
+        {
+            float r = support.Yaw * Mathf.Deg2Rad, cos = Mathf.Cos(r), sin = Mathf.Sin(r);
+            float dx = at.x - support.At.x, dz = at.z - support.At.z;
+            float u = dx * cos - dz * sin, v = dx * sin + dz * cos;
+            return Mathf.Abs(u) <= support.Half.x && Mathf.Abs(v) <= support.Half.y;
+        }
+
         private static IEnumerator SpaceFloor(DungeonDirector dd, int depth, int seed, List<SpaceFault> atSpawn = null)
         {
             int was = DungeonDirector.ForcedSeed;
             DungeonDirector.ForcedSeed = seed;
             Random.InitState(seed);
+            DungeonBuilder.Recording = true;
             dd.ServerDebugStartFloor(depth);
+            DungeonBuilder.Recording = false;
             DungeonDirector.ForcedSeed = was;
             atSpawn?.AddRange(SpacingScan().FindAll(f => f.Foe && !f.Devil));
             yield return null;
@@ -358,9 +414,11 @@ namespace Deepbound.Networking
             {
                 var faults = new List<SpaceFault>();
                 yield return SpaceFloor(dd, depth, seed, faults);
+                var unsettled = new List<(Props.Footprint Piece, string Against)>();
+                foreach (var r in Occupancy.Refused) if (r.Against.StartsWith("settle")) unsettled.Add(r);
                 faults.AddRange(SpacingScan().FindAll(f => !f.Foe));
                 total += faults.Count;
-                why += "floor " + (depth + 1) + ": " + faults.Count + (faults.Count > 0 ? " (" + SpaceSummary(faults, 4) + ")" : "") + ", ";
+                why += "floor " + (depth + 1) + ": " + faults.Count + (faults.Count > 0 ? " (" + SpaceSummary(faults, 4) + "; unsettled foes" + SpaceRefusals(unsettled) + ")" : "") + ", ";
             }
             done(total, why);
         }
@@ -373,20 +431,151 @@ namespace Deepbound.Networking
             yield return new WaitForSeconds(2.5f);
         }
 
-        private const int SpaceClearShots = 10;
+        private const int SpaceClearShots = 10, SpaceReproShots = 4;
+
+        private static List<(DungeonLayout.Room Room, Sarcophagus Keep, Vector3 Drop)> SpaceCoffins(string label, ref int oldPairs, ref int nowPairs)
+        {
+            var pairs = new List<(DungeonLayout.Room, Sarcophagus, Vector3)>();
+            var coffins = FindObjectsByType<Sarcophagus>(FindObjectsSortMode.None);
+            foreach (var room in DungeonDirector.Layout.Rooms)
+            {
+                if (room.Feature != RoomFeature.Crypt) continue;
+                var old = DungeonLayout.CoffinSpots(room, 0f);
+                int was = 0, now = 0, slid = 0, inRoom = 0;
+                for (int i = 0; i < old.Count; i++)
+                    for (int j = i + 1; j < old.Count; j++)
+                    {
+                        if (!Props.Overlap(DungeonDirector.CoffinFoot(old[i], DungeonDirector.CoffinFacing(room, old[i])), DungeonDirector.CoffinFoot(old[j], DungeonDirector.CoffinFacing(room, old[j])), 0f)) continue;
+                        was++;
+                        bool firstKept = room.FeatureSpots.Exists(f => Flat3(f - old[i]).sqrMagnitude < 0.01f);
+                        var kept = firstKept ? old[i] : old[j];
+                        var drop = firstKept ? old[j] : old[i];
+                        var keep = System.Array.Find(coffins, c => c != null && Flat3(c.transform.position - kept).sqrMagnitude < 2.25f);
+                        if (keep != null && !room.FeatureSpots.Exists(f => Flat3(f - drop).sqrMagnitude < 0.01f)) pairs.Add((room, keep, drop));
+                    }
+                var mine = new List<Sarcophagus>();
+                foreach (var c in coffins)
+                    if (c != null && c.IsSpawned && Occupancy.RoomOf(c.transform.position, 0.5f) == room) mine.Add(c);
+                foreach (var c in mine)
+                {
+                    inRoom++;
+                    if (!room.FeatureSpots.Exists(f => Flat3(f - c.transform.position).sqrMagnitude < 0.0025f)) slid++;
+                }
+                for (int i = 0; i < mine.Count; i++)
+                    for (int j = i + 1; j < mine.Count; j++)
+                        if (Props.Overlap(DungeonDirector.CoffinFoot(mine[i].transform.position, mine[i].transform.rotation), DungeonDirector.CoffinFoot(mine[j].transform.position, mine[j].transform.rotation), 0f)) now++;
+                oldPairs += was;
+                nowPairs += now;
+                Debug.Log("[Gallery] coffins floor " + label + "room " + room.Id + " old spots " + old.Count + " (" + was + " overlapping pairs), spots " + room.FeatureSpots.Count
+                    + ", spawned " + inRoom + " (" + slid + " slid, " + (room.FeatureSpots.Count - inRoom) + " skipped), overlapping pairs now " + now);
+            }
+            return pairs;
+        }
+
+        private static string SpaceGroups(SortedDictionary<string, int> total)
+        {
+            var floor = new SortedDictionary<string, int>();
+            foreach (var (part, _) in DungeonBuilder.Parts)
+                floor[part.What] = floor.TryGetValue(part.What, out int n) ? n + 1 : 1;
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in floor)
+            {
+                sb.Append(sb.Length > 0 ? ", " : "").Append(kv.Key).Append(' ').Append(kv.Value);
+                total[kv.Key] = total.TryGetValue(kv.Key, out int n) ? n + kv.Value : kv.Value;
+            }
+            return sb.Length > 0 ? sb.ToString() : "none";
+        }
+
+        private static bool SpaceSame(Props.Footprint a, Props.Footprint b) => new Vector2(a.At.x - b.At.x, a.At.z - b.At.z).sqrMagnitude < 0.0025f;
+
+        private static string SpacePieceWhy(Props.Footprint body, IReadOnlyList<Props.Footprint> pieces, int hit)
+        {
+            int own = -1;
+            for (int i = 0; i < pieces.Count && own < 0; i++)
+                if (SpaceSame(pieces[i], body)) own = i;
+            bool meets = Props.Overlap(body, pieces[hit], -Occupancy.Gap);
+            return " (piece #" + hit + ", own box " + (own < 0 ? "none" : "#" + own) + " of " + pieces.Count + ", game test " + (meets ? "meets" : "clear") + ")";
+        }
+
+        private static string SpaceFoeBody(Transform root, Collider hit)
+        {
+            if (!root.TryGetComponent<EnemyBrain>(out var e)) return "";
+            var room = Occupancy.RoomOf(root.position, 0.5f);
+            return " (body " + Occupancy.FoeRadiusOf(e).ToString("F2") + " x " + Occupancy.FoeHeightOf(e).ToString("F2") + " m" + (room != null ? ", room height " + room.Height.ToString("F1") : "")
+                + (e.Elite.Value ? ", elite" : "") + (e.IsCore ? ", core" : "") + (e.Title.Value.Length > 0 ? ", champion" : "")
+                + ", hit " + hit.bounds.min.y.ToString("F1") + ".." + hit.bounds.max.y.ToString("F1") + " over feet " + root.position.y.ToString("F1")
+                + ", walled now " + Occupancy.Walled(root.position, Occupancy.FoeRadiusOf(e), Occupancy.FoeHeightOf(e)) + ")";
+        }
+
+        private static int SpaceFoeCount()
+        {
+            int n = 0;
+            foreach (var e in EnemyBrain.All) if (e != null && e.IsSpawned && !e.IsDead) n++;
+            return n;
+        }
+
+        private static string SpaceRefusals(List<(Props.Footprint Piece, string Against)> list)
+        {
+            var sb = new System.Text.StringBuilder().Append(list.Count);
+            for (int i = 0; i < list.Count && i < 40; i++)
+                sb.Append(i > 0 ? "; " : " - ").Append(list[i].Piece.What).Append(" vs ").Append(list[i].Against).Append(" @").Append(list[i].Piece.At.x.ToString("F1")).Append(',').Append(list[i].Piece.At.z.ToString("F1")).Append(' ').Append(SpaceWhere(list[i].Piece.At));
+            return sb.ToString();
+        }
+
+        private static GameObject SpaceGhost(Component source, Vector3 at, Quaternion rot)
+        {
+            var ghost = new GameObject("SpaceGhost");
+            ghost.transform.SetPositionAndRotation(at, rot);
+            var block = new MaterialPropertyBlock();
+            var toLocal = source.transform.worldToLocalMatrix;
+            foreach (var mr in source.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!mr.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
+                var local = toLocal * mr.transform.localToWorldMatrix;
+                var part = new GameObject(mr.name);
+                part.transform.SetParent(ghost.transform, false);
+                part.transform.localPosition = local.GetColumn(3);
+                part.transform.localRotation = local.rotation;
+                part.transform.localScale = local.lossyScale;
+                part.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var r = part.AddComponent<MeshRenderer>();
+                r.sharedMaterials = mr.sharedMaterials;
+                mr.GetPropertyBlock(block);
+                r.SetPropertyBlock(block);
+            }
+            return ghost;
+        }
+
+        private static GameObject SpaceGhost(DungeonBuilder.Ghost g)
+        {
+            var ghost = new GameObject("SpaceGhost");
+            var batch = new Art.MeshKit.Batcher();
+            g.Build(batch, ghost.transform);
+            batch.Build(ghost.transform, "Ghost", collide: false);
+            return ghost;
+        }
+
+        private static readonly float[] SpaceLookReach = { 1f, 1.4f, 0.7f };
 
         private static IEnumerator SpaceLookAt(FirstPersonMotor motor, Light lamp, Vector3 c, float back, float pitch)
         {
-            var at = c + Vector3.back * back;
-            for (int k = 0; k < 8; k++)
+            var room = Occupancy.RoomOf(c, 0.5f);
+            var at = room != null && UnityEngine.AI.NavMesh.SamplePosition(Vector3.MoveTowards(c, room.Center, back), out var inward, 2f, UnityEngine.AI.NavMesh.AllAreas) ? inward.position : c;
+            bool found = false;
+            foreach (float reach in SpaceLookReach)
             {
-                var cand = c + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * back;
-                cand.y = c.y;
-                if (Physics.Linecast(c + Vector3.up * 0.8f, cand + Vector3.up * 1.6f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                if (!Physics.Raycast(cand + Vector3.up * 1f, Vector3.down, out var floor, 2.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                if (Physics.CheckCapsule(floor.point + Vector3.up * 0.6f, floor.point + Vector3.up * 1.6f, 0.4f, ~0, QueryTriggerInteraction.Ignore) || !Occupancy.Free(floor.point, 0.4f, Occupancy.Rule.Things)) continue;
-                at = floor.point;
-                break;
+                for (int k = 0; k < 16 && !found; k++)
+                {
+                    var cand = c + Quaternion.Euler(0f, k * 22.5f, 0f) * Vector3.forward * (back * reach);
+                    cand.y = c.y;
+                    if (room != null && !room.Contains(cand, -0.5f)) continue;
+                    if (Physics.Linecast(c + Vector3.up * 0.8f, cand + Vector3.up * 1.6f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Physics.Raycast(cand + Vector3.up * 1f, Vector3.down, out var floor, 2.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    if (Physics.CheckCapsule(floor.point + Vector3.up * 0.6f, floor.point + Vector3.up * 1.6f, 0.4f, ~0, QueryTriggerInteraction.Ignore) || !Occupancy.Free(floor.point, 0.4f, Occupancy.Rule.Things)) continue;
+                    at = floor.point;
+                    found = true;
+                }
+                if (found) break;
             }
             motor.Teleport(at + Vector3.up * 0.1f, Quaternion.LookRotation(Flat3(c - at).sqrMagnitude > 0.01f ? Flat3(c - at) : Vector3.forward));
             motor.SetPitch(pitch);
@@ -401,7 +590,8 @@ namespace Deepbound.Networking
             lamp.range = 12f;
             lamp.intensity = 2.4f;
             lamp.color = new Color(1f, 0.92f, 0.8f);
-            int shots = 0, all = 0, born = 0, clear = 0, refusedAll = 0;
+            var groups = new SortedDictionary<string, int>();
+            int shots = 0, all = 0, born = 0, clear = 0, refusedAll = 0, breakSkipped = 0, breakKept = 0, unsettledAll = 0, leftOutAll = 0, oldPairs = 0, nowPairs = 0, repro = 0;
             for (int pass = 0; pass < 2; pass++)
                 for (int depth = 0; depth < DungeonDirector.FloorsPerRun; depth++)
                 {
@@ -417,12 +607,26 @@ namespace Deepbound.Networking
                     string label = (depth + 1) + (pass == 0 ? " test" : " live") + " seed " + seed + ": ";
                     Debug.Log("[Gallery] overlaps floor " + label + settled.Count + (settled.Count > 0 ? " - " + SpaceSummary(settled, 60) : ""));
                     Debug.Log("[Gallery] spawn overlaps floor " + label + spawn.Count + (spawn.Count > 0 ? " - " + SpaceSummary(spawn, 60) : ""));
-                    var refused = Occupancy.Refused;
+                    var refused = new List<(Props.Footprint Piece, string Against)>();
+                    var unsettled = new List<(Props.Footprint Piece, string Against)>();
+                    var leftOut = new List<(Props.Footprint Piece, string Against)>();
+                    int skipped = 0;
+                    foreach (var r in Occupancy.Refused)
+                    {
+                        if (r.Piece.What.StartsWith("Breakable.")) skipped++;
+                        if (r.Against.StartsWith("settle")) unsettled.Add(r);
+                        else if (r.Against.StartsWith("left out")) leftOut.Add(r);
+                        else refused.Add(r);
+                    }
                     refusedAll += refused.Count;
-                    var sb = new System.Text.StringBuilder();
-                    for (int i = 0; i < refused.Count && i < 40; i++)
-                        sb.Append(i > 0 ? "; " : "").Append(refused[i].Piece.What).Append(" vs ").Append(refused[i].Against).Append(" @").Append(refused[i].Piece.At.x.ToString("F1")).Append(',').Append(refused[i].Piece.At.z.ToString("F1")).Append(' ').Append(SpaceWhere(refused[i].Piece.At));
-                    Debug.Log("[Gallery] dressing refused floor " + label + refused.Count + (refused.Count > 0 ? " - " + sb : ""));
+                    unsettledAll += unsettled.Count;
+                    leftOutAll += leftOut.Count;
+                    Debug.Log("[Gallery] dressing refused floor " + label + SpaceRefusals(refused));
+                    Debug.Log("[Gallery] unsettled foes floor " + label + SpaceRefusals(unsettled));
+                    Debug.Log("[Gallery] foes left out floor " + label + SpaceRefusals(leftOut) + " (of " + (leftOut.Count + SpaceFoeCount()) + ")");
+                    Debug.Log("[Gallery] door network floor " + label + Occupancy.JoinRefusals + " spots refused, " + Occupancy.Unjoined.Count + " placed off it"
+                        + (Occupancy.Unjoined.Count > 0 ? " - " + string.Join("; ", Occupancy.Unjoined) : ""));
+                    Debug.Log("[Gallery] group parts floor " + label + SpaceGroups(groups));
                     var faults = new List<SpaceFault>(spawn);
                     faults.AddRange(settled.FindAll(f => !f.Foe));
                     for (int i = 0; i < faults.Count && i < 2 && shots < 16; i++)
@@ -431,29 +635,41 @@ namespace Deepbound.Networking
                         yield return Shot(dir, "O_f" + (depth + 1) + "_" + seed + "_" + i + "_" + faults[i].What.Replace(" ", "_").Replace("/", "-"));
                         shots++;
                     }
+                    int kept = FindObjectsByType<Breakable>(FindObjectsSortMode.None).Length;
+                    breakSkipped += skipped;
+                    breakKept += kept;
+                    Debug.Log("[Gallery] breakables floor " + label + kept + " placed, " + skipped + " skipped");
+                    var pairs = SpaceCoffins(label, ref oldPairs, ref nowPairs);
                     if (DungeonDirector.Act(depth) != 0) continue;
-                    var seen = new HashSet<int>();
-                    for (int i = 0; i < refused.Count && clear < SpaceClearShots; i++)
+                    string tag = "f" + (depth + 1) + "_" + seed;
+                    for (int i = 0; i < pairs.Count && repro < SpaceReproShots; i++, repro++)
                     {
-                        var room = Occupancy.RoomOf(refused[i].Piece.At, 0.5f);
-                        if (room == null || !seen.Add(room.Id) || seen.Count > 2) continue;
-                        yield return SpaceLookAt(motor, lamp, refused[i].Piece.At + Vector3.up * 0.4f, 3.4f, 18f);
-                        yield return Shot(dir, "O_clear_f" + (depth + 1) + "_" + seed + "_room" + room.Id + "_" + refused[i].Piece.What.Replace(" ", "_") + "_vs_" + refused[i].Against.Replace(" ", "_"));
-                        clear++;
+                        var (room, keep, drop) = pairs[i];
+                        var ghost = SpaceGhost(keep, drop, DungeonDirector.CoffinFacing(room, drop));
+                        yield return SpaceLookAt(motor, lamp, (keep.transform.position + drop) / 2f + Vector3.up * 0.4f, 4.2f, 22f);
+                        yield return Shot(dir, "O_was_coffins_" + tag + "_room" + room.Id);
+                        Destroy(ghost);
+                        yield return new WaitForSeconds(0.2f);
+                        yield return Shot(dir, "O_now_coffins_" + tag + "_room" + room.Id);
                     }
-                    foreach (var room in DungeonDirector.Layout.Rooms)
+                    var seen = new HashSet<int>();
+                    foreach (var g in DungeonBuilder.Ghosts)
                     {
-                        if (room.Feature != RoomFeature.Crypt || clear >= SpaceClearShots) continue;
-                        foreach (var spot in room.FeatureSpots)
-                        {
-                            yield return SpaceLookAt(motor, lamp, spot + Vector3.up * 0.4f, 3.6f, 20f);
-                            yield return Shot(dir, "O_crypt_f" + (depth + 1) + "_" + seed + "_room" + room.Id);
-                            clear++;
-                            break;
-                        }
+                        var room = Occupancy.RoomOf(g.At, 0.5f);
+                        if (clear >= SpaceClearShots || room == null || !seen.Add(room.Id) || seen.Count > 2) continue;
+                        var ghost = SpaceGhost(g);
+                        yield return SpaceLookAt(motor, lamp, g.At + Vector3.up * 0.4f, 3.6f, 18f);
+                        string what = g.What.Replace(" ", "_");
+                        yield return Shot(dir, "O_was_" + what + "_" + tag + "_room" + room.Id);
+                        Destroy(ghost);
+                        yield return new WaitForSeconds(0.2f);
+                        yield return Shot(dir, "O_now_" + what + "_" + tag + "_room" + room.Id);
+                        clear++;
                     }
                 }
             DungeonDirector.TestMode = true;
+            DungeonBuilder.Parts.Clear();
+            DungeonBuilder.Ghosts.Clear();
             dd.ServerDebugCamp();
             yield return new WaitForSeconds(3f);
             var camp = SpacingScan();
@@ -462,6 +678,11 @@ namespace Deepbound.Networking
             Debug.Log("[Gallery] overlaps total: " + all);
             Debug.Log("[Gallery] spawn overlaps total: " + born);
             Debug.Log("[Gallery] dressing refused total: " + refusedAll);
+            Debug.Log("[Gallery] unsettled foes total: " + unsettledAll);
+            Debug.Log("[Gallery] foes left out total: " + leftOutAll);
+            Debug.Log("[Gallery] group parts total: " + string.Join(", ", System.Linq.Enumerable.Select(groups, kv => kv.Key + " " + kv.Value)));
+            Debug.Log("[Gallery] breakables total: " + breakKept + " placed, " + breakSkipped + " skipped");
+            Debug.Log("[Gallery] coffin pairs overlapping total: old spots " + oldPairs + ", now " + nowPairs);
             bool hubs = Centrepieces.Off;
             Centrepieces.Off = true;
             yield return SpaceSmoke(dd, (total, why) => Debug.Log("[Gallery] overlaps smoke floors: " + total + " - " + why));

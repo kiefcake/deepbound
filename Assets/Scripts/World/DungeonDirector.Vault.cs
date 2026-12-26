@@ -29,7 +29,67 @@ namespace Deepbound.World
         private void SetupVault(DungeonLayout.Room room)
         {
             var spots = room.FeatureSpots;
-            if (spots.Count >= 4 && sideShrinePrefab != null) SpawnVault(room.Id, spots[0], spots[1], spots[2], spots[3], DoorPoints(room));
+            if (spots.Count < 4 || sideShrinePrefab == null) return;
+            if (!VaultSolvable(room, spots[0], spots[1], spots[2], spots[3], out var coffer, out var plateA, out var plateB, out var brazier, out string why))
+            {
+                Debug.LogWarning("[Director] pressure vault in room " + room.Id + " left out: " + why);
+                return;
+            }
+            SpawnVault(room.Id, coffer, plateA, plateB, brazier, DoorPoints(room));
+        }
+
+        private const float VaultFloor = 0.6f, VaultDrift = 0.3f, VaultBrazierRoam = 1.35f;
+
+        private static bool VaultSolvable(DungeonLayout.Room room, Vector3 cofferWant, Vector3 plateAWant, Vector3 plateBWant, Vector3 brazierWant,
+            out Vector3 coffer, out Vector3 plateA, out Vector3 plateB, out Vector3 brazier, out string why)
+        {
+            bool ok = VaultSpot(room, cofferWant, out coffer) & VaultSpot(room, plateAWant, out plateA) & VaultSpot(room, plateBWant, out plateB);
+            brazier = brazierWant;
+            if (!ok)
+            {
+                why = "a plate or the coffer has no walkable floor under it";
+                return false;
+            }
+            if (!Walkable(coffer, plateA) || !Walkable(coffer, plateB))
+            {
+                why = "a plate cannot be walked to from the coffer";
+                return false;
+            }
+            for (int ring = 0; ring * Occupancy.Step <= VaultBrazierRoam; ring++)
+            {
+                int around = ring == 0 ? 1 : 8 + ring * 2;
+                for (int k = 0; k < around; k++)
+                {
+                    float a = k * Mathf.PI * 2f / around;
+                    var want = brazierWant + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (ring * Occupancy.Step);
+                    if (!VaultSpot(room, want, out brazier)) continue;
+                    if (!NavMesh.Raycast(brazier, plateA, out _, NavMesh.AllAreas) || !NavMesh.Raycast(brazier, plateB, out _, NavMesh.AllAreas))
+                    {
+                        why = null;
+                        return true;
+                    }
+                }
+            }
+            brazier = brazierWant;
+            why = "no brazier spot within " + VaultBrazierRoam + " m has a clear slide to a plate";
+            return false;
+        }
+
+        private static bool Walkable(Vector3 from, Vector3 to)
+        {
+            var path = new NavMeshPath();
+            return NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+        }
+
+        private static bool VaultSpot(DungeonLayout.Room room, Vector3 want, out Vector3 at)
+        {
+            at = want;
+            if (!NavMesh.SamplePosition(want, out var hit, VaultFloor, NavMesh.AllAreas) || !room.Contains(hit.position, -VaultWall)) return false;
+            var drift = hit.position - want;
+            drift.y = 0f;
+            if (drift.sqrMagnitude > VaultDrift * VaultDrift) return false;
+            at = new Vector3(want.x, hit.position.y, want.z);
+            return true;
         }
 
         public SideShrine SpawnVault(int group, Vector3 coffer, Vector3 plateA, Vector3 plateB, Vector3 brazier, List<Vector3> doors)

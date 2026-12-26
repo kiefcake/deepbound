@@ -11,7 +11,7 @@ namespace Deepbound.World
         private static void WallTapestry(Spot s)
         {
             var tone = s.Rng.NextDouble() < 0.5 ? Hue.Velvet : AzureHue;
-            string gilt = Tinted(Mat.Gold, Hue.Gilt), cloth = Tinted(Mat.Cloth, tone), shade = Tinted(Mat.Cloth, tone * 0.6f), border = Tinted(Mat.Cloth, new Color(0.7f, 0.55f, 0.25f));
+            string gilt = Tinted(Mat.Gold, Hue.Gilt), cloth = Tinted(Mat.Cloth, tone), shade = Tinted(Mat.Cloth, tone * 0.6f), border = Tinted(Mat.Cloth, new Color(0.7f, 0.55f, 0.25f)), thread = Tinted(Mat.Cloth, new Color(0.86f, 0.68f, 0.3f));
             float top = Mathf.Min(3.2f, s.Ceiling - 0.4f), h = top - 0.75f;
             const float width = 1.8f, z0 = 0.1f;
             float Fold(float u, float v) => Mathf.Sin(u * Mathf.PI * 7f) * 0.022f * (0.6f + (1f - v) * 0.4f) + Mathf.Pow(1f - v, 4f) * 0.03f;
@@ -47,17 +47,17 @@ namespace Deepbound.World
             Mesh Charge(string name, System.Func<float, float, Vector2> shape, float lift, int nu, int nv) =>
                 PropKit.Surface(key + name, (a, b) => { var o = shape(a, b) * grow; return At(0.5f + o.x / width, cv + o.y / h, lift); }, nu, nv, false);
             Vector2 Rect(float a, float b, float x0, float x1, float y0, float y1) => new Vector2(Mathf.Lerp(x0, x1, a), Mathf.Lerp(y0, y1, b));
-            s.Put(Charge("towerBody", (a, b) => new Vector2(Mathf.Lerp(-0.15f, 0.15f, a) * Mathf.Lerp(1f, 0.8f, b), Mathf.Lerp(-0.3f, 0.1f, b)), 0.008f, 6, 4), gilt, Vector3.zero, Vector3.zero, Vector3.one);
-            s.Put(Charge("towerBand", (a, b) => Rect(a, b, -0.15f, 0.15f, 0.09f, 0.13f), 0.01f, 6, 1), gilt, Vector3.zero, Vector3.zero, Vector3.one);
+            s.Put(Charge("towerBody", (a, b) => new Vector2(Mathf.Lerp(-0.15f, 0.15f, a) * Mathf.Lerp(1f, 0.8f, b), Mathf.Lerp(-0.3f, 0.1f, b)), 0.016f, 12, 6), thread, Vector3.zero, Vector3.zero, Vector3.one);
+            s.Put(Charge("towerBand", (a, b) => Rect(a, b, -0.15f, 0.15f, 0.09f, 0.13f), 0.02f, 12, 1), gilt, Vector3.zero, Vector3.zero, Vector3.one);
             for (int m = -1; m <= 1; m++)
             {
                 float mx = m * 0.1f;
-                s.Put(Charge("towerMerlon" + m, (a, b) => Rect(a, b, mx - 0.035f, mx + 0.035f, 0.13f, 0.22f), 0.01f, 2, 1), gilt, Vector3.zero, Vector3.zero, Vector3.one);
+                s.Put(Charge("towerMerlon" + m, (a, b) => Rect(a, b, mx - 0.035f, mx + 0.035f, 0.13f, 0.2f), 0.022f, 4, 2), gilt, Vector3.zero, Vector3.zero, Vector3.one);
             }
-            s.Put(Charge("towerDoor", (a, b) => Rect(a, b, -0.05f, 0.05f, -0.3f, -0.2f), 0.012f, 2, 1), shade, Vector3.zero, Vector3.zero, Vector3.one);
-            s.Put(Charge("towerArch", (a, b) => new Vector2(Mathf.Cos((1f - a) * Mathf.PI), Mathf.Sin((1f - a) * Mathf.PI)) * 0.05f * b + new Vector2(0f, -0.2f), 0.012f, 6, 1), shade, Vector3.zero, Vector3.zero, Vector3.one);
+            s.Put(Charge("towerDoor", (a, b) => Rect(a, b, -0.05f, 0.05f, -0.3f, -0.2f), 0.022f, 4, 2), shade, Vector3.zero, Vector3.zero, Vector3.one);
+            s.Put(Charge("towerArch", (a, b) => new Vector2(Mathf.Cos((1f - a) * Mathf.PI), Mathf.Sin((1f - a) * Mathf.PI)) * 0.05f * b + new Vector2(0f, -0.2f), 0.022f, 6, 1), shade, Vector3.zero, Vector3.zero, Vector3.one);
             foreach (float x in new[] { -0.06f, 0.06f })
-                s.Put(Charge("towerSlit" + x, (a, b) => Rect(a, b, x - 0.0125f, x + 0.0125f, -0.055f, 0.015f), 0.012f, 1, 1), shade, Vector3.zero, Vector3.zero, Vector3.one);
+                s.Put(Charge("towerSlit" + x, (a, b) => Rect(a, b, x - 0.0125f, x + 0.0125f, -0.055f, 0.015f), 0.022f, 1, 2), shade, Vector3.zero, Vector3.zero, Vector3.one);
         }
 
         private static void WallPortrait(Spot s)

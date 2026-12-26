@@ -12,6 +12,7 @@ namespace Deepbound.World
 
         public const float CoreBackInset = 2.2f, CoreScreenGap = 3.2f, CoreScreenSpacing = 1.7f, CoreFlankGap = 2.2f;
         public const int CoreScreenMax = 5;
+        private const int ScreenSlack = 3;
 
         private static readonly CoreKind[] CoreKinds = { CoreKind.Necromancer, CoreKind.Bearer, CoreKind.Ringer, CoreKind.Shield, CoreKind.Caster, CoreKind.Elite };
 
@@ -81,14 +82,19 @@ namespace Deepbound.World
             if (core is NecromancerBrain necro) necro.SetMinionPrefab(skeletonPrefab);
             if (kind == CoreKind.Elite) core.ServerMakeElite();
             spawned.Add(obj);
-            NoteSpawnRoom(core, room);
 
-            if (arrange) ArrangeScreen(core, fodder, back, front, right);
             core.ServerMakeCore(fodder);
+            if (seating && !Occupancy.TryResettle(core, room, out string blame))
+            {
+                LeaveOut(core, blame);
+                return null;
+            }
+            NoteSpawnRoom(core, room);
+            if (arrange) ArrangeScreen(room, fodder, core.transform.position, front, right);
             return core;
         }
 
-        private static void ArrangeScreen(EnemyBrain core, List<EnemyBrain> fodder, Vector3 back, Vector3 front, Vector3 right)
+        private static void ArrangeScreen(DungeonLayout.Room room, List<EnemyBrain> fodder, Vector3 back, Vector3 front, Vector3 right)
         {
             var melee = new List<EnemyBrain>();
             var flank = new List<EnemyBrain>();
@@ -100,18 +106,18 @@ namespace Deepbound.World
             for (int i = 0; i < melee.Count; i++)
             {
                 float k = i - (melee.Count - 1) * 0.5f;
-                Place(melee[i], back + front * (CoreScreenGap + Mathf.Abs(k) * 0.25f) + right * k * CoreScreenSpacing, front);
+                Place(melee[i], room, back + front * (CoreScreenGap + Mathf.Abs(k) * 0.25f) + right * k * CoreScreenSpacing, front);
             }
             for (int i = 0; i < flank.Count; i++)
             {
                 float side = i % 2 == 0 ? 1f : -1f;
-                Place(flank[i], back + right * side * (CoreFlankGap + i / 2 * 1.4f) + front * 0.8f, front);
+                Place(flank[i], room, back + right * side * (CoreFlankGap + i / 2 * 1.4f) + front * 0.8f, front);
             }
         }
 
-        private static void Place(EnemyBrain who, Vector3 at, Vector3 facing)
+        private static void Place(EnemyBrain who, DungeonLayout.Room room, Vector3 at, Vector3 facing)
         {
-            who.ServerDebugPlace(at);
+            if (Occupancy.Seat(who, at, room, ScreenSlack, out var seat)) who.ServerDebugPlace(seat);
             who.transform.rotation = Quaternion.LookRotation(facing);
         }
 

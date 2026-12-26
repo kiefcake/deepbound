@@ -121,6 +121,16 @@ namespace Deepbound.World
         private static readonly Vector3 CoffinBody = new Vector3(1.18f, 0.4f, 0.56f);
         private static readonly float[] CoffinSideways = { 0f, 0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f };
 
+        public static Props.Footprint CoffinFoot(Vector3 at, Quaternion rot) =>
+            new Props.Footprint { At = at, Half = new Vector2(CoffinBody.x, CoffinBody.z), Yaw = rot.eulerAngles.y, Height = 1.1f, What = "Sarcophagus" };
+
+        public static Quaternion CoffinFacing(DungeonLayout.Room room, Vector3 spot)
+        {
+            var face = room.Center - spot;
+            face.y = 0f;
+            return Quaternion.LookRotation(face);
+        }
+
         private static bool CoffinClear(Vector3 spot, Quaternion rot, DungeonLayout.Room room, out Vector3 at)
         {
             var inward = rot * Vector3.forward;
@@ -130,7 +140,7 @@ namespace Deepbound.World
                 {
                     at = spot + inward * (k * CoffinSlide) + across * side;
                     if (!room.Contains(at, -CoffinMargin) || DungeonLayout.NearDoor(room, at, Occupancy.DoorMouth + CoffinBody.x)) continue;
-                    var body = new Props.Footprint { At = at, Half = new Vector2(CoffinBody.x, CoffinBody.z), Yaw = rot.eulerAngles.y, Height = 1.1f, What = "Sarcophagus" };
+                    var body = CoffinFoot(at, rot);
                     if (Physics.CheckBox(at + Vector3.up * 0.6f, CoffinBody, rot, ~0, QueryTriggerInteraction.Ignore) || !Occupancy.FreeBox(body, Occupancy.Rule.Hubs | Occupancy.Rule.Things, out _)) continue;
                     Occupancy.Put(body);
                     return true;
@@ -202,7 +212,7 @@ namespace Deepbound.World
                         var e = Instantiate(guard, at, Quaternion.LookRotation(Vector3.forward));
                         e.Spawn(destroyWithScene: true);
                         var b = e.GetComponent<Enemies.EnemyBrain>();
-                        Occupancy.Settle(b);
+                        if (!Occupancy.TrySettle(b, null, out string blame)) { LeaveOut(b, blame); continue; }
                         b.ServerScale(Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count), layout.Depth);
                         spawned.Add(e);
                     }
@@ -429,9 +439,7 @@ namespace Deepbound.World
                     case RoomFeature.Crypt when sarcophagusPrefab != null:
                         foreach (var spot in room.FeatureSpots)
                         {
-                            var face = room.Center - spot;
-                            face.y = 0f;
-                            var rot = Quaternion.LookRotation(face);
+                            var rot = CoffinFacing(room, spot);
                             if (!CoffinClear(spot, rot, room, out var coffinAt)) continue;
                             var obj = Spawn(sarcophagusPrefab, coffinAt, rot);
                             bool brute = true, necro = true;

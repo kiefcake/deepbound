@@ -24,24 +24,47 @@ the history.
   keeps spawned things in their room, reachable and off walls.
 - OCCUPANCY (`World/Occupancy.cs`): one footprint registry per floor, reset in `BuildLocal` before the builder runs. The
   reset reserves layout zones from the seed (centrepieces and niche mouths as hubs, feature spots, rubble walls, cellar
-  hatches, the spawn and peddler), so every peer builds the same dressing. Batched dressing has no collider of its own
+  hatches, the spawn and peddler, and the device parts of puzzle rooms: chime plates and bell posts, watcher statues and
+  sigil, scale pans, every mirror-grid cell from source to crystal, and the pressure vault's coffer, both plates, the
+  brazier and its straight slide lane to each plate), so every peer builds the same dressing. Batched dressing has no collider of its own
   against other batched dressing, so the builder registers each piece as an oriented box at its true extent
   (`DungeonBuilder.Footprints.cs`): set pieces, wall pieces, theme pieces, act extras and props are measured once by building
   them into a hidden batcher and reading the mesh bounds; furniture models use the model's footprint; wall bays, pillars and
   the crypt altar are put down as fixed boxes. A piece whose box meets a reserved zone or an earlier box is skipped
-  (`Occupancy.Take`; corner furniture falls back to a crate heap, which is skipped too if it does not fit). Corridor ribs,
+  (`Occupancy.Take`; corner furniture falls back to a crate heap, which is skipped too if it does not fit). The corner
+  table stands flush in the corner along one wall (`CornerTable`, sized from the model) with its stool clear in front, so no
+  pocket is left behind it; the book set, plate and goblets sit apart along the top by their real sizes, and an item
+  that does not fit is left off. The corner statue's moss rocks sit just off the front of its plinth. Free-standing
+  braziers in decks, ruins and ziggurats hold a 0.7 m foot, so nothing spawns into them. Ruin rubble is left out where it would leave less than 1.3 m to the walls, a ramp or another
+  raised block (`RubbleLeavesPass`). Crate and
+  barrel heaps space their pieces by the models' real sizes (`CrateHalf`, `BarrelStep`); the top crate sits on the big
+  one only when its footprint fits on the big crate's narrowest top. When the O gallery asks (`DungeonBuilder.Recording`,
+  off in play) the builder also keeps each skipped piece's build as a ghost (`Ghosts`) and the real box of every part
+  inside a group (heap crates and barrels, table, stool and tabletop items, commode and candles, statue and rocks; `Parts`). Corridor ribs,
   corridor clutter and molten boulders use circles. Server spawns (chests via `DropSpots.ClearForChest`,
   breakables via `SpawnBreakable`, triptychs, altars, wheels, levers, candles, cages, pages, remains, reliquaries,
   every enemy spawn through `Spawn`/`SpawnEntering`) ask `Occupancy.Place`, which keeps the wanted spot if it is
   free (no registered footprint or dressing box, live interactable or live enemy, no collider in the lifted core capsule or skirt box
   up to the piece's height, not in lava or a doorway mouth, ground below) and otherwise searches rings outward on the
-  navmesh, then the room, then without hub and spot rules, then without the door rule. A breakable that is only
-  dressing is left out when even the last search finds no clear spot; heal pylons and cracked pillars always spawn. Free-placed pieces (urns,
+  navmesh, then the room, then without hub and spot rules, then without the door rule. Once the server has baked the navmesh (`Occupancy.NavMeshReady`; build-time dressing never uses it, so every peer builds the same floor), every accepted spot must have a complete navmesh path from a floor-level point inside one of the room's doors (`Occupancy.Joined`), so nothing is placed in a pocket the doors cannot reach; a wanted spot that is itself cut off (a plinth top) is searched at the room's floor height, and when no reachable spot is left the search ignores the door rule before it gives up, so a group never collapses onto one fallback point (those spots are logged in `Occupancy.Unjoined`, refusals counted in `Occupancy.JoinRefusals`). The wall test covers the body's full height, so a grown foe also clears low ceilings and beams. A breakable that is only
+  dressing is left out when even the last search finds no clear spot or only a reserved feature spot, or when its built
+  body (`Occupancy.Looks`, the mesh bounds in its own frame; the O scan judges compact things by this same box) meets a dressing box, a foot or an interactable; a kept
+  breakable registers that body as a box, so later spawns keep off its true size (all recorded in `Occupancy.Refused`); heal pylons and cracked pillars always spawn. Free-placed pieces (urns,
   altar, fate wheel, side-room chest) respect feature spots; designed pieces on feature spots (vault and annex
   chests, devices) keep their spot unless blocked. Crypt coffin spots keep `CoffinSpacing` 2.7 m apart; each coffin tries
   slides toward the room centre and sideways along its wall until its full body (plinth and lid) clears colliders and
   dressing boxes, and a coffin with no clear slot is left out. Foes are placed with the prefab's radius, then settled
-  again after spawning with their own size-scaled capsule, and never under a hanging lurker. The fate wheel needs a clear wall box; the
+  again after spawning with their own size-scaled capsule (and again after an elite, champion or room-core growth), and
+  never under a hanging lurker. A room foe with no clear seat at all (`Occupancy.TryFoe`, at the prefab's own radius and
+  capsule height, free of foes, props, walls and lava) is not spawned, and a room foe, room core or vault guard that
+  settling cannot clear once its body is spawned or grown (elite, core) is despawned again (`LeaveOut`, counted in
+  `FoesLeftOut`), so a small, crowded annex never stacks foes on one spot; the annex chest spot holds 1.1 m. A high-ground archer, hexer or orbweaver takes its ledge only when the ledge has a clear
+  seat at that height (`Occupancy.Perch`), else another free ledge in the room; with none free the spawn moves to a ground
+  spawn point and keeps its usual foe, so two never share one ledge. While a floor is being seated foes also keep off reserved feature spots, so devices spawned
+  later find their spot clear. Interactables with a box collider (ward stones, chests) count as oriented boxes, not circles.
+  A room core's screen and flank slots go through `Occupancy.Seat` within three rings of the wanted slot, so the screen
+  still stands in front of its core; a foe with no clear slot nearby stays where it settled. A foe that settling cannot
+  clear is recorded in `Occupancy.Refused` with the blocker kind (props, foes, lava, walls, void). The fate wheel needs a clear wall box; the
   side-room chest takes a wall with no door. Every networked solid (chests, breakables, altars, coffins, stones) carries a
   non-carving `NavMeshObstacle`, so walking foes steer round it; idle strolls, patrol stops and patrol formation slots
   that would put a foe's body in dressing fall back to the clear route point (`Occupancy.Walled`).
@@ -89,7 +112,7 @@ the history.
   that open when the lever (`Kind.Lever`) is pulled; a hit on any ghoul or a sprint within 8 m wakes the whole
   kennel, who howl and claw at the bars; sneaking to the back reaches the keeper's chest and a bone key; opening
   the pens and clearing them pays gold, a sigil and an iron key), OSSUARY LIFT (any act: the winch (`Kind.Winch`) is mounted on the deck's back edge (`DungeonLayout.LiftWinchBack`), so the cranker rides too; cranking takes 5 s in all and a ratchet keeps the progress (`SideShrine.Wound`): a hit on the cranker or leaving the handle stops it with a pawl clack, the drum and counterweight hold where they stopped, and cranking again resumes; a wave of 1-3 foes rises 5.5 m around the deck at each of three marks of the crank (`LiftWaveMarks` 15/50/80%), so the total is bounded; at the end the cranker and everyone within 2.2 m of the deck drop to a sealed bone-lined alcove 12 m below with a chest, gold and a sigil, and a rope climbs back toward the room's front. The team answer is to guard the cranker's back; solo, crank between kills), BELL OF WARDING (acts 3-5: hitting the bell (`Breakable.Kind.WardBell`) or pulling its rope (`Kind.WardRope`) stuns foes in the room for 4 s, telegraphs the doorway for 3 s, then a wave of 2 + players (+1 from depth 6) enters through it (one elite from depth 3), sealing the party's only exit; only killing the whole wave pays gold and a sigil, and a floor change cancels a pending payout) and SCRYING POOL (acts 1-4: looking in (`Kind.ScryBasin`) charts the floor for every player (`MapRevealed`; the minimap also reads `DungeonDirector.Scried`, so a player who joins later sees the chart), pins key carriers on the minimap (`DungeonDirector.Scried`) and raises an elite lamprey, two with three or more players, from the water). Each kind appears at most once a floor. Mechanic-room state (captives, floodgates, bowls, kennels, lifts, bells, pools, vaults) is cleared with the floor (`ResetMechanicRooms`).
-- PRESSURE VAULT (mechanic room, acts 2-5; `DungeonDirector.Vault.cs`, `SideShrine.Vault.cs`, `DungeonBuilder.Vault.cs`): a sealed coffer (`Kind.VaultCoffer`) between two floor plates (`VaultPlate`) at the room's ends. Both plates must be weighed at once for 2.5 s (a standing player or the heavy brazier, `VaultBrazier`, which Use shoves 2.2 m away from the user inside the room and which seats onto a plate's seal when a shove ends within 1 m of it, lets one player solo it); the hold drains at double speed when broken. Plates and the lift deck have no solid body, so a player can stand on the seal; each plate thunks down and creaks up as it is weighed and released. While a player is in the room, one foe walks in from the door every 7 s (cap 1 + players alive, max 4; at most `VaultTrickleBudget` = 2 + 2 x players in all, so the vault cannot be farmed) until it opens, then a chest, a sigil and gold appear. Smoke checks "pressure vault", "vault trickle budget".
+- PRESSURE VAULT (mechanic room, acts 2-5; `DungeonDirector.Vault.cs`, `SideShrine.Vault.cs`, `DungeonBuilder.Vault.cs`): a sealed coffer (`Kind.VaultCoffer`) between two floor plates (`VaultPlate`) at the room's ends. Both plates must be weighed at once for 2.5 s (a standing player or the heavy brazier, `VaultBrazier`, which Use shoves 2.2 m away from the user inside the room and which seats onto a plate's seal when a shove ends within 1 m of it, lets one player solo it); the hold drains at double speed when broken. Plates and the lift deck have no solid body, so a player can stand on the seal; each plate thunks down and creaks up as it is weighed and released. While a player is in the room, one foe walks in from the door every 7 s (cap 1 + players alive, max 4; at most `VaultTrickleBudget` = 2 + 2 x players in all, so the vault cannot be farmed) until it opens, then a chest, a sigil and gold appear. The server spawns the vault only when the coffer and both plates stand on walkable floor (at most 0.3 m off), both plates can be walked to from the coffer, and the brazier (searched up to 1.35 m from its spot) has a clear NavMesh line to at least one plate; otherwise the vault is left out with a warning, so a vault in play is always solvable. Smoke checks "pressure vault", "vault trickle budget".
 - Vault: a side room behind a portcullis; three levers (some hidden in secret niches from depth 2) opened within 15 s.
 - UNDERVAULT (50% of floors from depth 1): a grand switchback stair down to a hub and four Underward rooms; kindle
   all four ward stones for a hoard. The under-level is carved with faintly glowing runes (`DungeonBuilder.Runes.cs`):
@@ -166,6 +189,6 @@ arrival", "room core", puzzles and interactables.
 explains a cut route. Galleries `-galpart v/w/u/x/m/z` show rooms, kits and hazards.
 
 ## Open
-- Seed 2097670140 floor 5: two grid points of a Ruin room are boxed in by rubble (a corner enemies cannot path into).
+- Seed 2097670140 floor 5: two grid points of a Ruin room are boxed in by rubble (a corner enemies cannot path into). `RubbleLeavesPass` should cure it; confirm with -navcheck.
 
 - Prop motion (procedural, local on every peer from synced state): `Art/Spring` is the shared damped spring. Levers, sarcophagus lids and the mystery coffer lid overshoot and settle; the portcullis falls under gravity, bounces and shakes (padlock swings), and rises with an eased, stuttering chain. Gibbet cages sway from the ceiling anchor until the drop, then bounce and rock to rest; the alchemy bowl pestle stirs and the surface ripples while a vat is poured. Great urns, ritual braziers, heal pylons and cracked pillars flinch on every hit (`Art/HitWobble`).

@@ -16,7 +16,7 @@ namespace Deepbound.World
         public enum Rule : byte
         {
             None = 0, Spots = 1, Hubs = 2, Doors = 4, Lava = 8, Foes = 16, Things = 32,
-            Fixed = Hubs | Doors | Lava | Foes | Things, Loose = Spots | Fixed, Enemy = Lava | Foes | Things
+            Fixed = Hubs | Doors | Lava | Foes | Things, Loose = Spots | Fixed, Enemy = Lava | Foes | Things, Seat = Enemy | Spots
         }
 
         private struct Foot
@@ -28,7 +28,7 @@ namespace Deepbound.World
 
         public const float Gap = 0.08f, DoorMouth = 1.5f, Storey = 2f, Step = 0.45f, Lift = 0.22f, FoeRadius = 0.45f;
         private const int Rings = 16;
-        private const float FountainFoot = 1.9f, Reach = 4.5f, Column = 1.8f;
+        private const float FountainFoot = 1.9f, Column = 1.8f;
         private static readonly Quaternion Diagonal = Quaternion.Euler(0f, 45f, 0f);
 
         private static readonly List<Foot> feet = new List<Foot>(512);
@@ -39,6 +39,14 @@ namespace Deepbound.World
         private static readonly Collider[] hits = new Collider[32];
         private static readonly Dictionary<System.Type, float> typeRadius = new Dictionary<System.Type, float>();
         private static readonly Dictionary<EnemyBrain, float> foeSize = new Dictionary<EnemyBrain, float>();
+        private static readonly Dictionary<DungeonLayout.Room, List<Vector3>> entries = new Dictionary<DungeonLayout.Room, List<Vector3>>();
+        private static readonly float[] EntryInsets = { 1.5f, 2.5f, 3.5f };
+        private static NavMeshPath joinPath;
+        private static bool joining;
+        private const float EntrySnap = 0.8f, EntryLevel = 0.5f;
+
+        public static int JoinRefusals { get; private set; }
+        public static readonly List<string> Unjoined = new List<string>();
 
         public static int Count => feet.Count;
         public static IReadOnlyList<Props.Footprint> Pieces => boxes;
@@ -52,31 +60,90 @@ namespace Deepbound.World
             cluster = 0;
             refused.Clear();
             foeSize.Clear();
+            entries.Clear();
+            joining = false;
+            JoinRefusals = 0;
+            Unjoined.Clear();
             if (layout == null) return;
             foreach (var room in layout.Rooms)
             {
                 float hub = Centrepieces.Radius(Centrepieces.Of(room));
                 if (hub > 0f) Add(room.Center, hub + 0.3f, Hold.Hub);
-                float spot = room.Feature == RoomFeature.Crypt ? 1.25f : 0.9f;
+                float spot = room.Feature == RoomFeature.Crypt ? 1.25f : room.Feature == RoomFeature.Annex ? AnnexChestFoot : 0.9f;
                 foreach (var s in room.FeatureSpots) Add(s, spot, Hold.Spot);
                 if (room.Feature == RoomFeature.Fountain && room.FeatureSpots.Count > 0) Add(room.FeatureSpots[0], FountainFoot, Hold.Hub);
                 foreach (var hole in room.Holes) Add(room.HoleFace(hole) - DungeonLayout.Room.HoleOutward(hole) * 0.9f, WallHole.Width / 2f + 0.2f, Hold.Hub);
                 if (room.Cellar) Add(room.HatchSpot, 1.4f, Hold.Hub);
+                ReservePuzzle(room);
             }
             foreach (var wall in layout.RubbleWalls) Add(wall.At, DungeonLayout.CorridorWidth / 2f, Hold.Hub);
             Add(layout.PlayerSpawn, 2.2f, Hold.Hub);
             if (layout.PeddlerSpot.HasValue) Add(layout.PeddlerSpot.Value, 1.2f, Hold.Hub);
         }
 
+        private const float PlatePad = 0.15f, PostReach = 0.55f, PostFoot = 0.35f, StatueFoot = 0.8f, SigilFoot = 1.3f, PanPad = 0.3f, MirrorFoot = 0.6f;
+        private const int MirrorRows = 2;
+        private const float AnnexChestFoot = 1.1f;
+        private const float CofferFoot = 1.2f, BrazierFoot = 0.9f, SlideStep = 0.9f;
+
+        private static void ReservePuzzle(DungeonLayout.Room room)
+        {
+            if (room.FeatureSpots.Count < 2) return;
+            var centre = room.FeatureSpots[1];
+            var d = room.FeatureSpots[0] - centre;
+            var axisB = Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, d.z >= 0f ? 1f : -1f);
+            var axisA = Vector3.Cross(Vector3.up, axisB);
+            switch (room.Feature)
+            {
+                case RoomFeature.Statues:
+                    Add(centre, SigilFoot, Hold.Hub);
+                    for (int i = 0; i < 4; i++) Add(centre + PuzzleRoom.Axis(i) * PuzzleRoom.StatueRing, StatueFoot, Hold.Hub);
+                    break;
+                case RoomFeature.Chimes:
+                    for (int i = 0; i < 4; i++)
+                    {
+                        Add(centre + PuzzleRoom.Axis(i) * PuzzleRoom.PlateRing, PuzzleRoom.PlateRadius + PlatePad, Hold.Hub);
+                        Add(centre + PuzzleRoom.Axis(i) * (PuzzleRoom.PlateRing + PuzzleRoom.PlateRadius + PostReach), PostFoot, Hold.Hub);
+                    }
+                    break;
+                case RoomFeature.Scales:
+                    Add(centre, PuzzleRoom.PanRadius + PanPad, Hold.Hub);
+                    foreach (float s in new[] { -1f, 1f }) Add(centre + axisA * (s * PuzzleRoom.PanOffset), PuzzleRoom.PanRadius + PanPad, Hold.Hub);
+                    break;
+                case RoomFeature.PressureVault when room.FeatureSpots.Count >= 4:
+                    Add(room.FeatureSpots[0], CofferFoot, Hold.Hub);
+                    Add(room.FeatureSpots[3], BrazierFoot, Hold.Hub);
+                    for (int i = 1; i <= 2; i++)
+                    {
+                        Add(room.FeatureSpots[i], SideShrine.VaultPlateRadius, Hold.Hub);
+                        var from = room.FeatureSpots[3];
+                        var span = room.FeatureSpots[i] - from;
+                        int steps = Mathf.CeilToInt(span.magnitude / SlideStep);
+                        for (int k = 1; k < steps; k++) Add(from + span * (k / (float)steps), BrazierFoot, Hold.Hub);
+                    }
+                    break;
+                case RoomFeature.Mirrors:
+                    for (int x = -PuzzleRoom.GridEdge; x <= PuzzleRoom.GridEdge; x++)
+                        for (int r = -MirrorRows; r <= MirrorRows; r++)
+                            Add(centre + axisA * (x * PuzzleRoom.MirrorCell) + axisB * (r * PuzzleRoom.MirrorCell), MirrorFoot, Hold.Hub);
+                    break;
+            }
+        }
+
         public static void Add(Vector3 at, float radius, Hold hold = Hold.Solid) => feet.Add(new Foot { At = at, Radius = radius, Hold = hold });
 
         public static int ClusterOf(int piece) => clusters[piece];
+
+        public static int LastCluster => cluster;
 
         public static void Put(Props.Footprint piece)
         {
             boxes.Add(piece);
             clusters.Add(++cluster);
         }
+
+        public static void Refuse(string what, Vector3 at, float radius, float height, string against) =>
+            refused.Add((new Props.Footprint { At = at, Half = new Vector2(radius, radius), Height = height, What = what }, against));
 
         public static bool Take(Props.Footprint piece, Rule rule = Rule.Spots | Rule.Hubs)
         {
@@ -122,7 +189,8 @@ namespace Deepbound.World
                 }
             if ((rule & Rule.Things) != 0)
                 foreach (var i in Interactable.All)
-                    if (i != null && i.IsSpawned && !(i is GearDrop) && !(i is Carryable) && Mathf.Abs(i.transform.position.y - piece.At.y) < Storey && Within(piece, i.transform.position, RadiusOf(i) + Gap))
+                    if (Counted(i) && Mathf.Abs(i.transform.position.y - piece.At.y) < Storey
+                        && (BodyOf(i, out var body) ? Props.Overlap(piece, body, -Gap) : Within(piece, i.transform.position, RadiusOf(i) + Gap)))
                     {
                         against = i.GetType().Name;
                         return false;
@@ -180,13 +248,35 @@ namespace Deepbound.World
                 }
             if ((rule & Rule.Things) == 0) return true;
             foreach (var i in Interactable.All)
-                if (i != null && i.IsSpawned && !(i is GearDrop) && !(i is Carryable) && Meets(i.transform.position, at, RadiusOf(i) + radius + Gap)) return false;
+                if (Counted(i) && (BodyOf(i, out var body) ? Shelters(body, at, radius + Gap) : Meets(i.transform.position, at, RadiusOf(i) + radius + Gap))) return false;
+            return true;
+        }
+
+        private static bool Counted(Interactable i) => i != null && i.IsSpawned && !(i is GearDrop) && !(i is Carryable);
+
+        private static bool BodyOf(Interactable i, out Props.Footprint body)
+        {
+            if (!i.TryGetComponent<BoxCollider>(out var box) || box.isTrigger)
+            {
+                body = default;
+                return false;
+            }
+            var tr = i.transform;
+            var size = Vector3.Scale(box.size, tr.lossyScale);
+            var centre = tr.TransformPoint(box.center);
+            body = new Props.Footprint
+            {
+                At = new Vector3(centre.x, centre.y - Mathf.Abs(size.y) / 2f, centre.z),
+                Half = new Vector2(Mathf.Abs(size.x), Mathf.Abs(size.z)) / 2f,
+                Yaw = tr.eulerAngles.y,
+                Height = Mathf.Abs(size.y)
+            };
             return true;
         }
 
         public static bool Walled(Vector3 at, float radius, float height)
         {
-            float core = Mathf.Max(0.12f, radius * 0.8f), top = Mathf.Max(Lift + 0.2f, Mathf.Min(height, Reach));
+            float core = Mathf.Max(0.12f, radius * 0.8f), top = Mathf.Max(Lift + 0.2f, height);
             var centre = at + Vector3.up * ((Lift + top) / 2f);
             var half = new Vector3(core, (top - Lift) / 2f, core);
             return Solid(Physics.OverlapBoxNonAlloc(centre, half, hits, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
@@ -216,28 +306,138 @@ namespace Deepbound.World
             return !Walled(at, radius, height) && Grounded(at);
         }
 
+        private static string Blame(Vector3 at, float radius, float height, DungeonLayout.Room room, Rule rule, EnemyBrain self)
+        {
+            if (!Free(at, radius, rule & ~Rule.Foes, self)) return "props";
+            if (!Free(at, radius, rule, self)) return "foes";
+            if ((rule & Rule.Lava) != 0 && (DungeonDirector.InLava(at) || DungeonLayout.InLavaPool(room, at))) return "lava";
+            if (Walled(at, radius, height)) return "walls";
+            return Grounded(at) ? "door" : "void";
+        }
+
+        // A spot on a navmesh island the room's doors cannot reach (a pocket between blocks and rubble) would strand a foe or loot.
+        // Only the server has a navmesh, and only once the floor is baked; dressing placed during the build must stay identical on every peer.
+        public static void NavMeshReady()
+        {
+            entries.Clear();
+            joining = true;
+        }
+
+        private static bool Joined(DungeonLayout.Room room, Vector3 at)
+        {
+            if (room == null || !joining) return true;
+            if (!entries.TryGetValue(room, out var doors)) entries[room] = doors = EntriesOf(room);
+            if (doors.Count == 0) return true;
+            joinPath ??= new NavMeshPath();
+            foreach (var door in doors)
+                if (NavMesh.CalculatePath(door, at, NavMesh.AllAreas, joinPath) && joinPath.status == NavMeshPathStatus.PathComplete) return true;
+            JoinRefusals++;
+            return false;
+        }
+
+        private static List<Vector3> EntriesOf(DungeonLayout.Room room)
+        {
+            var doors = new List<Vector3>(4);
+            for (int side = 0; side < 4; side++)
+            {
+                if (!room.Doors[side]) continue;
+                var d = DungeonLayout.Dir[side];
+                float half = (side == 0 || side == 2 ? room.Size.y : room.Size.x) / 2f;
+                foreach (float inset in EntryInsets)
+                {
+                    var at = room.Center + new Vector3(d.x, 0f, d.y) * (half - inset);
+                    if (!NavMesh.SamplePosition(at, out var hit, EntrySnap, NavMesh.AllAreas) || Mathf.Abs(hit.position.y - at.y) > EntryLevel) continue;
+                    doors.Add(hit.position);
+                    break;
+                }
+            }
+            return doors;
+        }
+
+        private static string EntryNote(DungeonLayout.Room room)
+        {
+            if (!entries.TryGetValue(room, out var doors) || doors.Count == 0) return "no door entry";
+            return string.Join(" ", doors.ConvertAll(d => d.ToString("F1"))) + ", floor y " + room.Center.y.ToString("F1");
+        }
+
         public static Vector3 Place(Vector3 want, float radius, DungeonLayout.Room room = null, float height = 1.2f, Rule rule = Rule.Loose, EnemyBrain self = null)
         {
             room ??= RoomOf(want, 0.5f);
-            if (Fits(want, radius, height, room, rule, self)) return want;
-            if (Search(want, want, radius, height, room, rule, self, out var near)) return near;
-            if (room != null && Search(room.Center, want, radius, height, room, rule, self, out var inRoom)) return inRoom;
+            bool joined = Joined(room, want);
+            if (joined && Fits(want, radius, height, room, rule, self)) return want;
+            // A want on a cut-off island (the top of a plinth) searches the room floor instead of the island's height.
+            var level = joined || room == null ? want : new Vector3(want.x, room.Center.y, want.z);
+            if (Search(want, level, radius, height, room, rule, self, out var near)) return near;
+            if (room != null && Search(room.Center, level, radius, height, room, rule, self, out var inRoom)) return inRoom;
             var relaxed = rule & (Rule.Doors | Rule.Lava | Rule.Foes | Rule.Things);
-            if (relaxed != rule && Search(want, want, radius, height, room, relaxed, self, out var loose)) return loose;
+            if (relaxed != rule && Search(want, level, radius, height, room, relaxed, self, out var loose)) return loose;
+            // A foe grown too wide for the terrace or sunken court it stands in moves to the room's main floor.
+            if (room != null && Mathf.Abs(level.y - room.Center.y) > 0.6f)
+            {
+                var main = new Vector3(want.x, room.Center.y, want.z);
+                if (Search(want, main, radius, height, room, rule, self, out var ground) || Search(room.Center, main, radius, height, room, rule, self, out ground)) return ground;
+            }
             var bare = rule & (Rule.Lava | Rule.Things);
-            if (bare != relaxed && Search(want, want, radius, height, room, bare, self, out var last)) return last;
+            if (bare != relaxed && Search(want, level, radius, height, room, bare, self, out var last)) return last;
+            if (room != null && joining)
+            {
+                joining = false;
+                bool apart = Search(want, want, radius, height, room, bare, self, out var cut) || Search(room.Center, level, radius, height, room, bare, self, out cut);
+                joining = true;
+                if (apart)
+                {
+                    Unjoined.Add("room " + room.Id + " " + room.Feature + " at " + cut.ToString("F1") + " (" + EntryNote(room) + ")");
+                    return cut;
+                }
+            }
+            Refuse("Place", want, radius, height, "no free spot");
             return want;
         }
 
         public static void Settle(EnemyBrain e, DungeonLayout.Room room = null)
         {
-            if (e == null || e is BossBrain || e is LurkerBrain) return;
+            if (!TrySettle(e, room, out string blame)) Refuse(e.GetType().Name, e.transform.position, FoeRadiusOf(e), FoeHeightOf(e), "settle: " + blame);
+        }
+
+        public static bool TrySettle(EnemyBrain e, DungeonLayout.Room room, out string blame)
+        {
+            blame = null;
+            if (e == null || e is BossBrain || e is LurkerBrain) return true;
             var at = e.transform.position;
-            float height = e.TryGetComponent<CapsuleCollider>(out var cap) ? cap.height * e.transform.lossyScale.y : 1.8f;
-            var to = Place(at, FoeRadiusOf(e), room ?? RoomOf(at, 0.5f), height, Rule.Enemy, e);
-            if ((to - at).sqrMagnitude < 0.0001f) return;
-            if (e.TryGetComponent<NavMeshAgent>(out var agent) && agent.enabled && agent.isOnNavMesh) agent.Warp(to);
-            else e.transform.position = to;
+            float height = FoeHeightOf(e), radius = FoeRadiusOf(e);
+            room ??= RoomOf(at, 0.5f);
+            var to = Place(at, radius, room, height, Rule.Seat, e);
+            if ((to - at).sqrMagnitude >= 0.0001f)
+            {
+                if (e.TryGetComponent<NavMeshAgent>(out var agent) && agent.enabled && agent.isOnNavMesh) agent.Warp(to);
+                else e.transform.position = to;
+            }
+            if (Fits(to, radius, height, room, Rule.Enemy, e)) return true;
+            blame = Blame(to, radius, height, room, Rule.Enemy, e);
+            return false;
+        }
+
+        public static void Resettle(EnemyBrain e, DungeonLayout.Room room = null)
+        {
+            if (e == null) return;
+            foeSize.Remove(e);
+            Settle(e, room);
+        }
+
+        public static bool TryResettle(EnemyBrain e, DungeonLayout.Room room, out string blame)
+        {
+            blame = null;
+            if (e == null) return true;
+            foeSize.Remove(e);
+            return TrySettle(e, room, out blame);
+        }
+
+        public static bool Seat(EnemyBrain e, Vector3 want, DungeonLayout.Room room, int rings, out Vector3 at)
+        {
+            float height = FoeHeightOf(e), radius = FoeRadiusOf(e);
+            if (NavMesh.SamplePosition(want, out var hit, 1f, NavMesh.AllAreas)) want = hit.position;
+            at = want;
+            return (Fits(want, radius, height, room, Rule.Seat, e) && Joined(room, want)) || Search(want, want, radius, height, room, Rule.Seat, e, out at, rings);
         }
 
         public static DungeonLayout.Room RoomOf(Vector3 at, float margin = 0f)
@@ -253,15 +453,43 @@ namespace Deepbound.World
             return at;
         }
 
-        public static Vector3 Foe(Vector3 want, DungeonLayout.Room room, float radius = FoeRadius) => Place(want, radius, room, 1.8f, Rule.Enemy);
+        public static Vector3 Foe(Vector3 want, DungeonLayout.Room room, float radius = FoeRadius) => Place(want, radius, room, 1.8f, Rule.Seat);
+
+        public static bool TryFoe(Component prefab, Vector3 want, DungeonLayout.Room room, out Vector3 at)
+        {
+            float radius = FoeRadiusOf(prefab), height = FoeHeightOf(prefab);
+            at = Place(want, radius, room, height, Rule.Seat);
+            if (Fits(at, radius, height, room, Rule.Enemy)) return true;
+            Refuse(prefab.name, at, radius, height, "left out: " + Blame(at, radius, height, room, Rule.Enemy, null));
+            return false;
+        }
+
+        public static bool Perch(Vector3 want, DungeonLayout.Room room, float radius, out Vector3 at)
+        {
+            at = want;
+            return (Fits(want, radius, 1.8f, room, Rule.Seat) && Joined(room, want)) || Search(want, want, radius, 1.8f, room, Rule.Seat, null, out at);
+        }
+
+        public const float TallestFoe = 4f, FoeHeadroom = 0.8f;
+
+        public static float RoofAt(Vector3 at)
+        {
+            var layout = DungeonDirector.Layout;
+            if (layout != null && layout.InCellar(at)) return Mathf.Min(TallestFoe, DungeonLayout.CellarHeight - FoeHeadroom);
+            var room = RoomOf(at, 0.5f);
+            return room != null ? Mathf.Min(TallestFoe, room.Height - FoeHeadroom) : TallestFoe;
+        }
+
+        public static float FoeHeightOf(Component body) =>
+            body != null && body.TryGetComponent<CapsuleCollider>(out var cap) ? cap.height * body.transform.lossyScale.y : 1.8f;
 
         public static float FoeRadiusOf(Component body) =>
             body != null && body.TryGetComponent<CapsuleCollider>(out var cap) ? Mathf.Max(FoeRadius, cap.radius * body.transform.lossyScale.x + 0.1f) : FoeRadius;
 
-        private static bool Search(Vector3 from, Vector3 level, float radius, float height, DungeonLayout.Room room, Rule rule, EnemyBrain self, out Vector3 found)
+        private static bool Search(Vector3 from, Vector3 level, float radius, float height, DungeonLayout.Room room, Rule rule, EnemyBrain self, out Vector3 found, int rings = Rings)
         {
             float margin = -(radius + 0.35f);
-            for (int ring = 1; ring <= Rings; ring++)
+            for (int ring = 1; ring <= rings; ring++)
             {
                 int around = 8 + ring * 2;
                 float twist = ring * 0.37f;
@@ -272,7 +500,7 @@ namespace Deepbound.World
                     p.y = level.y;
                     if (room != null && !room.Contains(p, margin)) continue;
                     if (!NavMesh.SamplePosition(p, out var hit, 0.7f, NavMesh.AllAreas) || Mathf.Abs(hit.position.y - level.y) > 0.6f) continue;
-                    if (!Fits(hit.position, radius, height, room, rule, self)) continue;
+                    if (!Fits(hit.position, radius, height, room, rule, self) || !Joined(room, hit.position)) continue;
                     found = hit.position;
                     return true;
                 }
@@ -325,6 +553,42 @@ namespace Deepbound.World
             var type = i.GetType();
             if (!typeRadius.TryGetValue(type, out var r)) typeRadius[type] = r = Measure(i.gameObject);
             return r;
+        }
+
+        public const float FlatMesh = 0.02f;
+
+        public static bool Looks(GameObject go, string what, out Props.Footprint body)
+        {
+            var root = go.transform;
+            var frame = Matrix4x4.TRS(root.position, Quaternion.Euler(0f, root.eulerAngles.y, 0f), Vector3.one).inverse;
+            Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!r.enabled || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
+                var mesh = mf.sharedMesh.bounds;
+                if (mesh.size.y < FlatMesh) continue;
+                var m = frame * mf.transform.localToWorldMatrix;
+                for (int k = 0; k < 8; k++)
+                {
+                    var corner = m.MultiplyPoint3x4(mesh.center + Vector3.Scale(mesh.extents, new Vector3((k & 1) == 0 ? -1f : 1f, (k & 2) == 0 ? -1f : 1f, (k & 4) == 0 ? -1f : 1f)));
+                    lo = Vector3.Min(lo, corner);
+                    hi = Vector3.Max(hi, corner);
+                }
+            }
+            body = default;
+            if (lo.x > hi.x) return false;
+            var face = Quaternion.Euler(0f, root.eulerAngles.y, 0f);
+            var at = root.position + face * new Vector3((lo.x + hi.x) / 2f, 0f, (lo.z + hi.z) / 2f);
+            at.y = root.position.y + lo.y;
+            body = new Props.Footprint
+            {
+                At = at,
+                Half = new Vector2(hi.x - lo.x, hi.z - lo.z) / 2f,
+                Yaw = root.eulerAngles.y,
+                Height = Mathf.Max(0.1f, hi.y - lo.y),
+                What = what
+            };
+            return true;
         }
 
         private static float Measure(GameObject go)

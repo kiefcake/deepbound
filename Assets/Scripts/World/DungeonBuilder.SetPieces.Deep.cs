@@ -42,38 +42,45 @@ namespace Deepbound.World
         private static void HangingRunestones(Spot s)
         {
             string stone = Tinted(Mat.Voidstone, new Color(0.38f, 0.35f, 0.42f)), iron = Tinted(Mat.Steel, new Color(0.2f, 0.18f, 0.24f));
+            const float k = 1.55f;
             float top = Mathf.Min(s.Ceiling, 6f);
-            for (int i = 0; i < 7; i++)
+            var slab = MeshKit.Lathe("runeSlab", new[] { new Vector2(0f, -0.35f), new Vector2(0.18f, -0.3f), new Vector2(0.22f, 0f), new Vector2(0.16f, 0.3f), new Vector2(0f, 0.36f) }, 6);
+            for (int i = 0; i < 5; i++)
             {
-                var at = new Vector3(-1.2f + i * 0.4f + s.R(-0.08f, 0.08f), 0f, 0.4f + (i % 3) * 0.35f);
-                float y = 1.2f + Mathf.Abs(Mathf.Sin(i * 1.3f)) * 1.6f;
-                s.Rod(iron, new Vector3(at.x, top, at.z), new Vector3(at.x, y + 0.36f, at.z), 0.01f, 4);
-                float yaw = s.R(-40f, 40f);
-                var slab = MeshKit.Lathe("runeSlab", new[] { new Vector2(0f, -0.35f), new Vector2(0.18f, -0.3f), new Vector2(0.22f, 0f), new Vector2(0.16f, 0.3f), new Vector2(0f, 0.36f) }, 6);
-                s.Put(slab, stone, new Vector3(at.x, y, at.z), new Vector3(0f, yaw, s.R(-6f, 6f)), new Vector3(1f, 1f, 0.35f));
-                var rot = s.Q(0f, yaw, 0f);
-                var fwd = rot * Vector3.forward;
-                var front = s.P(at.x, y, at.z) + fwd * 0.075f;
+                var at = new Vector3(-1.2f + i * 0.6f + s.R(-0.06f, 0.06f), 0f, 0.4f + (i % 2) * 0.45f);
+                float y = 1.35f + Mathf.Abs(Mathf.Sin(i * 1.7f + 0.4f)) * 1.3f;
+                float yaw = s.R(-35f, 35f);
+                var rot = Quaternion.Euler(0f, yaw, s.R(-5f, 5f));
+                var centre = new Vector3(at.x, y, at.z);
+                s.Put(slab, stone, centre, rot, new Vector3(k, k, 0.5f));
+                var crown = centre + rot * new Vector3(0f, 0.36f * k, 0f);
+                s.Put(MeshKit.Box(new Vector3(0.3f, 0.07f, 0.16f)), iron, crown + rot * new Vector3(0f, -0.08f, 0f), rot, Vector3.one);
+                var ring = crown + Vector3.up * 0.34f;
+                foreach (float side in new[] { -1f, 1f })
+                    Chain(s, iron, crown + rot * new Vector3(side * 0.13f, -0.04f, 0f), ring, 0f, 0.07f);
+                s.Put(RingMesh(0.05f, 0.014f, 10), iron, ring + Vector3.up * 0.03f, rot * Quaternion.Euler(90f, 0f, 0f), Vector3.one);
+                s.Line(iron, ring + Vector3.up * 0.08f, new Vector3(ring.x, top, ring.z), 0.022f, 6);
+                var front = s.P(centre.x, centre.y, centre.z) + s.Face * (rot * Vector3.forward) * 0.108f;
+                var face = s.Face * rot;
                 int pattern = i % 4;
-                for (int k = 0; k < 3; k++)
+                for (int g = 0; g < 3; g++)
                 {
                     var size = pattern switch
                     {
-                        0 => k == 1 ? new Vector3(0.18f, 0.025f, 0.01f) : new Vector3(0.025f, 0.22f, 0.01f),
+                        0 => g == 1 ? new Vector3(0.18f, 0.025f, 0.01f) : new Vector3(0.025f, 0.22f, 0.01f),
                         1 => new Vector3(0.025f, 0.14f, 0.01f),
-                        2 => k == 0 ? new Vector3(0.025f, 0.3f, 0.01f) : new Vector3(0.12f, 0.025f, 0.01f),
+                        2 => g == 0 ? new Vector3(0.025f, 0.3f, 0.01f) : new Vector3(0.12f, 0.025f, 0.01f),
                         _ => new Vector3(0.025f, 0.18f, 0.01f),
                     };
                     var off = pattern switch
                     {
-                        0 => new Vector3((k - 1) * 0.07f, 0f, 0f),
-                        1 => new Vector3((k - 1) * 0.05f, (k - 1) * 0.04f, 0f),
-                        2 => k == 0 ? Vector3.zero : new Vector3(k == 1 ? 0.06f : -0.06f, k == 1 ? 0.08f : -0.08f, 0f),
+                        0 => new Vector3((g - 1) * 0.07f, 0f, 0f),
+                        1 => new Vector3((g - 1) * 0.05f, (g - 1) * 0.04f, 0f),
+                        2 => g == 0 ? Vector3.zero : new Vector3(g == 1 ? 0.06f : -0.06f, g == 1 ? 0.08f : -0.08f, 0f),
                         _ => Vector3.zero,
                     };
-                    float twist = pattern == 1 ? 30f : pattern == 3 ? (k - 1) * 60f : 0f;
-                    var g = Spot.GlowOn(s.Lights, MeshKit.Box(size), VoidGlow * 0.9f, front + rot * off, (rot * Quaternion.Euler(0f, 0f, twist)).eulerAngles);
-                    if (pattern == 3 && k > 0) g.transform.localScale = Vector3.one * 0.9f;
+                    float twist = pattern == 1 ? 30f : pattern == 3 ? (g - 1) * 60f : 0f;
+                    Spot.GlowOn(s.Lights, MeshKit.Box(size), VoidGlow * 0.9f, front + face * (off * k), (face * Quaternion.Euler(0f, 0f, twist)).eulerAngles, new Vector3(k, k, 1f) * (pattern == 3 && g > 0 ? 0.9f : 1f));
                 }
             }
         }
@@ -123,35 +130,69 @@ namespace Deepbound.World
             }
         }
 
+        private static readonly Vector2[] CocoonProfile =
+        {
+            new Vector2(0f, 0f), new Vector2(0.12f, 0.06f), new Vector2(0.24f, 0.25f), new Vector2(0.3f, 0.55f), new Vector2(0.31f, 0.9f), new Vector2(0.28f, 1.18f),
+            new Vector2(0.31f, 1.33f), new Vector2(0.25f, 1.5f), new Vector2(0.17f, 1.58f), new Vector2(0.19f, 1.7f), new Vector2(0.15f, 1.85f), new Vector2(0.06f, 1.95f), new Vector2(0f, 1.97f),
+        };
+
+        private static float CocoonRadius(float y)
+        {
+            for (int i = 1; i < CocoonProfile.Length; i++)
+                if (y <= CocoonProfile[i].y)
+                    return Mathf.Lerp(CocoonProfile[i - 1].x, CocoonProfile[i].x, Mathf.InverseLerp(CocoonProfile[i - 1].y, CocoonProfile[i].y, y));
+            return 0f;
+        }
+
+        private static void Strand(Spot s, string mat, Vector3 a, Vector3 b, float from, float to)
+        {
+            var d = b - a;
+            float len = d.magnitude;
+            if (len < 0.001f) return;
+            s.PutLoose(MeshKit.Cylinder(from, to, len, 5), mat, a, Quaternion.FromToRotation(Vector3.up, d / len), Vector3.one);
+        }
+
         private static void VoidCocoons(Spot s)
         {
-            string silk = Tinted(Mat.Cloth, new Color(0.72f, 0.68f, 0.74f)), dark = Tinted(Mat.Cloth, new Color(0.35f, 0.3f, 0.38f));
-            var cocoon = MeshKit.Lathe("voidCocoon", new[]
-            {
-                new Vector2(0f, 0f), new Vector2(0.12f, 0.08f), new Vector2(0.2f, 0.3f), new Vector2(0.23f, 0.6f), new Vector2(0.2f, 0.9f), new Vector2(0.12f, 1.1f), new Vector2(0.04f, 1.2f), new Vector2(0f, 1.22f),
-            }, 10, false);
+            string silk = Tinted(Mat.Cloth, new Color(0.72f, 0.68f, 0.74f)), dark = Tinted(Mat.Cloth, new Color(0.4f, 0.35f, 0.43f));
+            var cocoon = MeshKit.Lathe("voidCocoonBody", CocoonProfile, 14, false);
+            var wrap = MeshKit.Lathe("cocoonWrap", new[] { new Vector2(1f, -0.05f), new Vector2(1.06f, 0f), new Vector2(1f, 0.05f) }, 14, false);
+            var web = MeshKit.Lathe("cocoonWeb", new[] { new Vector2(0.03f, 0f), new Vector2(0.1f, 0.3f), new Vector2(0.28f, 0.52f), new Vector2(0.5f, 0.6f) }, 10, false);
             float top = Mathf.Min(s.Ceiling, 5.5f);
-            var spots = new[] { new Vector3(-0.8f, 1.3f, 0.2f), new Vector3(0.1f, 1.7f, 0.5f), new Vector3(0.85f, 1.1f, 0.15f) };
-            for (int i = 0; i < spots.Length; i++)
+            var hung = new[] { (at: new Vector3(-0.55f, 0.85f, 0.25f), scale: 1f, yaw: 20f), (at: new Vector3(0.62f, 1.2f, 0.45f), scale: 0.86f, yaw: -35f) };
+            foreach (var (at, scale, yaw) in hung)
             {
-                var at = spots[i];
-                float scale = 1f - i * 0.12f;
-                s.Put(cocoon, silk, at, new Vector3(s.R(-6f, 6f), s.R(0f, 360f), s.R(-8f, 8f)), Vector3.one * scale);
-                for (int w = 0; w < 6; w++)
+                var shape = new Vector3(scale, scale, scale * 0.85f);
+                var turn = Quaternion.Euler(s.R(-4f, 4f), yaw, s.R(-5f, 5f));
+                s.Put(cocoon, silk, at, turn, shape);
+                for (int w = 0; w < 9; w++)
                 {
-                    float y = at.y + (0.15f + w * 0.17f) * scale;
-                    s.Put(MeshKit.Lathe("cocoonWrap", new[] { new Vector2(1f, -0.04f), new Vector2(1.03f, 0f), new Vector2(1f, 0.04f) }, 10, false), dark, new Vector3(at.x, y, at.z), new Vector3(s.R(-14f, 14f), 0f, s.R(-14f, 14f)), Vector3.one * (0.2f + Mathf.Sin((w + 1) / 7f * Mathf.PI) * 0.05f) * scale);
+                    float y = 0.14f + w * 0.2f;
+                    float r = CocoonRadius(y) * 1.01f;
+                    s.Put(wrap, dark, at + turn * new Vector3(0f, y * scale, 0f), turn * Quaternion.Euler(s.R(-16f, 16f), 0f, s.R(-16f, 16f)), new Vector3(r * scale, scale, r * scale * 0.85f));
                 }
-                s.Rod(silk, at + Vector3.up * 1.2f * scale, new Vector3(at.x + s.R(-0.3f, 0.3f), top, at.z + s.R(-0.2f, 0.1f)), 0.012f, 4);
-                s.Rod(silk, at + Vector3.up * 0.9f * scale, new Vector3(at.x * 0.6f, at.y + 1.1f, -0.85f), 0.006f, 3);
-                s.Rod(silk, at + Vector3.up * 0.2f * scale, new Vector3(at.x + 0.3f, 0.01f, at.z + 0.5f), 0.006f, 3);
-                s.Glow(MeshKit.Ball(0.1f, 8, 6), VoidGlow * 0.5f, at.x, at.y + 0.6f * scale, at.z, new Vector3(1f, 1.8f, 1f) * scale);
+                var front = turn * Vector3.forward;
+                var seam = at + turn * new Vector3(0f, 0.95f * scale, CocoonRadius(0.95f) * scale * 0.83f);
+                Spot.GlowOn(s.Lights, MeshKit.Ball(0.5f, 10, 8), VoidGlow * 0.75f, s.P(seam.x, seam.y, seam.z), (s.Face * turn).eulerAngles, new Vector3(0.07f, 0.72f * scale, 0.04f));
+                var crown = at + Vector3.up * 1.95f * scale;
+                var anchor = new Vector3(at.x + s.R(-0.25f, 0.25f), top, at.z + s.R(-0.15f, 0.1f));
+                Strand(s, silk, crown + Vector3.down * 0.05f, anchor + Vector3.down * 0.5f, 0.06f * scale, 0.035f);
+                s.PutLoose(web, silk, anchor + Vector3.down * 0.6f, Quaternion.identity, Vector3.one);
+                Strand(s, silk, at + Vector3.up * 1.45f * scale, new Vector3(at.x * 0.5f - 0.2f, at.y + 1.6f, -0.85f), 0.035f, 0.015f);
+                Strand(s, silk, at + Vector3.up * 0.7f * scale, new Vector3(at.x * 0.7f + 0.25f, at.y + 0.5f, -0.85f), 0.03f, 0.012f);
+                Strand(s, silk, at + Vector3.up * 0.04f, new Vector3(at.x + 0.35f, 0.01f, at.z + 0.55f), 0.03f, 0.01f);
+                Strand(s, silk, at + Vector3.up * 0.1f, at + front * 0.4f + new Vector3(-0.3f, -at.y + 0.01f, 0f), 0.025f, 0.01f);
             }
-            var torn = new Vector3(0.3f, 0f, 0.95f);
-            s.Put(cocoon, silk, torn + new Vector3(0f, 0.12f, 0f), new Vector3(0f, 30f, 84f), new Vector3(1f, 0.55f, 1f));
-            for (int k = 0; k < 6; k++)
-                s.Box(silk, torn.x + 0.55f + s.R(-0.1f, 0.1f), 0.2f + s.R(0f, 0.15f), torn.z + s.R(-0.15f, 0.15f), 0.12f, 0.2f, 0.01f, s.R(-40f, 40f), s.R(0f, 180f), s.R(-40f, 40f));
-            s.Put(MeshKit.Ball(0.18f, 8, 6), Tinted(Mat.Water, new Color(0.45f, 0.25f, 0.6f)), torn + new Vector3(0.75f, 0.01f, 0.1f), Vector3.zero, new Vector3(1.4f, 0.04f, 1f));
+            var hand = hung[0].at + Quaternion.Euler(0f, hung[0].yaw, 0f) * new Vector3(0.27f, 1.05f, 0.12f);
+            s.Bone(hand, hand + new Vector3(0.16f, -0.12f, 0.08f), 0.7f);
+            for (int f = 0; f < 3; f++)
+                s.Bone(hand + new Vector3(0.16f, -0.12f, 0.08f), hand + new Vector3(0.24f + f * 0.01f, -0.2f - f * 0.02f, 0.06f + f * 0.035f), 0.3f);
+            var torn = new Vector3(0.1f, 0f, 1.05f);
+            s.Put(cocoon, silk, torn + new Vector3(-0.75f, 0.22f, 0f), Quaternion.Euler(0f, 25f, -84f), new Vector3(0.9f, 0.55f, 0.62f));
+            for (int k = 0; k < 7; k++)
+                s.Box(silk, torn.x + 0.25f + s.R(-0.15f, 0.2f), 0.18f + s.R(0f, 0.2f), torn.z + s.R(-0.2f, 0.2f), 0.18f, 0.26f, 0.012f, s.R(-40f, 40f), s.R(0f, 180f), s.R(-40f, 40f));
+            s.SkullAt(torn + new Vector3(0.45f, 0.08f, 0.12f), 140f, 0.8f, 15f);
+            s.Put(MeshKit.Ball(0.18f, 8, 6), Tinted(Mat.Water, new Color(0.45f, 0.25f, 0.6f)), torn + new Vector3(0.75f, 0.01f, 0.15f), Vector3.zero, new Vector3(1.8f, 0.04f, 1.3f));
         }
 
         private static void HollowGate(Spot s)

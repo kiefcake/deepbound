@@ -19,13 +19,23 @@ namespace Deepbound.World
         private static Bounds Measure(long key, System.Action<MeshKit.Batcher, Transform> build, float floor = 0f)
         {
             if (measured.TryGetValue(key, out var known)) return known;
+            var bounds = MeshBounds(build, out bool any);
+            if (!any) bounds = new Bounds(Vector3.up * (floor + 0.5f), Vector3.one);
+            bounds.center -= Vector3.up * floor;
+            bounds.Expand(new Vector3(PiecePad * 2f, 0f, PiecePad * 2f));
+            measured[key] = bounds;
+            return bounds;
+        }
+
+        private static Bounds MeshBounds(System.Action<MeshKit.Batcher, Transform> build, out bool any)
+        {
             var root = new GameObject("Measure");
             root.SetActive(false);
             var batch = new MeshKit.Batcher();
             build(batch, root.transform);
             batch.Build(root.transform, "Measure", collide: false);
             var bounds = new Bounds();
-            bool any = false;
+            any = false;
             foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (mf.sharedMesh == null) continue;
@@ -40,11 +50,25 @@ namespace Deepbound.World
                 }
             }
             Object.Destroy(root);
-            if (!any) bounds = new Bounds(Vector3.up * (floor + 0.5f), Vector3.one);
-            bounds.center -= Vector3.up * floor;
-            bounds.Expand(new Vector3(PiecePad * 2f, 0f, PiecePad * 2f));
-            measured[key] = bounds;
             return bounds;
+        }
+
+        public static readonly List<(Props.Footprint Part, int Cluster)> Parts = new List<(Props.Footprint, int)>();
+
+        private static void RecordModel(string slug, float height, Vector3 floor, float yaw)
+        {
+            var size = ModelKit.Footprint(slug, height);
+            if (size.x > 0f) Parts.Add((new Props.Footprint { At = floor, Half = size / 2f, Yaw = yaw, Height = height, What = slug }, Occupancy.LastCluster));
+        }
+
+        private static void RecordBuilt(string what, Vector3 floor, float yaw, System.Action<MeshKit.Batcher> build)
+        {
+            var local = MeshBounds((mb, _) => build(mb), out bool any);
+            if (!any) return;
+            var face = Quaternion.Euler(0f, yaw, 0f);
+            var centre = floor + face * new Vector3(local.center.x - floor.x, 0f, local.center.z - floor.z);
+            centre.y = local.min.y;
+            Parts.Add((new Props.Footprint { At = centre, Half = new Vector2(local.extents.x, local.extents.z), Yaw = yaw, Height = local.size.y, What = what }, Occupancy.LastCluster));
         }
 
         private static Props.Footprint Piece(Vector3 at, Quaternion face, Bounds local, string what)
@@ -64,8 +88,40 @@ namespace Deepbound.World
             return size.x > 0f;
         }
 
-        private static bool TakeModel(string slug, float height, Vector3 floor, float yaw) =>
-            Model(slug, height, floor, yaw, out var piece) && Occupancy.Take(piece, PieceRule);
+        private static bool TakeModel(string slug, float height, Vector3 floor, float yaw)
+        {
+            if (!Model(slug, height, floor, yaw, out var piece)) return false;
+            if (Occupancy.Take(piece, PieceRule)) return true;
+            if (Recording) HauntModel(slug, height, floor, yaw);
+            return false;
+        }
+
+        public readonly struct Ghost
+        {
+            public readonly string What;
+            public readonly Vector3 At;
+            public readonly System.Action<MeshKit.Batcher, Transform> Build;
+            public Ghost(string what, Vector3 at, System.Action<MeshKit.Batcher, Transform> build) { What = what; At = at; Build = build; }
+        }
+
+        public static readonly List<Ghost> Ghosts = new List<Ghost>();
+
+        public static bool Recording;
+
+        private static void HauntModel(string slug, float height, Vector3 floor, float yaw) =>
+            Ghosts.Add(new Ghost(slug, floor, (gb, _) => gb.AddModel(slug, height, floor, yaw)));
+
+        private static void HauntHeap(Vector3 p, float sx, float sz, int kind) =>
+            Ghosts.Add(new Ghost(CornerHeap(p, sx, sz, kind)[0].What, p, (gb, _) => BuildHeap(gb, p, sx, sz, kind, new System.Random(kind))));
+
+        private static void HauntWall(string what, Vector3 at, Vector3 inward, System.Action<MeshKit.Batcher, Transform, Vector3, Vector3> build) =>
+            Ghosts.Add(new Ghost(what, at, (gb, gh) => build(gb, gh, at, inward)));
+
+        private static System.Action<MeshKit.Batcher, Transform, Vector3, Vector3> SetPieceGhost(int kit, int pick, float ceiling) =>
+            (gb, gh, at, inward) => SetPiece(kit, pick, gb, gh, at, Quaternion.LookRotation(inward), ceiling, new System.Random(kit * 7 + pick));
+
+        private static System.Action<MeshKit.Batcher, Transform, Vector3, Vector3> ThemeGhost(int set, int variant, DungeonLayout.Room room) =>
+            (gb, gh, at, inward) => ThemePiece(set, variant, gb, gh, at, inward, room, new System.Random(set * 5 + variant));
 
         private static Bounds SetPieceBounds(int kit, int pick, float ceiling) =>
             Measure(MeasureKey(Measured.SetPiece, kit, pick, ceiling), (b, h) => SetPiece(kit, pick, b, h, Vector3.zero, Quaternion.identity, ceiling, new System.Random(kit * 7 + pick)));

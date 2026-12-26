@@ -555,25 +555,7 @@ namespace Deepbound.World
             if (crypt != null)
             {
                 crypt.Feature = RoomFeature.Crypt;
-
-                for (int side = 0; side < 4; side++)
-                {
-                    bool alongX = side == 0 || side == 2;
-                    float len = alongX ? crypt.Size.x : crypt.Size.y;
-                    var d = Dir[side];
-                    float off = (alongX ? crypt.Size.y : crypt.Size.x) / 2f - 1.6f;
-                    for (float t = -len / 2f + 3f; t <= len / 2f - 3f; t += 5f)
-                    {
-                        if (crypt.Doors[side] && Mathf.Abs(t) < CorridorWidth + 1f) continue;
-                        var spot = crypt.Center + new Vector3(d.x, 0f, d.y) * off + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
-
-                        bool blocks = false;
-                        foreach (var hollow in crypt.Holes)
-                            if (Vector3.Distance(crypt.HoleFace(hollow), spot) < WallHole.Width / 2f + 2.8f) blocks = true;
-                        if (blocks || crypt.FeatureSpots.Exists(o => Vector3.Distance(o, spot) < CoffinSpacing)) continue;
-                        crypt.FeatureSpots.Add(spot);
-                    }
-                }
+                crypt.FeatureSpots.AddRange(CoffinSpots(crypt, CoffinSpacing));
             }
 
             var extras = new List<RoomFeature> { RoomFeature.Gallery, RoomFeature.SunkenCourt, RoomFeature.Cistern, RoomFeature.Pendulums, RoomFeature.Ritual, RoomFeature.Library, RoomFeature.Pyre, RoomFeature.Gauntlet, RoomFeature.Terrace, RoomFeature.Ziggurat };
@@ -1062,6 +1044,29 @@ namespace Deepbound.World
         public const float DoorClear = 4.5f;
 
         public const float CoffinSpacing = 2.7f;
+
+        public static List<Vector3> CoffinSpots(Room crypt, float spacing)
+        {
+            var spots = new List<Vector3>();
+            for (int side = 0; side < 4; side++)
+            {
+                bool alongX = side == 0 || side == 2;
+                float len = alongX ? crypt.Size.x : crypt.Size.y;
+                var d = Dir[side];
+                float off = (alongX ? crypt.Size.y : crypt.Size.x) / 2f - 1.6f;
+                for (float t = -len / 2f + 3f; t <= len / 2f - 3f; t += 5f)
+                {
+                    if (crypt.Doors[side] && Mathf.Abs(t) < CorridorWidth + 1f) continue;
+                    var spot = crypt.Center + new Vector3(d.x, 0f, d.y) * off + (alongX ? new Vector3(t, 0f, 0f) : new Vector3(0f, 0f, t));
+                    bool blocks = false;
+                    foreach (var hollow in crypt.Holes)
+                        if (Vector3.Distance(crypt.HoleFace(hollow), spot) < WallHole.Width / 2f + 2.8f) blocks = true;
+                    if (blocks || spots.Exists(o => Vector3.Distance(o, spot) < spacing)) continue;
+                    spots.Add(spot);
+                }
+            }
+            return spots;
+        }
 
         public static bool NearDoor(Room room, Vector3 p, float clear = DoorClear)
         {

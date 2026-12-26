@@ -102,23 +102,61 @@ namespace Deepbound.World
 
         private static void WallManacles(Spot s)
         {
-            string iron = Tinted(Mat.Steel, new Color(0.26f, 0.24f, 0.24f));
-            s.Box(iron, 0f, 2.3f, 0.02f, 0.5f, 0.16f, 0.04f);
-            foreach (float x in new[] { -0.2f, 0.2f })
+            string iron = Tinted(Mat.Steel, new Color(0.26f, 0.24f, 0.24f)), stain = Tinted(Mat.Dark, new Color(0.2f, 0.14f, 0.1f));
+            s.Box(iron, 0f, 2.2f, 0.03f, 1.15f, 0.13f, 0.05f);
+            s.Box(iron, 0f, 2.2f, 0.058f, 1.05f, 0.05f, 0.012f);
+            var rivet = PropKit.Rivet(0.022f);
+            foreach (float x in new[] { -0.5f, -0.17f, 0.17f, 0.5f })
+                s.Put(rivet, iron, new Vector3(x, 2.2f, 0.055f), new Vector3(90f, 0f, 0f), Vector3.one);
+            for (int k = 0; k < 4; k++)
             {
-                Ring(s, iron, new Vector3(x, 2.24f, 0.08f), 0.08f, 0.02f, new Vector3(0f, 0f, 90f));
-                var cuff = new Vector3(x * 1.8f, 1.5f + Mathf.Abs(x) * 0.2f, 0.2f);
-                Chain(s, iron, new Vector3(x, 2.16f, 0.08f), cuff + Vector3.up * 0.1f, 0.06f, 0.11f);
-                s.Put(MeshKit.Cylinder(0.075f, 0.075f, 0.09f, 10), iron, cuff - new Vector3(0f, 0.045f, 0f), Vector3.zero, Vector3.one);
-                s.Bone(cuff + new Vector3(0f, 0.02f, 0f), cuff + new Vector3(-x * 0.4f, -0.32f, 0.04f), 0.5f);
-                s.Bone(cuff + new Vector3(-x * 0.4f, -0.32f, 0.04f), cuff + new Vector3(-x * 0.6f, -0.62f, 0.12f), 0.6f);
+                float x = -0.22f + k * 0.15f + s.R(-0.03f, 0.03f), len = s.R(0.4f, 0.9f);
+                s.Put(PropKit.Puddle(0.06f, k + 11, 0.002f, 10), stain, new Vector3(x, 2.14f - len / 2f, 0.004f + k * 0.0005f), new Vector3(90f, 0f, 0f), new Vector3(0.8f, 1f, len / 0.12f));
             }
-            s.SkullAt(new Vector3(0f, 0.9f, 0.2f), 10f, 1f, 30f);
-            for (int k = 0; k < 5; k++)
-                s.Bone(new Vector3(-0.18f + k * 0.09f, 0.62f + k * 0.04f, 0.16f), new Vector3(-0.22f + k * 0.1f, 0.9f - k * 0.02f, 0.26f), 0.45f);
-            s.Bone(new Vector3(-0.3f, 0.04f, 0.4f), new Vector3(0.35f, 0.05f, 0.32f), 0.9f);
-            s.Bone(new Vector3(-0.1f, 0.05f, 0.5f), new Vector3(0.2f, 0.06f, 0.62f), 0.8f);
-            Chain(s, iron, new Vector3(0.4f, 0.03f, 0.36f), new Vector3(0.75f, 0.03f, 0.5f), 0f, 0.07f);
+            var shoulder = new Vector3[2];
+            foreach (float side in new[] { -1f, 1f })
+            {
+                int i = side < 0f ? 0 : 1;
+                var eye = new Vector3(side * 0.42f, 2.14f, 0.1f);
+                Ring(s, iron, eye, 0.07f, 0.022f, new Vector3(0f, 0f, 90f));
+                var cuff = new Vector3(side * 0.44f, 1.26f + i * 0.06f, 0.2f);
+                Chain(s, iron, eye + Vector3.down * 0.07f, cuff + Vector3.up * 0.07f, 0.04f, 0.12f, 0.2f);
+                s.Put(MeshKit.Cylinder(0.068f, 0.068f, 0.1f, 10), iron, cuff - new Vector3(0f, 0.05f, 0f), new Vector3(0f, 0f, side * 12f), Vector3.one);
+                s.Box(iron, cuff.x + side * 0.07f, cuff.y, cuff.z, 0.04f, 0.06f, 0.05f);
+                shoulder[i] = new Vector3(side * 0.17f, 0.74f, 0.24f);
+                var elbow = new Vector3(side * 0.36f, 0.98f, 0.3f);
+                s.Bone(cuff + Vector3.down * 0.03f, elbow, 0.55f);
+                s.Bone(elbow, shoulder[i], 0.62f);
+                foreach (float f in new[] { -0.03f, 0f, 0.03f })
+                    s.Bone(cuff + new Vector3(f, 0.03f, 0f), cuff + new Vector3(f * 1.6f, 0.13f, 0.03f), 0.2f);
+            }
+            s.Bone(new Vector3(0f, 0.2f, 0.18f), new Vector3(0f, 0.74f, 0.17f), 0.55f);
+            for (int r = 0; r < 4; r++)
+            {
+                float y = 0.66f - r * 0.07f, w = 0.12f - Mathf.Abs(r - 1.2f) * 0.012f;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var back = new Vector3(side * 0.02f, y, 0.17f);
+                    var flank = new Vector3(side * w, y - 0.025f, 0.24f);
+                    s.Bone(back, flank, 0.3f);
+                    s.Bone(flank, new Vector3(side * 0.035f, y - 0.06f, 0.33f), 0.28f);
+                }
+            }
+            s.Bone(shoulder[0], shoulder[1], 0.45f);
+            s.SkullAt(new Vector3(0.04f, 0.86f, 0.27f), 14f, 1f, 38f);
+            s.Put(MeshKit.Ball(0.13f, 8, 5), Tinted(Mat.Bone, Hue.OldBone), new Vector3(0f, 0.16f, 0.24f), Vector3.zero, new Vector3(1.4f, 0.6f, 0.9f));
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var knee = new Vector3(side * 0.17f, 0.38f, 0.52f);
+                var foot = new Vector3(side * 0.22f, 0.05f, 0.78f);
+                s.Bone(new Vector3(side * 0.1f, 0.15f, 0.28f), knee, 0.75f);
+                s.Bone(knee, foot, 0.65f);
+                s.Put(MeshKit.Cylinder(0.06f, 0.06f, 0.08f, 10), iron, foot + Vector3.up * 0.03f, new Vector3(90f, 0f, 0f), Vector3.one);
+            }
+            var staple = new Vector3(0f, 0.08f, 0.05f);
+            Ring(s, iron, staple, 0.06f, 0.018f, new Vector3(0f, 0f, 90f));
+            Chain(s, iron, staple + new Vector3(0f, 0f, 0.04f), new Vector3(-0.22f, 0.05f, 0.72f), 0f, 0.09f, 0.18f);
+            Chain(s, iron, staple + new Vector3(0f, 0f, 0.04f), new Vector3(0.22f, 0.05f, 0.72f), 0f, 0.09f, 0.18f);
         }
 
         private static void WallCharnelFrieze(Spot s)
@@ -143,29 +181,61 @@ namespace Deepbound.World
 
         private static void WallCorkNet(Spot s)
         {
-            string cord = Tinted(Mat.Cloth, CordHue), cork = Tinted(Mat.Wood, CorkHue), iron = Tinted(Mat.Steel, Hue.Rust);
-            const float w = 2f, top = 2.55f, bottom = 0.9f;
-            foreach (float x in new[] { -1f, 0f, 1f }) s.Rod(iron, new Vector3(x, top + 0.05f, 0f), new Vector3(x, top + 0.1f, 0.12f), 0.02f, 4);
-            const int cols = 10, rows = 8;
+            string cord = Tinted(Mat.Cloth, CordHue), cork = Tinted(Mat.Wood, CorkHue), iron = Tinted(Mat.Steel, Hue.Rust), plank = Tinted(Mat.Wood, new Color(0.34f, 0.27f, 0.2f));
+            const float w = 2.1f, top = 2.5f, bottom = 0.85f;
+            const int cols = 9, rows = 7;
+            s.Box(plank, 0f, top + 0.16f, 0.04f, w + 0.35f, 0.18f, 0.08f, 0f, 0f, 1.5f);
+            var hooks = new[] { -1f, -0.5f, 0f, 0.5f, 1f };
+            foreach (float x in hooks)
+            {
+                s.Rod(iron, new Vector3(x, top + 0.12f, 0.08f), new Vector3(x, top + 0.12f, 0.15f), 0.016f, 5);
+                s.Rod(iron, new Vector3(x, top + 0.12f, 0.15f), new Vector3(x, top + 0.04f, 0.17f), 0.014f, 5);
+                s.Put(PropKit.Rivet(0.02f), iron, new Vector3(x, top + 0.12f, 0.08f), new Vector3(90f, 0f, 0f), Vector3.one);
+            }
+            var node = new Vector3[cols + 1, rows + 1];
             for (int c = 0; c <= cols; c++)
+                for (int r = 0; r <= rows; r++)
+                {
+                    float u = (float)c / cols, v = (float)r / rows;
+                    float sag = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 4f)) * 0.1f;
+                    float y = Mathf.Lerp(top + 0.03f - sag, bottom + 0.25f - Mathf.Sin(u * Mathf.PI) * 0.25f, v);
+                    float pinch = 1f - 0.12f * v * v;
+                    node[c, r] = new Vector3((u - 0.5f) * w * pinch + s.R(-0.025f, 0.025f), y + s.R(-0.02f, 0.02f), 0.16f + Mathf.Sin(u * Mathf.PI) * 0.16f * v);
+                }
+            var knot = MeshKit.Ball(0.022f, 4, 3);
+            for (int c = 0; c <= cols; c++)
+                for (int r = 0; r <= rows; r++)
+                {
+                    if (r < rows) s.Line(cord, node[c, r], node[c, r + 1], 0.012f, 4);
+                    if (c < cols) s.Line(cord, node[c, r], node[c + 1, r], r == 0 ? 0.018f : 0.011f, r == 0 ? 5 : 4);
+                    if (r > 0) s.PutLoose(knot, cord, node[c, r], Quaternion.identity, Vector3.one);
+                }
+            var bob = MeshKit.Cylinder(0.055f, 0.055f, 0.1f, 10);
+            for (int c = 0; c <= cols; c += 2)
+                s.Put(bob, cork, node[c, 0] + new Vector3(0.05f, -0.01f, 0.02f), new Vector3(0f, 0f, 90f), Vector3.one);
+            var glass = node[6, 4] + new Vector3(0f, -0.02f, 0.14f);
+            s.Put(MeshKit.Ball(0.17f, 12, 9), Tinted(Mat.Water, new Color(0.25f, 0.55f, 0.4f)), glass, Vector3.zero, Vector3.one);
+            Ring(s, cord, glass, 0.172f, 0.012f, new Vector3(0f, 0f, 90f));
+            Ring(s, cord, glass, 0.172f, 0.012f, new Vector3(90f, 0f, 0f));
+            Ring(s, cord, glass, 0.172f, 0.012f, Vector3.zero);
+            s.Line(cord, glass + Vector3.up * 0.17f, node[6, 3], 0.012f, 4);
+            var catchAt = node[2, rows] + new Vector3(0f, -0.04f, 0.04f);
+            s.Put(MeshKit.Ball(0.1f, 8, 6), Tinted(Mat.Tufa, ShellHue), catchAt, new Vector3(20f, 40f, 0f), new Vector3(1.3f, 0.5f, 1f));
+            for (int k = 0; k < 5; k++)
             {
-                float u = (float)c / cols, x = -w / 2f + w * u, sagTop = Mathf.Sin(u * Mathf.PI * 2f) * 0.05f + Mathf.Abs(Mathf.Sin(u * Mathf.PI * 2f)) * 0.12f;
-                float y0 = top - sagTop, y1 = bottom + Mathf.Sin(u * Mathf.PI) * -0.25f + 0.25f;
-                s.Rod(cord, new Vector3(x, y0, 0.1f), new Vector3(x + s.R(-0.05f, 0.05f), y1, 0.1f + Mathf.Sin(u * Mathf.PI) * 0.18f), 0.006f, 3);
-                if (c % 2 == 0) s.Put(MeshKit.Cylinder(0.045f, 0.045f, 0.08f, 8), cork, new Vector3(x, y0 - 0.04f, 0.12f), new Vector3(0f, 0f, 90f), Vector3.one);
+                int c = 1 + k * 2;
+                var from = node[Mathf.Min(c, cols), s.Rng.Next(2, rows)] + new Vector3(0f, 0f, 0.02f);
+                KelpDrape(s, from, s.R(0.4f, 0.8f));
             }
-            for (int r = 1; r <= rows; r++)
+        }
+
+        private static void KelpDrape(Spot s, Vector3 from, float length)
+        {
+            int segs = Mathf.CeilToInt(length / 0.16f);
+            for (int k = 0; k < segs; k++)
             {
-                float v = (float)r / rows, y = Mathf.Lerp(top - 0.08f, bottom + 0.25f, v);
-                s.Rod(cord, new Vector3(-w / 2f, y, 0.1f), new Vector3(w / 2f, y - 0.02f, 0.1f + 0.12f * v), 0.005f, 3);
-            }
-            s.Put(MeshKit.Ball(0.13f, 10, 8), Tinted(Mat.Water, new Color(0.25f, 0.55f, 0.4f)), new Vector3(0.35f, 1.35f, 0.3f), Vector3.zero, Vector3.one);
-            Ring(s, cord, new Vector3(0.35f, 1.35f, 0.3f), 0.13f, 0.008f, new Vector3(0f, 0f, 90f));
-            Ring(s, cord, new Vector3(0.35f, 1.35f, 0.3f), 0.13f, 0.008f, new Vector3(90f, 0f, 0f));
-            for (int k = 0; k < 4; k++)
-            {
-                float x = s.R(-0.9f, 0.9f);
-                s.Box(Tinted(Mat.Cloth, Hue.Kelp), x, 1.1f + s.R(0f, 0.5f), 0.14f, 0.04f, s.R(0.4f, 0.8f), 0.01f, 0f, 0f, s.R(-8f, 8f));
+                float wave = Mathf.Sin(k * 1.1f + from.x * 3f) * 0.04f;
+                s.Box(Tinted(Mat.Cloth, Hue.Kelp * (0.85f + 0.1f * (k % 2))), from.x + wave, from.y - k * 0.15f - 0.08f, from.z + 0.006f * k, 0.075f - k * 0.006f, 0.17f, 0.014f, 0f, 0f, wave * 150f);
             }
         }
 

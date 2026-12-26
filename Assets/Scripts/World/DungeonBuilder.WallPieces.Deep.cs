@@ -66,23 +66,63 @@ namespace Deepbound.World
             s.Put(MeshKit.Ball(0.3f, 8, 6), rock, new Vector3(-0.75f, 0.05f, 0.15f), Vector3.zero, new Vector3(1.3f, 0.6f, 0.9f));
         }
 
+        private static readonly Vector2[] VoidCrackPath = { new Vector2(0.05f, 0.35f), new Vector2(-0.12f, 0.9f), new Vector2(0.14f, 1.45f), new Vector2(-0.08f, 2f), new Vector2(0.1f, 2.55f), new Vector2(0f, 2.95f) };
+        private static readonly float[] VoidCrackWidth = { 0.05f, 0.24f, 0.34f, 0.28f, 0.17f, 0.04f };
+
+        private static Vector2 VoidCrackAt(float u, out float width)
+        {
+            float f = Mathf.Clamp01(u) * (VoidCrackPath.Length - 1);
+            int i = Mathf.Min(VoidCrackPath.Length - 2, Mathf.FloorToInt(f));
+            float t = f - i;
+            width = Mathf.Lerp(VoidCrackWidth[i], VoidCrackWidth[i + 1], t);
+            return Vector2.Lerp(VoidCrackPath[i], VoidCrackPath[i + 1], t);
+        }
+
+        private static Mesh VoidCrackFace => PropKit.Surface("voidCrackFace", (u, v) =>
+        {
+            var c = VoidCrackAt(u, out float width);
+            float jag = 1f + 0.2f * Mathf.Sin(u * 37f) + 0.1f * Mathf.Sin(u * 91f + 1.3f);
+            float lipZ = 0.1f + 0.035f * Mathf.Sin(u * 53f) + width * 0.12f, core = width * 0.1f, lip = width * jag + 0.03f, outer = lip + 0.16f + 0.05f * Mathf.Sin(u * 29f);
+            float x, z;
+            if (v < 0.2f) { float t = v / 0.2f; x = Mathf.Lerp(outer, lip, t); z = lipZ * Mathf.Sin(t * Mathf.PI * 0.5f); }
+            else if (v < 0.5f) { float t = (v - 0.2f) / 0.3f; x = Mathf.Lerp(lip, core, t); z = Mathf.Lerp(0.012f, lipZ, Mathf.Pow(1f - t, 1.6f)); }
+            else if (v < 0.8f) { float t = (v - 0.5f) / 0.3f; x = -Mathf.Lerp(core, lip, t); z = Mathf.Lerp(0.012f, lipZ, Mathf.Pow(t, 1.6f)); }
+            else { float t = (v - 0.8f) / 0.2f; x = -Mathf.Lerp(lip, outer, t); z = lipZ * Mathf.Cos(t * Mathf.PI * 0.5f); }
+            return new Vector3(c.x + x, c.y, z + 0.004f);
+        }, 26, 16, false);
+
         private static void WallVoidCrack(Spot s)
         {
-            string flesh = Tinted(Mat.Leather, new Color(0.24f, 0.18f, 0.32f));
-            var pts = new[] { new Vector3(0.05f, 0.4f, 0.02f), new Vector3(-0.12f, 0.9f, 0.02f), new Vector3(0.14f, 1.45f, 0.02f), new Vector3(-0.08f, 2f, 0.02f), new Vector3(0.1f, 2.55f, 0.02f), new Vector3(0f, 2.9f, 0.02f) };
-            float[] width = { 0.06f, 0.26f, 0.36f, 0.3f, 0.18f, 0.05f };
-            for (int k = 0; k < pts.Length - 1; k++)
+            string flesh = Tinted(Mat.Leather, new Color(0.24f, 0.18f, 0.32f)), rock = Tinted(Mat.Voidstone, new Color(0.24f, 0.21f, 0.29f)), rubble = Tinted(Mat.Voidstone, new Color(0.2f, 0.17f, 0.24f));
+            s.Put(VoidCrackFace, rock, Vector3.zero, Vector3.zero, Vector3.one);
+            for (int k = 0; k < VoidCrackPath.Length - 1; k++)
             {
-                var d = pts[k + 1] - pts[k];
+                Vector3 a = VoidCrackPath[k], b = VoidCrackPath[k + 1];
+                var d = b - a;
                 var rot = Quaternion.FromToRotation(Vector3.up, d);
-                s.Put(MeshKit.Box(new Vector3((width[k] + width[k + 1]) * 0.5f, d.magnitude + 0.06f, 0.02f)), Mat.Dark, (pts[k] + pts[k + 1]) * 0.5f, rot, Vector3.one);
-                GlowAt(s, MeshKit.Box(new Vector3((width[k] + width[k + 1]) * 0.5f + 0.06f, d.magnitude + 0.06f, 0.01f)), Hue.Void * 0.55f, (pts[k] + pts[k + 1]) * 0.5f - new Vector3(0f, 0f, 0.012f), rot.eulerAngles, Vector3.one);
+                var mid = (a + b) * 0.5f;
+                float width = (VoidCrackWidth[k] + VoidCrackWidth[k + 1]) * 0.5f;
+                s.Put(MeshKit.Box(new Vector3(width * 0.5f, d.magnitude + 0.04f, 0.01f)), Mat.Dark, mid + new Vector3(0f, 0f, 0.008f), rot, Vector3.one);
+                GlowAt(s, MeshKit.Box(new Vector3(0.022f + width * 0.08f, d.magnitude + 0.03f, 0.01f)), Hue.Void * 0.8f, mid + new Vector3(0f, 0f, 0.017f), rot.eulerAngles, Vector3.one);
+            }
+            for (int k = 0; k < 14; k++)
+            {
+                float u = (k + s.R(0.1f, 0.9f)) / 14f;
+                var c = VoidCrackAt(u, out float width);
+                float side = k % 2 == 0 ? 1f : -1f, size = s.R(0.07f, 0.15f) + width * 0.25f;
+                s.Box(rock, c.x + side * (width + 0.08f + s.R(0f, 0.06f)), c.y, 0.09f + s.R(0f, 0.04f), size, size * s.R(0.6f, 1.1f), size * 0.7f, s.R(-25f, 25f), s.R(-25f, 25f), s.R(0f, 90f));
+            }
+            foreach (var (u, side) in new[] { (0.3f, 1f), (0.48f, -1f), (0.62f, 1f), (0.82f, -1f) })
+            {
+                var c = VoidCrackAt(u, out float width);
+                s.Box(rubble, c.x + side * (width + 0.36f), c.y + s.R(-0.06f, 0.06f), 0.045f, 0.34f, 0.15f, 0.08f, s.R(-6f, 6f), side * s.R(8f, 16f), s.R(-12f, 12f));
             }
             for (int t = 0; t < 4; t++)
             {
-                var at = pts[1 + t] + new Vector3(0f, 0f, 0.03f);
+                Vector3 at = VoidCrackPath[1 + t];
+                at.z = 0.03f;
                 var dir = new Vector3(t % 2 == 0 ? -0.5f : 0.5f, s.R(-0.3f, 0.3f), 1f).normalized;
-                float radius = 0.05f;
+                const float radius = 0.05f;
                 for (int k = 0; k < 7; k++)
                 {
                     var next = at + dir * 0.13f;
@@ -92,8 +132,8 @@ namespace Deepbound.World
                 }
                 GlowAt(s, MeshKit.Ball(0.025f, 6, 4), Hue.Void, at, Vector3.zero, Vector3.one);
             }
-            for (int k = 0; k < 8; k++)
-                s.Box(Tinted(Mat.Voidstone, new Color(0.2f, 0.17f, 0.24f)), s.R(-0.4f, 0.4f), s.R(0.3f, 2.8f), 0.03f, s.R(0.1f, 0.22f), s.R(0.1f, 0.2f), 0.06f, 0f, 0f, s.R(0f, 90f));
+            for (int k = 0; k < 6; k++)
+                s.Box(rubble, s.R(-0.45f, 0.45f), 0.05f, s.R(0.08f, 0.35f), s.R(0.08f, 0.18f), s.R(0.06f, 0.12f), s.R(0.08f, 0.16f), s.R(-20f, 20f), s.R(0f, 90f), s.R(-20f, 20f));
         }
 
         private static void WallRuneSlab(Spot s)

@@ -513,7 +513,7 @@ namespace Deepbound.World
                 float a = (i * 45f + 22.5f) * Mathf.Deg2Rad;
                 s.Put(MeshKit.Lathe("fontRose", new[] { new Vector2(0f, 0f), new Vector2(0.06f, 0.01f), new Vector2(0f, 0.02f) }, 8), gold, c + new Vector3(Mathf.Sin(a) * 0.62f, 1.0f, Mathf.Cos(a) * 0.62f), new Vector3(90f, a * Mathf.Rad2Deg, 0f), Vector3.one);
             }
-            var cover = c + Vector3.up * 2.15f;
+            var cover = c + Vector3.up * 1.42f;
             s.Put(MeshKit.Lathe("fontCover", new[] { new Vector2(0f, 0f), new Vector2(0.6f, 0f), new Vector2(0.62f, 0.12f), new Vector2(0.35f, 0.4f), new Vector2(0.22f, 0.8f), new Vector2(0.1f, 1.3f), new Vector2(0f, 1.6f) }, 8), wood, cover, new Vector3(0f, 22.5f, 0f), Vector3.one);
             for (int i = 0; i < 8; i++)
             {
@@ -521,9 +521,35 @@ namespace Deepbound.World
                 s.Put(MeshKit.Lathe("fontPinnacle", new[] { new Vector2(0.04f, 0f), new Vector2(0f, 0.28f) }, 4), gold, cover + new Vector3(Mathf.Sin(a) * 0.5f, 0.12f, Mathf.Cos(a) * 0.5f), Vector3.zero, Vector3.one);
             }
             s.Put(MeshKit.Ball(0.06f, 8, 6), gold, cover + Vector3.up * 1.64f, Vector3.zero, Vector3.one);
-            s.Rod(Tinted(Mat.Steel, Hue.Iron), cover + Vector3.up * 1.68f, new Vector3(cover.x, s.Ceiling, cover.z), 0.012f, 4);
-            s.Put(MeshKit.Lathe("fontPulley", new[] { new Vector2(0.08f, -0.02f), new Vector2(0.1f, -0.02f), new Vector2(0.1f, 0.02f), new Vector2(0.08f, 0.02f) }, 10, false), Tinted(Mat.Steel, Hue.Iron), new Vector3(cover.x, Mathf.Min(s.Ceiling - 0.3f, 5f), cover.z), new Vector3(0f, 0f, 90f), Vector3.one);
+            FontCrane(s, c, cover + Vector3.up * 1.7f, wood, gold);
             s.Put(MeshKit.Lathe("fontEwer", new[] { new Vector2(0f, 0f), new Vector2(0.08f, 0f), new Vector2(0.1f, 0.1f), new Vector2(0.05f, 0.2f), new Vector2(0.06f, 0.26f) }, 10), gold, c + new Vector3(0.7f, 0.12f, 0.3f), Vector3.zero, Vector3.one);
+        }
+
+        private static void FontCrane(Spot s, Vector3 c, Vector3 hook, string wood, string gold)
+        {
+            string iron = Tinted(Mat.Steel, Hue.Iron), rope = Tinted(Mat.Cloth, new Color(0.55f, 0.45f, 0.32f));
+            float top = Mathf.Min(hook.y + 0.75f, s.Ceiling - 0.2f);
+            var foot = c + new Vector3(-0.74f, 0.12f, -0.36f);
+            var flat = new Vector3(hook.x - foot.x, 0f, hook.z - foot.z).normalized;
+            float yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+            Vector3 Post(float y) => new Vector3(foot.x, y, foot.z);
+            s.Put(MeshKit.Lathe("fontCranePost", new[] { new Vector2(0.13f, 0f), new Vector2(0.11f, 0.03f), new Vector2(0.075f, 0.07f), new Vector2(0.065f, 0.5f), new Vector2(0.06f, 1f) }, 8), wood, foot, new Vector3(0f, 22.5f, 0f), new Vector3(1f, top - foot.y, 1f));
+            s.Put(MeshKit.Lathe("fontCraneCap", new[] { new Vector2(0f, 0f), new Vector2(0.09f, 0f), new Vector2(0.1f, 0.05f), new Vector2(0.06f, 0.1f), new Vector2(0.05f, 0.22f), new Vector2(0f, 0.3f) }, 8), gold, Post(top), new Vector3(0f, 22.5f, 0f), Vector3.one);
+            float jib = top - 0.14f;
+            var jibEnd = new Vector3(hook.x, jib, hook.z) + flat * 0.14f;
+            s.Rod(wood, Post(jib) - flat * 0.06f, jibEnd, 0.055f, 8);
+            s.Rod(wood, Post(top - 0.95f), Vector3.Lerp(Post(jib), jibEnd, 0.55f) + Vector3.down * 0.04f, 0.04f, 6);
+            foreach (float h in new[] { top - 0.95f, jib })
+                s.Put(RingMesh(0.07f, 0.014f, 10), iron, Post(h), Vector3.zero, Vector3.one);
+            var wheel = new Vector3(hook.x, jib - 0.17f, hook.z);
+            s.Put(RingMesh(0.08f, 0.018f, 12), iron, wheel, new Vector3(0f, yaw, 90f), Vector3.one);
+            s.Line(iron, wheel, new Vector3(wheel.x, jib, wheel.z), 0.014f, 4);
+            Chain(s, iron, wheel + Vector3.down * 0.08f, hook + Vector3.up * 0.02f, 0f, 0.06f);
+            var cleat = Post(top - 1.25f) + flat * 0.08f;
+            s.Line(rope, wheel + Vector3.up * 0.08f - flat * 0.02f, cleat + Vector3.up * 0.03f, 0.018f, 5);
+            s.Put(MeshKit.Box(new Vector3(0.05f, 0.16f, 0.05f)), iron, cleat, new Vector3(0f, yaw, 0f), Vector3.one);
+            for (int i = 0; i < 3; i++)
+                s.Put(RingMesh(0.09f, 0.018f, 10), rope, Post(top - 1.32f - i * 0.03f), new Vector3(s.R(-4f, 4f), 0f, s.R(-4f, 4f)), Vector3.one);
         }
     }
 }

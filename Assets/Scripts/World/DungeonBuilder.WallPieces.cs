@@ -30,11 +30,13 @@ namespace Deepbound.World
             WallMeatHooks, WallCage, WallHideFrames, WallHornedSkulls, WallBrimstoneVent, WallBrandingRack,
         };
 
-        public static void WallPiece(int kit, int index, MeshKit.Batcher b, Transform lights, Vector3 at, Quaternion face, float ceiling, System.Random rng)
+        public static void WallPiece(int kit, int index, MeshKit.Batcher b, Transform lights, Vector3 at, Quaternion face, float ceiling, System.Random rng, MeshKit.Batcher loose = null)
         {
-            var s = new Spot(b, lights, at, face, ceiling, rng);
+            var glows = PieceHolder(lights);
+            var s = new Spot(b, glows, at, face, ceiling, rng, loose);
             int i = Mathf.Clamp(kit, 0, SetPieceKits - 1) * WallPiecesPerKit + Mathf.Clamp(index, 0, WallPiecesPerKit - 1);
             WallPieceBuilders[i](s);
+            MeshKit.MergeParts(glows);
         }
 
         private static void PlaceWallPieces(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
@@ -65,7 +67,7 @@ namespace Deepbound.World
                 if (!Occupancy.Take(Piece(at, facing, WallPieceBounds(kit, pick, room.Height), WallPieceNames[kit][pick]), PieceRule)) continue;
                 used |= 1 << pick;
                 WallPieceSpots.Add((probe, -outward));
-                WallPiece(kit, pick, b, lights, at, facing, room.Height, rng);
+                WallPiece(kit, pick, b, lights, at, facing, room.Height, rng, soft);
                 Inscribe(kit, pick, at, -outward, rng);
                 want--;
             }
@@ -109,7 +111,7 @@ namespace Deepbound.World
         private static void Disc(Spot s, string mat, Vector3 at, float radius, float thick, float sx = 1f, float sy = 1f) =>
             s.Put(DiscMesh(radius, thick), mat, at, new Vector3(90f, 0f, 0f), new Vector3(sx, 1f, sy));
 
-        private static void Chain(Spot s, string mat, Vector3 a, Vector3 b, float sag, float link = 0.07f)
+        private static void Chain(Spot s, string mat, Vector3 a, Vector3 b, float sag, float link = 0.07f, float gauge = 0.12f)
         {
             float span = Vector3.Distance(a, b) + sag;
             int n = Mathf.Max(2, Mathf.CeilToInt(span / (link * 1.5f)));
@@ -122,7 +124,7 @@ namespace Deepbound.World
                 if (dir.sqrMagnitude > 0.00001f)
                 {
                     var rot = Quaternion.LookRotation(dir.normalized, k % 2 == 0 ? Vector3.forward : Vector3.right);
-                    s.Put(RingMesh(link * 0.5f, link * 0.12f, 8), mat, (p + prev) * 0.5f, rot, new Vector3(1f, 1f, 1.5f));
+                    s.PutLoose(RingMesh(link * 0.5f, link * gauge, 8), mat, (p + prev) * 0.5f, rot, new Vector3(1f, 1f, 1.5f));
                 }
                 prev = p;
             }

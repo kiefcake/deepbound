@@ -17,6 +17,8 @@ namespace Deepbound.World
         private static DungeonLayout.Room liftRoom;
         private static Vector3 liftHole;
 
+        private const float DrawnArea = 16f;
+
         public static GameObject Build(DungeonLayout layout)
         {
             theme = DungeonTheme.ForDepth(layout.Depth);
@@ -27,6 +29,8 @@ namespace Deepbound.World
             UnderRuneRooms = 0;
             var root = new GameObject("Dungeon (seed " + layout.Seed + ", depth " + layout.Depth + ")");
             ThemeSpots.Clear();
+            Ghosts.Clear();
+            Parts.Clear();
             WallPieceSpots.Clear();
             Inscriptions.Clear();
             var structure = new MeshKit.Batcher();
@@ -62,9 +66,9 @@ namespace Deepbound.World
             Art.AmbientLife.Populate(lights, layout);
 
             FlushFine();
-            structure.Build(root.transform, "Structure", collide: true, KitTint);
-            dressing.Build(root.transform, "Dressing", collide: true, KitTint);
-            soft.Build(root.transform, "Decor", collide: false, KitTint);
+            structure.Build(root.transform, "Structure", collide: true, KitTint, area: DrawnArea);
+            dressing.Build(root.transform, "Dressing", collide: true, KitTint, area: DrawnArea);
+            soft.Build(root.transform, "Decor", collide: false, KitTint, area: DrawnArea);
             ReleaseTransientMeshes();
 
             if (theme.WaterDepth > 0f) BuildWater(layout, root.transform);
@@ -272,7 +276,7 @@ namespace Deepbound.World
             var inward = -new Vector3(dir.x, 0f, dir.y);
             var tangent = alongX ? Vector3.right : Vector3.forward;
             var center = wallCenter + inward * (WallThickness / 2f + SwingDoor.Standoff);
-            SwingDoor.Build(doorParent, center, tangent, inward, DungeonLayout.CorridorWidth, DungeonLayout.CorridorHeight, SwingDoor.For(theme.Kit));
+            SwingDoor.Build(doorParent, center, tangent, inward, DungeonLayout.CorridorWidth, DungeonLayout.CorridorHeight, SwingDoor.For(theme.Kit), soft);
         }
 
         private static void BuildWall(DungeonLayout.Room room, int side, MeshKit.Batcher b)
@@ -607,10 +611,72 @@ namespace Deepbound.World
         private const float ClutterFoot = 0.5f, RibFoot = 0.6f, BoulderFoot = 1f;
         private const float PillarFoot = 0.8f, BonePileHalf = 0.75f, BrazierHalf = 0.55f, RubbleHalf = 1.15f, BarrelHalf = 0.44f, CrateSlack = 1.37f, CornerHalf = 1.25f;
 
+        private static void BuildHeap(MeshKit.Batcher b, Vector3 p, float sx, float sz, int kind, System.Random rng)
+        {
+            switch (kind)
+            {
+                case 0:
+                    Crate(b, p, BigCrate, rng.Next(-CrateYaw, CrateYaw));
+                    Crate(b, SideCrateAt(p, sx), SideCrate, rng.Next(-CrateYaw, CrateYaw));
+                    if (CrateHalf(TopCrate, true) * CrateTurn <= CrateHalf(BigCrate, false)) Crate(b, p + Vector3.up * BigCrate, TopCrate, rng.Next(-CrateYaw, CrateYaw));
+                    break;
+                case 1:
+                    float step = BarrelStep();
+                    Barrel(b, p);
+                    Barrel(b, p + new Vector3(-sx * step, 0f, 0f));
+                    Barrel(b, p + new Vector3(0f, 0f, -sz * step));
+                    break;
+                case 2:
+                    Props.Rubble(b, p, rng);
+                    break;
+                default:
+                    Props.BonePile(b, p, rng);
+                    break;
+            }
+        }
+
+        private const float BigCrate = 1.1f, SideCrate = 0.9f, TopCrate = 0.7f, CrateGap = 0.12f, CrateTurn = 1.15f;
+        private const int CrateYaw = 8;
+        private static readonly string[] CrateModels = { "wooden_crate_01", "wooden_crate_02" };
+        private const string BarrelModel = "wine_barrel_01";
+        private const float TallestBarrel = 1.07f, StavedBarrelWidth = 0.84f;
+
+        private static float CrateHalf(float size, bool widest)
+        {
+            float half = widest ? 0f : float.MaxValue;
+            foreach (var slug in CrateModels)
+            {
+                if (!ModelKit.Size(slug, size, out var dims)) return size / 2f;
+                half = widest ? Mathf.Max(half, Mathf.Max(dims.x, dims.z) / 2f) : Mathf.Min(half, Mathf.Min(dims.x, dims.z) / 2f);
+            }
+            return half;
+        }
+
+        private static void Crate(MeshKit.Batcher b, Vector3 floor, float size, float yaw)
+        {
+            Props.Crate(b, floor, size, yaw);
+            if (Recording) RecordBuilt("Crate", floor, yaw, mb => Props.Crate(mb, floor, size, 0f));
+        }
+
+        private static void Barrel(MeshKit.Batcher b, Vector3 floor)
+        {
+            Props.Barrel(b, floor);
+            if (Recording) RecordBuilt("Barrel", floor, 0f, mb => Props.Barrel(mb, floor));
+        }
+
+        private static float BarrelStep()
+        {
+            var size = ModelKit.Footprint(BarrelModel, TallestBarrel);
+            return (size.x > 0f ? Mathf.Max(size.x, size.y) : StavedBarrelWidth) + CrateGap;
+        }
+
+        private static Vector3 SideCrateAt(Vector3 p, float sx) =>
+            p + new Vector3(-sx * ((CrateHalf(BigCrate, true) + CrateHalf(SideCrate, true)) * CrateTurn + CrateGap), 0f, 0.2f);
+
         private static Props.Footprint[] CornerHeap(Vector3 p, float sx, float sz, int kind) => kind switch
         {
-            0 => new[] { Square(p, 0.55f * CrateSlack, 1.8f, "Crates"), Square(p + new Vector3(-sx * 1.2f, 0f, 0.2f), 0.45f * CrateSlack, 0.9f, "Crates") },
-            1 => new[] { Square(p, BarrelHalf, 1.1f, "Barrels"), Square(p + new Vector3(-sx * 0.9f, 0f, 0f), BarrelHalf, 1.1f, "Barrels"), Square(p + new Vector3(0f, 0f, -sz * 0.9f), BarrelHalf, 1.1f, "Barrels") },
+            0 => new[] { Square(p, CrateHalf(BigCrate, true) * CrateTurn, BigCrate + TopCrate, "Crates"), Square(SideCrateAt(p, sx), CrateHalf(SideCrate, true) * CrateTurn, SideCrate, "Crates") },
+            1 => new[] { Square(p, BarrelStep() / 2f, TallestBarrel, "Barrels"), Square(p + new Vector3(-sx * BarrelStep(), 0f, 0f), BarrelStep() / 2f, TallestBarrel, "Barrels"), Square(p + new Vector3(0f, 0f, -sz * BarrelStep()), BarrelStep() / 2f, TallestBarrel, "Barrels") },
             2 => new[] { Square(p, RubbleHalf, 0.5f, "Rubble") },
             _ => new[] { Square(p, BonePileHalf, 0.25f, "BonePile") },
         };
@@ -648,27 +714,8 @@ namespace Deepbound.World
                 if (byHole) continue;
                 if (kind >= 4 && CornerFurniture(b, c, hx, hz, sx, sz, p, kind, rng)) continue;
                 if (kind >= 4) kind -= 4;
-                if (!Occupancy.Take(PieceRule, CornerHeap(p, sx, sz, kind))) continue;
-
-                switch (kind)
-                {
-                    case 0:
-                        Props.Crate(b, p, 1.1f, rng.Next(-20, 20));
-                        Props.Crate(b, p + new Vector3(-sx * 1.2f, 0f, 0.2f), 0.9f, rng.Next(-30, 30));
-                        Props.Crate(b, p + Vector3.up * 1.1f, 0.7f, rng.Next(0, 90));
-                        break;
-                    case 1:
-                        Props.Barrel(b, p);
-                        Props.Barrel(b, p + new Vector3(-sx * 0.9f, 0f, 0f));
-                        Props.Barrel(b, p + new Vector3(0f, 0f, -sz * 0.9f));
-                        break;
-                    case 2:
-                        Props.Rubble(b, p, rng);
-                        break;
-                    default:
-                        Props.BonePile(b, p, rng);
-                        break;
-                }
+                if (Occupancy.Take(PieceRule, CornerHeap(p, sx, sz, kind))) BuildHeap(b, p, sx, sz, kind, rng);
+                else if (Recording) HauntHeap(p, sx, sz, kind);
             }
 
             bool pile = rng.NextDouble() < 0.5;

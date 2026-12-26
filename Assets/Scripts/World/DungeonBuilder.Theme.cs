@@ -17,16 +17,18 @@ namespace Deepbound.World
                 int pick = setPiece ? UnusedSetPiece(used, rng.Next(SetPiecesPerKit)) : -1;
                 if (pick >= 0)
                 {
-                    if (!ThemeWallSpot(room, rng, 0.9f, SetPieceBounds(kit, pick, room.Height), SetPieceNames[kit][pick], out var spot, out var into, SetPieceMargin)) continue;
+                    if (!ThemeWallSpot(room, rng, 0.9f, SetPieceBounds(kit, pick, room.Height), SetPieceNames[kit][pick], out var spot, out var into, SetPieceMargin,
+                        Recording ? SetPieceGhost(kit, pick, room.Height) : null)) continue;
                     ThemeSpots.Add((spot, into));
                     used |= 1 << pick;
-                    SetPiece(kit, pick, b, lights, spot, Quaternion.LookRotation(into), room.Height, rng);
+                    SetPiece(kit, pick, b, lights, spot, Quaternion.LookRotation(into), room.Height, rng, soft);
                     continue;
                 }
                 int set = theme.Hell ? 0 : depth;
                 int variant = ThemeVariant(set, rng);
                 var bounds = Measure(MeasureKey(Measured.Theme, set, variant, room.Height), (mb, mh) => ThemePiece(set, variant, mb, mh, Vector3.up * room.Center.y, Vector3.forward, room, new System.Random(set * 5 + variant)), room.Center.y);
-                if (!ThemeWallSpot(room, rng, 0.9f, bounds, "Theme", out var at, out var inward)) continue;
+                if (!ThemeWallSpot(room, rng, 0.9f, bounds, "Theme", out var at, out var inward, 0f,
+                    Recording ? ThemeGhost(set, variant, room) : null)) continue;
                 ThemeSpots.Add((at, inward));
                 ThemePiece(set, variant, b, lights, at, inward, room, rng);
             }
@@ -78,8 +80,10 @@ namespace Deepbound.World
             return -1;
         }
 
-        private static bool ThemeWallSpot(DungeonLayout.Room room, System.Random rng, float inset, Bounds local, string what, out Vector3 at, out Vector3 inward, float margin = 0f)
+        private static bool ThemeWallSpot(DungeonLayout.Room room, System.Random rng, float inset, Bounds local, string what, out Vector3 at, out Vector3 inward, float margin = 0f,
+            System.Action<MeshKit.Batcher, Transform, Vector3, Vector3> ghost = null)
         {
+            bool haunted = false;
             for (int tries = 0; tries < 10; tries++)
             {
                 int side = rng.Next(4);
@@ -96,7 +100,12 @@ namespace Deepbound.World
                 foreach (var hole in room.Holes)
                     if (Vector3.Distance(room.HoleFace(hole), spot) < WallHole.Width / 2f + 2.4f + margin) byHole = true;
                 if (byHole) continue;
-                if (!Occupancy.Take(Piece(spot, Quaternion.LookRotation(-outward), local, what), PieceRule)) continue;
+                if (!Occupancy.Take(Piece(spot, Quaternion.LookRotation(-outward), local, what), PieceRule))
+                {
+                    if (ghost != null && !haunted) HauntWall(what, spot, -outward, ghost);
+                    haunted = true;
+                    continue;
+                }
                 at = spot;
                 inward = -outward;
                 return true;
@@ -178,11 +187,11 @@ namespace Deepbound.World
             if (ModelKit.Has("gothic_statue"))
             {
                 var rest = Quaternion.AngleAxis(-28f, along) * Quaternion.AngleAxis(-12f + (float)rng.NextDouble() * 24f, inward) * face;
-                if (ModelLod.Add(b, "gothic_statue", 1.8f, Matrix4x4.TRS(at + inward * 0.25f - along * 0.4f, rest, Vector3.one), Centrepieces.StatueBudget))
+                if (ModelLod.Add(b, "gothic_statue", 1.8f, Matrix4x4.TRS(at + inward * 0.25f - along * 0.4f, rest, Vector3.one)))
                 {
                     b.AddBox(at + face * Vector3.back * 0.3f + Vector3.up * 0.2f - along * 1.6f, new Vector3(0.7f, 0.4f, 0.7f), Mat.Marble, face);
-                    ModelLod.Add(b, "rock_moss_set_01", 0.22f, at - along * 1.3f + face * Vector3.forward * 0.5f, (float)rng.NextDouble() * 360f, Centrepieces.RockSetBudget);
-                    ModelLod.Add(b, "rock_moss_set_01", 0.16f, at + along * 1.2f + face * Vector3.forward * 0.2f, (float)rng.NextDouble() * 360f, Centrepieces.RockSetBudget);
+                    ModelLod.Add(b, "rock_moss_set_01", 0.22f, at - along * 1.3f + face * Vector3.forward * 0.5f, (float)rng.NextDouble() * 360f);
+                    ModelLod.Add(b, "rock_moss_set_01", 0.16f, at + along * 1.2f + face * Vector3.forward * 0.2f, (float)rng.NextDouble() * 360f);
                     return;
                 }
             }

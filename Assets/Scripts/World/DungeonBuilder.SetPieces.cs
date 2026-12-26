@@ -31,25 +31,45 @@ namespace Deepbound.World
 
         public static int SetPieceKit(DungeonTheme t) => t.Hell ? 5 : Mathf.Clamp(DepthOf(t), 0, 4);
 
-        public static void SetPiece(int kit, int index, MeshKit.Batcher b, Transform lights, Vector3 at, Quaternion face, float ceiling, System.Random rng)
+        public static void SetPiece(int kit, int index, MeshKit.Batcher b, Transform lights, Vector3 at, Quaternion face, float ceiling, System.Random rng, MeshKit.Batcher loose = null)
         {
-            var s = new Spot(b, lights, at, face, ceiling, rng);
+            var glows = PieceHolder(lights);
+            var s = new Spot(b, glows, at, face, ceiling, rng, loose);
             int i = kit * SetPiecesPerKit + index;
             (i >= 0 && i < SetPieceBuilders.Length ? SetPieceBuilders[i] : FlayedBanner)(s);
+            MeshKit.MergeParts(glows);
+        }
+
+        private static Transform PieceHolder(Transform lights)
+        {
+            var holder = new GameObject("PieceLights").transform;
+            holder.SetParent(lights, false);
+            return holder;
         }
 
         private readonly struct Spot
         {
-            public readonly MeshKit.Batcher B;
+            public readonly MeshKit.Batcher B, Loose;
             public readonly Transform Lights;
             public readonly Vector3 At;
             public readonly Quaternion Face;
             public readonly float Ceiling;
             public readonly System.Random Rng;
 
-            public Spot(MeshKit.Batcher b, Transform lights, Vector3 at, Quaternion face, float ceiling, System.Random rng)
+            public Spot(MeshKit.Batcher b, Transform lights, Vector3 at, Quaternion face, float ceiling, System.Random rng, MeshKit.Batcher loose = null)
             {
-                B = b; Lights = lights; At = at; Face = face; Ceiling = ceiling; Rng = rng;
+                B = b; Loose = loose ?? b; Lights = lights; At = at; Face = face; Ceiling = ceiling; Rng = rng;
+            }
+
+            public void PutLoose(Mesh mesh, string mat, Vector3 local, Quaternion rotation, Vector3 scale) =>
+                Loose.Add(mesh, mat, Matrix4x4.TRS(At + Face * local, Face * rotation, scale));
+
+            public void Line(string mat, Vector3 a, Vector3 b, float radius, int sides = 5)
+            {
+                var d = b - a;
+                float len = d.magnitude;
+                if (len < 0.001f) return;
+                PutLoose(MeshKit.Cylinder(radius, radius, len, sides), mat, a, Quaternion.FromToRotation(Vector3.up, d / len), Vector3.one);
             }
 
             public Vector3 P(float x, float y, float z) => At + Face * new Vector3(x, y, z);

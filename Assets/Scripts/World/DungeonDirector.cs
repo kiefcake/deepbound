@@ -350,7 +350,12 @@ namespace Deepbound.World
                 var obj = Spawn(skeletonPrefab, at, rot);
                 var brain = obj.GetComponent<EnemyBrain>();
                 brain.ServerScale(players, Layout.Depth);
-                if (i == 0) { brain.ServerMakeElite(); leader = brain; }
+                if (i == 0)
+                {
+                    brain.ServerMakeElite();
+                    leader = brain;
+                    if (seating) Occupancy.Resettle(brain);
+                }
                 brain.ServerSetPatrol(points, i == 0 ? null : leader, offset);
                 spawned.Add(obj);
                 band.Add(brain);
@@ -874,7 +879,9 @@ namespace Deepbound.World
             TallyArriveAfter.Value = Mathf.Max(180f, TallyArriveAfter.Value);
 
             BakeNavMesh();
+            Occupancy.NavMeshReady();
             seating = true;
+            FoesLeftOut = 0;
             SetupLair(Layout);
             SpawnObjects(Layout);
             SetupEncounters(Layout);
@@ -975,6 +982,7 @@ namespace Deepbound.World
                 BuildWaterways(Layout, built != null ? built.transform : null);
             }
 
+            if (built != null) Art.MeshKit.Upload(built.transform);
             Physics.SyncTransforms();
             arenaCounter++;
             ArenaBuilt?.Invoke(arenaCounter);
@@ -1065,23 +1073,32 @@ namespace Deepbound.World
                     NetworkObject prefab = formation != Formation.None ? FormationPick(formation, i, layout.Depth, ref hasBrute, ref hasNecro, out pack) : null;
                     if (prefab == null) prefab = PickEnemy(layout.Depth, theme, ref hasBrute, ref hasNecro, out pack);
 
-                    if ((p.y > 1.5f || (room.Feature == RoomFeature.Undercroft && p.y > -1f)) && UnityEngine.Random.value < HighGroundRanged)
+                    bool perched = false;
+                    if (HighSpot(room, p) && UnityEngine.Random.value < HighGroundRanged)
                     {
                         var up = PickHighGround(layout.Depth);
-                        if (up != null) { prefab = up; pack = 1; }
+                        if (up != null && FreeLedge(room, p, Occupancy.FoeRadiusOf(up), out var perch)) { prefab = up; pack = 1; p = perch; perched = true; }
+                        else p = GroundSpot(room, i, p);
                     }
                     for (int k = 0; k < pack; k++)
                     {
                         var at = p + (k > 0 ? new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, UnityEngine.Random.Range(-1f, 1f)) : Vector3.zero);
-                        if (NavMesh.SamplePosition(at, out var hit, 3f, NavMesh.AllAreas)) at = hit.position;
-                        at = Occupancy.Foe(at, room, Occupancy.FoeRadiusOf(prefab));
+                        if (!perched)
+                        {
+                            if (NavMesh.SamplePosition(at, out var hit, 3f, NavMesh.AllAreas)) at = hit.position;
+                            if (!Occupancy.TryFoe(prefab, at, room, out at)) { FoesLeftOut++; continue; }
+                        }
                         var obj = Instantiate(prefab, at, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
                         obj.Spawn(destroyWithScene: true);
                         var brain = obj.GetComponent<EnemyBrain>();
-                        Occupancy.Settle(brain, room);
+                        if (!Occupancy.TrySettle(brain, room, out string blame)) { LeaveOut(brain, blame); continue; }
                         brain.ServerScale(players, layout.Depth);
                         if (brain is NecromancerBrain necro) necro.SetMinionPrefab(skeletonPrefab);
-                        if (UnityEngine.Random.value < eliteChance) brain.ServerMakeElite();
+                        if (UnityEngine.Random.value < eliteChance)
+                        {
+                            brain.ServerMakeElite();
+                            if (!Occupancy.TryResettle(brain, room, out blame)) { LeaveOut(brain, blame); continue; }
+                        }
                         spawned.Add(obj);
                         NoteSpawnRoom(brain, room);
                         roomBrains.Add(brain);
@@ -1096,7 +1113,14 @@ namespace Deepbound.World
                 if (o != null && o.TryGetComponent<EnemyBrain>(out var cb) && !(cb is BossBrain) && !(cb is HoarderBrain) && !(cb is WraithBrain) && !(cb is GargoyleBrain) && !(cb is MournerBrain) &&
                     layout.RoomAt(o.transform.position)?.Kind == RoomKind.Combat) candidates.Add(cb);
 
-            if (candidates.Count > 0) candidates[UnityEngine.Random.Range(0, candidates.Count)].ServerMakeChampion();
+            while (candidates.Count > 0)
+            {
+                var champion = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+                champion.ServerMakeChampion();
+                if (Occupancy.TryResettle(champion, null, out string blame)) break;
+                candidates.Remove(champion);
+                LeaveOut(champion, blame);
+            }
 
             if (!TestMode && layout.Depth >= 1)
             {
@@ -1493,13 +1517,27 @@ namespace Deepbound.World
             var room = Layout?.RoomAt(at, 0.5f);
             float radius = Occupancy.Radius(kind), height = Occupancy.Height(kind);
             at = Occupancy.Place(at, radius, room, height);
-            if (!required && !Occupancy.Fits(at, radius, height, room, Occupancy.Rule.Lava | Occupancy.Rule.Things)) return;
-            Occupancy.Add(at, radius);
+            if (!required && !Occupancy.Fits(at, radius, height, room, Occupancy.Rule.Lava | Occupancy.Rule.Things | Occupancy.Rule.Spots))
+            {
+                Occupancy.Refuse("Breakable." + kind, at, radius, height, "no clear spot");
+                return;
+            }
             var obj = Instantiate(breakablePrefab, at, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
             var b = obj.GetComponent<Breakable>();
             b.Type.Value = kind;
             b.SetLootPrefab(lootPrefab);
             obj.Spawn(destroyWithScene: true);
+            if (Occupancy.Looks(obj.gameObject, "Breakable." + kind, out var body))
+            {
+                if (!required && !Occupancy.FreeBox(body, Occupancy.Rule.Things | Occupancy.Rule.Spots, out string against))
+                {
+                    Occupancy.Refuse("Breakable." + kind, at, radius, height, "its body meets " + against);
+                    obj.Despawn();
+                    return;
+                }
+                Occupancy.Put(body);
+            }
+            Occupancy.Add(at, radius);
             Steer(obj.gameObject, Occupancy.Radius(kind));
         }
 
@@ -1561,6 +1599,37 @@ namespace Deepbound.World
         }
 
         public const float HighGroundRanged = 0.65f;
+
+        public int FoesLeftOut { get; private set; }
+
+        private void LeaveOut(EnemyBrain brain, string blame)
+        {
+            Occupancy.Refuse(brain.GetType().Name, brain.transform.position, Occupancy.FoeRadiusOf(brain), Occupancy.FoeHeightOf(brain), "left out: " + blame);
+            spawned.Remove(brain.NetworkObject);
+            if (brain.NetworkObject.IsSpawned) brain.NetworkObject.Despawn();
+            FoesLeftOut++;
+        }
+
+        private static bool HighSpot(DungeonLayout.Room room, Vector3 p) => p.y > 1.5f || (room.Feature == RoomFeature.Undercroft && p.y > -1f);
+
+        private static bool FreeLedge(DungeonLayout.Room room, Vector3 want, float radius, out Vector3 at)
+        {
+            if (Occupancy.Perch(want, room, radius, out at)) return true;
+            foreach (var q in room.EnemySpawns)
+                if (q != want && HighSpot(room, q) && Occupancy.Perch(q, room, radius, out at)) return true;
+            return false;
+        }
+
+        private static Vector3 GroundSpot(DungeonLayout.Room room, int from, Vector3 fallback)
+        {
+            int n = room.EnemySpawns.Count;
+            for (int j = 0; j < n; j++)
+            {
+                var q = room.EnemySpawns[(from + j) % n];
+                if (!HighSpot(room, q)) return q;
+            }
+            return fallback;
+        }
 
         private NetworkObject PickHighGround(int depth)
         {

@@ -201,6 +201,7 @@ namespace Deepbound.Networking
                 for (int seed = 0; seed < (System.Environment.GetCommandLineArgs().Contains("-navquick") ? 1 : 3); seed++)
                 {
                     dd.ServerDebugStartFloor(depth);
+                    if (DungeonDirector.Layout != null) NetworkPlayer.Local.GetComponent<FirstPersonMotor>().Teleport(DungeonDirector.Layout.PlayerSpawn + Vector3.up * 0.1f, Quaternion.identity);
                     yield return new WaitForSeconds(2.5f);
                     bool cleared = false;
                     foreach (var heap in FindObjectsByType<Breakable>(FindObjectsSortMode.None))
@@ -467,6 +468,15 @@ namespace Deepbound.Networking
                                 + " | mouth " + Reach(mouth) + " | passage " + Reach(tunnel) + " | annex " + verdict + " | near the mouth: " + string.Join(", ", Physics.OverlapSphere(mouth + Vector3.up * 0.7f, 1f, ~0, QueryTriggerInteraction.Ignore).Select(x => x.name).Distinct().Take(6)));
                         }
                     }
+                    // Before the shots: they walk the player into ambush rooms, whose gates would then cut the route.
+                    foreach (var (what, at) in new[] { ("boss spot", layout.BossSpawn), ("lift spot", layout.LiftSpot) })
+                    {
+                        if (!NavMesh.SamplePosition(start, out var sa, 4f, NavMesh.AllAreas)) continue;
+                        bool onMesh = NavMesh.SamplePosition(at, out var ta, 1.5f, NavMesh.AllAreas);
+                        bool ok = onMesh && NavMesh.CalculatePath(sa.position, ta.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+                        if (!ok) lost.Add(what + " in a " + layout.BossRoom.Arena + " arena (" + (onMesh ? path.status.ToString() : "no navmesh within 1.5 m of " + at.ToString("F1")) + ")");
+                    }
+
                     foreach (var (nm, at, look) in undercroftShots)
                     {
                         var face = new Vector3(look.x - at.x, 0f, look.z - at.z);
@@ -475,14 +485,6 @@ namespace Deepbound.Networking
                         yield return Shot(nm);
                     }
                     undercroftShots.Clear();
-
-                    foreach (var (what, at) in new[] { ("boss spot", layout.BossSpawn), ("lift spot", layout.LiftSpot) })
-                    {
-                        if (!NavMesh.SamplePosition(start, out var sa, 4f, NavMesh.AllAreas)) continue;
-                        bool onMesh = NavMesh.SamplePosition(at, out var ta, 1.5f, NavMesh.AllAreas);
-                        bool ok = onMesh && NavMesh.CalculatePath(sa.position, ta.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
-                        if (!ok) lost.Add(what + " in a " + layout.BossRoom.Arena + " arena (" + (onMesh ? path.status.ToString() : "no navmesh within 1.5 m of " + at.ToString("F1")) + ")");
-                    }
 
                     {
                         var ar = layout.BossRoom;
@@ -509,7 +511,8 @@ namespace Deepbound.Networking
                         }
                         L("   arena " + ar.Arena + " " + ar.Size.x.ToString("F0") + "x" + ar.Size.y.ToString("F0") + ": " + devices + " devices checked");
                     }
-                    L("floor " + (depth + 1) + " seed " + layout.Seed + ": " + layout.Rooms.Count + " rooms, " + (lost.Count == 0 ? "all reachable" : lost.Count + " UNREACHABLE: " + string.Join(" | ", lost)));
+                    int shut = FindObjectsByType<Portcullis>(FindObjectsSortMode.None).Count(g => g.IsSpawned && g.Closed.Value);
+                    L("floor " + (depth + 1) + " seed " + layout.Seed + ": " + layout.Rooms.Count + " rooms, " + (lost.Count == 0 ? "all reachable" : lost.Count + " UNREACHABLE: " + string.Join(" | ", lost)) + (shut > 0 ? " (" + shut + " gates closed)" : ""));
                     if (lost.Count > 0)
                     {
                         bad++;

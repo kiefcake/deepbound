@@ -251,50 +251,85 @@ namespace Deepbound.World
 
         private static void BarnacledChest(Spot s)
         {
-            s.Put(MeshKit.Ball(0.9f, 10, 6), Tinted(Mat.Tidefloor, new Color(0.62f, 0.58f, 0.48f)), new Vector3(0f, -0.62f, 0.15f), Vector3.zero, new Vector3(1.25f, 0.8f, 1f));
+            const float k = 1.3f;
+            s.Put(MeshKit.Ball(0.9f, 10, 6), Tinted(Mat.Tidefloor, new Color(0.62f, 0.58f, 0.48f)), new Vector3(0f, -0.64f, 0.15f), Vector3.zero, new Vector3(1.5f, 0.82f, 1.2f));
             var q = Quaternion.Euler(-8f, 14f, 10f);
-            Vector3 L(float x, float y, float z) => new Vector3(0f, 0.12f, 0.05f) + q * new Vector3(x, y, z);
+            Vector3 L(float x, float y, float z) => new Vector3(0.2f, 0.14f, 0.1f) + q * new Vector3(x, y, z) * k;
             string wood = Tinted(Mat.Wood, new Color(0.36f, 0.3f, 0.22f)), iron = Tinted(Mat.Steel, Hue.Rust);
-            s.Put(MeshKit.Box(new Vector3(0.95f, 0.42f, 0.6f)), wood, L(0f, 0.21f, 0f), q, Vector3.one);
+            var big = Vector3.one * k;
+            s.Put(MeshKit.Box(new Vector3(0.95f, 0.42f, 0.6f)), wood, L(0f, 0.21f, 0f), q, big);
             const float open = 32f;
             var hinge = L(0f, 0.42f, -0.3f);
-            for (int k = 0; k < 6; k++)
+            for (int i = 0; i < 6; i++)
             {
-                float a = Mathf.Lerp(-75f, 75f, k / 5f);
+                float a = Mathf.Lerp(-75f, 75f, i / 5f);
                 var off = Quaternion.Euler(-open, 0f, 0f) * (Quaternion.Euler(a, 0f, 0f) * new Vector3(0f, 0.3f, 0f) + new Vector3(0f, 0f, 0.3f));
-                s.Put(MeshKit.Box(new Vector3(0.95f, 0.035f, 0.16f)), wood, hinge + q * off, q * Quaternion.Euler(a - open, 0f, 0f), Vector3.one);
+                s.Put(MeshKit.Box(new Vector3(0.95f, 0.035f, 0.16f)), wood, hinge + q * off * k, q * Quaternion.Euler(a - open, 0f, 0f), big);
             }
             foreach (float x in new[] { -0.32f, 0.32f })
             {
-                s.Put(MeshKit.Box(new Vector3(0.06f, 0.44f, 0.62f)), iron, L(x, 0.21f, 0f), q, Vector3.one);
-                for (int k = 0; k < 6; k++)
+                s.Put(MeshKit.Box(new Vector3(0.06f, 0.44f, 0.62f)), iron, L(x, 0.21f, 0f), q, big);
+                for (int i = 0; i < 6; i++)
                 {
-                    float a = Mathf.Lerp(-75f, 75f, k / 5f);
+                    float a = Mathf.Lerp(-75f, 75f, i / 5f);
                     var off = Quaternion.Euler(-open, 0f, 0f) * (Quaternion.Euler(a, 0f, 0f) * new Vector3(0f, 0.315f, 0f) + new Vector3(0f, 0f, 0.3f));
-                    s.Put(MeshKit.Box(new Vector3(0.06f, 0.02f, 0.165f)), iron, hinge + q * (off + new Vector3(x, 0f, 0f)), q * Quaternion.Euler(a - open, 0f, 0f), Vector3.one);
+                    s.Put(MeshKit.Box(new Vector3(0.06f, 0.02f, 0.165f)), iron, hinge + q * (off + new Vector3(x, 0f, 0f)) * k, q * Quaternion.Euler(a - open, 0f, 0f), big);
                 }
             }
-            s.Put(MeshKit.Box(new Vector3(0.12f, 0.14f, 0.04f)), Tinted(Mat.Gold, Hue.Gilt * 0.6f), L(0f, 0.36f, 0.31f), q, Vector3.one);
+            s.Put(MeshKit.Box(new Vector3(0.12f, 0.14f, 0.04f)), Tinted(Mat.Gold, Hue.Gilt * 0.6f), L(0f, 0.36f, 0.31f), q, big);
             var coin = MeshKit.Cylinder(0.045f, 0.045f, 0.012f, 8);
-            for (int i = 0; i < 18; i++)
-                s.Put(coin, Mat.Gold, L(s.R(-0.38f, 0.38f), 0.43f + s.R(0f, 0.06f), s.R(-0.2f, 0.22f)), new Vector3(s.R(-25f, 25f), s.R(0f, 360f), 0f), Vector3.one);
+            for (int i = 0; i < 22; i++)
+                s.Put(coin, Mat.Gold, L(s.R(-0.38f, 0.38f), 0.43f + s.R(0f, 0.06f), s.R(-0.2f, 0.22f)), new Vector3(s.R(-25f, 25f), s.R(0f, 360f), 0f), big);
             for (int i = 0; i < 3; i++)
             {
                 var pearl = L(s.R(-0.3f, 0.3f), 0.47f, s.R(-0.1f, 0.15f));
-                s.Glow(MeshKit.Ball(0.03f, 6, 4), new Color(0.75f, 0.85f, 1f) * 0.55f, pearl.x, pearl.y, pearl.z);
+                s.Glow(MeshKit.Ball(0.04f, 6, 4), new Color(0.75f, 0.85f, 1f) * 0.55f, pearl.x, pearl.y, pearl.z);
             }
-            Barnacles(s, L(-0.2f, 0.12f, 0.31f), 8, 0.2f);
-            Barnacles(s, L(0.4f, 0.25f, 0.31f), 5, 0.12f);
-            KelpStrands(s, L(0.3f, 0.42f, 0.31f), 2, 0.4f);
+            Barnacles(s, L(-0.2f, 0.12f, 0.31f), 9, 0.26f);
+            Barnacles(s, L(0.4f, 0.25f, 0.31f), 6, 0.15f);
+            KelpStrands(s, L(0.3f, 0.42f, 0.31f), 2, 0.5f);
             var crab = L(-0.25f, 0.62f, 0.05f);
             string shell = Tinted(Mat.Leather, new Color(0.62f, 0.22f, 0.14f));
-            s.Put(MeshKit.Ball(0.09f, 8, 5), shell, crab, Vector3.zero, new Vector3(1.3f, 0.5f, 1f));
+            s.Put(MeshKit.Ball(0.09f, 8, 5), shell, crab, Vector3.zero, new Vector3(1.3f, 0.5f, 1f) * k);
             foreach (float side in new[] { -1f, 1f })
             {
                 for (int l = 0; l < 3; l++)
-                    s.Put(MeshKit.Box(new Vector3(0.14f, 0.015f, 0.015f)), shell, crab + new Vector3(side * 0.13f, -0.03f, -0.04f + l * 0.04f), new Vector3(0f, side * (l * 15f - 15f), side * -30f), Vector3.one);
-                s.Put(MeshKit.Ball(0.035f, 6, 4), shell, crab + new Vector3(side * 0.1f, 0f, 0.1f), Vector3.zero, new Vector3(1f, 0.6f, 1.5f));
+                    s.Put(MeshKit.Box(new Vector3(0.14f, 0.015f, 0.015f)), shell, crab + new Vector3(side * 0.13f, -0.03f, -0.04f + l * 0.04f) * k, new Vector3(0f, side * (l * 15f - 15f), side * -30f), big);
+                s.Put(MeshKit.Ball(0.035f, 6, 4), shell, crab + new Vector3(side * 0.1f, 0f, 0.1f) * k, Vector3.zero, new Vector3(1f, 0.6f, 1.5f) * k);
             }
+            ChestMast(s);
+        }
+
+        private static void ChestMast(Spot s)
+        {
+            string spar = Tinted(Mat.Wood, new Color(0.3f, 0.26f, 0.2f)), iron = Tinted(Mat.Steel, Hue.Rust), rope = Tinted(Mat.Cloth, new Color(0.5f, 0.42f, 0.3f));
+            float height = Mathf.Min(2.6f, s.Ceiling - 0.6f);
+            var foot = new Vector3(-0.75f, -0.2f, -0.35f);
+            var lean = Quaternion.Euler(-6f, 0f, -8f);
+            Vector3 M(float h, float forward = 0f) => foot + lean * new Vector3(0f, h, forward);
+            s.Put(MeshKit.Cylinder(0.17f, 0.12f, height, 10), spar, foot, lean, Vector3.one);
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i * 72f + s.R(-15f, 15f);
+                var off = Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 0.075f);
+                s.Put(PropKit.Shard(0.045f, s.R(0.12f, 0.32f), 4, 0.5f), spar, foot + lean * (new Vector3(0f, height - 0.02f, 0f) + off), lean * Quaternion.Euler(s.R(-12f, 12f), a, s.R(-12f, 12f)), Vector3.one);
+            }
+            foreach (float h in new[] { 0.55f, 1.45f })
+                s.Put(RingMesh(0.165f - h * 0.022f, 0.022f, 12), iron, M(h), lean, Vector3.one);
+            float yardAt = height - 0.62f;
+            var yard = M(yardAt, 0.16f);
+            var droop = lean * Quaternion.Euler(0f, 0f, -16f);
+            var along = droop * Vector3.right;
+            s.Rod(spar, yard - along * 0.75f, yard + along * 1.05f, 0.06f, 8);
+            s.Put(MeshKit.Box(new Vector3(0.1f, 0.2f, 0.2f)), iron, M(yardAt, 0.08f), lean, Vector3.one);
+            s.Put(PropKit.Sail(1.05f, 1.15f, 0.08f, 5), Tinted(Mat.Cloth, new Color(0.46f, 0.44f, 0.36f)), yard - along * 0.1f + lean * new Vector3(0f, -0.04f, 0.07f), droop, Vector3.one);
+            s.Line(rope, yard + along * 1f, new Vector3(0.75f, 0.42f, 0.2f), 0.022f, 5);
+            s.Line(rope, M(height - 0.3f), new Vector3(-1.45f, 0.02f, 0.55f), 0.022f, 5);
+            s.Put(RingMesh(0.12f, 0.03f, 10), rope, new Vector3(-1.38f, 0.04f, 0.6f), Vector3.zero, new Vector3(1f, 1.2f, 1f));
+            s.Put(RingMesh(0.09f, 0.03f, 10), rope, new Vector3(-1.38f, 0.1f, 0.6f), new Vector3(4f, 0f, 3f), Vector3.one);
+            Barnacles(s, M(0.5f, 0.16f), 8, 0.14f);
+            Barnacles(s, M(1.1f, 0.14f), 4, 0.1f);
+            KelpStrands(s, M(yardAt - 0.1f, 0.18f), 2, 0.7f);
         }
 
         private static void WreckedRowboat(Spot s)
@@ -390,22 +425,56 @@ namespace Deepbound.World
                 new Vector2(0.5f, 0.22f), new Vector2(0.62f, 0.07f), new Vector2(0.66f, 0f), new Vector2(0.6f, 0.03f), new Vector2(0.5f, 0.18f),
                 new Vector2(0.38f, 0.48f), new Vector2(0.32f, 0.78f), new Vector2(0f, 0.92f),
             }, 18, false);
-            string bronze = Tinted(Mat.Steel, new Color(0.34f, 0.5f, 0.44f));
-            var q = Quaternion.Euler(-62f, 18f, 0f);
-            var mouth = new Vector3(0f, 0.58f, 0.1f);
-            s.Put(bell, bronze, mouth, q, Vector3.one * 1.05f);
-            s.Put(MeshKit.Box(new Vector3(0.18f, 0.2f, 0.12f)), bronze, mouth + q * new Vector3(0f, 1.15f, 0f), q, Vector3.one);
+            const float k = 1.3f;
+            string bronze = Tinted(Mat.Steel, new Color(0.34f, 0.5f, 0.44f)), iron = Tinted(Mat.Steel, Hue.Rust);
+            var q = Quaternion.Euler(-62f, 30f, 0f);
+            var mouth = new Vector3(0.05f, 0.74f, 0.5f);
+            s.Put(bell, bronze, mouth, q, Vector3.one * k);
+            s.Put(MeshKit.Box(new Vector3(0.18f, 0.2f, 0.12f)), bronze, mouth + q * new Vector3(0f, 1.1f, 0f) * k, q, Vector3.one * k);
             for (int i = 0; i < 3; i++)
-                s.Put(MeshKit.Lathe("bellBand" + i, new[] { new Vector2(0.405f + i * 0.08f, -0.012f), new Vector2(0.425f + i * 0.085f, 0.012f) }, 18, false), Tinted(Mat.Gold, new Color(0.55f, 0.45f, 0.28f)), mouth + q * new Vector3(0f, 0.5f - i * 0.15f, 0f), q, Vector3.one * 1.05f);
-            s.Rod(Tinted(Mat.Steel, Hue.Rust), new Vector3(0.35f, 0.08f, 0.9f), new Vector3(0.75f, 0.12f, 1.2f), 0.035f);
-            s.Put(MeshKit.Ball(0.12f, 8, 6), Tinted(Mat.Steel, Hue.Rust), new Vector3(0.82f, 0.12f, 1.25f), Vector3.zero, new Vector3(1f, 1f, 1.3f));
-            string beam = Tinted(Mat.Wood, new Color(0.3f, 0.26f, 0.21f));
-            s.Box(beam, -0.75f, 0.14f, -0.35f, 1.6f, 0.24f, 0.26f, 0f, 22f, 4f);
-            s.Box(beam, 0.9f, 0.45f, -0.45f, 0.24f, 0.9f, 0.24f, -12f, 0f, 25f);
-            Barnacles(s, mouth + q * new Vector3(0.3f, 0.6f, 0.2f), 10, 0.25f);
-            Barnacles(s, new Vector3(-0.8f, 0.28f, -0.3f), 5, 0.3f);
-            KelpStrands(s, mouth + q * new Vector3(-0.2f, 0.95f, 0.2f), 2, 0.5f);
-            s.Put(MeshKit.Ball(0.9f, 10, 6), Tinted(Mat.Tidefloor, new Color(0.55f, 0.52f, 0.44f)), new Vector3(0.1f, -0.7f, 0.25f), Vector3.zero, new Vector3(1.4f, 0.85f, 1.1f));
+                s.Put(MeshKit.Lathe("bellBand" + i, new[] { new Vector2(0.405f + i * 0.08f, -0.012f), new Vector2(0.425f + i * 0.085f, 0.012f) }, 18, false), Tinted(Mat.Gold, new Color(0.55f, 0.45f, 0.28f)), mouth + q * new Vector3(0f, 0.5f - i * 0.15f, 0f) * k, q, Vector3.one * k);
+            s.Rod(iron, new Vector3(0.5f, 0.08f, 1.05f), new Vector3(0.95f, 0.12f, 1.35f), 0.045f);
+            s.Put(MeshKit.Ball(0.15f, 8, 6), iron, new Vector3(1.03f, 0.14f, 1.4f), Vector3.zero, new Vector3(1f, 1f, 1.3f));
+            BellFrameRuin(s);
+            Barnacles(s, mouth + q * new Vector3(0.3f, 0.6f, 0.2f) * k, 12, 0.3f);
+            KelpStrands(s, mouth + q * new Vector3(-0.2f, 0.95f, 0.2f) * k, 2, 0.6f);
+            s.Put(MeshKit.Ball(0.9f, 10, 6), Tinted(Mat.Tidefloor, new Color(0.55f, 0.52f, 0.44f)), new Vector3(0.1f, -0.72f, 0.3f), Vector3.zero, new Vector3(1.6f, 0.88f, 1.25f));
+        }
+
+        private static void BellFrameRuin(Spot s)
+        {
+            string beam = Tinted(Mat.Wood, new Color(0.3f, 0.26f, 0.21f)), iron = Tinted(Mat.Steel, Hue.Rust);
+            const float z = -1f, post = 1.12f, stub = 1.5f;
+            float top = Mathf.Min(2.7f, s.Ceiling - 0.5f);
+            s.Box(beam, 0f, 0.1f, z, 2.6f, 0.26f, 0.28f, 0f, 0f, 2f);
+            s.Box(beam, post, top * 0.5f + 0.1f, z, 0.26f, top, 0.26f);
+            s.Box(beam, -post, stub * 0.5f + 0.1f, z, 0.26f, stub, 0.26f, 0f, 0f, -5f);
+            for (int i = 0; i < 4; i++)
+            {
+                float a = i * 90f + 30f + s.R(-15f, 15f);
+                var off = Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 0.07f);
+                s.Put(PropKit.Shard(0.05f, s.R(0.12f, 0.3f), 4, 0.5f), beam, new Vector3(-post + 0.13f + off.x, stub + 0.08f, z + off.z), new Vector3(s.R(-10f, 10f), a, s.R(-10f, 10f)), Vector3.one);
+            }
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float h = side > 0f ? 0.75f : 0.6f;
+                var a = new Vector3(side * (post - 0.55f), 0.2f, z);
+                var b = new Vector3(side * (post - 0.1f), h, z);
+                var d = b - a;
+                s.Box(beam, (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, z, d.magnitude, 0.15f, 0.15f, 0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+            }
+            var high = new Vector3(post + 0.05f, top + 0.05f, z + 0.02f);
+            var low = new Vector3(-post + 0.25f, stub + 0.2f, z + 0.02f);
+            var span = high - low;
+            float tilt = Mathf.Atan2(span.y, span.x) * Mathf.Rad2Deg;
+            s.Box(beam, (high.x + low.x) * 0.5f, (high.y + low.y) * 0.5f, z + 0.02f, span.magnitude + 0.25f, 0.3f, 0.3f, 0f, 0f, tilt);
+            s.Box(iron, post, top - 0.15f, z, 0.3f, 0.06f, 0.3f);
+            var gudgeon = Vector3.Lerp(low, high, 0.45f) + Vector3.down * 0.16f;
+            s.Box(iron, gudgeon.x, gudgeon.y + 0.05f, z + 0.02f, 0.08f, 0.24f, 0.34f, 0f, 0f, tilt);
+            Chain(s, iron, gudgeon + new Vector3(0f, -0.05f, 0.17f), gudgeon + new Vector3(0.06f, -0.95f, 0.22f), 0f, 0.09f);
+            Barnacles(s, new Vector3(post, 0.6f, z + 0.13f), 6, 0.2f);
+            Barnacles(s, new Vector3(-0.6f, 0.2f, z + 0.14f), 5, 0.3f);
+            KelpStrands(s, new Vector3(0.4f, top - 0.2f, z + 0.15f), 2, 0.8f);
         }
 
         private static void KelpSaint(Spot s)
