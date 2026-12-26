@@ -357,6 +357,7 @@ namespace Deepbound.Enemies
             MeshKit.MergeRig(Rig);
             RigLod.Build(Rig);
 
+            if (IsServer) Roof.Value = World.Occupancy.RoofAt(transform.position);
             ApplySize();
             Title.OnValueChanged += (_, t) => { if (t.Length > 0) ScaleAsChampion(); };
             if (Title.Value.Length > 0) ScaleAsChampion();
@@ -706,8 +707,19 @@ namespace Deepbound.Enemies
         private void FitBodyToRig()
         {
             var capsule = GetComponent<CapsuleCollider>();
-            if (capsule == null) return;
-            float top = 0f, rx = 0f, rz = 0f;
+            if (capsule == null || !MeasureRig(out float top, out float rx, out float rz)) return;
+
+            float radius = Mathf.Clamp(Mathf.Lerp(Mathf.Min(rx, rz), Mathf.Max(rx, rz), 0.5f) * 0.85f, 0.3f, 1.8f);
+            float height = Mathf.Clamp(top, radius * 2f, 8f);
+            capsule.radius = radius;
+            capsule.height = height;
+            capsule.center = new Vector3(0f, height / 2f, 0f);
+            health.InvalidateBody();
+        }
+
+        private bool MeasureRig(out float top, out float rx, out float rz)
+        {
+            top = rx = rz = 0f;
             bool any = false;
             foreach (var mf in Rig.GetComponentsInChildren<MeshFilter>())
             {
@@ -727,14 +739,7 @@ namespace Deepbound.Enemies
                     any = true;
                 }
             }
-            if (!any) return;
-
-            float radius = Mathf.Clamp(Mathf.Lerp(Mathf.Min(rx, rz), Mathf.Max(rx, rz), 0.5f) * 0.85f, 0.3f, 1.8f);
-            float height = Mathf.Clamp(top, radius * 2f, 8f);
-            capsule.radius = radius;
-            capsule.height = height;
-            capsule.center = new Vector3(0f, height / 2f, 0f);
-            health.InvalidateBody();
+            return any;
         }
 
         protected virtual void Update()

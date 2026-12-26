@@ -172,7 +172,7 @@ namespace Deepbound.Enemies
         {
             if (!UsesSenses) return;
             var eye = transform.position + Vector3.up * 1.5f;
-            if (Physics.Linecast(eye, at, out var hit, ~0, QueryTriggerInteraction.Ignore) && hit.collider.GetComponentInParent<Health>() == null) return;
+            if (!CombatQuery.ClearLine(eye, at)) return;
             CorpsesSeen++;
             glanceAt = at;
             glanceUntil = Time.time + CorpseGlance;

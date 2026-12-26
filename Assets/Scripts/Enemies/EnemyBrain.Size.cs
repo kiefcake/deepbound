@@ -1,4 +1,6 @@
 using Deepbound.Art;
+using Deepbound.World;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace Deepbound.Enemies
@@ -8,6 +10,9 @@ namespace Deepbound.Enemies
         public const float RuntChance = 0.07f, HulkChance = 0.045f;
 
         public float SizeScale { get; private set; } = 1f;
+
+        // Set where the foe is spawned; elite, core and champion growth together stop at this height.
+        public readonly NetworkVariable<float> Roof = new NetworkVariable<float>(Occupancy.TallestFoe);
         public bool IsRunt => SizeScale < 0.8f;
         public bool IsHulking => SizeScale > 1.3f;
 
@@ -69,6 +74,7 @@ namespace Deepbound.Enemies
         private void Grow(float k)
         {
             if (Rig == null) return;
+            if (k > 1f && MeasureRig(out float top, out _, out _)) k = Mathf.Clamp(Roof.Value / (top * transform.lossyScale.y), 1f, k);
             Rig.transform.localScale *= k;
             health.CenterHeight *= k;
             if (Rig.transform.lossyScale.y >= 1.12f) FitBodyToRig();

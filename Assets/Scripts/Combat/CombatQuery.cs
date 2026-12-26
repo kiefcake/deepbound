@@ -49,10 +49,10 @@ namespace Deepbound.Combat
 
         public static bool Matches(Health h, Team team) => h.Team == team || (team == Team.Enemies && h.Team == Team.Props) || (team == Team.Players && h.Team == Team.Allies);
 
-        public static bool ClearLine(Vector3 from, Health target)
-        {
-            if (!Physics.Linecast(from, target.Center, out var hit, ~0, QueryTriggerInteraction.Ignore)) return true;
-            return hit.collider.GetComponentInParent<Health>() != null;
-        }
+        public static bool ClearLine(Vector3 from, Health target) => ClearLine(from, target.Center);
+
+        // The default layers leave out flying bone shards, which would otherwise hide a foe for an instant.
+        public static bool ClearLine(Vector3 from, Vector3 to) =>
+            !Physics.Linecast(from, to, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.collider.GetComponentInParent<Health>() != null;
     }
 }

@@ -68,7 +68,7 @@ namespace Deepbound.Enemies
             float d = FlatDistance(at.transform.position);
             var eye = transform.position + Vector3.up * 1.5f;
             bool line = CombatQuery.ClearLine(eye, at);
-            string blocker = !line && Physics.Linecast(eye, at.Center, out var hit, ~0, QueryTriggerInteraction.Ignore) ? " by " + hit.collider.name : "";
+            string blocker = !line && Physics.Linecast(eye, at.Center, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? " by " + hit.collider.name : "";
             HurlWhy = $"distance {d:F1}, keg {(keg != null)}, line {line}{blocker}";
             return ChooseSpecialAttack(d);
         }
