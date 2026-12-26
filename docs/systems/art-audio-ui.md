@@ -9,6 +9,8 @@ touches; git holds the history.
   Bayer dither). Brightness is the retro pass's gamma. The IMGUI HUD stays sharp.
 - Procedural meshes (`Art/MeshKit`, `Props`, `PlateKit`, `GothicKit`, `GuardianKit`) plus CC0 Poly Haven models in
   `Resources/Models/<slug>/` (placed with `ModelKit.Place` or `Batcher.AddModel`, procedural fallback when missing).
+  Heavy ones are placed reduced with `ModelLod.Add`: `ArtBaker.Reduced` bakes each entry of `ModelBudgets` to
+  `Resources/ReducedModels` during a build, only when its FBX, budget or the reducer changed. To add one, add its row.
   Only models in use ship; spares wait in the git-ignored `ArtStash/Models/`. Credits in `docs/CREDITS.md`.
 - Enemy variants change silhouette, not colour. Avoid metallic `Mat.Gold`/`Mat.Steel` on big dim-lit props (they
   render near black under point lights); centrepieces carry their own landmark lights.
@@ -19,7 +21,7 @@ touches; git holds the history.
   (pooled puffs, off on Low).
 - Shadows are soft (URP soft shadows, medium). Retro on Low keeps 14 m of shadows and Retro on Medium keeps SSAO: the
   retro pass renders at 270-480 lines, so both are cheap there.
-- `Art/PresenceLight` (a shadowless warm light 3 m ahead of the camera) keeps nearby enemies from reading as black
+- `Art/PresenceLight` (a shadowless warm light up to 3 m ahead of the camera, always 0.4 m short of what it faces) keeps nearby enemies from reading as black
   cut-outs. Torches animate and flicker only when seen.
 - VFX: `Art/Vfx` (rings, embers, dust, fireballs, ice, flashes) layered with Kenney CC0 sprites (`Art/FxSprite`,
   URP Unlit materials baked by `ArtBaker.BakeFxSprites`), blood decals, scorch marks, floor stains.

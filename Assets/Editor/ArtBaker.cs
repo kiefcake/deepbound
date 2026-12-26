@@ -33,6 +33,7 @@ namespace Deepbound.EditorTools
             BakeSurface("Leather", lit, LeatherSurface, 0.18f, 0f, 0.4f);
             BakeSurface("Rubble", lit, Rubble, 0.08f, 0f, 3f);
             BakeSurface("Marble", lit, Marble, 0.1f, 0f, 0.5f);
+            BakeSurface("Skin", lit, SkinSurface, 0.2f, 0f, 0.25f);
             BakeSurface("Basalt", lit, BasaltColumns, 0.1f, 0f, 2.8f, BasaltGloss);
             BakeSurface("Obsidian", lit, ObsidianSlabs, 0.7f, 0f, 1.4f, ObsidianGloss);
             BakeSurface("SeaStone", lit, SeaStoneBlocks, 0.4f, 0f, 2.4f, SeaStoneGloss);
@@ -51,6 +52,7 @@ namespace Deepbound.EditorTools
             ApplyDetail("Flagstone", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.45f);
             ApplyDetail("Rubble", "Assets/Textures/Detail/rock_grain_normal.jpg", 4f, 0.7f);
             ApplyDetail("Marble", "Assets/Textures/Detail/rock_grain_normal.jpg", 6f, 0.2f);
+            ApplyDetail("Skin", "Assets/Textures/Detail/bone_pores_normal.jpg", 9f, 0.1f);
             ApplyDetail("Basalt", "Assets/Textures/Detail/rock_grain_normal.jpg", 6f, 0.7f);
             ApplyDetail("Obsidian", "Assets/Textures/Detail/rock_grain_normal.jpg", 4f, 0.15f);
             ApplyDetail("SeaStone", "Assets/Textures/Detail/rock_grain_normal.jpg", 5f, 0.5f);
@@ -72,6 +74,7 @@ namespace Deepbound.EditorTools
             ApplyDetail("Bone", "Assets/Textures/Detail/bone_pores_normal.jpg", 6f, 0.3f);
 
             BakeModels(lit);
+            BakeReducedModels();
 
             BakeFlat("Dark", lit, new Color(0.05f, 0.05f, 0.06f), 0.2f, 0.2f);
 
@@ -492,6 +495,16 @@ namespace Deepbound.EditorTools
             float tone = 0.22f + id * 0.12f;
             var c = new Color(tone, tone * 0.96f, tone * 0.9f) * (0.5f + rock * 0.5f);
             c.a = rock;
+            return c;
+        }
+
+        private static Color SkinSurface(float u, float v)
+        {
+            float blotch = Fbm(u, v, 5f, 5f, 3, 81);
+            float fine = Fbm(u, v, 28f, 28f, 2, 82);
+            float tone = 0.9f + (blotch - 0.5f) * 0.06f + (fine - 0.5f) * 0.025f;
+            var c = new Color(tone, tone * (0.985f - (blotch - 0.5f) * 0.03f), tone * 0.975f);
+            c.a = 0.45f + (fine - 0.5f) * 0.2f;
             return c;
         }
 

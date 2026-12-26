@@ -116,7 +116,8 @@ namespace Deepbound.Art
                 {
                     var src = i < shared.Length && shared[i] != null ? shared[i].name : null;
                     var m = MaterialFor(slug, src);
-                    if (m != null) add(mf.sharedMesh, i, m, norm * mf.transform.localToWorldMatrix);
+                    if (m == null) Debug.LogError("[ModelKit] " + slug + " has no baked material for " + src + ": name its texture <material>_diff_1k");
+                    else add(mf.sharedMesh, i, m, norm * mf.transform.localToWorldMatrix);
                 }
             }
             return true;
