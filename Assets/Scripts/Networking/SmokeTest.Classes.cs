@@ -679,16 +679,19 @@ namespace Deepbound.Networking
             int st1 = 0, st4 = 0; float oneTick = 0f, fourTick = 0f;
             if (fh != null)
             {
+                // Mean per tick: how many half-second ticks fall inside a fixed window depends on the frame rate.
+                float lost = 0f; int ticks = 0;
+                fh.Hurt += amount => { lost += amount; ticks++; };
                 fh.ServerSetMax(5000f, refill: true);
                 fh.ServerBlight(4f, 10f, local.NetworkObjectId);
                 st1 = fh.BlightStacks.Value;
-                float a0 = fh.Current.Value; yield return new WaitForSeconds(1.05f); oneTick = a0 - fh.Current.Value;
+                yield return new WaitForSeconds(1.2f); oneTick = lost / Mathf.Max(1, ticks);
                 for (int i = 0; i < 5; i++) { fh.ServerBlight(4f, 10f, local.NetworkObjectId); yield return new WaitForSeconds(0.55f); }
                 st4 = fh.BlightStacks.Value;
-                float b0 = fh.Current.Value; yield return new WaitForSeconds(1.05f); fourTick = b0 - fh.Current.Value;
+                lost = 0f; ticks = 0; yield return new WaitForSeconds(1.2f); fourTick = lost / Mathf.Max(1, ticks);
             }
             if (fes != null && fes.IsSpawned) fes.NetworkObject.Despawn();
-            Log("festering blight", "stacks " + st1 + " -> " + st4 + ", one second at 1 stack " + oneTick.ToString("F0") + ", at 4 " + fourTick.ToString("F0"),
+            Log("festering blight", "stacks " + st1 + " -> " + st4 + ", per tick at 1 stack " + oneTick.ToString("F1") + ", at 4 " + fourTick.ToString("F1"),
                 st1 == 1 && st4 == Health.MaxBlightStacks && fourTick > oneTick * (1f + Health.BlightStackStep * (Health.MaxBlightStacks - 1)) * 0.65f);
         }
 

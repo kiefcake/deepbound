@@ -24,6 +24,7 @@ namespace Deepbound.Networking
                 var spot = from + new Vector3(x, 0f, z) * GroundStep;
                 if (!NavMesh.SamplePosition(spot, out var on, 0.5f, NavMesh.AllAreas) || DungeonDirector.Layout?.RoomAt(on.position) != room) continue;
                 if (NavMesh.Raycast(from, on.position, out _, NavMesh.AllAreas) && Vector3.Distance(from, on.position) > GroundStep * 0.5f) continue;
+                if (Occupied(local, on.position)) continue;
                 for (int i = 0; i < 16; i++)
                 {
                     var dir = Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward;
@@ -41,6 +42,14 @@ namespace Deepbound.Networking
             ClearStrays(best, 30f, null);
             ClearPlayerState(local);
             Debug.Log("[Smoke] ground for " + check + ": " + bestReach.ToString("F1") + " of " + want.ToString("F0") + " m clear, moved " + Vector3.Distance(from, best).ToString("F1") + " m in " + (room != null ? room.Kind + "/" + room.Feature : "corridor"));
+        }
+
+        // A sphere cast ignores what it starts inside, and the navmesh does not know props spawned after the bake.
+        private static bool Occupied(NetworkPlayer local, Vector3 at)
+        {
+            foreach (var c in Physics.OverlapCapsule(at + Vector3.up * (GroundBody + 0.2f), at + Vector3.up * 1.7f, GroundBody, ~0, QueryTriggerInteraction.Ignore))
+                if (!c.transform.IsChildOf(local.transform)) return true;
+            return false;
         }
 
         private static float ClearReach(NetworkPlayer local, Vector3 from, Vector3 dir, float want)
