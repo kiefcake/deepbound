@@ -288,12 +288,12 @@ namespace Deepbound.World
             if (local != null) local.AddShake(0.25f);
         }
 
-        private class Wave { public Vector3 Origin; public float Start, Speed, Max, Damage; public readonly HashSet<PlayerLife> Hit = new HashSet<PlayerLife>(); }
-        private readonly List<Wave> waves = new List<Wave>();
+        private const float WaveDrop = 0.6f;
+        private readonly List<(ExpandingRing ring, float damage)> waves = new List<(ExpandingRing, float)>();
 
         private void LaunchWave(Vector3 origin, float speed, float max, float damage, float delay)
         {
-            waves.Add(new Wave { Origin = origin, Start = Time.time + delay, Speed = speed, Max = max, Damage = damage });
+            waves.Add((new ExpandingRing(origin, speed, max, Time.time + delay), damage));
             WaveFxRpc(origin, speed, max, delay);
         }
 
@@ -301,20 +301,15 @@ namespace Deepbound.World
         {
             for (int i = waves.Count - 1; i >= 0; i--)
             {
-                var w = waves[i];
-                if (Time.time < w.Start) continue;
-                float r = (Time.time - w.Start) * w.Speed;
-                if (r > w.Max + 1f) { waves.RemoveAt(i); continue; }
+                var (ring, wound) = waves[i];
+                if (!ring.Started) continue;
+                ring.Advance();
+                if (ring.Spent) waves.RemoveAt(i);
                 foreach (var p in PlayerLife.All)
                 {
-                    if (p == null || !p.Targetable || w.Hit.Contains(p)) continue;
-                    var d = p.transform.position - w.Origin;
-                    if (d.y > 0.45f || d.y < -0.6f) continue;
-                    d.y = 0f;
-                    if (Mathf.Abs(d.magnitude - r) > 0.8f) continue;
-                    w.Hit.Add(p);
-                    p.Health.ServerDamage(w.Damage, w.Origin + Vector3.up, ulong.MaxValue);
-                    if (p.TryGetComponent<KnockbackReceiver>(out var k)) k.KnockbackRpc(d.normalized * 6f + Vector3.up * 3f);
+                    if (!ring.Strikes(p, out var outward, WaveDrop)) continue;
+                    p.Health.ServerDamage(wound, ring.Origin + Vector3.up, ulong.MaxValue);
+                    if (p.TryGetComponent<KnockbackReceiver>(out var k)) k.KnockbackRpc(outward * 6f + Vector3.up * 3f);
                 }
             }
         }

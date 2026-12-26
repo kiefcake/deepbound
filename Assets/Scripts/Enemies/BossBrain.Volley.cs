@@ -17,6 +17,7 @@ namespace Deepbound.Enemies
             public Vector3 From, Dir, Right;
             public float Width, GapAt, GapWidth, Speed, Damage, Range, Start;
             public bool Jumpable;
+            public SweptBand Band;
             public readonly HashSet<ulong> Struck = new HashSet<ulong>();
         }
 
@@ -25,6 +26,7 @@ namespace Deepbound.Enemies
         private static readonly List<float> volleyAngles = new List<float>();
 
         public int WallsFired { get; private set; }
+        public int WallHits { get; private set; }
         public int RingsFired { get; private set; }
         public float LastRingGap { get; private set; }
 
@@ -184,24 +186,27 @@ namespace Deepbound.Enemies
             hi = Mathf.Min(hi, Mathf.Max(a, b));
         }
 
+        public void ServerDebugFireWall(Vector3 from, Vector3 dir, float speed, float range) => FireWall(from, dir, 6f, 0f, 0f, speed, 10f, ProjectileKind.Smite, range, 0f);
+
         private void TickWalls()
         {
             for (int i = walls.Count - 1; i >= 0; i--)
             {
                 var w = walls[i];
                 if (Time.time < w.Start) continue;
-                float travelled = (Time.time - w.Start) * w.Speed;
-                if (travelled > w.Range) { walls.RemoveAt(i); continue; }
-                var front = w.From + w.Dir * travelled;
+                w.Band.Advance(Mathf.Min((Time.time - w.Start) * w.Speed, w.Range));
+                if (w.Band.Front >= w.Range) walls.RemoveAt(i);
+                var front = w.From + w.Dir * w.Band.Front;
                 foreach (var p in PlayerLife.All)
                 {
                     if (p == null || !p.Targetable || !Reaches(p) || w.Struck.Contains(p.NetworkObjectId)) continue;
                     var rel = p.transform.position - front;
                     if (w.Jumpable && rel.y > WallJump) continue;
                     float lateral = Vector3.Dot(rel, w.Right);
-                    if (Mathf.Abs(Vector3.Dot(rel, w.Dir)) >= WallReach || Mathf.Abs(lateral) > w.Width / 2f + p.Health.BodyRadius) continue;
+                    if (!w.Band.Covers(Vector3.Dot(p.transform.position - w.From, w.Dir), WallReach) || Mathf.Abs(lateral) > w.Width / 2f + p.Health.BodyRadius) continue;
                     if (w.GapWidth > 0f && Mathf.Abs(lateral - w.GapAt) <= w.GapWidth / 2f) continue;
                     w.Struck.Add(p.NetworkObjectId);
+                    WallHits++;
                     p.Health.ServerDamage(w.Damage, front + Vector3.up, NetworkObjectId);
                 }
             }

@@ -596,8 +596,7 @@ namespace Deepbound.Enemies
         protected virtual float ShockwaveDamage => damage * 0.9f;
         private float nextShockwave = -1f, shockwaveAt = -1f;
 
-        private class Wave { public Vector3 Origin; public float Start, Speed, Max, Damage; public readonly HashSet<ulong> Hit = new HashSet<ulong>(); }
-        private readonly List<Wave> waves = new List<Wave>();
+        private readonly List<(ExpandingRing ring, float damage)> waves = new List<(ExpandingRing, float)>();
 
         protected bool TryShockwave()
         {
@@ -617,7 +616,7 @@ namespace Deepbound.Enemies
 
         protected void LaunchShockwave(Vector3 origin, float speed, float max, float dmg)
         {
-            waves.Add(new Wave { Origin = origin, Start = Time.time, Speed = speed, Max = max, Damage = dmg });
+            waves.Add((new ExpandingRing(origin, speed, max, Time.time), dmg));
             Debug.Log("[Boss] " + DisplayName + " shockwave");
             ShockwaveFxRpc(origin, speed, max, ShockwaveColor);
         }
@@ -631,21 +630,15 @@ namespace Deepbound.Enemies
             }
             for (int i = waves.Count - 1; i >= 0; i--)
             {
-                var w = waves[i];
-                float r = (Time.time - w.Start) * w.Speed;
-                if (r > w.Max + 1f) { waves.RemoveAt(i); continue; }
+                var (ring, wound) = waves[i];
+                ring.Advance();
+                if (ring.Spent) waves.RemoveAt(i);
                 foreach (var p in PlayerLife.All)
                 {
-                    if (p == null || !p.Targetable || w.Hit.Contains(p.NetworkObjectId)) continue;
-                    var d = p.transform.position - w.Origin;
-
-                    if (d.y > 0.45f) continue;
-                    d.y = 0f;
-                    if (Mathf.Abs(d.magnitude - r) > 0.8f) continue;
-                    w.Hit.Add(p.NetworkObjectId);
+                    if (!ring.Strikes(p, out var outward)) continue;
                     Debug.Log("[Boss] shockwave hit " + p.name);
-                    p.Health.ServerDamage(w.Damage, w.Origin + Vector3.up, NetworkObjectId);
-                    KnockPlayer(p.Health, d.normalized * 7f + Vector3.up * 3f);
+                    p.Health.ServerDamage(wound, ring.Origin + Vector3.up, NetworkObjectId);
+                    KnockPlayer(p.Health, outward * 7f + Vector3.up * 3f);
                 }
             }
         }

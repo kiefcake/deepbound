@@ -12,8 +12,7 @@ namespace Deepbound.Enemies
         [SerializeField] private float tollCooldown = 11f, tollWindup = 1.2f;
         public const float TollSpeed = 8.5f, TollReach = 13f, TollSilence = 3f;
         private float nextToll, tollAt = -1f;
-        private class Ring { public Vector3 Origin; public float Start; public readonly HashSet<ulong> Hit = new HashSet<ulong>(); }
-        private readonly List<Ring> rings = new List<Ring>();
+        private readonly List<ExpandingRing> rings = new List<ExpandingRing>();
 
         public int Tolls { get; private set; }
         public int Silenced { get; private set; }
@@ -51,7 +50,7 @@ namespace Deepbound.Enemies
             {
                 tollAt = -1f;
                 Tolls++;
-                rings.Add(new Ring { Origin = transform.position, Start = Time.time });
+                rings.Add(new ExpandingRing(transform.position, TollSpeed, TollReach, Time.time));
                 TollRpc(transform.position);
             }
             base.Update();
@@ -62,19 +61,14 @@ namespace Deepbound.Enemies
             for (int i = rings.Count - 1; i >= 0; i--)
             {
                 var w = rings[i];
-                float r = (Time.time - w.Start) * TollSpeed;
-                if (r > TollReach + 1f) { rings.RemoveAt(i); continue; }
+                w.Advance();
+                if (w.Spent) rings.RemoveAt(i);
                 foreach (var p in PlayerLife.All)
                 {
-                    if (p == null || !p.Targetable || w.Hit.Contains(p.NetworkObjectId)) continue;
-                    var d = p.transform.position - w.Origin;
-                    if (d.y > 0.45f) continue;
-                    d.y = 0f;
-                    if (Mathf.Abs(d.magnitude - r) > 0.8f) continue;
-                    w.Hit.Add(p.NetworkObjectId);
+                    if (!w.Strikes(p, out var outward)) continue;
                     p.Health.Tag("Toll").ServerDamage(damage * 0.4f, w.Origin + Vector3.up, NetworkObjectId);
                     if (p.TryGetComponent<PlayerDebuffs>(out var deb) && deb.ServerSilence(TollSilence)) Silenced++;
-                    if (p.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(d.normalized * 4f + Vector3.up * 1.5f);
+                    if (p.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(outward * 4f + Vector3.up * 1.5f);
                 }
             }
         }

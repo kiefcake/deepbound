@@ -40,6 +40,7 @@ namespace Deepbound.World
             public float Length, Width, Radius, GapAt, GapWidth, Speed;
             public float ArmAt, Until, NextSync;
             public bool Armed;
+            public SweptBand Band;
             public byte Id;
             public ulong Target, Cells;
             public readonly HashSet<Health> Struck = new HashSet<Health>();
@@ -655,9 +656,14 @@ namespace Deepbound.World
             }
         }
 
+        public void ServerDebugSurge(Vector3 start, Vector3 dir, float length, float speed) => shiftZones.Add(new ShiftZone
+        {
+            Kind = ArenaShift.Surge, At = start, Dir = dir, Length = length, Width = 6f, Speed = speed, ArmAt = Time.time, Until = Time.time + length / speed + 0.3f,
+        });
+
         private void TickSurge(ShiftZone z)
         {
-            float crest = (Time.time - z.ArmAt) * z.Speed;
+            z.Band.Advance((Mathf.Min(Time.time, z.Until) - z.ArmAt) * z.Speed);
             var across = Vector3.Cross(Vector3.up, z.Dir);
             foreach (var p in StandingPlayers())
             {
@@ -666,7 +672,7 @@ namespace Deepbound.World
                 var rel = p.transform.position - z.At;
                 if (Mathf.Abs(rel.y) > SurgeHeight + 0.2f) continue;
                 float along = Vector3.Dot(rel, z.Dir), lat = Vector3.Dot(rel, across);
-                if (Mathf.Abs(along - crest) > SurgeCrest + h.BodyRadius || Mathf.Abs(lat) > z.Width / 2f) continue;
+                if (!z.Band.Covers(along, SurgeCrest + h.BodyRadius) || Mathf.Abs(lat) > z.Width / 2f) continue;
                 if (Mathf.Abs(lat - z.GapAt) < z.GapWidth / 2f - h.BodyRadius * 0.3f) continue;
                 z.Struck.Add(h);
                 HitPlayer(h, SurgeBite, p.transform.position - z.Dir, z.Dir * SurgeKnock + Vector3.up * 3.5f);

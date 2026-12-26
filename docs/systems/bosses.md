@@ -161,7 +161,7 @@ scaling). Heal pylons feed only the arena guardian, never a lair keeper.
   enemy ones are always red, safe spaces gold. `Difficulty.Tell(depth)` shortens tells from x1.0 to x0.72 at depth 8.
   Every telegraph has a body cue and a sound.
 - DASHES: charge, shield charge, Blink (vanish, arrive, a nova after a hop back) and Leap (a landing ring, Hit x1.5).
-  HUNTS from depth 1 for bosses that use them; REPULSE if hugged for 3 s; shockwaves you must jump. The CHAIN (a far
+  HUNTS from depth 1 for bosses that use them; REPULSE if hugged for 3 s; shockwaves you must jump (`Combat/ExpandingRing`, shared with the toll and bell rings: one hit per player; rings, bolt walls and the arena surge all test through `SweptBand`, which covers the ground crossed since the last frame). The CHAIN (a far
   player is dragged in along a red line) misses a player inside dodge frames.
 - STAGGER: weak points, stuns, kicks and bashes fill a meter; full = BROKEN for 3.5 s (x1.5 taken, patterns cut).
   Boss stuns are capped short (0.5 s) and cancel a charging wind-up, a rend or a maelstrom.
