@@ -242,6 +242,17 @@ namespace Deepbound.Art
             return map;
         }
 
+        // A mesh built by code reaches the GPU only when first drawn, which would be a freeze on entering its room.
+        public static void Upload(Transform root)
+        {
+            var sent = new HashSet<Mesh>();
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var mesh = filter.sharedMesh;
+                if (mesh != null && mesh.isReadable && sent.Add(mesh)) mesh.UploadMeshData(false);
+            }
+        }
+
         public static void MergeRig(HumanoidRig rig)
         {
             if (rig == null) return;
@@ -268,10 +279,16 @@ namespace Deepbound.Art
         public class Batcher
         {
             private readonly Dictionary<string, List<CombineInstance>> parts = new Dictionary<string, List<CombineInstance>>();
+            private readonly Dictionary<string, List<CombineInstance>> decor = new Dictionary<string, List<CombineInstance>>();
 
-            public void Add(Mesh mesh, string material, Matrix4x4 transform)
+            public void Add(Mesh mesh, string material, Matrix4x4 transform) => Into(parts, mesh, material, transform);
+
+            // Drawn with the rest of its material, but left out of the collider and so out of the navmesh.
+            public void AddDecor(Mesh mesh, string material, Matrix4x4 transform) => Into(decor, mesh, material, transform);
+
+            private static void Into(Dictionary<string, List<CombineInstance>> group, Mesh mesh, string material, Matrix4x4 transform)
             {
-                if (!parts.TryGetValue(material, out var list)) parts[material] = list = new List<CombineInstance>();
+                if (!group.TryGetValue(material, out var list)) group[material] = list = new List<CombineInstance>();
                 list.Add(new CombineInstance { mesh = mesh, transform = transform });
             }
 
@@ -305,40 +322,103 @@ namespace Deepbound.Art
                 });
             }
 
-            public void Build(Transform parent, string name, bool collide, System.Func<string, Color> tint = null, bool shadows = true)
+            // Drawn in squares `area` metres wide, a lamp redraws only the scenery near it for its shadows and the camera skips what is out of view.
+            public void Build(Transform parent, string name, bool collide, System.Func<string, Color> tint = null, bool shadows = true, float area = 0f)
             {
                 foreach (var pair in parts)
                 {
-                    var mesh = new Mesh { name = name + "_" + pair.Key, indexFormat = IndexFormat.UInt32 };
-                    mesh.CombineMeshes(pair.Value.ToArray(), true, true);
-                    mesh.RecalculateBounds();
-
-                    var go = new GameObject(name + " (" + pair.Key + ")");
+                    string title = name + " (" + pair.Key + ")";
+                    var go = new GameObject(title);
                     go.transform.SetParent(parent, false);
                     go.isStatic = true;
-                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    go.AddComponent<MergedMesh>().Mesh = mesh;
-                    var renderer = go.AddComponent<MeshRenderer>();
-                    if (!shadows) renderer.shadowCastingMode = ShadowCastingMode.Off;
-                    int hash = pair.Key.IndexOf('#');
-                    string matName = hash >= 0 ? pair.Key.Substring(0, hash) : pair.Key;
-                    if (matName.StartsWith("@"))
+                    if (area <= 0f || collide)
                     {
-                        renderer.sharedMaterial = ModelKit.Baked(matName.Substring(1));
-                        if (collide) go.AddComponent<MeshCollider>().sharedMesh = mesh;
-                        continue;
+                        var whole = Combine(name + "_" + pair.Key, pair.Value);
+                        go.AddComponent<MergedMesh>().Mesh = whole;
+                        if (area <= 0f) Show(go, whole, pair.Key, tint, shadows);
+                        else KeepShapeOnly(whole);
+                        if (collide) go.AddComponent<MeshCollider>().sharedMesh = whole;
                     }
-                    renderer.sharedMaterial = ArtLibrary.Get(matName);
-                    if (hash >= 0 && ColorUtility.TryParseHtmlString(pair.Key.Substring(hash), out var own)) ArtLibrary.Tint(renderer, own);
-                    else if (tint != null)
+                    if (area <= 0f) continue;
+
+                    // Only after the collider mesh is combined: this adds the decor to the solid list itself.
+                    var drawn = pair.Value;
+                    if (decor.Remove(pair.Key, out var extra)) drawn.AddRange(extra);
+                    // Under the collider, or named as skipped (Decor): PropColliders would give any other renderer a box.
+                    foreach (var part in ByArea(drawn, area))
                     {
-                        var c = tint(pair.Key);
-                        if (c != Color.white) ArtLibrary.Tint(renderer, c);
+                        var piece = new GameObject(title);
+                        piece.transform.SetParent(go.transform, false);
+                        piece.isStatic = true;
+                        var mesh = Combine(name + "_" + pair.Key, part);
+                        piece.AddComponent<MergedMesh>().Mesh = mesh;
+                        Show(piece, mesh, pair.Key, tint, shadows);
                     }
-                    if (collide) go.AddComponent<MeshCollider>().sharedMesh = mesh;
                 }
+                foreach (var pair in decor)
+                    foreach (var part in area > 0f ? ByArea(pair.Value, area) : new[] { pair.Value })
+                    {
+                        var piece = new GameObject(name + " Decor (" + pair.Key + ")");
+                        piece.transform.SetParent(parent, false);
+                        piece.isStatic = true;
+                        var mesh = Combine(name + "_" + pair.Key, part);
+                        piece.AddComponent<MergedMesh>().Mesh = mesh;
+                        Show(piece, mesh, pair.Key, tint, shadows);
+                    }
 
                 parts.Clear();
+                decor.Clear();
+            }
+
+            private static Mesh Combine(string name, List<CombineInstance> from)
+            {
+                var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
+                mesh.CombineMeshes(from.ToArray(), true, true);
+                mesh.RecalculateBounds();
+                return mesh;
+            }
+
+            // Stays readable: the navmesh is baked from it at runtime.
+            private static void KeepShapeOnly(Mesh mesh)
+            {
+                mesh.normals = null;
+                mesh.tangents = null;
+                mesh.uv = null;
+                mesh.colors32 = null;
+            }
+
+            private static IEnumerable<List<CombineInstance>> ByArea(List<CombineInstance> from, float area)
+            {
+                var areas = new Dictionary<Vector2Int, List<CombineInstance>>();
+                foreach (var part in from)
+                {
+                    var at = part.transform.MultiplyPoint3x4(part.mesh.bounds.center);
+                    var key = new Vector2Int(Mathf.FloorToInt(at.x / area), Mathf.FloorToInt(at.z / area));
+                    if (!areas.TryGetValue(key, out var list)) areas[key] = list = new List<CombineInstance>();
+                    list.Add(part);
+                }
+                return areas.Values;
+            }
+
+            private static void Show(GameObject go, Mesh mesh, string key, System.Func<string, Color> tint, bool shadows)
+            {
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = go.AddComponent<MeshRenderer>();
+                if (!shadows) renderer.shadowCastingMode = ShadowCastingMode.Off;
+                int hash = key.IndexOf('#');
+                string matName = hash >= 0 ? key.Substring(0, hash) : key;
+                if (matName.StartsWith("@"))
+                {
+                    renderer.sharedMaterial = ModelKit.Baked(matName.Substring(1));
+                    return;
+                }
+                renderer.sharedMaterial = ArtLibrary.Get(matName);
+                if (hash >= 0 && ColorUtility.TryParseHtmlString(key.Substring(hash), out var own)) ArtLibrary.Tint(renderer, own);
+                else if (tint != null)
+                {
+                    var c = tint(key);
+                    if (c != Color.white) ArtLibrary.Tint(renderer, c);
+                }
             }
         }
     }
