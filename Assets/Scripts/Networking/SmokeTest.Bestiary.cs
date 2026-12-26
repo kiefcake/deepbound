@@ -137,8 +137,22 @@ namespace Deepbound.Networking
                 while (lod != null && !lod.Ready) yield return null;
                 int tris = lod != null ? lod.FullTriangles : 0;
                 if (lod != null) lodTris[label] = (lod.FullTriangles, lod.ReducedTriangles);
-                Debug.Log("[Bestiary] " + label + " tris=" + tris + " lod1=" + (lod != null ? lod.ReducedTriangles : 0) + " heaviest " + string.Join(", ", heavy.GetRange(0, Mathf.Min(40, heavy.Count)).ConvertAll(kv => kv.Key + " " + kv.Value)));
-                yield return Views(holder, holder, label, rig.TryGetComponent<LODGroup>(out var group) ? group : null, RigViews);
+                var shown = holder.GetComponentsInChildren<Renderer>();
+                var mats = new System.Collections.Generic.HashSet<Material>();
+                var perPivot = new System.Collections.Generic.Dictionary<string, int>();
+                foreach (var r in shown)
+                {
+                    if (r == null) continue;
+                    mats.Add(r.sharedMaterial);
+                    var pivot = r.transform.parent != null ? r.transform.parent.name : "-";
+                    perPivot.TryGetValue(pivot, out int had);
+                    perPivot[pivot] = had + 1;
+                }
+                var busy = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, int>>(perPivot);
+                busy.Sort((x, y) => y.Value.CompareTo(x.Value));
+                Debug.Log("[Bestiary] " + label + " tris=" + tris + " lod1=" + (lod != null ? lod.ReducedTriangles : 0) + " renderers=" + shown.Length + " materials=" + mats.Count
+                    + " pivots " + string.Join(", ", busy.GetRange(0, Mathf.Min(8, busy.Count)).ConvertAll(kv => kv.Key + " " + kv.Value)) + " heaviest " + string.Join(", ", heavy.GetRange(0, Mathf.Min(40, heavy.Count)).ConvertAll(kv => kv.Key + " " + kv.Value)));
+                yield return Views(holder, holder, label, lod, RigViews);
             }
             foreach (var (label, build) in FolkEntries())
             {
@@ -162,17 +176,17 @@ namespace Deepbound.Networking
                 roomFull += t.full;
                 roomReduced += t.reduced;
             }
-            if (whole) Debug.Log("[Bestiary] room8 lod0=" + roomFull + " lod1=" + roomReduced + " simplify " + RigLod.SimplifyMs.ToString("F0") + " ms over " + RigLod.Cached + " meshes");
+            if (whole) Debug.Log("[Bestiary] room8 lod0=" + roomFull + " lod1=" + roomReduced + " main thread " + RigLod.MainThreadMs.ToString("F0") + " ms over " + RigLod.Cached + " meshes");
             RenderSettings.fog = fog;
             Object.Destroy(cam.gameObject);
             Object.Destroy(stage.gameObject);
 
-            IEnumerator Views(Transform holder, Transform subject, string label, LODGroup group, (float yaw, string tag, float top)[] views)
+            IEnumerator Views(Transform holder, Transform subject, string label, RigLodSwitch lod, (float yaw, string tag, float top)[] views)
             {
                 foreach (var (yaw, tag, top) in views)
                 {
                     holder.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                    if (group != null) group.ForceLOD(tag.StartsWith("lod1") ? 1 : -1);
+                    if (lod != null) lod.Force(tag.StartsWith("lod1") ? RigLodSwitch.Far : RigLodSwitch.Near);
                     yield return null;
                     var head = top < 0.3f ? subject.Find("Neck") : null;
                     var frame = head != null ? head : subject;
@@ -200,7 +214,7 @@ namespace Deepbound.Networking
             }
         }
 
-        private static readonly (float yaw, string tag, float top)[] RigViews = { (0f, "front", 1f), (35f, "quarter", 1f), (20f, "bust", 0.42f), (35f, "lod1", 1f), (150f, "lod1back", 1f) };
+        private static readonly (float yaw, string tag, float top)[] RigViews = { (0f, "front", 1f), (35f, "quarter", 1f), (90f, "side", 1f), (180f, "back", 1f), (20f, "bust", 0.42f), (35f, "lod1", 1f), (150f, "lod1back", 1f) };
         private static readonly (float yaw, string tag, float top)[] FolkViews = { (0f, "front", 1f), (35f, "quarter", 1f), (15f, "face", 0.17f), (-70f, "profile", 0.17f) };
 
         private static List<(string label, System.Func<Transform, Transform> build)> FolkEntries()

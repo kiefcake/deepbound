@@ -40,6 +40,7 @@ namespace Deepbound.Art
                 r.receiveShadows = false;
             }
             MeshKit.MergeRig(rig);
+            RigLod.Build(rig);
             var echo = root.AddComponent<RoomEcho>();
             echo.rig = rig;
             echo.parts = rig.GetComponentsInChildren<Renderer>(true);

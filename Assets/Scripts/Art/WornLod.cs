@@ -12,6 +12,7 @@ namespace Deepbound.Art
             public double Cost;
             public int U, V, StampU, StampV;
             public Vector3 At;
+            public float Along;
         }
 
         private sealed class Heap
@@ -62,12 +63,51 @@ namespace Deepbound.Art
             return n;
         }
 
-        public static Mesh Simplify(Mesh source, int target)
+        public readonly struct Source
         {
-            var srcVerts = source.vertices;
-            var srcUv = source.uv;
+            public readonly Vector3[] Vertices;
+            public readonly Vector2[] Uv;
+            public readonly int[] Triangles;
+
+            public Source(Vector3[] vertices, Vector2[] uv, int[] triangles)
+            {
+                Vertices = vertices;
+                Uv = uv;
+                Triangles = triangles;
+            }
+        }
+
+        public sealed class Shape
+        {
+            internal List<Vector3> Vertices, Normals;
+            internal List<Vector2> Uv;
+            internal List<int> Triangles;
+
+            public Mesh ToMesh(string name)
+            {
+                var mesh = new Mesh { name = name };
+                if (Vertices.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                mesh.SetVertices(Vertices);
+                mesh.SetNormals(Normals);
+                mesh.SetUVs(0, Uv);
+                mesh.SetTriangles(Triangles, 0);
+                mesh.RecalculateBounds();
+                return mesh;
+            }
+        }
+
+        public static Source Read(Mesh mesh, Vector3[] vertices) => new Source(vertices, mesh.uv, mesh.triangles);
+
+        // keepSeams is for textured models: without it each position keeps one UV, which smears the texture across UV seams.
+        public static Mesh Simplify(Mesh source, int target, bool keepSeams = false) => Reduce(Read(source, source.vertices), target, keepSeams).ToMesh("WornLod");
+
+        // Runs on a worker thread for enemy rigs: no Unity object may be touched here or in anything it calls.
+        public static Shape Reduce(Source source, int target, bool keepSeams = false)
+        {
+            var srcVerts = source.Vertices;
+            var srcUv = source.Uv;
             bool hasUv = srcUv != null && srcUv.Length == srcVerts.Length;
-            var srcTris = source.triangles;
+            var srcTris = source.Triangles;
 
             var weld = new Dictionary<Vector3Int, int>();
             var remap = new int[srcVerts.Length];
@@ -89,14 +129,17 @@ namespace Deepbound.Art
 
             int vc = pos.Count;
             var faces = new List<int>(srcTris.Length);
+            var corners = keepSeams && hasUv ? new List<Vector2>(srcTris.Length) : null;
             for (int i = 0; i + 2 < srcTris.Length; i += 3)
             {
                 int a = remap[srcTris[i]], b = remap[srcTris[i + 1]], c = remap[srcTris[i + 2]];
                 if (a == b || b == c || a == c) continue;
                 faces.Add(a); faces.Add(b); faces.Add(c);
+                if (corners == null) continue;
+                corners.Add(srcUv[srcTris[i]]); corners.Add(srcUv[srcTris[i + 1]]); corners.Add(srcUv[srcTris[i + 2]]);
             }
             int fc = faces.Count / 3, alive = fc;
-            if (alive <= target) return Build(pos, uv, faces, null);
+            if (alive <= target) return Build(pos, uv, corners, faces, null);
 
             var faceAlive = new bool[fc];
             var around = new List<int>[vc];
@@ -117,21 +160,23 @@ namespace Deepbound.Art
                 }
                 Count(edgeUse, a, b); Count(edgeUse, b, c); Count(edgeUse, c, a);
             }
+            var seams = corners != null ? new Seams(faces, corners, faceAlive, around) : null;
             for (int f = 0; f < fc; f++)
             {
                 int a = faces[f * 3], b = faces[f * 3 + 1], c = faces[f * 3 + 2];
                 var n = Vector3.Cross(pos[b] - pos[a], pos[c] - pos[a]);
-                if (n.sqrMagnitude < 1e-24f) continue;
-                n.Normalize();
-                Border(q, edgeUse, pos, a, b, n);
-                Border(q, edgeUse, pos, b, c, n);
-                Border(q, edgeUse, pos, c, a, n);
+                float area = n.magnitude;
+                if (area < 1e-12f) continue;
+                n /= area;
+                Border(q, edgeUse, seams, pos, a, b, n);
+                Border(q, edgeUse, seams, pos, b, c, n);
+                Border(q, edgeUse, seams, pos, c, a, n);
             }
 
             var stamp = new int[vc];
             var dead = new bool[vc];
             var heap = new Heap();
-            foreach (var e in edgeUse.Keys) Push(heap, q, pos, stamp, (int)(e >> 32), (int)(e & 0xffffffff));
+            foreach (var e in edgeUse.Keys) Push(heap, q, pos, stamp, seams, (int)(e >> 32), (int)(e & 0xffffffff));
 
             var ring = new HashSet<int>();
             while (alive > target && heap.Count > 0)
@@ -140,6 +185,7 @@ namespace Deepbound.Art
                 if (dead[e.U] || dead[e.V] || stamp[e.U] != e.StampU || stamp[e.V] != e.StampV) continue;
                 if (Flips(faces, faceAlive, around, pos, e.U, e.V, e.At) || Flips(faces, faceAlive, around, pos, e.V, e.U, e.At)) continue;
                 int u = e.U, v = e.V;
+                seams?.Collapse(u, v, e.Along);
                 pos[u] = e.At;
                 for (int k = 0; k < 10; k++) q[u * 10 + k] += q[v * 10 + k];
                 foreach (int f in around[v])
@@ -162,9 +208,92 @@ namespace Deepbound.Art
                         int w = faces[f * 3 + k];
                         if (w != u) ring.Add(w);
                     }
-                foreach (int w in ring) Push(heap, q, pos, stamp, u, w);
+                foreach (int w in ring) Push(heap, q, pos, stamp, seams, u, w);
             }
-            return Build(pos, uv, faces, faceAlive);
+            return Build(pos, uv, corners, faces, faceAlive);
+        }
+
+        // A vertex on a UV seam has one UV per side. Each edge collapse moves every side by its own pair of UVs, and one that
+        // would drag a side with no such pair (a move off the seam) is refused.
+        private sealed class Seams
+        {
+            private readonly List<int> faces;
+            private readonly List<Vector2> corners;
+            private readonly bool[] alive;
+            private readonly List<int>[] around;
+            private readonly List<(Vector2 U, Vector2 V)> pairs = new List<(Vector2, Vector2)>(4);
+
+            public Seams(List<int> faces, List<Vector2> corners, bool[] alive, List<int>[] around)
+            {
+                this.faces = faces;
+                this.corners = corners;
+                this.alive = alive;
+                this.around = around;
+            }
+
+            private int Corner(int f, int v) => faces[f * 3] == v ? f * 3 : faces[f * 3 + 1] == v ? f * 3 + 1 : faces[f * 3 + 2] == v ? f * 3 + 2 : -1;
+
+            private void Pair(int u, int v)
+            {
+                pairs.Clear();
+                foreach (int f in around[u])
+                {
+                    if (!alive[f]) continue;
+                    int cv = Corner(f, v);
+                    if (cv < 0) continue;
+                    var pair = (corners[Corner(f, u)], corners[cv]);
+                    if (!pairs.Contains(pair)) pairs.Add(pair);
+                }
+            }
+
+            public bool Splits(int u, int v)
+            {
+                Pair(u, v);
+                return pairs.Count > 1;
+            }
+
+            public void Allowed(int u, int v, out bool toU, out bool toV)
+            {
+                Pair(u, v);
+                toU = Moves(v, false);
+                toV = Moves(u, true);
+            }
+
+            private bool Moves(int vertex, bool isU)
+            {
+                foreach (int f in around[vertex])
+                {
+                    if (!alive[f]) continue;
+                    var at = corners[Corner(f, vertex)];
+                    int hits = 0;
+                    foreach (var p in pairs) if ((isU ? p.U : p.V).Equals(at)) hits++;
+                    if (hits != 1) return false;
+                }
+                return true;
+            }
+
+            public void Collapse(int u, int v, float along)
+            {
+                Pair(u, v);
+                Shift(u, true, along);
+                Shift(v, false, along);
+            }
+
+            private void Shift(int vertex, bool isU, float along)
+            {
+                if (along == (isU ? 0f : 1f)) return;
+                foreach (int f in around[vertex])
+                {
+                    if (!alive[f]) continue;
+                    int c = Corner(f, vertex);
+                    foreach (var p in pairs)
+                    {
+                        if (!(isU ? p.U : p.V).Equals(corners[c])) continue;
+                        corners[c] = Vector2.LerpUnclamped(p.U, p.V, along);
+                        break;
+                    }
+                }
+            }
         }
 
         private static void Count(Dictionary<long, int> uses, int a, int b)
@@ -174,10 +303,10 @@ namespace Deepbound.Art
             uses[k] = n + 1;
         }
 
-        private static void Border(double[] q, Dictionary<long, int> uses, List<Vector3> pos, int a, int b, Vector3 faceNormal)
+        private static void Border(double[] q, Dictionary<long, int> uses, Seams seams, List<Vector3> pos, int a, int b, Vector3 faceNormal)
         {
             long k = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
-            if (uses[k] != 1) return;
+            if (uses[k] != 1 && (seams == null || !seams.Splits(a, b))) return;
             var edge = pos[b] - pos[a];
             var n = Vector3.Cross(edge, faceNormal);
             float len = n.magnitude;
@@ -206,13 +335,22 @@ namespace Deepbound.Art
             return q0 * x * x + 2 * q1 * x * y + 2 * q2 * x * z + 2 * q3 * x + q4 * y * y + 2 * q5 * y * z + 2 * q6 * y + q7 * z * z + 2 * q8 * z + q9;
         }
 
-        private static void Push(Heap heap, double[] q, List<Vector3> pos, int[] stamp, int u, int v)
+        private static void Push(Heap heap, double[] q, List<Vector3> pos, int[] stamp, Seams seams, int u, int v)
         {
             Vector3 a = pos[u], b = pos[v], mid = (a + b) * 0.5f;
             double ea = Error(q, u, v, a), eb = Error(q, u, v, b), em = Error(q, u, v, mid);
-            var at = em <= ea && em <= eb ? mid : ea <= eb ? a : b;
+            if (seams != null)
+            {
+                seams.Allowed(u, v, out bool toU, out bool toV);
+                if (!toU && !toV) return;
+                if (!toU) ea = double.PositiveInfinity;
+                if (!toV) eb = double.PositiveInfinity;
+                if (!toU || !toV) em = double.PositiveInfinity;
+            }
+            float along = em <= ea && em <= eb ? 0.5f : ea <= eb ? 0f : 1f;
+            var at = along == 0.5f ? mid : along == 0f ? a : b;
             double cost = System.Math.Max(0.0, System.Math.Min(em, System.Math.Min(ea, eb)));
-            heap.Push(new Entry { Cost = cost, U = u, V = v, StampU = stamp[u], StampV = stamp[v], At = at });
+            heap.Push(new Entry { Cost = cost, U = u, V = v, StampU = stamp[u], StampV = stamp[v], At = at, Along = along });
         }
 
         private static bool Flips(List<int> faces, bool[] faceAlive, List<int>[] around, List<Vector3> pos, int moving, int other, Vector3 to)
@@ -233,7 +371,14 @@ namespace Deepbound.Art
             return false;
         }
 
-        private static Mesh Build(List<Vector3> pos, List<Vector2> uv, List<int> faces, bool[] faceAlive)
+        // Vector3.normalized returns zero below a length of 1e-5, which a cross product of millimetre triangles falls under.
+        private static Vector3 Unit(Vector3 v, Vector3 fallback)
+        {
+            float length = v.magnitude;
+            return length > 1e-12f ? v / length : fallback;
+        }
+
+        private static Shape Build(List<Vector3> pos, List<Vector2> uv, List<Vector2> corners, List<int> faces, bool[] faceAlive)
         {
             int fc = faces.Count / 3;
             var normals = new Vector3[fc];
@@ -245,7 +390,7 @@ namespace Deepbound.Art
                 int a = faces[f * 3], b = faces[f * 3 + 1], c = faces[f * 3 + 2];
                 var n = Vector3.Cross(pos[b] - pos[a], pos[c] - pos[a]);
                 areaNormals[f] = n;
-                normals[f] = n.sqrMagnitude > 1e-24f ? n.normalized : Vector3.up;
+                normals[f] = Unit(n, Vector3.up);
                 foreach (int v in new[] { a, b, c })
                 {
                     if (!around.TryGetValue(v, out var list)) around[v] = list = new List<int>(6);
@@ -256,7 +401,7 @@ namespace Deepbound.Art
             var outNormals = new List<Vector3>();
             var outUv = new List<Vector2>();
             var outTris = new List<int>();
-            var made = new Dictionary<(int, Vector3Int), int>();
+            var made = new Dictionary<(int, Vector3Int, Vector2), int>();
             for (int f = 0; f < fc; f++)
             {
                 if (faceAlive != null && !faceAlive[f]) continue;
@@ -265,27 +410,21 @@ namespace Deepbound.Art
                     int v = faces[f * 3 + k];
                     var sum = Vector3.zero;
                     foreach (int g in around[v]) if (Vector3.Dot(normals[g], normals[f]) > SmoothCos) sum += areaNormals[g];
-                    var n = sum.sqrMagnitude > 1e-24f ? sum.normalized : normals[f];
-                    var key = (v, new Vector3Int(Mathf.RoundToInt(n.x * 24f), Mathf.RoundToInt(n.y * 24f), Mathf.RoundToInt(n.z * 24f)));
+                    var n = Unit(sum, normals[f]);
+                    var tex = corners != null ? corners[f * 3 + k] : uv[v];
+                    var key = (v, new Vector3Int(Mathf.RoundToInt(n.x * 24f), Mathf.RoundToInt(n.y * 24f), Mathf.RoundToInt(n.z * 24f)), tex);
                     if (!made.TryGetValue(key, out int idx))
                     {
                         idx = outVerts.Count;
                         made[key] = idx;
                         outVerts.Add(pos[v]);
                         outNormals.Add(n);
-                        outUv.Add(uv[v]);
+                        outUv.Add(tex);
                     }
                     outTris.Add(idx);
                 }
             }
-            var mesh = new Mesh { name = "WornLod" };
-            if (outVerts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            mesh.SetVertices(outVerts);
-            mesh.SetNormals(outNormals);
-            mesh.SetUVs(0, outUv);
-            mesh.SetTriangles(outTris, 0);
-            mesh.RecalculateBounds();
-            return mesh;
+            return new Shape { Vertices = outVerts, Normals = outNormals, Uv = outUv, Triangles = outTris };
         }
     }
 }
