@@ -31,13 +31,13 @@ namespace Deepbound.Art
             rig.GlowColor = GaolerIron;
             rig.GlowRenderers = new[] { eyeL, eyeR };
             rig.StrideLength = 1.5f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 
         private static Transform GaolerKeyHand(Transform root, Color sleeve, Color trim, int path)
         {
-            var left = MeshKit.Pivot(root, "KeyHand", new Vector3(-0.38f, -0.41f, 0.6f), new Vector3(-22f, 20f, 8f));
+            var left = MeshKit.Pivot(root, "KeyHand", new Vector3(-0.31f, -0.33f, 0.62f), new Vector3(-22f, 20f, 8f));
             A.Forearm(left, HandStyle.Plate, sleeve, trim);
             A.Fist(left, HandStyle.Plate, 0.006f, 0f);
             GaolerKeys(MeshKit.Pivot(left, "Keys", new Vector3(0f, 0.02f, 0.04f), new Vector3(-150f, 0f, 0f)), 0.8f, path);
@@ -50,7 +50,7 @@ namespace Deepbound.Art
             int path = PathOf(camera);
             var sleeve = SleeveOf(ClassId.Gaoler, teamColor);
             var trim = TrimOf(ClassId.Gaoler, teamColor);
-            var right = MeshKit.Pivot(root, "ChainHand", new Vector3(0.36f, -0.4f, 0.6f), new Vector3(-24f, -10f, 16f));
+            var right = MeshKit.Pivot(root, "ChainHand", new Vector3(0.3f, -0.32f, 0.62f), new Vector3(-24f, -10f, 16f));
             A.Forearm(right, HandStyle.Plate, sleeve, trim);
             var grip = MeshKit.Pivot(right, "Grip", new Vector3(0f, 0.02f, 0.02f), new Vector3(-10f, 0f, 0f));
             var hold = GaolerChain(grip, 0.8f, path);

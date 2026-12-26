@@ -231,7 +231,15 @@ namespace Deepbound.Art
             Tinted(hat, "Crown", BeastKit.Sweep("hagCrown2", crown, cr, cr, 12), Mat.Cloth, felt * 1.15f, Vector3.zero);
             Tinted(hat, "HatBand", Ring("hagBand", 0.132f, 0.004f, 0.022f), Mat.Leather, new Color(0.25f, 0.18f, 0.1f), new Vector3(0f, 0.02f, 0f));
             Tinted(hat, "HatBand", BeastKit.Block(new Vector3(0.04f, 0.035f, 0.008f), 0.003f), Mat.Steel, new Color(0.5f, 0.48f, 0.4f), new Vector3(0f, 0.02f, 0.134f));
-            rig.Torso.localRotation = Quaternion.Euler(14f, 0f, 0f) * rig.Torso.localRotation;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(14f, 0f, 3f),
+                Head = new Vector3(-9f, 0f, -2f),
+                ArmR = new Vector3(-10f, 0f, 4f),
+                ArmL = new Vector3(-12f, 0f, -4f),
+                LegR = new Vector3(-3f, 0f, 0f),
+                LegL = new Vector3(3f, 0f, 0f),
+            };
         }
 
         private static void DressBellringer(HumanoidRig rig)

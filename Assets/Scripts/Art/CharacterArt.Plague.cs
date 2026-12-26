@@ -96,6 +96,16 @@ namespace Deepbound.Art
             var weak = WeakPoint.Add(t, new Vector3(0f, 0.2f, 0.448f), 0.11f, new Color(0.55f, 1f, 0.2f));
             weak.GetComponent<MeshFilter>().sharedMesh = BeastKit.Blob("plagueRupture", new Vector3(0.03f, 0.026f, 0.016f), 10, 6, q => { float a = Mathf.Atan2(q.x, q.y); return q * (1f + 0.25f * Mathf.Sin(a * 5f)); });
             Tinted(t, "Stitch", BeastKit.Sweep("plagueRuptureLip", BeastKit.Ellipse(new Vector3(0f, 0.2f, 0.45f), new Vector3(0.036f, 0f, 0f), new Vector3(0f, 0.032f, 0f), 12), BeastKit.Fill(12, 0.009f), BeastKit.Fill(12, 0.009f), 4, null, false, true), Mat.Leather, new Color(0.42f, 0.2f, 0.16f), Vector3.zero);
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(8f, -6f, 5f),
+                Head = new Vector3(-16f, 9f, -4f),
+                ArmR = new Vector3(-22f, -6f, 22f),
+                ArmL = new Vector3(-14f, 8f, -24f),
+                LegR = new Vector3(-3f, 0f, 7f),
+                LegL = new Vector3(4f, 0f, -7f),
+                Hips = new Vector3(-0.015f, 0f, 0.02f),
+            };
         }
     }
 }

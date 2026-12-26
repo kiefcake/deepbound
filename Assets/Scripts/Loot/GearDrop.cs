@@ -203,6 +203,7 @@ namespace Deepbound.Loot
             visual = MeshKit.Pivot(transform, "Visual", Vector3.up * 0.45f);
             if (Gear.SlotOf(item.Kind) == GearSlot.Armor) Art.ArmoryKit.Cuirass(visual, color);
             else Art.ArmoryKit.Amulet(visual, color);
+            Art.ArmoryKit.Bake(visual);
 
             bool legendary = item.Quality >= 3;
 

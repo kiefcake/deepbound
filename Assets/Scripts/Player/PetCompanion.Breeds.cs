@@ -29,7 +29,10 @@ namespace Deepbound.Player
                 case Kind.SkullCrab: BuildSkullCrab(root); break;
                 case Kind.VoidJelly: BuildJelly(root); break;
             }
-            MeshKit.MergeParts(root);
+            var moving = new HashSet<Transform>(legs);
+            if (head != null) moving.Add(head);
+            if (tail != null) moving.Add(tail);
+            A.Bake(root, moving);
         }
 
         private static Mesh Ball(float r) => ItemKit.Orb(r, 16, 10);

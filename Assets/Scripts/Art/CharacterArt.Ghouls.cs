@@ -11,10 +11,12 @@ namespace Deepbound.Art
 
         private static void BuildGhoul(HumanoidRig rig)
         {
-            FleshBody(rig, new FleshLook { Skin = GhoulSkin, Girth = 0.78f, Limb = 0.88f, Reach = 1.28f, Claws = true });
+            FleshBody(rig, new FleshLook { Skin = GhoulSkin, Girth = 0.78f, Limb = 0.88f, Reach = 1.3f, Claws = true, Elbow = 34f, Knee = 26f, Thrust = 0.075f });
             var hide = GhoulSkin * 0.72f;
             var tooth = new Color(0.72f, 0.68f, 0.5f);
             var gum = new Color(0.3f, 0.08f, 0.08f);
+            var ridge = GhoulSkin * 1.15f;
+            var pit = new Color(0.05f, 0.04f, 0.03f);
             var t = rig.Torso;
 
             for (int k = 0; k < 5; k++)
@@ -22,24 +24,41 @@ namespace Deepbound.Art
                 {
                     float y = 0.47f - k * 0.055f, w = 0.13f - k * 0.008f;
                     var rib = BeastKit.Curve(6, new Vector3(side * 0.02f, y + 0.01f, 0.118f), new Vector3(side * w * 0.6f, y, 0.115f), new Vector3(side * w, y - 0.03f, 0.06f), new Vector3(side * (w + 0.01f), y - 0.06f, -0.02f));
-                    Tinted(t, "Rib", BeastKit.Sweep("ghoulRib" + k + side, rib, BeastKit.Fill(6, 0.009f), BeastKit.Fill(6, 0.006f), 5, Vector3.up), Mat.Bone, GhoulSkin * 1.12f, Vector3.zero);
+                    Tinted(t, "Rib", BeastKit.Sweep("ghoulRib" + k + side, rib, BeastKit.Fill(6, 0.009f), BeastKit.Fill(6, 0.006f), 5, Vector3.up), Mat.Bone, ridge, Vector3.zero);
                 }
             Tinted(t, "Hump", BeastKit.Blob("ghoulHump", new Vector3(0.2f, 0.15f, 0.14f), 12, 9, p =>
             {
                 p.y += 0.04f * Mathf.Exp(-Mathf.Pow(p.x / 0.08f, 2f)) * Mathf.Clamp01(p.y / 0.15f + 0.4f);
                 return p;
             }), Mat.Bone, hide, new Vector3(0f, 0.54f, -0.1f));
-            for (int k = 0; k < 8; k++)
+            const int vertebrae = 11;
+            var spine = new Vector3[vertebrae];
+            for (int k = 0; k < vertebrae; k++)
             {
-                float r = 0.026f - k * 0.0018f;
-                var knob = Tinted(t, "SpineKnob", BeastKit.Horn(r * 2.4f, r, 30f, 0f, 0, 5, 3), Mat.Bone, GhoulSkin * 1.2f, new Vector3(0f, 0.66f - k * 0.08f, -0.2f + k * 0.02f - (k < 3 ? 0.03f : 0f)), new Vector3(-120f + k * 6f, 0f, 0f));
-                knob.transform.localScale = new Vector3(1f, 1f, 0.7f);
+                float y = 0.66f - k * 0.062f;
+                spine[k] = new Vector3(0f, y, -GhoulBack(y));
             }
+            Tinted(t, "Spine", BeastKit.Sweep("ghoulSpine", spine, BeastKit.Taper(vertebrae, 0.03f, 0.022f), BeastKit.Taper(vertebrae, 0.022f, 0.016f), 6), Mat.Bone, hide, Vector3.zero);
+            for (int k = 0; k < vertebrae; k++)
+            {
+                float r = 0.03f - k * 0.0016f;
+                var tangent = spine[Mathf.Min(k + 1, vertebrae - 1)] - spine[Mathf.Max(k - 1, 0)];
+                var outward = Vector3.Cross(Vector3.right, tangent).normalized;
+                var knob = Tinted(t, "SpineKnob", BeastKit.Horn(r * (k < 5 ? 2.2f : 1.6f), r, 26f, 0f, 0, 5, 3), Mat.Bone, ridge, spine[k] + outward * 0.006f,
+                    Quaternion.LookRotation(-tangent.normalized, outward).eulerAngles);
+                knob.transform.localScale = new Vector3(1f, 1f, 0.6f);
+            }
+            foreach (float side in BothSides)
+                Tinted(t, "Blade", BeastKit.Blob("ghoulBlade", new Vector3(0.06f, 0.085f, 0.022f), 9, 6, q =>
+                {
+                    q.x *= 1f - 0.45f * Mathf.Clamp01(-q.y / 0.085f);
+                    return q;
+                }), Mat.Bone, GhoulSkin, new Vector3(side * 0.085f, 0.5f, -GhoulBack(0.5f) + 0.02f), new Vector3(-14f, side * -24f, side * 10f));
             Tinted(t, "Gut", BeastKit.Blob("ghoulGut", new Vector3(0.105f, 0.075f, 0.085f), 10, 7, p =>
             {
                 if (p.y < 0f) p.z *= 1.15f;
                 return p;
-            }), Mat.Bone, hide * 1.1f, new Vector3(0f, 0.09f, 0.055f));
+            }), Mat.Bone, hide, new Vector3(0f, 0.09f, 0.055f));
 
             var head = rig.Head;
             Tinted(head, "Skull", BeastKit.Blob("ghoulSkull", new Vector3(0.105f, 0.118f, 0.15f), 14, 10, p =>
@@ -55,14 +74,14 @@ namespace Deepbound.Art
                 if (p.z > 0f) p.y *= 1f - 0.35f * p.z / 0.085f;
                 if (p.y < 0f) p.y *= 0.6f;
                 return p;
-            }), Mat.Bone, GhoulSkin * 0.92f, new Vector3(0f, 0.085f, 0.1f), new Vector3(10f, 0f, 0f));
+            }), Mat.Bone, GhoulSkin, new Vector3(0f, 0.085f, 0.1f), new Vector3(10f, 0f, 0f));
             foreach (float side in BothSides)
             {
-                Tinted(head, "Nostril", BeastKit.Egg(new Vector3(0.009f, 0.006f, 0.008f), 6, 4), Mat.Dark, gum * 0.4f, new Vector3(side * 0.016f, 0.1f, 0.18f), new Vector3(-20f, side * 20f, 0f));
+                Tinted(head, "Nostril", BeastKit.Egg(new Vector3(0.009f, 0.006f, 0.008f), 6, 4), Mat.Dark, pit, new Vector3(side * 0.016f, 0.1f, 0.18f), new Vector3(-20f, side * 20f, 0f));
                 Tinted(head, "Cheek", BeastKit.Egg(new Vector3(0.03f, 0.022f, 0.04f), 8, 5), Mat.Bone, hide, new Vector3(side * 0.062f, 0.1f, 0.075f), new Vector3(0f, side * 20f, 0f));
                 var brow = BeastKit.Curve(5, new Vector3(side * 0.012f, 0.205f, 0.12f), new Vector3(side * 0.05f, 0.198f, 0.118f), new Vector3(side * 0.085f, 0.21f, 0.07f));
                 Tinted(head, "Brow", BeastKit.Sweep("ghoulBrow" + side, brow, BeastKit.Taper(5, 0.018f, 0.01f), BeastKit.Taper(5, 0.012f, 0.007f), 6, Vector3.up), Mat.Bone, hide, Vector3.zero);
-                Tinted(head, "Socket", BeastKit.Egg(new Vector3(0.022f, 0.016f, 0.01f), 8, 5), Mat.Dark, new Color(0.05f, 0.04f, 0.03f), new Vector3(side * 0.04f, 0.168f, 0.118f), new Vector3(0f, side * 18f, 0f));
+                Tinted(head, "Socket", BeastKit.Egg(new Vector3(0.022f, 0.016f, 0.01f), 8, 5), Mat.Dark, pit, new Vector3(side * 0.04f, 0.168f, 0.118f), new Vector3(0f, side * 18f, 0f));
             }
             for (int i = 0; i < 7; i++)
             {
@@ -91,7 +110,7 @@ namespace Deepbound.Art
             foreach (float side in BothSides)
             {
                 var ear = BeastKit.Extrude("ghoulEar", new[] { new Vector2(0f, 0f), new Vector2(0.03f, 0.01f), new Vector2(0.05f, 0.05f), new Vector2(0.035f, 0.085f), new Vector2(0.06f, 0.13f), new Vector2(0.02f, 0.07f), new Vector2(-0.005f, 0.03f) }, 0.006f, 0.002f);
-                Tinted(head, "Ear", ear, Mat.Bone, GhoulSkin * 0.9f, new Vector3(side * 0.095f, 0.16f, -0.02f), new Vector3(-35f, side * 70f, side * -60f));
+                Tinted(head, "Ear", ear, Mat.Bone, hide, new Vector3(side * 0.095f, 0.16f, -0.02f), new Vector3(-35f, side * 70f, side * -60f));
             }
             for (int k = 0; k < 9; k++)
             {
@@ -102,7 +121,7 @@ namespace Deepbound.Art
                 Tinted(head, "Hair", BeastKit.Sweep("ghoulHair" + k, strand, BeastKit.Taper(5, 0.009f, 0.002f), BeastKit.Taper(5, 0.005f, 0.0015f), 4), Mat.Cloth, new Color(0.09f, 0.09f, 0.08f), Vector3.zero);
             }
 
-            Tinted(rig.Hips, "Rags", BeastKit.Drape("ghoulRags", new[] { new Vector2(0.15f, 0.07f), new Vector2(0.17f, -0.05f), new Vector2(0.2f, -0.2f), new Vector2(0.22f, -0.34f) }, 0f, 360f, 7, 0.02f, 0.13f, 11, 0.85f, 0.006f, 28, 5),
+            Tinted(rig.Hips, "Rags", BeastKit.Drape("ghoulLoin", new[] { new Vector2(0.15f, 0.07f), new Vector2(0.17f, -0.03f), new Vector2(0.195f, -0.13f), new Vector2(0.215f, -0.22f) }, 0f, 360f, 7, 0.02f, 0.13f, 11, 0.85f, 0.006f, 28, 5),
                 Mat.Cloth, new Color(0.25f, 0.22f, 0.18f), Vector3.zero);
             Tinted(rig.Hips, "RagBelt", BeastKit.Sweep("ghoulRagBelt", BeastKit.Ellipse(new Vector3(0f, 0.05f, 0f), new Vector3(0.158f, 0f, 0f), new Vector3(0f, 0f, 0.136f), 14), BeastKit.Fill(14, 0.012f), BeastKit.Fill(14, 0.012f), 5, null, false, true),
                 Mat.Cloth, new Color(0.2f, 0.17f, 0.13f), Vector3.zero);
@@ -110,14 +129,30 @@ namespace Deepbound.Art
             {
                 float a = i * 90f + 35f;
                 var dir = Quaternion.Euler(0f, a, 0f);
-                Tinted(rig.Hips, "RagStrip", BeastKit.Patch("ghoulStrip" + i, 2, 5, (u, v) => dir * new Vector3((u - 0.5f) * 0.05f * (1f - v * 0.5f), -0.3f - v * (0.18f + (i % 2) * 0.1f), 0.2f + 0.02f * v + 0.008f * Mathf.Sin(v * 7f + i)), 0.005f, Vector3.zero),
-                    Mat.Cloth, new Color(0.2f, 0.18f, 0.15f), Vector3.zero);
+                Tinted(rig.Hips, "RagStrip", BeastKit.Patch("ghoulLoinStrip" + i, 2, 5, (u, v) => dir * new Vector3((u - 0.5f) * 0.05f * (1f - v * 0.5f), -0.19f - v * (0.18f + (i % 2) * 0.1f), 0.205f + 0.02f * v + 0.008f * Mathf.Sin(v * 7f + i)), 0.005f, Vector3.zero),
+                    Mat.Cloth, new Color(0.25f, 0.22f, 0.18f), Vector3.zero);
             }
 
             rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
-            rig.Torso.localRotation = Quaternion.Euler(30f, 0f, 0f) * rig.Torso.localRotation;
-            rig.Head.localRotation = Quaternion.Euler(-24f, 0f, 0f) * rig.Head.localRotation;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(30f, 7f, -4f),
+                Head = new Vector3(-36f, -10f, 7f),
+                ArmR = new Vector3(-36f, -8f, 12f),
+                ArmL = new Vector3(-26f, 10f, -15f),
+                LegR = new Vector3(-9f, 0f, 3f),
+                LegL = new Vector3(7f, 0f, -4f),
+                Hips = new Vector3(0.018f, 0f, -0.03f),
+            };
             rig.StrideLength = 1.0f;
+        }
+
+        private static float GhoulBack(float y)
+        {
+            float chest = 0.0975f * 0.92f * Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow((y - 0.33f) / 0.27f, 2f))) + 0.02f;
+            float hump = 0.1f + 0.14f * Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow((y - 0.54f) / 0.15f, 2f)));
+            float waist = y < 0.2f ? 0.083f : 0f;
+            return Mathf.Max(chest, hump, waist) + 0.004f;
         }
 
         private static void BuildHoarder(HumanoidRig rig)
@@ -270,8 +305,15 @@ namespace Deepbound.Art
             Tinted(pouch, "Coin", BeastKit.Blob("hoarderCoin", new Vector3(0.02f, 0.003f, 0.02f), 10, 3), Mat.Gold, HoarderGold, new Vector3(0.03f, 0.15f, 0.01f), new Vector3(60f, 0f, 30f));
 
             rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
-            rig.Torso.localRotation = Quaternion.Euler(22f, 0f, 0f) * rig.Torso.localRotation;
-            rig.Head.localRotation = Quaternion.Euler(-16f, 0f, 0f) * rig.Head.localRotation;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(18f, -5f, 3f),
+                Head = new Vector3(-14f, 6f, -3f),
+                ArmR = new Vector3(-22f, 0f, 8f),
+                ArmL = new Vector3(-10f, 0f, -12f),
+                LegR = new Vector3(-4f, 0f, 4f),
+                LegL = new Vector3(4f, 0f, -4f),
+            };
             rig.StrideLength = 1.3f;
         }
     }

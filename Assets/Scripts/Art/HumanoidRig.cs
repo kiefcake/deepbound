@@ -126,6 +126,14 @@ namespace Deepbound.Art
 
         public GaitKind Gait;
 
+        public struct Stance
+        {
+            public Vector3 Torso, Head, ArmR, ArmL, LegR, LegL, Hips;
+        }
+
+        public Stance Rest;
+        private float restBody = 1f, restArms = 1f;
+
         public float Crouch;
 
         public float Menace;
@@ -1413,6 +1421,18 @@ namespace Deepbound.Art
                 head += new Vector3(headPitch, headYaw * (1f - GazeTorsoShare), 0f);
                 torso.y += headYaw * GazeTorsoShare;
             }
+
+            bool lying = Downed || action == RigAction.Death;
+            restBody = Mathf.MoveTowards(restBody, lying ? 0f : 1f, dt * 4f);
+            restArms = Mathf.MoveTowards(restArms, action == RigAction.None && !lying ? 1f : 0f, dt * 6f);
+            float restLegs = restBody * (1f - walkAmount);
+            torso += Rest.Torso * restBody;
+            head += Rest.Head * restBody;
+            armR += Rest.ArmR * restArms;
+            armL += Rest.ArmL * restArms;
+            legR += Rest.LegR * restLegs;
+            legL += Rest.LegL * restLegs;
+            hipsOffset += Rest.Hips * restBody;
 
             float rate = action == RigAction.Swing || action == RigAction.Slam || action == RigAction.Bash || action == RigAction.Lob || action == RigAction.Thrust || action == RigAction.Fan || action == RigAction.Lash
                 || action == RigAction.Stomp || action == RigAction.JumpSlam || action == RigAction.Grab || action == RigAction.Backhand

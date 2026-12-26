@@ -631,6 +631,16 @@ namespace Deepbound.Art
                 Tint(MeshKit.Part(belt, "NetHook", BeastKit.Horn(0.09f, 0.008f, -160f, 0f, 1, 5, 8), Mat.Steel, at, new Vector3(180f, (-80f + c * 20f), 0f)), rust);
                 Tint(MeshKit.Part(belt, "NetHook", BeastKit.Egg(new Vector3(0.022f, 0.016f, 0.022f), 7, 4), Mat.Wood, Knot(c + 1 < cols ? c + 1 : c, 2), Vector3.zero), new Color(0.55f, 0.4f, 0.26f));
             }
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(24f, -5f, 4f),
+                Head = new Vector3(-30f, 7f, -2f),
+                ArmR = new Vector3(-26f, -4f, 10f),
+                ArmL = new Vector3(-18f, 6f, -13f),
+                LegR = new Vector3(-6f, 0f, 4f),
+                LegL = new Vector3(6f, 0f, -4f),
+                Hips = new Vector3(0f, 0f, -0.03f),
+            };
         }
 
         public static void Rot(HumanoidRig rig)
@@ -690,21 +700,25 @@ namespace Deepbound.Art
                 Glow(MeshKit.Part(wound, "WoundGlow", BeastKit.Sweep("rotDrip" + i, BeastKit.Curve(5, drip, drip + new Vector3(0f, -0.04f - 0.02f * i, 0.012f), drip + new Vector3(0.004f, -0.08f - 0.03f * (i % 2), 0.01f)), BeastKit.Taper(5, 0.008f, 0.004f), BeastKit.Taper(5, 0.006f, 0.003f), 4), Mat.Glow, Vector3.zero), bile * 0.7f, glow);
             }
 
-            foreach (float s in new[] { -1f, 1f })
-                Tint(MeshKit.Part(t, "ShoulderSlab", BeastKit.Blob("rotShoulder", new Vector3(0.17f, 0.13f, 0.17f), 12, 8, p => p + p.normalized * 0.01f * Mathf.Sin(p.x * 30f + p.z * 20f)), Mat.Bone, new Vector3(s * 0.27f, 0.6f, -0.02f)), flesh);
-            foreach (var arm in new[] { rig.ArmL, rig.ArmR })
-            {
-                if (arm == null) continue;
-                Tint(MeshKit.Part(arm, "FatArm", BeastKit.Sweep("rotUpperArm", BeastKit.Curve(6, new Vector3(0f, -0.14f, 0f), new Vector3(0f, -0.3f, -0.02f), new Vector3(0f, -0.47f, 0f)), new[] { 0.115f, 0.13f, 0.13f, 0.118f, 0.1f, 0.09f }, new[] { 0.11f, 0.125f, 0.128f, 0.115f, 0.098f, 0.088f }, 10), Mat.Bone, Vector3.zero), flesh);
-                Tint(MeshKit.Part(arm, "FatArm", BeastKit.Blob("rotElbowFold", new Vector3(0.1f, 0.03f, 0.09f), 10, 4), Mat.Bone, new Vector3(0f, -0.48f, 0f)), dark);
-                Tint(MeshKit.Part(arm, "FatFore", BeastKit.Sweep("rotForearm", BeastKit.Curve(6, new Vector3(0f, -0.5f, 0f), new Vector3(0f, -0.62f, 0.01f), new Vector3(0f, -0.74f, 0f)), new[] { 0.092f, 0.1f, 0.095f, 0.085f, 0.072f, 0.064f }, new[] { 0.09f, 0.098f, 0.092f, 0.082f, 0.07f, 0.062f }, 9), Mat.Bone, Vector3.zero), dark);
-            }
+            CharacterArt.StripFleshLimbs(rig);
+            foreach (var (arm, s) in new[] { (rig.ArmL, -1f), (rig.ArmR, 1f) })
+                if (arm != null) RotArm(rig.Torso, arm, s, flesh, dark);
             foreach (var leg in new[] { rig.LegL, rig.LegR })
             {
                 if (leg == null) continue;
+                float s = leg == rig.LegL ? -1f : 1f;
                 Tint(MeshKit.Part(leg, "FatLeg", BeastKit.Sweep("rotThigh", BeastKit.Curve(6, new Vector3(0f, -0.2f, 0f), new Vector3(0f, -0.4f, 0.02f), new Vector3(0f, -0.6f, 0.01f)), new[] { 0.14f, 0.15f, 0.145f, 0.13f, 0.115f, 0.1f }, new[] { 0.135f, 0.145f, 0.14f, 0.125f, 0.11f, 0.095f }, 10), Mat.Bone, Vector3.zero), flesh);
-                Tint(MeshKit.Part(leg, "FatShin", BeastKit.Sweep("rotShin", BeastKit.Curve(6, new Vector3(0f, -0.62f, 0f), new Vector3(0f, -0.78f, -0.02f), new Vector3(0f, -0.92f, 0f)), new[] { 0.11f, 0.12f, 0.115f, 0.1f, 0.095f, 0.1f }, new[] { 0.105f, 0.115f, 0.11f, 0.095f, 0.09f, 0.095f }, 9), Mat.Bone, Vector3.zero), dark);
-                Tint(MeshKit.Part(leg, "FatShin", BeastKit.Blob("rotAnkleFold", new Vector3(0.11f, 0.035f, 0.11f), 10, 4), Mat.Bone, new Vector3(0f, -0.86f, 0f)), flesh * 0.9f);
+                Tint(MeshKit.Part(leg, "FatLeg", BeastKit.Blob("rotKneeFold", new Vector3(0.1f, 0.03f, 0.1f), 10, 4), Mat.Bone, new Vector3(0f, -0.6f, 0.012f)), dark);
+                Tint(MeshKit.Part(leg, "FatShin", BeastKit.Sweep("rotShin", BeastKit.Curve(6, new Vector3(0f, -0.62f, 0f), new Vector3(0f, -0.74f, -0.02f), new Vector3(0f, -0.84f, 0f)), new[] { 0.11f, 0.12f, 0.112f, 0.1f, 0.092f, 0.095f }, new[] { 0.105f, 0.115f, 0.108f, 0.095f, 0.088f, 0.09f }, 9), Mat.Bone, Vector3.zero), dark);
+                Tint(MeshKit.Part(leg, "FatShin", BeastKit.Blob("rotAnkleFold", new Vector3(0.105f, 0.03f, 0.105f), 10, 4), Mat.Bone, new Vector3(0f, -0.82f, 0f)), flesh * 0.9f);
+                Tint(MeshKit.Part(leg, "FatFoot", BeastKit.Blob("rotFoot", new Vector3(0.1f, 0.05f, 0.16f), 12, 6, p =>
+                {
+                    p.y = Mathf.Max(p.y, -0.03f);
+                    if (p.z > 0f) p.x *= 1f + 0.18f * p.z / 0.16f;
+                    return p;
+                }), Mat.Bone, new Vector3(s * 0.008f, -0.85f, 0.06f)), flesh * 0.92f);
+                for (int k = 0; k < 3; k++)
+                    Tint(MeshKit.Part(leg, "FatFoot", BeastKit.Claw(0.05f, 0.016f, 40f, 0.6f, 5, 4), Mat.Bone, new Vector3(s * 0.008f + (k - 1) * 0.05f, -0.865f, 0.2f - Mathf.Abs(k - 1) * 0.02f), new Vector3(84f, (k - 1) * 14f, 0f)), new Color(0.25f, 0.23f, 0.17f));
             }
 
             Tint(MeshKit.Part(head, "TornJaw", BeastKit.Blob("rotJaw", new Vector3(0.09f, 0.03f, 0.08f), 12, 6, p =>
@@ -739,7 +753,79 @@ namespace Deepbound.Art
                     Tint(MeshKit.Part(hook, "HookChain", ItemKit.Torus(0.018f, 0.005f, 10, 4), Mat.Steel, new Vector3(0f, -0.12f - k * 0.04f, -0.12f - k * 0.012f), new Vector3(0f, k % 2 == 0 ? 0f : 90f, 90f), new Vector3(1f, 1f, 1.5f)), new Color(0.3f, 0.24f, 0.2f));
             }
             AddGlow(rig, glow);
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(-7f, 5f, 4f),
+                Head = new Vector3(7f, -6f, -5f),
+                ArmR = new Vector3(-16f, -12f, 14f),
+                ArmL = new Vector3(-8f, 14f, -17f),
+                LegR = new Vector3(-5f, 0f, 6f),
+                LegL = new Vector3(4f, 0f, -7f),
+                Hips = new Vector3(0.025f, 0f, 0.04f),
+            };
             rig.StrideLength = 1.35f;
+        }
+
+        private static void RotArm(Transform torso, Transform arm, float s, Color flesh, Color dark)
+        {
+            arm.localPosition = new Vector3(s * 0.34f, 0.62f, -0.02f);
+            var crease = dark * 0.85f;
+            Tint(MeshKit.Part(torso, "Trapezius", BeastKit.Sweep("rotTrap" + s, BeastKit.Curve(5, new Vector3(s * 0.08f, 0.76f, -0.04f), new Vector3(s * 0.2f, 0.74f, -0.05f), new Vector3(s * 0.33f, 0.66f, -0.03f)),
+                new[] { 0.07f, 0.1f, 0.12f, 0.12f, 0.11f }, new[] { 0.08f, 0.11f, 0.12f, 0.12f, 0.11f }, 10), Mat.Bone, Vector3.zero), flesh);
+            Tint(MeshKit.Part(arm, "Deltoid", BeastKit.Blob("rotDeltoid" + s, new Vector3(0.15f, 0.15f, 0.155f), 14, 10, p =>
+            {
+                float low = Mathf.Clamp01(-p.y / 0.15f);
+                p.x *= 1f - 0.2f * low * (p.x * s < 0f ? 1f : 0.3f);
+                p.y -= 0.03f * low * low;
+                p += p.normalized * 0.006f * Mathf.Sin(p.y * 40f + p.z * 22f);
+                return p;
+            }), Mat.Bone, new Vector3(s * 0.025f, -0.03f, 0f)), flesh);
+            Tint(MeshKit.Part(arm, "Deltoid", BeastKit.Sweep("rotShoulderRoll" + s, BeastKit.Ellipse(new Vector3(s * 0.02f, -0.14f, 0f), new Vector3(s * 0.125f, -0.012f, 0f), new Vector3(0f, 0f, 0.13f), 11, -105f, 105f),
+                BeastKit.Taper(11, 0.026f, 0.026f), BeastKit.Taper(11, 0.02f, 0.02f), 6), Mat.Bone, Vector3.zero), crease);
+            Tint(MeshKit.Part(arm, "UpperArm", BeastKit.Sweep("rotUpper", BeastKit.Curve(6, new Vector3(0f, -0.1f, 0f), new Vector3(0f, -0.26f, -0.012f), new Vector3(0f, -0.42f, 0f)),
+                new[] { 0.118f, 0.122f, 0.118f, 0.108f, 0.098f, 0.09f }, new[] { 0.112f, 0.118f, 0.112f, 0.102f, 0.092f, 0.086f }, 11), Mat.Bone, Vector3.zero), flesh);
+            Tint(MeshKit.Part(arm, "UpperArm", BeastKit.Blob("rotBicep", new Vector3(0.075f, 0.11f, 0.06f), 10, 7), Mat.Bone, new Vector3(0f, -0.22f, 0.06f)), flesh);
+            Tint(MeshKit.Part(arm, "UpperArm", BeastKit.Blob("rotWing", new Vector3(0.085f, 0.15f, 0.075f), 11, 8, p =>
+            {
+                float low = Mathf.Clamp01(-p.y / 0.15f);
+                p.z -= 0.03f * low;
+                p.x *= 1f + 0.15f * low;
+                return p;
+            }), Mat.Bone, new Vector3(-s * 0.035f, -0.27f, -0.07f)), flesh);
+            foreach (var (y, a, r) in new[] { (-0.16f, 40f, 0.026f), (-0.3f, 130f, 0.02f), (-0.24f, -70f, 0.018f) })
+                Tint(MeshKit.Part(arm, "Boil", BeastKit.Egg(new Vector3(r, r * 0.8f, r), 7, 5), Mat.Bone, new Vector3(Mathf.Sin(a * Mathf.Deg2Rad) * 0.118f * s, y, Mathf.Cos(a * Mathf.Deg2Rad) * 0.112f)), new Color(0.56f, 0.5f, 0.32f));
+            Tint(MeshKit.Part(arm, "Elbow", BeastKit.Sweep("rotElbowCrease", BeastKit.Ellipse(new Vector3(0f, -0.43f, 0.005f), new Vector3(0.094f, 0f, 0f), new Vector3(0f, 0f, 0.09f), 14), BeastKit.Fill(14, 0.016f), BeastKit.Fill(14, 0.014f), 5, Vector3.up, false, true), Mat.Bone, Vector3.zero), crease);
+            Tint(MeshKit.Part(arm, "Elbow", BeastKit.Egg(new Vector3(0.05f, 0.055f, 0.045f), 8, 6), Mat.Bone, new Vector3(0f, -0.44f, -0.06f)), flesh);
+
+            var fore = MeshKit.Pivot(arm, "Forearm", new Vector3(0f, -0.44f, 0f), new Vector3(-26f, 0f, 0f));
+            var grip = arm.Find("Grip");
+            if (grip != null)
+            {
+                grip.SetParent(fore, false);
+                grip.localPosition -= fore.localPosition;
+            }
+            Tint(MeshKit.Part(fore, "FatFore", BeastKit.Sweep("rotFore", BeastKit.Curve(6, new Vector3(0f, 0f, 0f), new Vector3(0f, -0.15f, 0.012f), new Vector3(0f, -0.3f, 0f)),
+                new[] { 0.098f, 0.104f, 0.094f, 0.08f, 0.068f, 0.062f }, new[] { 0.09f, 0.092f, 0.082f, 0.07f, 0.06f, 0.054f }, 10), Mat.Bone, Vector3.zero), dark);
+            Tint(MeshKit.Part(fore, "FatFore", BeastKit.Blob("rotFlexor", new Vector3(0.05f, 0.11f, 0.045f), 9, 7), Mat.Bone, new Vector3(-s * 0.035f, -0.1f, 0.035f), new Vector3(0f, 0f, s * 8f)), dark);
+            Tint(MeshKit.Part(fore, "FatFore", BeastKit.Sweep("rotWristFold", BeastKit.Ellipse(new Vector3(0f, -0.3f, 0f), new Vector3(0.066f, 0f, 0f), new Vector3(0f, 0f, 0.058f), 12), BeastKit.Fill(12, 0.014f), BeastKit.Fill(12, 0.012f), 5, Vector3.up, false, true), Mat.Bone, Vector3.zero), flesh * 0.9f);
+            Tint(MeshKit.Part(fore, "Hand", BeastKit.Blob("rotPalm", new Vector3(0.072f, 0.075f, 0.036f), 10, 7, p =>
+            {
+                if (p.y < 0f) p.x *= 1f + 0.12f * -p.y / 0.075f;
+                return p;
+            }), Mat.Bone, new Vector3(0f, -0.37f, 0.01f)), flesh);
+            var nail = new Color(0.25f, 0.23f, 0.17f);
+            for (int f = 0; f < 4; f++)
+            {
+                var root = new Vector3((-0.045f + f * 0.03f) * s, -0.43f, 0.012f);
+                float len = f == 1 || f == 2 ? 0.1f : 0.085f;
+                var finger = BeastKit.Curve(5, root, root + new Vector3(0f, -len * 0.5f, 0.012f), root + new Vector3(0f, -len * 0.85f, 0.035f), root + new Vector3(0f, -len, 0.06f));
+                Tint(MeshKit.Part(fore, "Hand", BeastKit.Sweep("rotFinger" + BeastKit.K(len, s, f), finger, BeastKit.Taper(finger.Length, 0.02f, 0.015f), BeastKit.Taper(finger.Length, 0.018f, 0.014f), 6), Mat.Bone, Vector3.zero), flesh * 0.9f);
+                Tint(MeshKit.Part(fore, "Hand", BeastKit.Claw(0.045f, 0.012f, -50f, 0.6f, 5, 4), Mat.Bone, finger[finger.Length - 1],
+                    Quaternion.FromToRotation(Vector3.up, (finger[finger.Length - 1] - finger[finger.Length - 2]).normalized).eulerAngles), nail);
+            }
+            var thumb = BeastKit.Curve(5, new Vector3(-s * 0.06f, -0.37f, 0.03f), new Vector3(-s * 0.08f, -0.41f, 0.06f), new Vector3(-s * 0.065f, -0.45f, 0.08f));
+            Tint(MeshKit.Part(fore, "Hand", BeastKit.Sweep("rotThumb" + s, thumb, BeastKit.Taper(thumb.Length, 0.024f, 0.017f), BeastKit.Taper(thumb.Length, 0.022f, 0.016f), 6), Mat.Bone, Vector3.zero), flesh * 0.9f);
+            CharacterArt.Flatten(fore);
         }
     }
 }

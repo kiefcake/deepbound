@@ -146,7 +146,7 @@ namespace Deepbound.UI
             if (mannequin != null) Destroy(mannequin);
             mannequin = new GameObject("TailorMannequin");
             mannequin.transform.SetPositionAndRotation(Lobby.MannequinSpot, old ?? Quaternion.LookRotation(Lobby.TailorFacing));
-            NetworkPlayer.BuildBody(cls, mannequin.transform, DressFor(heraldry), dye, pattern, regalia, trinket);
+            MeshKit.MergeRig(NetworkPlayer.BuildBody(cls, mannequin.transform, DressFor(heraldry), dye, pattern, regalia, trinket));
             mannequinPattern = pattern;
             mannequinRegalia = regalia;
             mannequinTrinket = trinket;
@@ -212,7 +212,7 @@ namespace Deepbound.UI
                 portraitRegalia = regalia;
                 portraitTrinket = trinket;
                 foreach (Transform c in turntable) Destroy(c.gameObject);
-                NetworkPlayer.BuildBody(cls, turntable, DressFor(heraldry), dye, pattern, regalia, trinket);
+                MeshKit.MergeRig(NetworkPlayer.BuildBody(cls, turntable, DressFor(heraldry), dye, pattern, regalia, trinket));
                 portraitDye = dye;
                 portraitHeraldry = heraldry;
                 portraitClass = cls;

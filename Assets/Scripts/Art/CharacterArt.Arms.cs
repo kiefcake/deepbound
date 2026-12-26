@@ -60,6 +60,12 @@ namespace Deepbound.Art
             return pts;
         }
 
+        private static void FinishArms(HumanoidRig rig)
+        {
+            A.BakeWeapons(rig.transform);
+            WeaponPulse.Attach(rig);
+        }
+
         private static Vector3 Sphere(int i, int n)
         {
             float phi = Mathf.Acos(1f - 2f * (i + 0.5f) / n), th = i * 2.39996f;
@@ -218,7 +224,9 @@ namespace Deepbound.Art
                     }
                     var med = On(new Vector2(0f, 0.14f), 0.004f);
                     A.Put(r, "Medallion", A.Turn("towerMedal", new[] { new Vector2(0.001f, 0f), new Vector2(0.06f, 0f), new Vector2(0.064f, 0.006f), new Vector2(0.058f, 0.014f), new Vector2(0.02f, 0.02f), new Vector2(0.001f, 0.024f) }, 12), Mat.Gold, A.Brass, med, new Vector3(90f, 0f, 0f));
-                    I.Engrave(r, "MedalLine", med + Vector3.forward * 0.013f, new Vector3(90f, 0f, 0f), 0.045f, 0.0028f, A.Brass * 1.15f, 12);
+                    var medal = MeshKit.Pivot(r, "MedalLine", med + Vector3.forward * 0.013f, new Vector3(90f, 0f, 0f));
+                    A.Put(medal, "Line", I.Torus(0.045f, 0.0028f, 24, 4), Mat.Gold, A.Brass * 1.15f, Vector3.zero);
+                    for (int i = 0; i < 8; i++) A.Put(medal, "MedalStud" + i, I.Orb(0.0039f, 5, 3), Mat.Gold, A.Brass * 1.3f, Quaternion.Euler(0f, i * 45f, 0f) * new Vector3(0.045f, 0f, 0f));
                     A.Put(r, "MedalBoss", I.Cabochon(0.018f, 0.012f), Mat.Gold, A.Brass * 1.2f, med + Vector3.forward * 0.018f, new Vector3(90f, 0f, 0f));
                     break;
                 }
@@ -659,8 +667,9 @@ namespace Deepbound.Art
             {
                 case 1:
                 {
-                    A.ChainAlong(r, "Link", new[] { eye, new Vector3(0f, 0.56f, 0f) }, 0.038f, A.DarkIron * 1.5f);
+                    A.ChainAlong(r, "Link", new[] { eye, new Vector3(0f, 0.58f, 0f) }, 0.038f, A.DarkIron * 1.5f);
                     var tip = MeshKit.Pivot(r, "TipMark", new Vector3(0f, 0.64f, 0f));
+                    A.Put(tip, "CageEye", I.Torus(0.014f, 0.0045f, 8, 4), Mat.Steel, A.DarkIron * 1.4f, new Vector3(0f, -0.07f, 0f), new Vector3(0f, 90f, 90f));
                     foreach (float yaw in new[] { 0f, 60f, 120f }) A.Put(tip, "Meridian", I.Torus(0.066f, 0.0055f, 24, 4), Mat.Steel, A.DarkIron * 1.4f, Vector3.zero, new Vector3(90f, yaw, 0f));
                     A.Put(tip, "Equator", I.Torus(0.066f, 0.0055f, 24, 4), Mat.Steel, A.DarkIron * 1.4f, Vector3.zero);
                     A.Glow(tip, "Coal", I.Orb(0.044f, 14, 10), A.Hot(new Color(1f, 0.45f, 0.12f), 1f), Vector3.zero);
@@ -714,6 +723,7 @@ namespace Deepbound.Art
                     A.ChainAlong(r, "Link", new[] { eye, new Vector3(0f, 0.57f, 0f) }, 0.032f, A.Iron * 0.9f);
                     var tip = MeshKit.Pivot(r, "TipMark", new Vector3(0f, 0.63f, 0f));
                     A.Put(tip, "Ball", I.Orb(0.058f, 14, 10), Mat.Wood, new Color(0.4f, 0.28f, 0.18f), Vector3.zero);
+                    A.Put(tip, "BallEye", I.Torus(0.012f, 0.0045f, 8, 4), Mat.Steel, A.DarkIron * 1.4f, new Vector3(0f, -0.06f, 0f), new Vector3(0f, 90f, 90f));
                     A.Put(tip, "Strap", I.Torus(0.059f, 0.005f, 24, 4), Mat.Steel, A.DarkIron * 1.4f, Vector3.zero);
                     A.Put(tip, "Strap2", I.Torus(0.059f, 0.005f, 24, 4), Mat.Steel, A.DarkIron * 1.4f, Vector3.zero, new Vector3(90f, 0f, 0f));
                     var nail = MeshKit.Cylinder(0.0034f, 0.0008f, 0.05f, 6);
@@ -897,9 +907,9 @@ namespace Deepbound.Art
             var eye = new Vector3(0f, 0.128f, 0f);
             A.Put(r, "Eye", I.Torus(0.016f, 0.005f, 8, 4), Mat.Steel, iron, eye, new Vector3(0f, 0f, 90f));
             const float rad = 0.09f;
-            var coil = A.Loop(new Vector3(rad, eye.y + 0.01f, 0f), Vector3.right, Vector3.up, rad, 180f, 900f, 48, 0.038f);
+            var coil = A.Loop(new Vector3(rad, eye.y + 0.01f, 0f), Vector3.right, Vector3.up, rad, 180f, 630f, 32, 0.03f);
             coil[0] = eye + Vector3.up * 0.01f;
-            A.ChainAlong(r, "Coil", coil, 0.038f, iron);
+            A.ChainAlong(r, "Coil", coil, 0.044f, iron);
             var lead = coil[coil.Length - 1];
             var top = new Vector3(0f, 0.3f, 0.017f);
             A.ChainAlong(r, "Lead", new[] { lead, top }, 0.034f, iron);
@@ -911,7 +921,7 @@ namespace Deepbound.Art
                     A.Put(r, "Collar", I.Torus(0.055f, 0.009f, 23, 5), Mat.Steel, A.DarkIron * 1.4f, centre, new Vector3(90f, 0f, 0f));
                     A.Put(r, "Hinge", I.Tube(0.012f, 0.012f, 0.028f, 6), Mat.Steel, iron, centre + new Vector3(-0.055f, 0f, -0.014f), new Vector3(90f, 0f, 0f));
                     A.Put(r, "Hasp", A.Block(new Vector3(0.024f, 0.03f, 0.022f)), Mat.Steel, iron, centre + new Vector3(0.058f, 0f, 0f));
-                    A.Put(r, "Ring", I.Torus(0.012f, 0.004f, 8, 4), Mat.Steel, iron, centre + new Vector3(0f, -0.062f, 0f), new Vector3(0f, 0f, 90f));
+                    A.Put(r, "Ring", I.Torus(0.012f, 0.004f, 8, 4), Mat.Steel, iron, centre + new Vector3(0f, -0.066f, 0f), new Vector3(0f, 0f, 90f));
                     for (int i = 0; i < 8; i++)
                     {
                         float a = i * 45f * Mathf.Deg2Rad;
@@ -922,14 +932,15 @@ namespace Deepbound.Art
                 }
                 case 3:
                 {
-                    var centre = top + Vector3.up * 0.08f;
+                    var centre = top + Vector3.up * 0.06f;
+                    A.Put(r, "LockLink", I.Torus(0.013f, 0.0045f, 8, 4), Mat.Steel, iron, top, new Vector3(0f, 0f, 90f));
                     var body = new List<Vector2> { new Vector2(0f, 0.03f), new Vector2(0.042f, 0.03f) };
                     for (int i = 1; i <= 8; i++)
                     {
                         float a = -i / 8f * Mathf.PI * 0.5f;
                         body.Add(new Vector2(Mathf.Cos(a) * 0.042f, Mathf.Sin(a) * 0.042f));
                     }
-                    var padlock = MeshKit.Pivot(r, "Padlock", centre);
+                    var padlock = MeshKit.Pivot(r, "Padlock", centre, new Vector3(0f, 0f, 180f));
                     var o = Mirrored(body);
                     A.Put(padlock, "Body", A.Plate("padlock", o, 0.008f, 0.012f), Mat.Steel, A.DarkIron * 1.5f, Vector3.zero);
                     A.Put(padlock, "Shackle", A.Sweep("padShackle", Join(new[] { new Vector3(-0.026f, 0.02f, 0f), new Vector3(-0.026f, 0.04f, 0f) }, A.Loop(new Vector3(0f, 0.04f, 0f), Vector3.right, Vector3.up, 0.026f, 180f, 0f, 11)), 0.0065f, 0.0065f, 8), Mat.Steel, iron * 1.1f, Vector3.zero);

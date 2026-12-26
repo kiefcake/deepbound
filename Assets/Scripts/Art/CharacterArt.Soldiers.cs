@@ -265,8 +265,79 @@ namespace Deepbound.Art
             rig.SetGuardShield(shield, new Vector3(-0.08f, 0.12f, 0.58f), new Vector3(-3f, 8f, 0f));
             BuildSkeletonSpear(grip, -0.5f, 1.0f, OldSteel);
             ShieldbearerHelm(rig.Head);
+            Gambeson(rig, new Color(0.44f, 0.37f, 0.26f));
+            MailSkirt(rig.Hips, DarkIron * 1.25f);
+            BuildPauldron(rig.ArmL, -1f, OldSteel, 1.3f);
+            foreach (var arm in new[] { rig.ArmL, rig.ArmR })
+                Strip(arm, "Joint", "Scapula", "ScapulaSpine");
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(6f, -6f, 0f),
+                Head = new Vector3(-4f, 6f, 0f),
+                ArmL = new Vector3(-18f, 8f, -4f),
+                ArmR = new Vector3(-8f, 0f, 7f),
+                LegL = new Vector3(-7f, 0f, -6f),
+                LegR = new Vector3(7f, 0f, 6f),
+            };
             rig.OffhandItem = null;
             rig.StrideLength = 1.1f;
+        }
+
+        private static readonly float[] GambesonY = { 0f, 0.12f, 0.25f, 0.38f, 0.48f, 0.56f, 0.625f };
+        private static readonly float[] GambesonX = { 0.15f, 0.156f, 0.176f, 0.19f, 0.182f, 0.152f, 0.085f };
+        private static readonly float[] GambesonZ = { 0.116f, 0.119f, 0.129f, 0.136f, 0.13f, 0.113f, 0.076f };
+
+        private static Vector3 OnGambeson(float u, float v, float lift)
+        {
+            float f = Mathf.Clamp01(v) * (GambesonY.Length - 1);
+            int i = Mathf.Min(Mathf.FloorToInt(f), GambesonY.Length - 2);
+            float k = Mathf.SmoothStep(0f, 1f, f - i);
+            float a = u * Mathf.PI * 2f;
+            float channel = 1f + 0.035f * Mathf.Sqrt(Mathf.Abs(Mathf.Sin(a * 9f)));
+            float row = 1f - 0.022f * Mathf.Exp(-Mathf.Pow(Mathf.Repeat(v * 7f, 1f) - 0.5f, 2f) / 0.004f);
+            float rx = Mathf.Lerp(GambesonX[i], GambesonX[i + 1], k) * channel * row + lift;
+            float rz = Mathf.Lerp(GambesonZ[i], GambesonZ[i + 1], k) * channel * row + lift;
+            return new Vector3(Mathf.Sin(a) * rx, Mathf.Lerp(GambesonY[i], GambesonY[i + 1], k), 0.012f + Mathf.Cos(a) * rz);
+        }
+
+        private static void Gambeson(HumanoidRig rig, Color cloth)
+        {
+            var t = rig.Torso;
+            Tinted(t, "Gambeson", BeastKit.Patch("gambeson", 36, 14, (u, v) => OnGambeson(u, v, 0f), 0.01f, new Vector3(0f, 0.3f, 0.012f), true), Mat.Cloth, cloth, Vector3.zero);
+            var lace = new Vector3[9];
+            for (int i = 0; i < lace.Length; i++) lace[i] = OnGambeson(0f, Mathf.Lerp(0.08f, 0.9f, i / 8f), 0.006f);
+            Tinted(t, "GambesonLace", BeastKit.Sweep("gambesonLace", lace, BeastKit.Fill(9, 0.007f), BeastKit.Fill(9, 0.004f), 4, Vector3.forward), Mat.Leather, GripLeather, Vector3.zero);
+            for (int i = 1; i < 8; i++)
+                foreach (float s in BothSides)
+                    Tinted(t, "GambesonLace", BeastKit.Rod(OnGambeson(-0.012f * s, i / 8.6f, 0.004f), OnGambeson(0.012f * s, (i + 0.5f) / 8.6f, 0.004f), 0.0022f, 0.0022f, 3, false), Mat.Leather, Hemp, Vector3.zero);
+            Tinted(t, "GambesonCollar", BeastKit.Sweep("gambesonCollar", BeastKit.Ellipse(new Vector3(0f, 0.625f, 0.012f), new Vector3(0.088f, 0f, 0f), new Vector3(0f, 0f, 0.079f), 16), BeastKit.Fill(16, 0.016f), BeastKit.Fill(16, 0.014f), 5, Vector3.up, false, true), Mat.Cloth, cloth * 0.85f, Vector3.zero);
+            Tinted(t, "GambesonHem", BeastKit.Sweep("gambesonHem", BeastKit.Ellipse(new Vector3(0f, 0.004f, 0.012f), new Vector3(0.156f, 0f, 0f), new Vector3(0f, 0f, 0.122f), 20), BeastKit.Fill(20, 0.012f), BeastKit.Fill(20, 0.012f), 5, Vector3.up, false, true), Mat.Cloth, cloth * 0.85f, Vector3.zero);
+            Tinted(t, "Belt", BeastKit.Sweep("gambesonBelt", BeastKit.Ellipse(new Vector3(0f, 0.06f, 0.012f), new Vector3(0.166f, 0f, 0f), new Vector3(0f, 0f, 0.131f), 20), BeastKit.Fill(20, 0.006f), BeastKit.Fill(20, 0.022f), 4, Vector3.up, false, true), Mat.Leather, GripLeather, Vector3.zero);
+            Tinted(t, "Belt", ItemKit.Torus(0.02f, 0.005f, 12, 4), Mat.Steel, OldSteel, new Vector3(0.02f, 0.06f, 0.146f), new Vector3(90f, 0f, 0f), new Vector3(1.2f, 1f, 1f));
+            foreach (var (arm, s) in new[] { (rig.ArmL, -1f), (rig.ArmR, 1f) })
+            {
+                var sleeve = new[] { new Vector3(s * 0.006f, 0.03f, 0f), new Vector3(s * 0.004f, -0.06f, -0.004f), new Vector3(0f, -0.15f, -0.004f), new Vector3(0f, -0.24f, 0f) };
+                Tinted(arm, "Sleeve", BeastKit.Sweep("gambesonSleeve" + s, sleeve, new[] { 0.068f, 0.064f, 0.058f, 0.05f }, new[] { 0.064f, 0.06f, 0.054f, 0.047f }, 10), Mat.Cloth, cloth, Vector3.zero);
+                foreach (float y in new[] { -0.07f, -0.15f })
+                    Tinted(arm, "Sleeve", BeastKit.Sweep("gambesonSleeveRow" + BeastKit.K(y), BeastKit.Ellipse(new Vector3(0f, y, -0.004f), new Vector3(y < -0.1f ? 0.057f : 0.063f, 0f, 0f), new Vector3(0f, 0f, y < -0.1f ? 0.053f : 0.059f), 12), BeastKit.Fill(12, 0.004f), BeastKit.Fill(12, 0.004f), 4, Vector3.up, false, true), Mat.Cloth, cloth * 0.85f, Vector3.zero);
+                Tinted(arm, "Sleeve", BeastKit.Sweep("gambesonCuff", BeastKit.Ellipse(new Vector3(0f, -0.24f, 0f), new Vector3(0.051f, 0f, 0f), new Vector3(0f, 0f, 0.048f), 12), BeastKit.Fill(12, 0.01f), BeastKit.Fill(12, 0.01f), 5, Vector3.up, false, true), Mat.Cloth, cloth * 0.85f, Vector3.zero);
+            }
+        }
+
+        private static void MailSkirt(Transform hips, Color iron)
+        {
+            Tinted(hips, "Mail", BeastKit.Patch("mailSkirt", 32, 8, (u, v) =>
+            {
+                float a = u * Mathf.PI * 2f;
+                float r = Mathf.Lerp(0.165f, 0.215f, v) + 0.004f * Mathf.Sin(a * 22f + v * 9f);
+                float y = Mathf.Lerp(0.1f, -0.27f, v) - 0.035f * BeastKit.Tatter(u, 32, 5) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 1f, v));
+                return new Vector3(Mathf.Sin(a) * r, y, Mathf.Cos(a) * r * 0.82f);
+            }, 0.008f, new Vector3(0f, -0.1f, 0f), true), Mat.Steel, iron, Vector3.zero);
+            for (int k = 0; k < 3; k++)
+            {
+                float v = 0.25f + k * 0.25f, r = Mathf.Lerp(0.165f, 0.215f, v) + 0.003f;
+                Tinted(hips, "MailRow", BeastKit.Sweep("mailRow" + k, BeastKit.Ellipse(new Vector3(0f, Mathf.Lerp(0.1f, -0.27f, v), 0f), new Vector3(r, 0f, 0f), new Vector3(0f, 0f, r * 0.82f), 24), BeastKit.Fill(24, 0.003f), BeastKit.Fill(24, 0.005f), 4, Vector3.up, false, true), Mat.Steel, iron * 0.7f, Vector3.zero);
+            }
         }
 
         private static void ShieldbearerHelm(Transform head)
@@ -284,29 +355,60 @@ namespace Deepbound.Art
             comb.AddRange(BeastKit.Meridian(radii, 180f, 85f, -20f, 7, 0.003f));
             Tinted(helm, "HelmComb", BeastKit.Sweep("barbuteComb", comb, BeastKit.Fill(12, 0.0045f), BeastKit.Fill(12, 0.01f), 5, Vector3.right), Mat.Steel, OldSteel * 1.06f, Vector3.zero);
             BeastKit.Studs(helm, "HelmRivet", BeastKit.Every(BeastKit.Latitude(radii, -30f, 40f, 320f, 13, 0.006f), 2), 0.005f, Mat.Steel, Rust);
+            var ridge = new List<Vector3>(BeastKit.Meridian(radii, 0f, 46f, 90f, 4, 0.012f));
+            ridge.AddRange(BeastKit.Meridian(radii, 180f, 86f, 10f, 8, 0.012f));
+            int n = ridge.Count;
+            Tinted(helm, "HelmCrest", BeastKit.Patch("barbuteCrest", n - 1, 4, (u, v) =>
+            {
+                float f = u * (n - 1);
+                int i = Mathf.Min(Mathf.FloorToInt(f), n - 2);
+                var at = Vector3.Lerp(ridge[i], ridge[i + 1], f - i);
+                float tall = 0.075f * Mathf.Sin(Mathf.Lerp(0.25f, 1f, u) * Mathf.PI * 0.85f) * (1f - 0.18f * BeastKit.Tatter(u, 12, 3) * v);
+                return at + at.normalized * tall * v + Vector3.back * 0.03f * v * v * u;
+            }, 0.012f, Vector3.zero), Mat.Cloth, new Color(0.46f, 0.1f, 0.08f), Vector3.zero);
+            Tinted(helm, "HelmCrest", BeastKit.Sweep("barbuteCrestSocket", ridge.ToArray(), BeastKit.Fill(n, 0.009f), BeastKit.Fill(n, 0.007f), 5, Vector3.right), Mat.Steel, OldSteel * 0.9f, Vector3.zero);
         }
 
         private static void DressArcher(HumanoidRig rig, Renderer eyeL, Renderer eyeR)
         {
             rig.GlowRenderers = new[] { eyeL, eyeR };
-            var bowGrip = MeshKit.Pivot(rig.ArmL, "BowGrip", new Vector3(0f, -0.6f, 0.02f));
-            var limb = new Vector3[13];
-            var wide = new float[13];
-            var thin = new float[13];
-            for (int i = 0; i < 13; i++)
+            var bowGrip = MeshKit.Pivot(rig.ArmL, "BowGrip", new Vector3(-0.03f, -0.6f, 0.05f), new Vector3(14f, 0f, 8f));
+            const int n = 17;
+            var limb = new Vector3[n];
+            var wide = new float[n];
+            var thin = new float[n];
+            for (int i = 0; i < n; i++)
             {
-                float t = Mathf.Lerp(-1f, 1f, i / 12f), at = Mathf.Abs(t);
-                limb[i] = new Vector3(0f, 0.33f * t, -0.1f * t * t + 0.034f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.78f, 1f, at)));
-                wide[i] = Mathf.Lerp(0.017f, 0.008f, Mathf.Pow(at, 1.3f));
-                thin[i] = Mathf.Lerp(0.0085f, 0.0045f, at);
+                float t = Mathf.Lerp(-1f, 1f, i / (n - 1f)), at = Mathf.Abs(t);
+                float tip = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.74f, 1f, at));
+                limb[i] = new Vector3(0f, 0.47f * t, -0.13f * t * t + 0.06f * tip);
+                wide[i] = Mathf.Lerp(0.027f, 0.011f, Mathf.Pow(at, 1.2f));
+                thin[i] = Mathf.Lerp(0.014f, 0.0065f, at);
             }
-            Tinted(bowGrip, "Limb0", BeastKit.Sweep("bowLimbs", limb, thin, wide, 6, Vector3.right), Mat.Wood, new Color(0.3f, 0.21f, 0.13f), Vector3.zero);
-            Tinted(bowGrip, "Grip", WrappedGrip("bow", -0.05f, 0.05f, 0.019f, 4), Mat.Leather, GripLeather, Vector3.zero);
-            foreach (float s in BothSides) Tinted(bowGrip, "Nock", BeastKit.Egg(new Vector3(0.008f, 0.014f, 0.008f), 6, 4), Mat.Bone, BoneShade, limb[s < 0 ? 0 : 12]);
-            Tinted(bowGrip, "String", BeastKit.Rod(limb[0] + new Vector3(0f, 0.004f, -0.004f), limb[12] + new Vector3(0f, -0.004f, -0.004f), 0.0022f, 0.0022f, 4, false), Mat.Bone, new Color(0.86f, 0.82f, 0.7f), Vector3.zero);
+            var yew = new Color(0.68f, 0.5f, 0.3f);
+            Tinted(bowGrip, "Limb0", BeastKit.Sweep("bowLimbsLong", limb, thin, wide, 6, Vector3.right), Mat.Wood, yew, Vector3.zero);
+            Tinted(bowGrip, "Limb0", BeastKit.Sweep("bowBelly", System.Array.ConvertAll(limb, q => q + new Vector3(0f, 0f, 0.006f)), System.Array.ConvertAll(thin, r => r * 0.45f), System.Array.ConvertAll(wide, r => r * 0.8f), 5, Vector3.right), Mat.Wood, yew * 1.18f, Vector3.zero);
+            Tinted(bowGrip, "Grip", WrappedGrip("bowLong", -0.065f, 0.065f, 0.024f, 5), Mat.Leather, GripLeather, Vector3.zero);
+            Tinted(bowGrip, "Grip", BeastKit.Egg(new Vector3(0.012f, 0.016f, 0.009f), 6, 4), Mat.Bone, BoneShade, new Vector3(0f, 0.074f, 0.018f));
+            foreach (float s in BothSides)
+            {
+                var end = limb[s < 0 ? 0 : n - 1];
+                Tinted(bowGrip, "Nock", BeastKit.Horn(0.045f, 0.011f, 20f, 0f, 0, 5, 3), Mat.Bone, BoneShade, end, new Vector3(s < 0 ? 180f : 0f, 0f, 0f));
+                Tinted(bowGrip, "Nock", ItemKit.Torus(0.013f, 0.003f, 8, 4), Mat.Leather, Hemp, end - new Vector3(0f, s * 0.02f, 0f));
+            }
+            Tinted(bowGrip, "String", BeastKit.Rod(limb[0] + new Vector3(0f, 0.012f, -0.006f), limb[n - 1] + new Vector3(0f, -0.012f, -0.006f), 0.0026f, 0.0026f, 4, false), Mat.Leather, Hemp, Vector3.zero);
             rig.OffhandItem = bowGrip;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(4f, 8f, 0f),
+                Head = new Vector3(-2f, -8f, 0f),
+                ArmL = new Vector3(-24f, 0f, -21f),
+                ArmR = new Vector3(-4f, 0f, 5f),
+                LegR = new Vector3(-4f, 0f, 3f),
+                LegL = new Vector3(4f, 0f, -3f),
+            };
 
-            var quiver = Tinted(rig.Torso, "Quiver", ItemKit.Tube(0.056f, 0.066f, 0.5f, 8), Mat.Leather, new Color(0.3f, 0.21f, 0.14f), new Vector3(0.1f, 0.25f, -0.16f), new Vector3(-15f, 0f, 20f)).transform;
+            var quiver = Tinted(rig.Torso, "Quiver", ItemKit.Tube(0.056f, 0.066f, 0.5f, 8), Mat.Leather, new Color(0.3f, 0.21f, 0.14f), new Vector3(0.1f, 0.36f, -0.2f), new Vector3(-15f, 0f, 20f)).transform;
             Bands(quiver, "QuiverBand", new[] { 0.06f, 0.44f }, 0.064f, 0.006f, Mat.Leather, GripLeather);
             Tinted(quiver, "QuiverLip", ItemKit.Torus(0.066f, 0.008f, 18, 5), Mat.Leather, GripLeather * 0.9f, new Vector3(0f, 0.5f, 0f));
             var strap = new[] { new Vector3(0.12f, 0.72f, -0.18f), new Vector3(0.18f, 0.6f, -0.02f), new Vector3(0.1f, 0.47f, 0.12f), new Vector3(-0.04f, 0.33f, 0.135f), new Vector3(-0.14f, 0.16f, 0.1f), new Vector3(-0.13f, 0.06f, -0.05f), new Vector3(0.05f, 0.03f, -0.15f) };
@@ -315,7 +417,8 @@ namespace Deepbound.Art
             var vane = BeastKit.Extrude("fletchVane", new[] { new Vector2(0f, 0f), new Vector2(0.016f, 0.012f), new Vector2(0.014f, 0.07f), new Vector2(0f, 0.085f) }, 0.0015f, 0f);
             for (int i = 0; i < 6; i++)
             {
-                var tip = new Vector3(0.12f + (i % 3) * 0.025f, 0.62f + (i / 3) * 0.03f, -0.24f + (i % 2) * 0.02f);
+                var tip = quiver.TransformPoint(new Vector3((i % 3 - 1) * 0.026f, 0.42f + (i / 3) * 0.03f, (i % 2 - 0.5f) * 0.026f));
+                tip = rig.Torso.InverseTransformPoint(tip);
                 var e = new Vector3(-15f, 0f, 20f + (i - 2.5f) * 3f);
                 Tinted(rig.Torso, "Shaft" + i, BeastKit.Rod(Vector3.zero, new Vector3(0f, 0.22f, 0f), 0.0042f, 0.0042f, 4, false), Mat.Wood, new Color(0.5f, 0.38f, 0.24f), tip, e);
                 var fl = MeshKit.Pivot(rig.Torso, "Fletch" + i, tip, e);

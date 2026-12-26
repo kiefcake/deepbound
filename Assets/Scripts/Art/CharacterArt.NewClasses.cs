@@ -30,18 +30,18 @@ namespace Deepbound.Art
             rig.GlowColor = new Color(1f, 0.35f, 0.2f);
             rig.GlowRenderers = new[] { eyeL, eyeR };
             rig.StrideLength = 1.45f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 
         private static Transform BuildBareArm(Transform torso, string name, float side)
         {
             var shoulder = MeshKit.Pivot(torso, name, new Vector3(0.27f * side, 0.5f, 0f));
-            Tinted(shoulder, "Upper", BeastKit.Egg(new Vector3(0.07f, 0.062f, 0.068f), 10, 7), Mat.Marble, PaleSkin, new Vector3(0.004f * side, -0.02f, 0f));
-            Tinted(shoulder, "Upper", Muscle("bareUpper", new Vector3(0f, -0.04f, 0f), new Vector3(0f, -0.33f, 0.005f), new[] { 0.058f, 0.056f, 0.052f, 0.046f, 0.042f }, 0.9f, 0.22f), Mat.Marble, PaleSkin, Vector3.zero);
-            Tinted(shoulder, "Upper", BeastKit.Egg(new Vector3(0.032f, 0.062f, 0.026f), 8, 6), Mat.Marble, PaleSkin * 0.98f, new Vector3(0f, -0.2f, 0.034f));
-            Tinted(shoulder, "Upper", BeastKit.Egg(new Vector3(0.036f, 0.03f, 0.034f), 8, 5), Mat.Marble, PaleSkin * 0.96f, new Vector3(0f, -0.34f, -0.008f));
-            Tinted(shoulder, "Fore", Muscle("bareFore", new Vector3(0f, -0.35f, 0f), new Vector3(0f, -0.57f, 0.008f), new[] { 0.044f, 0.047f, 0.041f, 0.034f, 0.03f }, 0.85f, 0.15f), Mat.Marble, PaleSkin * 0.95f, Vector3.zero);
+            Tinted(shoulder, "Upper", BeastKit.Egg(new Vector3(0.07f, 0.062f, 0.068f), 10, 7), Mat.Skin, PaleSkin, new Vector3(0.004f * side, -0.02f, 0f));
+            Tinted(shoulder, "Upper", Muscle("bareUpper", new Vector3(0f, -0.04f, 0f), new Vector3(0f, -0.33f, 0.005f), new[] { 0.058f, 0.056f, 0.052f, 0.046f, 0.042f }, 0.9f, 0.22f), Mat.Skin, PaleSkin, Vector3.zero);
+            Tinted(shoulder, "Upper", BeastKit.Egg(new Vector3(0.032f, 0.062f, 0.026f), 8, 6), Mat.Skin, PaleSkin * 0.98f, new Vector3(0f, -0.2f, 0.034f));
+            Tinted(shoulder, "Upper", BeastKit.Egg(new Vector3(0.036f, 0.03f, 0.034f), 8, 5), Mat.Skin, PaleSkin * 0.96f, new Vector3(0f, -0.34f, -0.008f));
+            Tinted(shoulder, "Fore", Muscle("bareFore", new Vector3(0f, -0.35f, 0f), new Vector3(0f, -0.57f, 0.008f), new[] { 0.044f, 0.047f, 0.041f, 0.034f, 0.03f }, 0.85f, 0.15f), Mat.Skin, PaleSkin * 0.95f, Vector3.zero);
             var wrap = new Vector3[25];
             for (int i = 0; i < wrap.Length; i++)
             {
@@ -52,7 +52,7 @@ namespace Deepbound.Art
             Tinted(shoulder, "Wrap", BeastKit.Sweep("bareWrapTail", BeastKit.Curve(4, wrap[24], wrap[24] + new Vector3(side * 0.02f, -0.03f, -0.01f), wrap[24] + new Vector3(side * 0.03f, -0.07f, -0.02f)), BeastKit.Taper(4, 0.012f, 0.008f), BeastKit.Fill(4, 0.003f), 4, Vector3.forward), Mat.Leather, new Color(0.28f, 0.2f, 0.15f), Vector3.zero);
             for (int k = 0; k < 3; k++)
                 Tinted(shoulder, "Spike", BeastKit.Horn(0.045f, 0.01f, 0f, 0f, 2, 4, 3), Mat.Steel, new Color(0.5f, 0.5f, 0.52f), new Vector3(0.046f * side, -0.51f - k * 0.025f, -0.012f), new Vector3(0f, 0f, -90f * side));
-            GlovedHand(shoulder, side, Mat.Marble, -0.6f);
+            GlovedHand(shoulder, side, Mat.Skin, -0.6f);
             foreach (Transform c in shoulder)
                 if (c.name == "Hand" || c.name == "Finger" || c.name == "Thumb") ArtLibrary.Tint(c.GetComponent<Renderer>(), PaleSkin * 0.9f);
             return shoulder;
@@ -98,7 +98,7 @@ namespace Deepbound.Art
             rig.GlowColor = PlagueGreen;
             rig.GlowRenderers = new[] { lensL, lensR };
             rig.StrideLength = 1.4f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 

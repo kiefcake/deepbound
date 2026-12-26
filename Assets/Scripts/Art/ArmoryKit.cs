@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Deepbound.Classes;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Deepbound.Art
 {
@@ -379,6 +380,66 @@ namespace Deepbound.Art
                 pts[i] = new Vector3(Mathf.Cos(a) * radius, rise * t, Mathf.Sin(a) * radius);
             }
             return pts;
+        }
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+
+        public static void Bake(Transform root, ICollection<Transform> moving = null)
+        {
+            var block = new MaterialPropertyBlock();
+            var groups = new Dictionary<(Transform, Material, Color, Color, ShadowCastingMode), List<MeshRenderer>>();
+            foreach (var mr in root.GetComponentsInChildren<MeshRenderer>())
+            {
+                var t = mr.transform;
+                if (t == root || t.childCount > 0 || mr.sharedMaterial == null || mr.name.EndsWith("Core") || mr.GetComponents<Component>().Length != 3) continue;
+                if ((moving != null && moving.Contains(t)) || !mr.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
+                var bone = t.parent;
+                while (bone != root && !(moving != null && moving.Contains(bone)) && bone.GetComponents<Component>().Length == 1) bone = bone.parent;
+                mr.GetPropertyBlock(block);
+                var key = (bone, mr.sharedMaterial, block.isEmpty ? Color.clear : block.GetColor(BaseColorId), block.isEmpty ? Color.clear : block.GetColor(EmissionId), mr.shadowCastingMode);
+                if (!groups.TryGetValue(key, out var list)) groups[key] = list = new List<MeshRenderer>();
+                list.Add(mr);
+            }
+            foreach (var kv in groups)
+            {
+                var list = kv.Value;
+                if (list.Count < 2) continue;
+                var bone = kv.Key.Item1;
+                var toBone = bone.worldToLocalMatrix;
+                var parts = new CombineInstance[list.Count];
+                int verts = 0;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var mesh = list[i].GetComponent<MeshFilter>().sharedMesh;
+                    parts[i] = new CombineInstance { mesh = mesh, transform = toBone * list[i].transform.localToWorldMatrix };
+                    verts += mesh.vertexCount;
+                }
+                var merged = new Mesh { name = bone.name + "_baked" };
+                if (verts > 65000) merged.indexFormat = IndexFormat.UInt32;
+                merged.CombineMeshes(parts, true, true);
+                var first = list[0];
+                var go = new GameObject("Baked");
+                go.transform.SetParent(bone, false);
+                go.layer = first.gameObject.layer;
+                go.AddComponent<MeshFilter>().sharedMesh = merged;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = first.sharedMaterial;
+                r.shadowCastingMode = first.shadowCastingMode;
+                r.receiveShadows = first.receiveShadows;
+                first.GetPropertyBlock(block);
+                if (!block.isEmpty) r.SetPropertyBlock(block);
+                go.AddComponent<MergedMesh>().Mesh = merged;
+                foreach (var old in list) Object.DestroyImmediate(old.gameObject);
+            }
+        }
+
+        public static void BakeWeapons(Transform rig)
+        {
+            var roots = new List<Transform>();
+            foreach (var t in rig.GetComponentsInChildren<Transform>(true))
+                if (WeaponPulse.Pivots.Contains(t.name) && (t.parent == null || !WeaponPulse.OnWeapon(t.parent, rig))) roots.Add(t);
+            foreach (var t in roots) Bake(t);
         }
 
         public static Mesh Turn(string key, Vector2[] profile, int segments, bool flat = true, float sweep = 360f)

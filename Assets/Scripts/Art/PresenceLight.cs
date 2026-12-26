@@ -6,6 +6,7 @@ namespace Deepbound.Art
     public class PresenceLight : MonoBehaviour
     {
         public const float Range = 8f, Intensity = 1.1f, Ahead = 3f;
+        private const float Gap = 0.4f;
         private static readonly Color Warm = new Color(1f, 0.83f, 0.64f);
 
         private Light glow;
@@ -41,8 +42,9 @@ namespace Deepbound.Art
                 var eye = cam.transform.position;
                 var fwd = cam.transform.forward;
                 float d = Ahead;
-                if (Physics.Raycast(eye, fwd, out var hit, Ahead + 0.4f, ~(1 << Player.NetworkPlayer.ViewModelLayerIndex), QueryTriggerInteraction.Ignore))
-                    d = Mathf.Max(1.4f, hit.distance - 0.4f);
+                if (Physics.Raycast(eye, fwd, out var hit, Ahead + Gap, ~(1 << Player.NetworkPlayer.ViewModelLayerIndex), QueryTriggerInteraction.Ignore))
+                    // No nearer limit than the eye: a light held further out than the thing in view sits inside it and burns it white.
+                    d = Mathf.Max(0f, hit.distance - Gap);
                 transform.position = eye + fwd * d + Vector3.up * 0.3f;
                 want = 1f;
                 var layout = DungeonDirector.Layout;

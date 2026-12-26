@@ -83,7 +83,7 @@ namespace Deepbound.Art
             MeshKit.Pivot(root, "TipMark", new Vector3(0f, hold.Tip, 0f));
             MeshKit.Pivot(root, "EdgeMark", new Vector3(0f, hold.Edge, 0f));
             A.MarkAdorn(root, mark, hold.MarkFrom, hold.MarkTo, hold.Girth, hold.Tip);
-            MeshKit.MergeParts(root);
+            A.Bake(root);
         }
 
         private static float GripOf(ClassId cls, int k) => (cls, k) switch

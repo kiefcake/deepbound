@@ -53,7 +53,7 @@ namespace Deepbound.Art
             prop.localRotation = cls == ClassId.Ranger ? Quaternion.Euler(-90f, 0f, 0f) : Quaternion.identity;
             if (vm.Pendulum != null) vm.Pendulum.rotation = arm.rotation;
             Object.Destroy(bench.gameObject);
-            MeshKit.MergeParts(prop);
+            A.Bake(prop);
             foreach (var r in prop.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             return prop;
         }

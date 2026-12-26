@@ -109,13 +109,13 @@ namespace Deepbound.Art
             rig.Torso = MeshKit.Pivot(rig.Hips, "Torso", Vector3.zero);
             var t = rig.Torso;
             var skin = PaleSkin;
-            Tinted(t, "Chest", Muscle("flagChest", new Vector3(0f, 0.02f, -0.01f), new Vector3(0f, 0.6f, 0.01f), new[] { 0.2f, 0.21f, 0.235f, 0.255f, 0.24f, 0.12f }, 0.76f, 0.02f), Mat.Marble, skin, Vector3.zero);
+            Tinted(t, "Chest", Muscle("flagChest", new Vector3(0f, 0.02f, -0.01f), new Vector3(0f, 0.6f, 0.01f), new[] { 0.2f, 0.21f, 0.235f, 0.255f, 0.24f, 0.12f }, 0.76f, 0.02f), Mat.Skin, skin, Vector3.zero);
             foreach (float s in BothSides)
             {
-                Tinted(t, "Chest", BeastKit.Blob("flagPec", new Vector3(0.105f, 0.068f, 0.034f), 10, 7, p => { if (p.y > 0f) p.z *= 1f - 0.6f * p.y / 0.068f; return p; }), Mat.Marble, skin * 0.97f, new Vector3(s * 0.098f, 0.455f, 0.162f), new Vector3(0f, s * 16f, s * -10f));
+                Tinted(t, "Chest", BeastKit.Blob("flagPec", new Vector3(0.105f, 0.068f, 0.034f), 10, 7, p => { if (p.y > 0f) p.z *= 1f - 0.6f * p.y / 0.068f; return p; }), Mat.Skin, skin * 0.97f, new Vector3(s * 0.098f, 0.455f, 0.162f), new Vector3(0f, s * 16f, s * -10f));
                 for (int k = 0; k < 3; k++)
-                    Tinted(t, "Chest", BeastKit.Egg(new Vector3(0.036f, 0.027f, 0.01f), 8, 5), Mat.Marble, skin * 0.97f, new Vector3(s * 0.044f, 0.31f - k * 0.07f, 0.166f - k * 0.004f));
-                Tinted(t, "Chest", Muscle("flagTrap" + s, new Vector3(s * 0.04f, 0.6f, -0.03f), new Vector3(s * 0.22f, 0.54f, -0.02f), new[] { 0.06f, 0.05f, 0.035f }, 0.6f, 0f), Mat.Marble, skin * 0.96f, Vector3.zero);
+                    Tinted(t, "Chest", BeastKit.Egg(new Vector3(0.036f, 0.027f, 0.01f), 8, 5), Mat.Skin, skin * 0.97f, new Vector3(s * 0.044f, 0.31f - k * 0.07f, 0.166f - k * 0.004f));
+                Tinted(t, "Chest", Muscle("flagTrap" + s, new Vector3(s * 0.04f, 0.6f, -0.03f), new Vector3(s * 0.22f, 0.54f, -0.02f), new[] { 0.06f, 0.05f, 0.035f }, 0.6f, 0f), Mat.Skin, skin * 0.96f, Vector3.zero);
             }
             for (int i = 0; i < 7; i++)
             {
@@ -155,10 +155,10 @@ namespace Deepbound.Art
                 if (p.z > 0.03f && p.y < 0.02f) p.x *= 0.88f;
                 if (p.y < -0.06f) p.z += 0.015f;
                 return p;
-            }), Mat.Marble, skin * 0.95f, new Vector3(0f, 0.14f, 0.01f));
-            Tinted(head, "Brow", BeastKit.Sweep("flagBrow", BeastKit.Curve(7, new Vector3(-0.08f, 0.168f, 0.095f), new Vector3(0f, 0.18f, 0.135f), new Vector3(0.08f, 0.168f, 0.095f)), BeastKit.Fill(7, 0.016f), BeastKit.Fill(7, 0.012f), 5, Vector3.up), Mat.Marble, skin * 0.9f, Vector3.zero);
+            }), Mat.Skin, skin * 0.95f, new Vector3(0f, 0.14f, 0.01f));
+            Tinted(head, "Brow", BeastKit.Sweep("flagBrow", BeastKit.Curve(7, new Vector3(-0.08f, 0.168f, 0.095f), new Vector3(0f, 0.18f, 0.135f), new Vector3(0.08f, 0.168f, 0.095f)), BeastKit.Fill(7, 0.016f), BeastKit.Fill(7, 0.012f), 5, Vector3.up), Mat.Skin, skin * 0.9f, Vector3.zero);
             Tinted(head, "Shadow", BeastKit.Blob("flagSockets", new Vector3(0.075f, 0.022f, 0.02f), 12, 5), Mat.Dark, new Color(0.04f, 0.03f, 0.03f), new Vector3(0f, 0.142f, 0.115f));
-            Tinted(head, "Nose", BeastKit.Blob("flagNose", new Vector3(0.016f, 0.03f, 0.022f), 8, 6, p => { if (p.y < 0f) p.x *= 1.3f; return p; }), Mat.Marble, skin * 0.97f, new Vector3(0f, 0.115f, 0.135f), new Vector3(-14f, 0f, 0f));
+            Tinted(head, "Nose", BeastKit.Blob("flagNose", new Vector3(0.016f, 0.03f, 0.022f), 8, 6, p => { if (p.y < 0f) p.x *= 1.3f; return p; }), Mat.Skin, skin * 0.97f, new Vector3(0f, 0.115f, 0.135f), new Vector3(-14f, 0f, 0f));
             var eyeL = Lit(head, "EyeL", BeastKit.Egg(new Vector3(0.012f, 0.008f, 0.006f), 6, 4), new Color(1f, 0.35f, 0.2f) * 0.7f, new Vector3(-0.036f, 0.142f, 0.128f));
             var eyeR = Lit(head, "EyeR", BeastKit.Egg(new Vector3(0.012f, 0.008f, 0.006f), 6, 4), new Color(1f, 0.35f, 0.2f) * 0.7f, new Vector3(0.036f, 0.142f, 0.128f));
             Tinted(head, "Stubble", BeastKit.Blob("flagStubble", new Vector3(0.118f, 0.138f, 0.128f), 16, 12, p =>
@@ -168,7 +168,7 @@ namespace Deepbound.Art
                 float tuck = Mathf.Max(Mathf.Clamp01((p.y + 0.045f) / 0.012f), Mathf.Clamp01(-p.z / 0.03f));
                 return p * Mathf.Lerp(1f, 0.9f, tuck);
             }), Mat.Cloth, skin * 0.62f, new Vector3(0f, 0.14f, 0.01f));
-            Tinted(head, "Mouth", BeastKit.Sweep("flagLip", BeastKit.Curve(5, new Vector3(-0.024f, 0.08f, 0.121f), new Vector3(0f, 0.077f, 0.13f), new Vector3(0.024f, 0.08f, 0.121f)), new[] { 0.003f, 0.005f, 0.006f, 0.005f, 0.003f }, BeastKit.Fill(5, 0.004f), 4, Vector3.up), Mat.Marble, new Color(0.55f, 0.36f, 0.33f), Vector3.zero);
+            Tinted(head, "Mouth", BeastKit.Sweep("flagLip", BeastKit.Curve(5, new Vector3(-0.024f, 0.08f, 0.121f), new Vector3(0f, 0.077f, 0.13f), new Vector3(0.024f, 0.08f, 0.121f)), new[] { 0.003f, 0.005f, 0.006f, 0.005f, 0.003f }, BeastKit.Fill(5, 0.004f), 4, Vector3.up), Mat.Skin, new Color(0.55f, 0.36f, 0.33f), Vector3.zero);
             Tinted(head, "Mouth", BeastKit.Blob("flagMouth", new Vector3(0.02f, 0.0035f, 0.006f), 8, 4), Mat.Dark, new Color(0.08f, 0.03f, 0.03f), new Vector3(0f, 0.084f, 0.126f));
             var crown = MeshKit.Pivot(head, "Crown", new Vector3(0f, 0.2f, 0f), new Vector3(-6f, 0f, 4f));
             var vine = new Vector3[25];

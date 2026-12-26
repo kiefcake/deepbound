@@ -82,6 +82,14 @@ namespace Deepbound.Art
 
         private static Transform Arm(HumanoidRig rig, float side) => side < 0f ? rig.ArmL : rig.ArmR;
 
+        private static Transform Forearm(Transform arm, Vector3 at)
+        {
+            var bend = arm.Find(CharacterArt.ElbowBend);
+            return bend == null || at.y > bend.localPosition.y
+                ? MeshKit.Pivot(arm, "ForeGarb", Vector3.zero)
+                : MeshKit.Pivot(arm, "ForeGarb", bend.localPosition - bend.localRotation * bend.localPosition, bend.localEulerAngles);
+        }
+
         private static void Spikes(Transform p, Vector3 centre, float radius, int count, float length, string mat, Color tint)
         {
             var spike = BeastKit.Horn(length, 0.025f * length / 0.1f, 14f, 0f, 2, 5, 4);

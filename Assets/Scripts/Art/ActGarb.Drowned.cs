@@ -142,15 +142,18 @@ namespace Deepbound.Art
             BareHead(rig);
             var crab = new Color(0.66f, 0.24f, 0.14f);
             Strip(rig.ArmR, "Claw0", "Claw1", "Claw2");
-            var armR = rig.ArmR;
-            Wear(armR, MeshKit.Cylinder(0.055f, 0.075f, 0.24f, 8), Mat.Leather, crab * 0.85f, new Vector3(0f, -0.56f, 0f));
-            var pincer = MeshKit.Pivot(armR, "Pincer", new Vector3(0f, -0.64f, 0.02f), new Vector3(180f, 0f, 0f));
+            var shell = new Vector3(0f, -0.56f, 0f);
+            var fore = Forearm(rig.ArmR, shell);
+            Wear(fore, MeshKit.Cylinder(0.055f, 0.075f, 0.24f, 8), Mat.Leather, crab * 0.85f, shell);
+            var pincer = MeshKit.Pivot(fore, "Pincer", new Vector3(0f, -0.64f, 0.02f), new Vector3(180f, 0f, 0f));
             Wear(pincer, MeshKit.Ball(0.1f, 10, 8), Mat.Leather, crab, new Vector3(0f, 0.08f, 0f), default, new Vector3(0.85f, 1.35f, 0.6f));
             var finger = MeshKit.Lathe("garbPincer", new[] { new Vector2(0.05f, 0f), new Vector2(0.055f, 0.06f), new Vector2(0.035f, 0.16f), new Vector2(0f, 0.25f) }, 6);
             Wear(pincer, finger, Mat.Leather, crab, new Vector3(-0.035f, 0.18f, 0f), new Vector3(0f, 0f, 10f), new Vector3(0.9f, 1f, 0.55f));
             Wear(pincer, finger, Mat.Leather, crab * 1.1f, new Vector3(0.045f, 0.16f, 0f), new Vector3(0f, 0f, -32f), new Vector3(0.7f, 0.9f, 0.5f));
             for (int k = 0; k < 4; k++)
                 Wear(pincer, Cone("garbCrabNub", 0.012f, 0.03f), Mat.Leather, ClawDark, new Vector3(-0.07f + (k % 2) * 0.02f, 0.05f + k * 0.05f, 0.02f), new Vector3(0f, 0f, 70f));
+            CharacterArt.Flatten(pincer);
+            CharacterArt.Flatten(fore);
 
             var hat = Hat(rig);
             var lure = new[] { new Vector3(0f, 0.18f, 0.1f), new Vector3(0f, 0.3f, 0.13f), new Vector3(0f, 0.38f, 0.21f), new Vector3(0f, 0.38f, 0.3f), new Vector3(0f, 0.32f, 0.36f) };

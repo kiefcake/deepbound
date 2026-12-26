@@ -25,6 +25,16 @@ namespace Deepbound.Art
 
             rig.GlowColor = StalkerHeart;
             rig.GlowRenderers = new[] { heart, maw };
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(20f, 6f, -3f),
+                Head = new Vector3(-24f, -12f, 8f),
+                ArmR = new Vector3(-24f, -6f, 12f),
+                ArmL = new Vector3(-14f, 8f, -16f),
+                LegR = new Vector3(-7f, 0f, 5f),
+                LegL = new Vector3(6f, 0f, -5f),
+                Hips = new Vector3(0.015f, 0f, -0.03f),
+            };
             rig.StrideLength = 1.7f;
         }
 

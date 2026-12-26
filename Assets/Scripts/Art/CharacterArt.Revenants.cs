@@ -98,7 +98,13 @@ namespace Deepbound.Art
 
             rig.GlowColor = PiperSoul * 0.6f;
             rig.GlowRenderers = glow.ToArray();
-            rig.Torso.localRotation = Quaternion.Euler(10f, 0f, 0f) * rig.Torso.localRotation;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(10f, 0f, -3f),
+                Head = new Vector3(-6f, 0f, 4f),
+                ArmR = new Vector3(-8f, 0f, 4f),
+                ArmL = new Vector3(-8f, 0f, -4f),
+            };
             rig.StrideLength = 1.05f;
         }
 
@@ -176,7 +182,15 @@ namespace Deepbound.Art
 
             rig.GlowColor = FrostIce * 0.6f;
             rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
-            rig.Torso.localRotation = Quaternion.Euler(8f, 0f, 4f) * rig.Torso.localRotation;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(8f, 0f, 4f),
+                Head = new Vector3(-4f, 0f, -3f),
+                ArmR = new Vector3(-6f, 0f, 4f),
+                ArmL = new Vector3(-6f, 0f, -6f),
+                LegR = new Vector3(-3f, 0f, 0f),
+                LegL = new Vector3(3f, 0f, 0f),
+            };
             rig.StrideLength = 1.2f;
         }
     }

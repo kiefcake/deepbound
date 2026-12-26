@@ -165,10 +165,19 @@ namespace Deepbound.Art
 
         private static AudioListener listener;
 
+        public static AudioListener Listener
+        {
+            get
+            {
+                if (listener == null || !listener.isActiveAndEnabled) listener = Object.FindFirstObjectByType<AudioListener>();
+                return listener;
+            }
+        }
+
         public static void Play2D(Sound sound, float volume = 1f)
         {
-            if (listener == null || !listener.isActiveAndEnabled) listener = Object.FindFirstObjectByType<AudioListener>();
-            Play(sound, listener != null ? listener.transform.position : Vector3.zero, volume);
+            var ear = Listener;
+            Play(sound, ear != null ? ear.transform.position : Vector3.zero, volume);
         }
     }
 }

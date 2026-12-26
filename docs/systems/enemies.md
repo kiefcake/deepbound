@@ -36,14 +36,12 @@ bosses.md. Edit the paragraph a change touches; git holds the history.
   wears the real chest's `PropKit` body and lid), the King and the Wraith (`.Royal.cs`) all keep their rig pivots
   and the part names brains, hit zones and garb look up. `BeastKit` lowers segment counts by 30% above a floor, so
   a common foe lands near 6-9k triangles after `MergeRig`.
-- Every enemy and boss rig gets a LOD after `MergeRig` (`Art/RigLod`, `RigLodMirror`): LOD1 copies each merged
-  bone-frame mesh, simplified by `WornLod` to 38% of its triangles, as a `Lod1` sibling on the same pivot, so
-  animation still works. Glow parts are kept; non-glow parts under 1.5 cm are dropped. The switch is at 11% of screen
-  height and the cull at 2%. LOD1 meshes are cached by mesh content, so each kind and dress variant is simplified
-  once per process, within a 3 ms per-frame budget; the rig shows LOD0 until its LOD1 is ready. The mirror copies
-  the following from each LOD0 part to its twin: enabled and active state, parent and pose (every frame), and
-  material and property block (12 parts a frame). Outline shells get LOD1 twins smoothed from the LOD1 mesh. Hit
-  flash and `GlowRenderers` include the twins. Batch-mode servers skip it.
+- Every enemy and boss rig gets a distance model after `MergeRig` (`Art/RigLod`, `RigLodSwitch`): each merged
+  bone-frame mesh is simplified by `WornLod` to 38% of its triangles on a worker thread, and the switch swaps the mesh
+  on the same renderer, so pose, tints, glow and state need no copying. Glow parts are kept; non-glow parts under
+  1.5 cm are dropped. The switch is at 11% of screen height with 5% hysteresis, and the cull at 2%. Reduced meshes are
+  cached by mesh content and freed with the last rig that uses them; the rig shows the full mesh until every part is
+  ready. Batch mode skips all of this, so the smoke test does not cover it: check it with `-galpart E`.
 - Every enemy wears a dark role-coloured rim (`Art/EnemyOutline`; elites gold, champions magenta, guardians crimson,
   toned down to read as a rim). Every enemy projectile and telegraph is red (`Arrows.HostileColor`,
   `Telegraph.Make` forces Harm unless `keep: true`).
@@ -112,6 +110,8 @@ An optional roaming mini-boss, one per floor on depth 1+ with a 40% roll (never 
   twins (a lethal hit on one leaves it severed and immune for 5 s; it rises unless the twin dies).
 - One champion a floor (`ServerMakeChampion`, named, x1.22 size, gear + sigil hoard) with a trait from its epithet:
   Unburied, Gravefist, Hollow, Bonegnawer, Patient, Ashenhand, Tithe-Taker, Oathbreaker, Pale, Marrowgrin.
+- Growth stacks (elite x1.18, pack core x1.2, champion x1.22) but stops at the foe's roof (`EnemyBrain.Roof`, set by
+  the server at spawn from `Occupancy.RoofAt`): the room's height less 0.8 m (a cellar's 3.6 m less 0.8 m), never above 4 m.
 - An elite below 50% rallies nearby foes once (enraged 6 s).
 
 ## AI (`EnemyBrain.cs` and partials)

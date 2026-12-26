@@ -4,6 +4,7 @@ namespace Deepbound.Art
 {
     public static partial class CharacterArt
     {
+        private static readonly Vector3 GargoyleHump = new Vector3(0.24f, 0.2f, 0.17f);
         private static readonly Color GargoyleStone = new Color(0.5f, 0.5f, 0.54f), GargoyleDark = new Color(0.3f, 0.3f, 0.33f), GargoyleMoss = new Color(0.28f, 0.34f, 0.2f);
 
         private static void BatWing(Transform wing, float s, float span, string key, string mat, Color bone, Color skin)
@@ -96,7 +97,7 @@ namespace Deepbound.Art
                     BeastKit.Put(rig.Torso, "RibRidge", BeastKit.Sweep("gargRib" + k + s, BeastKit.Curve(6, new Vector3(s * 0.1f, 0.24f - k * 0.06f, 0.2f - k * 0.01f), new Vector3(s * 0.22f, 0.22f - k * 0.06f, 0.14f), new Vector3(s * 0.27f, 0.17f - k * 0.06f, 0.0f)), BeastKit.Fill(6, 0.016f), BeastKit.Fill(6, 0.011f), 5), Mat.Bone, stone * 0.94f, Vector3.zero);
                 BeastKit.Put(rig.Torso, "Trapezius", Muscle("gargTrap" + s, new Vector3(s * 0.05f, 0.58f, -0.02f), new Vector3(s * 0.3f, 0.48f, 0.04f), new[] { 0.06f, 0.08f, 0.07f, 0.05f }, 0.75f, 0.2f), Mat.Bone, stone, Vector3.zero);
             }
-            BeastKit.Put(rig.Torso, "Hump", BeastKit.Blob("gargHump", new Vector3(0.24f, 0.2f, 0.17f), 12, 8, p => { p.x *= 1f - 0.2f * Mathf.Clamp01(p.y / 0.2f); return p; }), Mat.Bone, stone, new Vector3(0f, 0.5f, -0.1f));
+            BeastKit.Put(rig.Torso, "Hump", BeastKit.Blob("gargHump", GargoyleHump, 12, 8, p => { p.x *= 1f - 0.2f * Mathf.Clamp01(p.y / GargoyleHump.y); return p; }), Mat.Bone, stone, new Vector3(0f, 0.5f, -0.1f));
             for (int k = 0; k < 7; k++)
             {
                 float t = k / 6f;
@@ -111,7 +112,14 @@ namespace Deepbound.Art
                 for (int i = 0; i < 4; i++) pts[i].z = 0.25f - 1.6f * pts[i].x * pts[i].x + 0.04f * (pts[i].y - 0.34f);
                 BeastKit.Put(rig.Torso, "Crack", BeastKit.Sweep("gargCrack" + k, pts, BeastKit.Fill(4, 0.004f), BeastKit.Fill(4, 0.003f), 4), Mat.Dark, Color.black, Vector3.zero);
             }
-            BeastKit.Put(rig.Torso, "Moss", BeastKit.Blob("gargMoss", new Vector3(0.16f, 0.05f, 0.12f), 10, 5, p => { p.y += 0.012f * Mathf.Sin(p.x * 60f) * Mathf.Cos(p.z * 55f); return p; }), Mat.Cloth, GargoyleMoss, new Vector3(-0.06f, 0.67f, -0.12f), new Vector3(-20f, 0f, 10f));
+            var humpAt = new Vector3(0f, 0.5f, -0.1f);
+            Vector3 OnHump(float lat, float lon, float lift)
+            {
+                var q = BeastKit.ShellPoint(GargoyleHump + Vector3.one * lift, lat, lon);
+                q.x *= 1f - 0.2f * Mathf.Clamp01(q.y / GargoyleHump.y);
+                return humpAt + q;
+            }
+            BeastKit.Put(rig.Torso, "Moss", BeastKit.Patch("gargMoss", 8, 6, (u, v) => OnHump(Mathf.Lerp(6f, 44f, v), Mathf.Lerp(196f, 246f, u) + 7f * Mathf.Sin(v * 5f), 0.004f + 0.007f * Mathf.Abs(Mathf.Sin(u * 9f) * Mathf.Sin(v * 7f))), 0.01f, humpAt), Mat.Cloth, GargoyleMoss, Vector3.zero);
 
             foreach (float s in BothSides)
             {

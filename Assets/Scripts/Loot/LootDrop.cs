@@ -138,6 +138,7 @@ namespace Deepbound.Loot
         {
             All.Add(this);
             BuildVisual();
+            Art.ArmoryKit.Bake(visual);
             phase = Random.value * 10f;
             bornAt = Time.time;
 

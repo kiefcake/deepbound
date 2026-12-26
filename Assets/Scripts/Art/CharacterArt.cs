@@ -38,7 +38,7 @@ namespace Deepbound.Art
             KnightShield(shieldMount, teamColor, 1f, path);
             rig.SetGuardShield(shieldMount, new Vector3(-0.12f, 0.28f, 0.6f), new Vector3(-4f, 12f, 0f));
             rig.StrideLength = 1.5f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 
@@ -117,7 +117,7 @@ namespace Deepbound.Art
             rig.GlowColor = new Color(0.55f, 0.75f, 1f);
             rig.GlowRenderers = new[] { eyeL, eyeR, brow };
             rig.StrideLength = 1.4f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 
@@ -142,7 +142,7 @@ namespace Deepbound.Art
             rig.GlowColor = new Color(1f, 0.85f, 0.45f);
             rig.GlowRenderers = new[] { eyeL, eyeR };
             rig.StrideLength = 1.4f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 
@@ -186,7 +186,7 @@ namespace Deepbound.Art
             rig.GlowColor = new Color(0.75f, 0.55f, 1f);
             rig.GlowRenderers = new[] { eyeL, eyeR };
             rig.StrideLength = 1.3f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 
@@ -207,13 +207,13 @@ namespace Deepbound.Art
             RangerBracers(rig, leather);
 
             var bowGrip = MeshKit.Pivot(rig.ArmL, "BowGrip", new Vector3(0f, -0.6f, 0.02f));
-            RangerBow(MeshKit.Pivot(bowGrip, "BowMount", new Vector3(-0.02f, 0f, 0f), new Vector3(0f, 90f, 25f)), 1.2f, PathOf(root), 0.48f, 0.15f, 1f, true, out _, out _);
+            RangerBow(MeshKit.Pivot(bowGrip, "BowMount", new Vector3(-0.03f, 0f, 0f), new Vector3(0f, 90f, 25f)), 1.7f, PathOf(root), 0.34f, 0.08f, -1f, true, out _, out _);
             rig.OffhandItem = bowGrip;
 
             rig.GlowColor = new Color(0.5f, 1f, 0.5f);
             rig.GlowRenderers = new[] { eyeL, eyeR };
             rig.StrideLength = 1.35f;
-            WeaponPulse.Attach(rig);
+            FinishArms(rig);
             return rig;
         }
 
@@ -310,6 +310,17 @@ namespace Deepbound.Art
             return core.GetComponent<Renderer>();
         }
 
+        private const float HipHeight = 0.92f;
+        internal const string ElbowBend = "ElbowBend";
+
+        internal static void Flatten(Transform pivot, string marker = null)
+        {
+            var parent = pivot.parent;
+            for (int i = pivot.childCount - 1; i >= 0; i--) pivot.GetChild(i).SetParent(parent, true);
+            if (marker != null) pivot.name = marker;
+            else Object.DestroyImmediate(pivot.gameObject);
+        }
+
         public enum SkeletonKind { Warrior, King, Archer, Gravewarden, Lich, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, Slime, SirenHusk, StandardBearer, Flagellant, AbyssalSplitter, Reliquary, Lanternwight, ChainWarden, Stalker }
 
         public static int SkeletonVariant;
@@ -351,7 +362,7 @@ namespace Deepbound.Art
                 : kind == SkeletonKind.Brute ? new Color(1f, 0.4f, 0.1f)
                 : new Color(1f, 0.25f, 0.1f);
 
-            rig.Hips = MeshKit.Pivot(visual, "Hips", new Vector3(0f, 0.92f, 0f));
+            rig.Hips = MeshKit.Pivot(visual, "Hips", new Vector3(0f, HipHeight, 0f));
             BuildPelvis(rig.Hips);
             BuildBoneLegs(rig);
 

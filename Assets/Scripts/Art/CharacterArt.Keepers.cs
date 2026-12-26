@@ -131,8 +131,16 @@ namespace Deepbound.Art
 
             rig.GlowColor = LampColor;
             rig.GlowRenderers = flames.ToArray();
-            rig.Torso.localRotation = Quaternion.Euler(26f, 0f, 0f) * rig.Torso.localRotation;
-            rig.Head.localRotation = Quaternion.Euler(-14f, 0f, 0f) * rig.Head.localRotation;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(24f, 4f, -3f),
+                Head = new Vector3(-18f, -4f, 3f),
+                ArmR = new Vector3(-16f, 0f, 4f),
+                ArmL = new Vector3(-20f, 0f, -6f),
+                LegR = new Vector3(-5f, 0f, 2f),
+                LegL = new Vector3(5f, 0f, -2f),
+                Hips = new Vector3(0.012f, -0.03f, 0f),
+            };
             rig.StrideLength = 1.05f;
         }
 
@@ -226,7 +234,15 @@ namespace Deepbound.Art
 
             rig.GlowColor = WardenGlow;
             rig.GlowRenderers = new[] { eyeL, eyeR };
-            rig.Torso.localRotation = Quaternion.Euler(8f, 0f, 0f) * rig.Torso.localRotation;
+            rig.Rest = new HumanoidRig.Stance
+            {
+                Torso = new Vector3(8f, 0f, 0f),
+                Head = new Vector3(-4f, 0f, 0f),
+                ArmR = new Vector3(-6f, 0f, 4f),
+                ArmL = new Vector3(-6f, 0f, -4f),
+                LegR = new Vector3(-3f, 0f, 3f),
+                LegL = new Vector3(3f, 0f, -3f),
+            };
             rig.StrideLength = 1.15f;
         }
     }

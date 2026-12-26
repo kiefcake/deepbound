@@ -81,7 +81,9 @@ namespace Deepbound.Art
             for (int i = 0; i < v.Length; i++)
             {
                 var s = WeldSum[Q(v[i])];
-                if (s.sqrMagnitude > 1e-12f) n[i] = s.normalized;
+                float m = s.magnitude;
+                // Vector3.normalized returns zero under 1e-5, which leaves black specks where seam normals nearly cancel.
+                if (m > 1e-12f) n[i] = s / m;
             }
             mesh.normals = n;
             WeldSum.Clear();
@@ -558,9 +560,10 @@ namespace Deepbound.Art
                     var mid = (a + bq + cq + d) * 0.25f;
                     var outward = new Vector3(mid.x, 0f, mid.z);
                     var nn = Vector3.Cross(bq - a, (cq + d) * 0.5f - a);
-                    if (nn.sqrMagnitude < 1e-14f) nn = outward;
+                    float len = nn.magnitude;
                     if (Vector3.Dot(nn, outward) < 0f) nn = -nn;
-                    nn.Normalize();
+                    // Normalize() zeroes vectors under 1e-5, so tiny cloth cells divide by their own length.
+                    nn = len > 1e-12f ? nn / len : outward.normalized;
                     int i0 = Add(a, nn, new Vector2(c * 0.1f, ys[r])), i1 = Add(cq, nn, new Vector2(c * 0.1f, ys[r + 1]));
                     int i2 = Add(bq, nn, new Vector2(c * 0.1f + 0.1f, ys[r])), i3 = Add(d, nn, new Vector2(c * 0.1f + 0.1f, ys[r + 1]));
                     Quad(i0, i1, i2, i3, nn);

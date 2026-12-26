@@ -20,6 +20,7 @@ namespace Deepbound.UI
 
         private static readonly Vector3 StageOrigin = new Vector3(0f, -900f, 0f);
         private GameObject stage;
+        private readonly System.Collections.Generic.Queue<HumanoidRig> unmerged = new System.Collections.Generic.Queue<HumanoidRig>();
         private RenderTexture[] previews;
         private Transform[] turntables;
 
@@ -67,6 +68,8 @@ namespace Deepbound.UI
 
             if (Open && turntables != null)
             {
+                // One a frame: merging all eight as the screen opens would double its hitch.
+                if (unmerged.Count > 0) MeshKit.MergeRig(unmerged.Dequeue());
                 foreach (var t in turntables) t.rotation = Quaternion.Euler(0f, 200f + 35f * Mathf.Sin(Time.unscaledTime * 0.6f), 0f);
             }
         }
@@ -118,6 +121,7 @@ namespace Deepbound.UI
                     : (ClassId)i == ClassId.Gaoler ? CharacterArt.BuildGaoler(table, color)
                     : CharacterArt.BuildKnight(table, color);
                 rig.LowGuard = (ClassId)i == ClassId.Knight;
+                unmerged.Enqueue(rig);
                 turntables[i] = table;
 
                 AddLight(spot + new Vector3(-2f, 3f, -2.5f), new Color(1f, 0.7f, 0.45f), 9f);
