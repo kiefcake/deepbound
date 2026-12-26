@@ -1,3 +1,4 @@
+using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -512,12 +513,17 @@ namespace Deepbound.Player
             landDip = 0.05f * Mathf.Clamp01(UI.Settings.ShakeScale + 0.25f);
         }
 
+        private const float ArriveDistance = 12f;
+
         public void Teleport(Vector3 position, Quaternion rotation)
         {
             bool wasEnabled = controller.enabled;
             if (mantling) { mantling = false; wasEnabled = !Pinned; }
             controller.enabled = false;
+            bool far = (transform.position - position).sqrMagnitude > ArriveDistance * ArriveDistance;
             transform.SetPositionAndRotation(position, rotation);
+            // Without this the other players see a long move, such as camp to floor, glide through the air.
+            if (far && TryGetComponent<NetworkTransform>(out var net) && net.IsSpawned && net.CanCommitToTransform) net.Teleport(position, rotation, transform.localScale);
             controller.enabled = wasEnabled;
             verticalVelocity = 0f;
             impulse = Vector3.zero;

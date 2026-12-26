@@ -680,14 +680,20 @@ namespace Deepbound.Player
             dodgeFrames = false;
         }
 
-        public void ServerRevive(float healthFraction)
+        public string LastRevivedBy { get; private set; } = "";
+
+        public void ServerRevive(float healthFraction, [System.Runtime.CompilerServices.CallerMemberName] string by = "")
         {
             if (!IsServer) return;
+            if (Downed.Value)
+            {
+                LastRevivedBy = by;
+                Debug.Log("[Down] " + name + " stands again, by " + by + (Soul.Value ? ", from a soul skull" : ""));
+            }
             Progression.RunLog.NoteRevive(this);
             Soul.Value = false;
             Bleed.Value = 0f;
-            var skull = World.SoulSkull.For(NetworkObjectId);
-            if (skull != null && skull.NetworkObject.IsSpawned) skull.NetworkObject.Despawn();
+            World.SoulSkull.ServerRelease(NetworkObjectId);
             Health.ServerSetFraction(healthFraction);
             Downed.Value = false;
             ReviveProgress.Value = 0f;

@@ -26,6 +26,12 @@ namespace Deepbound.World
             return null;
         }
 
+        public static void ServerRelease(ulong soulId)
+        {
+            for (int i = All.Count - 1; i >= 0; i--)
+                if (All[i] is SoulSkull s && s != null && s.Soul.Value == soulId && s.IsSpawned) s.NetworkObject.Despawn();
+        }
+
         public string SoulName => NetworkManager != null && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(Soul.Value, out var o) ? o.name : "a fallen ally";
         public override string ItemName => SoulName + "'s soul skull";
         public override float DeliverSeconds => RitualSeconds;
