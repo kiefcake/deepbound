@@ -158,15 +158,22 @@ namespace Deepbound.Networking
             yield return Render(cam, "tent_inside_table", 1280, 720);
             foreach (var (tag, from, look) in new[]
             {
-                ("dock_head", Lobby.DockSpot + new Vector3(-1.5f, 1.7f, 0f), Lobby.PondSpot + new Vector3(3.5f, 0f, 0f)),
-                ("dock_cast", Lobby.DockSpot + new Vector3(-0.3f, 1.7f, 0.5f), Lobby.PondSpot + new Vector3(3.3f, 0f, -0.5f)),
-                ("shore_walk", Lobby.PondShore + new Vector3(-0.5f, 1.7f, 1.8f), Lobby.PondSpot),
-                ("from_fire", Lobby.FirePit + new Vector3(2.5f, 1.7f, 3.5f), Lobby.PondSpot + new Vector3(0f, 0.5f, 0f)),
-                ("from_road", o + new Vector3(0f, 1.7f, 2f), Lobby.PondSpot + new Vector3(0f, 0.5f, 0f)),
-                ("east_bank", Lobby.PondSpot + new Vector3(7.2f, 1.7f, -1.5f), Lobby.DockSpot),
-                ("north_bank", Lobby.PondSpot + new Vector3(-3.5f, 1.7f, 6.6f), Lobby.PondSpot + new Vector3(0f, 0.3f, 0f)),
-                ("willow", Lobby.PondSpot + new Vector3(1.5f, 1.7f, -5f), Lobby.PondSpot + new Vector3(4.4f, 2.5f, 3.6f)),
-                ("from_above", Lobby.PondSpot + new Vector3(-11f, 9f, 7f), Lobby.PondSpot),
+                ("dock_head", Lobby.PondPoint(-2.3f, 1.9f, 0f), Lobby.PondPoint(3.5f, 0f, 0f)),
+                ("dock_cast", Lobby.PondPoint(-1.1f, 1.9f, 0.5f), Lobby.PondPoint(3.3f, 0f, -0.5f)),
+                ("dock_foot", Lobby.PondPoint(-9.5f, 1.7f, 1f), Lobby.PondPoint(0f, 0.3f, 0f)),
+                ("shore_walk", Lobby.PondShore + Vector3.up * 1.7f, Lobby.PondSpot),
+                ("from_tailor", Lobby.PondPoint(4.5f, 1.7f, 9.5f), Lobby.PondSpot + Vector3.up * 0.5f),
+                ("from_road", o + new Vector3(-3.5f, 1.7f, 8f), Lobby.PondSpot + Vector3.up * 0.5f),
+                ("from_yard", Lobby.PondPoint(-13f, 1.7f, 3f), Lobby.PondSpot),
+                ("far_bank", Lobby.PondPoint(8.4f, 1.7f, -1.5f), Lobby.DockSpot),
+                ("willow", Lobby.PondPoint(1.5f, 1.7f, -5f), Lobby.PondPoint(4.4f, 2.5f, 3.6f)),
+                ("from_above", Lobby.PondPoint(-11f, 9f, 9f), Lobby.PondSpot),
+                ("verge_tavern", o + new Vector3(-19.5f, 1.7f, -13.5f), o + new Vector3(-24.5f, 0.2f, -13f)),
+                ("verge_tent", o + new Vector3(24.5f, 1.7f, -10f), o + new Vector3(24.3f, 0.2f, -15f)),
+                ("walk_from_road", o + new Vector3(1f, 1.7f, -4.6f), Lobby.ShrineSpot + Vector3.up),
+                ("walk_from_shrine", Lobby.ShrineSpot + new Vector3(-2.2f, 1.7f, 0.4f), o + new Vector3(4f, 0.6f, -6f)),
+                ("walk_from_fire", Lobby.FirePit + new Vector3(2.5f, 1.7f, 3.5f), o + new Vector3(12f, 0.5f, -7f)),
+                ("walk_from_above", o + new Vector3(1f, 10f, 3f), o + new Vector3(12f, 0f, -6f)),
             })
             {
                 cam.transform.position = from;

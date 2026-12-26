@@ -268,6 +268,10 @@ namespace Deepbound.UI
         private static float? minimapSize, showMinimap, crossSize, crossColor, invertLook, padSens, headBob, muteBackground, frameLimit;
         public static float MinimapSize { get => minimapSize ??= Load("deepbound.minimapsize", 1f); set { if (Mathf.Approximately(value, MinimapSize)) return; minimapSize = Mathf.Clamp(value, 0.6f, 1.6f); Save("deepbound.minimapsize", minimapSize.Value); } }
         public static bool ShowMinimap { get => (showMinimap ??= Load("deepbound.showminimap", 1f)) > 0.5f; set { if (value == ShowMinimap) return; showMinimap = value ? 1f : 0f; Save("deepbound.showminimap", showMinimap.Value); } }
+        public const string MinimapZoomKey = "deepbound.minimapzoom";
+        public static readonly string[] MinimapZoomNames = { "Far", "Medium", "Near" };
+        private static float? minimapZoom;
+        public static int MinimapZoom { get => Mathf.Clamp(Mathf.RoundToInt(minimapZoom ??= Load(MinimapZoomKey, 1f)), 0, MinimapZoomNames.Length - 1); set { if (value == MinimapZoom) return; minimapZoom = value; Save(MinimapZoomKey, value); } }
         public static float CrosshairSize { get => crossSize ??= Load("deepbound.crosssize", 1f); set { if (Mathf.Approximately(value, CrosshairSize)) return; crossSize = Mathf.Clamp(value, 0.5f, 2.5f); Save("deepbound.crosssize", crossSize.Value); } }
         public static readonly string[] CrosshairColorNames = { "White", "Green", "Yellow", "Cyan", "Pink" };
         private static readonly Color[] CrosshairColors = { Color.white, new Color(0.4f, 1f, 0.4f), new Color(1f, 0.92f, 0.3f), new Color(0.35f, 0.95f, 1f), new Color(1f, 0.45f, 0.85f) };

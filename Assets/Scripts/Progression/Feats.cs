@@ -8,7 +8,7 @@ namespace Deepbound.Progression
     public static class Feats
     {
         public enum Feat { ReliquaryDelivered = 0, Jackpot = 1, HolyRepel = 2, OutranTallyman = 3, DailyFloor = 4, KeptOath = 5,
-            WardenFelled = 6, HoarderSlain = 7, ChaliceFilled = 8, ReachedAbyss = 9, CardinalFelled = 10, PettedCat = 11,
+            FirstGuardianFelled = 6, HoarderSlain = 7, ChaliceFilled = 8, ReachedAbyss = 9, CardinalFelled = 10, PettedCat = 11,
             MimicSlain = 12, GargoyleInStone = 13 }
 
         private const string Key = "deepbound.feats";
@@ -41,7 +41,7 @@ namespace Deepbound.Progression
             Feat.OutranTallyman => "Outran the Tallyman",
             Feat.DailyFloor => "Finished a Daily Descent floor",
             Feat.KeptOath => "Kept an oath on the plates",
-            Feat.WardenFelled => "Felled a Warden",
+            Feat.FirstGuardianFelled => "Felled the guardian of an act's first floor",
             Feat.HoarderSlain => "Caught a Bone Hoarder",
             Feat.ChaliceFilled => "Filled a blood altar's chalice",
             Feat.ReachedAbyss => "Reached the Abyss",
@@ -94,7 +94,7 @@ namespace Deepbound.Progression
         private static void OnDied(Health h)
         {
             if (h == null || h.LastHitFrom == ulong.MaxValue) return;
-            Feat? f = h.TryGetComponent<Enemies.WardenBrain>(out _) ? Feat.WardenFelled
+            Feat? f = h.TryGetComponent<Enemies.BossBrain>(out var b) && b.OpensAct ? Feat.FirstGuardianFelled
                 : h.TryGetComponent<Enemies.CardinalBrain>(out _) ? Feat.CardinalFelled
                 : h.TryGetComponent<Enemies.HoarderBrain>(out _) ? Feat.HoarderSlain
                 : h.TryGetComponent<Enemies.MimicBrain>(out _) ? Feat.MimicSlain

@@ -29,58 +29,11 @@ namespace Deepbound.World
         public readonly NetworkVariable<double> HeldUntil = new NetworkVariable<double>();
         private Transform smile;
 
-        public readonly NetworkVariable<double> RouteOffset = new NetworkVariable<double>();
-        public readonly NetworkVariable<double> FleeStart = new NetworkVariable<double>(-100.0);
-        public readonly NetworkVariable<double> FleeEnd = new NetworkVariable<double>(-100.0);
-        private const float FleeSpeedUp = 4f;
-        private readonly HashSet<ulong> scorned = new HashSet<ulong>();
-        private readonly Dictionary<ulong, float> lastScare = new Dictionary<ulong, float>();
-
-        private double RouteTime(double now) => now + RouteOffset.Value + System.Math.Max(0.0, System.Math.Min(now, FleeEnd.Value) - FleeStart.Value) * FleeSpeedUp;
-        private bool Fleeing(double now) => now >= FleeStart.Value && now < FleeEnd.Value;
-
-        private void ServerScared(ulong attackerId)
-        {
-            var nm = NetworkManager.Singleton;
-            if (nm == null || !nm.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var obj) || obj == null) return;
-            if (!obj.TryGetComponent<PlayerProgress>(out var who)) return;
-            if (lastScare.TryGetValue(attackerId, out var at) && Time.time - at < 2f) return;
-            lastScare[attackerId] = Time.time;
-            double now = NetworkManager.ServerTime.Time;
-
-            RouteOffset.Value += System.Math.Max(0.0, System.Math.Min(now, FleeEnd.Value) - FleeStart.Value) * FleeSpeedUp;
-            FleeStart.Value = now;
-            FleeEnd.Value = now + 2.6;
-            PettedUntil.Value = 0;
-            if (HeldBy.Value != ulong.MaxValue) HeldBy.Value = ulong.MaxValue;
-            scorned.Add(who.NetworkObjectId);
-            HissRpc(who.name);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void HissRpc(string who)
-        {
-            var at = transform.position + Vector3.up * 0.4f;
-            Sfx.Play(Sound.Meow, at, 1f, 0.55f);
-            Sfx.Play(Sound.Whisper, at, 0.8f, 1.6f);
-            UI.GameHud.ShowCombo(at + Vector3.up * 0.4f, "HSSSS!", new Color(1f, 0.6f, 0.3f));
-            UI.CampChatter.CatScared(who, transform.position);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void SnubRpc(string who)
-        {
-            Sfx.Play(Sound.Meow, transform.position + Vector3.up * 0.4f, 0.8f, 0.65f);
-            UI.GameHud.ShowCombo(transform.position + Vector3.up * 0.9f, "THE CAT WILL NOT HAVE YOU", new Color(1f, 0.6f, 0.3f));
-            UI.GameHud.Feed("The cat remembers what " + who + " did. Not this visit.", new Color(1f, 0.65f, 0.4f));
-        }
-
         [Rpc(SendTo.Server)]
         public void PickUpRpc(NetworkObjectReference user)
         {
             if (!user.TryGet(out var obj) || !obj.TryGetComponent<PlayerProgress>(out var who)) return;
             if (HeldBy.Value != ulong.MaxValue || Vector3.Distance(obj.transform.position, transform.position) > Range + 1f) return;
-            if (scorned.Contains(who.NetworkObjectId)) { SnubRpc(who.name); return; }
             bool petted = pettedThisVisit.Contains(who.NetworkObjectId);
             bool news = petted && !who.CatWhisker.Value;
             who.ServerCatVerdict(petted);
@@ -113,7 +66,6 @@ namespace Deepbound.World
 
         protected override void ServerUse(PlayerProgress who)
         {
-            if (scorned.Contains(who.NetworkObjectId)) { SnubRpc(who.name); return; }
             PettedUntil.Value = NetworkManager.ServerTime.Time + 3.5;
 
             FollowId.Value = who.NetworkObjectId;
@@ -149,11 +101,6 @@ namespace Deepbound.World
         {
             base.OnNetworkSpawn();
             BuildVisual();
-            if (IsServer && TryGetComponent<Combat.Health>(out var hp))
-            {
-                hp.ServerSetMax(100f, refill: true);
-                hp.IncomingModifiers.Add((dealt, from) => { ServerScared(hp.LastHitFrom); return 0f; });
-            }
             nextMeow = Time.time + Random.Range(8f, 16f);
         }
 
@@ -232,23 +179,22 @@ namespace Deepbound.World
                 followPos.y = at2.y;
                 transform.position = at2;
                 if (toLead.sqrMagnitude > 0.001f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toLead.normalized), Time.deltaTime * 7f);
-                Animate(walking, false, false, d > 4f);
+                Animate(walking, false, d > 4f);
                 return;
             }
             if (followInit)
             {
                 followInit = false;
             }
-            bool fleeing = Fleeing(now);
 
             if (!petted)
             {
-                Pose(RouteTime(now), out var p, out var f, out bool walking);
+                Pose(now, out var p, out var f, out bool walking);
                 var at = Lobby.Origin + p;
                 if (Physics.Raycast(at + Vector3.up * 2f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)) at.y = hit.point.y;
                 transform.position = at;
-                if (walking) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(f), Time.deltaTime * (fleeing ? 14f : 6f));
-                Animate(walking, false, fleeing);
+                if (walking) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(f), Time.deltaTime * 6f);
+                Animate(walking, false);
             }
             else Animate(false, true);
 
@@ -273,9 +219,9 @@ namespace Deepbound.World
             return true;
         }
 
-        private int Idle(float t) => Mathf.FloorToInt(t / 6f + (float)(RouteOffset.Value % 1000.0)) % 3;
+        private static int Idle(float t) => Mathf.FloorToInt(t / 6f) % 3;
 
-        private void Animate(bool walking, bool petted, bool fleeing = false, bool trotting = false)
+        private void Animate(bool walking, bool petted, bool trotting = false)
         {
             float t = Time.time;
 
@@ -286,24 +232,16 @@ namespace Deepbound.World
                 earR.localRotation = Quaternion.Euler(-10f, 0f, -18f - (Mathf.Repeat(t, 5.3f) < 0.1f ? 25f : 0f));
             }
 
-            float gait = t * (fleeing ? 22f : trotting ? 15f : 9f);
+            float gait = t * (trotting ? 15f : 9f);
             for (int i = 0; i < legPivots.Count; i++)
             {
                 bool pairA = i == 0 || i == 3;
-                float swing = walking || fleeing || trotting ? Mathf.Sin(gait + (pairA ? 0f : Mathf.PI)) * (fleeing ? 45f : 30f) : 0f;
+                float swing = walking || trotting ? Mathf.Sin(gait + (pairA ? 0f : Mathf.PI)) * 30f : 0f;
                 legPivots[i].localRotation = Quaternion.Euler(swing, 0f, 0f);
             }
 
             if (tailTip != null) tailTip.localRotation = Quaternion.Euler(petted ? 35f : 20f + Mathf.Sin(t * 1.7f) * 15f, Mathf.Sin(t * 2.3f) * 25f, 0f);
 
-            if (fleeing)
-            {
-                if (body != null) { body.localPosition = new Vector3(0f, 0.17f + Mathf.Abs(Mathf.Sin(t * 22f)) * 0.05f, 0f); body.localRotation = Quaternion.Euler(Mathf.Sin(t * 22f) * 8f, 0f, 0f); }
-                if (legs != null) legs.localScale = new Vector3(1f, 0.8f + Mathf.Abs(Mathf.Sin(t * 22f)) * 0.3f, 1f);
-                if (tail != null) tail.localRotation = Quaternion.Euler(-10f, 0f, 0f);
-                if (head != null) head.localRotation = Quaternion.Euler(10f, 0f, 0f);
-                return;
-            }
             bool moving = walking || trotting;
             int idle = moving || petted ? -1 : Idle(t);
             if (body != null)

@@ -239,7 +239,7 @@ namespace Deepbound.Player
                     var d = at - transform.position; d.y = 0f;
                     if (d.sqrMagnitude < best) { best = d.sqrMagnitude; who = (int)id; }
                 }
-                if (who >= 0) UI.CampChatter.Waved((World.FolkId)who, name, GetComponent<Progression.PlayerProgress>(), transform.position);
+                if (who >= 0) UI.CampChatter.Waved((World.FolkId)who, transform.position);
             }
         }
 

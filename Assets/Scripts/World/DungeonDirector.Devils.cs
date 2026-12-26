@@ -8,6 +8,7 @@ namespace Deepbound.World
     {
         [SerializeField] private NetworkObject impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab;
 
+        public const string LavaArea = "Lava";
         public const float MoltenLavaShare = 0.12f, MoltenLavaEvery = 0.4f;
 
         public static bool MoltenNow => Layout != null && !InLobby && DungeonLayout.Molten(Layout.Depth);
@@ -48,17 +49,6 @@ namespace Deepbound.World
             if (roll < 0.64f && impPrefab != null) { pack = Random.value < 0.4f ? 2 : 1; return impPrefab; }
             if (fiendPrefab != null) { pack = Random.value < 0.35f ? 2 : 1; return fiendPrefab; }
             return skeletonPrefab;
-        }
-
-        private NetworkObject PickStrayDevil(int act, float tier, ref bool hasBrute, ref bool hasNecro)
-        {
-            if (act < 2) return null;
-            float sunder = sundererPrefab != null && !hasBrute ? 0.025f + 0.008f * tier : 0f;
-            float torment = tormentorPrefab != null && !hasNecro ? 0.025f + 0.008f * tier : 0f;
-            float roll = Random.value;
-            if (roll < sunder) { hasBrute = true; return sundererPrefab; }
-            if (roll < sunder + torment) { hasNecro = true; return tormentorPrefab; }
-            return null;
         }
     }
 }

@@ -1,0 +1,102 @@
+{
+ "Hooks": [
+  {
+   "Name": "Locks",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "Hands",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0.1,
+    "z": -0.1
+   },
+   "Euler": {
+    "x": -12,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "Shawl",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "BoneBasket",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0.1,
+    "z": -0.27
+   },
+   "Euler": {
+    "x": -14,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "Unknit",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "NeedleClawsR",
+   "Parent": "ArmR",
+   "Position": {
+    "x": 0,
+    "y": -0.6,
+    "z": 0.02
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "NeedleClawsL",
+   "Parent": "ArmL",
+   "Position": {
+    "x": 0,
+    "y": -0.6,
+    "z": 0.02
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ]
+}

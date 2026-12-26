@@ -124,7 +124,7 @@ namespace Deepbound.World
 
             if (players != null && source.isPlaying)
             {
-                float t = Time.time * (TavernMusic.Songs[playing < 0 ? 0 : playing].Eighth > 0.25f ? 1.6f : 3.4f);
+                float t = Time.time * Mathf.PI / (2f * TavernMusic.Songs[playing < 0 ? 0 : playing].Beat);
                 for (int i = 0; i < players.Length; i++)
                 {
                     if (players[i] == null) continue;

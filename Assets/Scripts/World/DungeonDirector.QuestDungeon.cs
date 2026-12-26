@@ -1,7 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
 using Deepbound.Combat;
-using Deepbound.Enemies;
-using Deepbound.Loot;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -10,7 +9,7 @@ namespace Deepbound.World
 {
     public partial class DungeonDirector
     {
-        [SerializeField] private NetworkObject questCargoPrefab, questTrinketPrefab;
+        [SerializeField] private NetworkObject questCargoPrefab;
 
         private readonly Dictionary<ulong, FolkId> marks = new Dictionary<ulong, FolkId>();
 
@@ -26,6 +25,8 @@ namespace Deepbound.World
             _ => "The Cellar King",
         };
 
+        private static string MarkInSentence(FolkId who) => MarkName(who).StartsWith("The ") ? "the " + MarkName(who).Substring(4) : MarkName(who);
+
         private static string MarkKind(FolkId who) => who switch
         {
             FolkId.Silas => "skeleton",
@@ -38,132 +39,45 @@ namespace Deepbound.World
             _ => "ghoul",
         };
 
-        public static string CargoTask(FolkId who) => "Find " + QuestCargo.NameOf(who) + " and carry it into the guardian's arena before the gates fall (it is safe there)";
-        public static string GatherTask(FolkId who, int goal) => "Find " + goal + " " + (who == FolkId.Aldric ? "saint's knucklebones (gold glow, a whisper)" : who == FolkId.Brann ? "fallen standards of Brann's squad" : "humming rune shards") + " in different rooms and bring them out on the grave lift (go down and you drop them)";
-
-        private readonly Dictionary<ulong, List<FolkId>> heldFinds = new Dictionary<ulong, List<FolkId>>();
-        private float nextHeldCheck;
-
-        public void ServerTrinketTaken(FolkId giver, Progression.PlayerProgress by)
+        public void ServerCargoDelivered(QuestCargo cargo)
         {
-            if (by == null) return;
-            if (!heldFinds.TryGetValue(by.NetworkObjectId, out var list)) heldFinds[by.NetworkObjectId] = list = new List<FolkId>();
-            list.Add(giver);
-            SyncHeld();
-            HeldFindRpc(UI.Dialogue.NameOf(giver), RpcTarget.Single(by.OwnerClientId, RpcTargetUse.Temp));
-        }
-
-        [Rpc(SendTo.SpecifiedInParams)]
-        private void HeldFindRpc(string giver, RpcParams p = default) =>
-            UI.GameHud.Feed("You carry " + giver + "'s find - it counts once you ride the grave lift out. Go down and you drop it.", new Color(1f, 0.85f, 0.5f));
-
-        private void SyncHeld()
-        {
-            for (int i = 0; i < Quests.Count; i++)
-            {
-                var q = Quests[i];
-                if (q.Contract != Contract.Gather) continue;
-                int n = 0;
-                foreach (var kv in heldFinds) foreach (var g in kv.Value) if (g == q.Who) n++;
-                if (q.Held != n) { q.Held = (byte)n; Quests[i] = q; }
-            }
-        }
-
-        private void TickHeldFinds()
-        {
-            if (heldFinds.Count == 0 || Time.time < nextHeldCheck) return;
-            nextHeldCheck = Time.time + 0.25f;
-            List<ulong> drop = null;
-            foreach (var kv in heldFinds)
-            {
-                if (kv.Value.Count == 0) continue;
-                NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(kv.Key, out var obj);
-                var life = obj != null ? obj.GetComponent<Player.PlayerLife>() : null;
-                if (life == null || life.Downed.Value) (drop ??= new List<ulong>()).Add(kv.Key);
-            }
-            if (drop == null) return;
-            foreach (var id in drop)
-            {
-                NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out var obj);
-                var at = obj != null ? obj.transform.position : (Layout != null ? Layout.WaystonePosition : Vector3.zero);
-                int k = 0;
-                foreach (var giver in heldFinds[id])
-                {
-                    if (questTrinketPrefab == null) break;
-                    var spot = OnNav(at + Quaternion.Euler(0f, k++ * 120f, 0f) * Vector3.forward * 0.7f);
-                    var t = Instantiate(questTrinketPrefab, spot, Quaternion.identity);
-                    t.GetComponent<QuestTrinket>().Giver.Value = (byte)giver;
-                    t.Spawn(destroyWithScene: true);
-                }
-                if (heldFinds[id].Count > 0) FindsDroppedRpc(obj != null ? obj.name : "Someone", heldFinds[id].Count);
-                heldFinds.Remove(id);
-            }
-            SyncHeld();
+            CargoSafeRpc(cargo.transform.position);
+            Fulfil(Contract.Cargo, cargo.Who);
+            cargo.NetworkObject.Despawn();
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void FindsDroppedRpc(string who, int n) => UI.GameHud.Feed(who + " went down and dropped " + n + " quest find" + (n > 1 ? "s" : "") + " - pick " + (n > 1 ? "them" : "it") + " up again.", new Color(1f, 0.6f, 0.4f));
-
-        private void QuestCargoAtSeal()
-        {
-            var room = Layout != null ? Layout.BossRoom : null;
-            if (room == null) return;
-            foreach (var c in FindObjectsByType<QuestCargo>(FindObjectsSortMode.None))
-            {
-                if (c == null || !c.IsSpawned) continue;
-                if (room.Contains(c.transform.position, 0.5f))
-                {
-                    CargoSafeRpc(QuestCargo.NameOf(c.Who), c.transform.position);
-                    Advance(Contract.Cargo, 1, c.Who);
-                    c.NetworkObject.Despawn();
-                    continue;
-                }
-                LeftBehindRpc(QuestCargo.NameOf(c.Who));
-                ServerCargoRuined(c.Who);
-                c.NetworkObject.Despawn();
-            }
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void CargoSafeRpc(string what, Vector3 at)
+        private void CargoSafeRpc(Vector3 at)
         {
             Art.Sfx.Play(Art.Sound.Relic, at + Vector3.up, 0.7f, 1.1f);
             Art.Vfx.Ring(at + Vector3.up * 0.05f, 1.2f, new Color(1f, 0.85f, 0.45f), 0.5f);
-            UI.GameHud.Feed("The gates fall - " + what + " is safe inside. Delivered.", new Color(0.6f, 1f, 0.6f));
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
-        private void LeftBehindRpc(string what) => UI.GameHud.Feed("The gates fall shut - " + what + " is left behind in the dark.", new Color(0.9f, 0.45f, 0.35f));
-
-        public void QuestSettleOnAscent()
+        // Where the map points for each open quest: the object itself once it has left its room, or the room the quest waits in.
+        public static IEnumerable<Vector3> QuestPlaces(DungeonLayout layout)
         {
-            var cargo = FindObjectsByType<QuestCargo>(FindObjectsSortMode.None);
+            var d = Instance;
+            if (d == null || InLobby) yield break;
+            foreach (var q in d.Quests)
+            {
+                if (q.Status != ContractStatus.Active || q.Room < 0 || q.Room >= layout.Rooms.Count) continue;
+                var cargo = q.Contract == Contract.Cargo ? QuestCargo.Of(q.Who) : null;
+                yield return cargo != null && !layout.Rooms[q.Room].Contains(cargo.transform.position) ? cargo.transform.position : layout.Rooms[q.Room].Center;
+            }
+        }
+
+        private void QuestSettleOnAscent()
+        {
             for (int i = 0; i < Quests.Count; i++)
             {
                 var q = Quests[i];
                 if (q.Status != ContractStatus.Active) continue;
-                if (q.Contract == Contract.Cargo)
-                {
-                    var c = System.Array.Find(cargo, x => x != null && x.IsSpawned && x.Who == q.Who);
-                    var flat = c != null ? c.transform.position - ExitPosition : Vector3.one * 99f; flat.y = 0f;
-                    bool out_ = c != null && (c.Carried || flat.magnitude <= ExitRadius + 1f);
-                    if (out_) Advance(Contract.Cargo, 1, q.Who);
-                    else FailQuest(i);
-                }
-                else if (q.Contract == Contract.Gather)
-                {
-                    int held = 0;
-                    foreach (var kv in heldFinds) foreach (var g in kv.Value) if (g == q.Who) held++;
-                    if (held > 0) Advance(Contract.Gather, held, q.Who);
-                    q = Quests[i];
-                    if (q.Status == ContractStatus.Active) FailQuest(i);
-                }
+                q.State = (byte)ContractStatus.Lapsed;
+                Quests[i] = q;
             }
-            heldFinds.Clear();
-            SyncHeld();
-            foreach (var c in cargo) if (c != null && c.IsSpawned) c.NetworkObject.Despawn();
+            for (int i = Carryable.All.Count - 1; i >= 0; i--)
+                if (Carryable.All[i] is QuestCargo c && c.IsSpawned) c.NetworkObject.Despawn();
         }
-        public static string MarkTask(FolkId who) => "Hunt " + MarkName(who) + " (a named " + MarkKind(who) + ") somewhere on the floor";
 
         private List<DungeonLayout.Room> FarRooms(DungeonLayout layout)
         {
@@ -179,133 +93,92 @@ namespace Deepbound.World
         private void SpawnQuestObjects()
         {
             marks.Clear();
-            heldFinds.Clear();
             var layout = Layout;
             if (layout == null) return;
             var rooms = FarRooms(layout);
             if (rooms.Count == 0) return;
+            var fights = rooms.FindAll(r => r.Kind == RoomKind.Combat);
             var rng = new System.Random(layout.Seed ^ 0x51ed);
-            int far = 0;
+            int placed = 0;
             for (int i = 0; i < Quests.Count; i++)
             {
                 var q = Quests[i];
                 if (q.Status != ContractStatus.Active) continue;
-                switch (q.Contract)
-                {
-                    case Contract.Cargo when questCargoPrefab != null:
-                    {
-                        var room = rooms[Mathf.Min(far++ % 3, rooms.Count - 1)];
-                        var at = OnNav(room.Kind == RoomKind.Side ? room.Center + new Vector3(0.6f, 0f, 0.6f) : WallSpot(room, rng));
-                        var obj = Instantiate(questCargoPrefab, at, Quaternion.Euler(0f, rng.Next(360), 0f));
-                        obj.GetComponent<QuestCargo>().Giver.Value = q.Giver;
-                        obj.Spawn(destroyWithScene: true);
-                        break;
-                    }
-                    case Contract.Gather when questTrinketPrefab != null:
-                    {
-                        var pool = new List<DungeonLayout.Room>(rooms);
-                        for (int k = 0; k < q.Goal && pool.Count > 0; k++)
-                        {
-                            var room = pool[rng.Next(pool.Count)];
-                            pool.Remove(room);
-                            var at = OnNav(WallSpot(room, rng));
-                            var obj = Instantiate(questTrinketPrefab, at, Quaternion.Euler(0f, rng.Next(360), 0f));
-                            obj.GetComponent<QuestTrinket>().Giver.Value = q.Giver;
-                            obj.Spawn(destroyWithScene: true);
-                        }
-
-                        if (q.Goal > rooms.Count) { q.Goal = rooms.Count; Quests[i] = q; }
-                        break;
-                    }
-                    case Contract.Mark:
-                    {
-                        var combat = rooms.FindAll(r => r.Kind == RoomKind.Combat);
-                        var room = combat.Count > 0 ? combat[Mathf.Min(far++ % 2, combat.Count - 1)] : rooms[0];
-                        var brain = ServerDebugSpawn(MarkKind(q.Who), OnNav(room.Center), true);
-                        if (brain == null) break;
-                        brain.ServerMakeChampion();
-                        brain.Title.Value = MarkName(q.Who);
-                        var h = brain.GetComponent<Health>();
-                        h.ServerSetMax(h.Max.Value * 1.3f, refill: true);
-                        marks[brain.NetworkObjectId] = q.Who;
-                        break;
-                    }
-                }
+                var pool = q.Contract == Contract.Mark && fights.Count > 0 ? fights : rooms;
+                var room = pool[Mathf.Min(placed++, pool.Count - 1)];
+                if (q.Contract == Contract.Cargo) ServerPlaceCargo(q.Who, room, rng);
+                else if (!ServerPlaceMark(q.Who, room)) continue;
+                q.Room = (short)layout.Rooms.IndexOf(room);
+                Quests[i] = q;
             }
-            if (marks.Count > 0) MarkNoticeRpc();
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
-        private void MarkNoticeRpc() => UI.GameHud.Feed("A mark walks this floor: hunt it for the quest that named it.", new Color(1f, 0.6f, 0.35f));
+        private void ServerPlaceCargo(FolkId who, DungeonLayout.Room room, System.Random rng)
+        {
+            var at = OnNav(room.Kind == RoomKind.Side ? room.Center + new Vector3(0.6f, 0f, 0.6f) : WallSpot(room, rng));
+            var obj = Instantiate(questCargoPrefab, at, Quaternion.Euler(0f, rng.Next(360), 0f));
+            obj.GetComponent<QuestCargo>().Giver.Value = (byte)who;
+            obj.Spawn(destroyWithScene: true);
+        }
+
+        private bool ServerPlaceMark(FolkId who, DungeonLayout.Room room)
+        {
+            var brain = ServerDebugSpawn(MarkKind(who), OnNav(room.Center), true, calm: true);
+            if (brain == null) return false;
+            brain.ServerMakeChampion();
+            brain.Title.Value = MarkName(who);
+            if (seating) Occupancy.Resettle(brain, room);
+            var h = brain.GetComponent<Health>();
+            h.ServerSetMax(h.Max.Value * 1.3f, refill: true);
+            marks[brain.NetworkObjectId] = who;
+            return true;
+        }
 
         private void QuestMarkKilled(Health target)
         {
-            if (target == null || !marks.TryGetValue(target.NetworkObjectId, out var who)) return;
+            if (!marks.TryGetValue(target.NetworkObjectId, out var who)) return;
             marks.Remove(target.NetworkObjectId);
-            Advance(Contract.Mark, 1, who);
+            Fulfil(Contract.Mark, who);
         }
 
         public System.Collections.IEnumerator ServerDebugQuestDungeon(System.Action<bool, string> done)
         {
-            int baseCount = Quests.Count;
-            Quests.Add(new QuestSlot { Kind = (byte)Contract.Cargo, Giver = (byte)FolkId.Hobb, State = (byte)ContractStatus.Active, Goal = 1 });
-            Quests.Add(new QuestSlot { Kind = (byte)Contract.Gather, Giver = (byte)FolkId.Aldric, State = (byte)ContractStatus.Active, Goal = 3 });
-            Quests.Add(new QuestSlot { Kind = (byte)Contract.Mark, Giver = (byte)FolkId.Brann, State = (byte)ContractStatus.Active, Goal = 1 });
+            // The floor may already hold a quest of the same giver, and a second hammer would be taken for this one.
+            QuestSettleOnAscent();
+            Quests.Clear();
+            yield return null;
+            uint done0 = QuestsDone.Value;
+            foreach (var (kind, who) in new[] { (Contract.Cargo, FolkId.Hobb), (Contract.Mark, FolkId.Brann), (Contract.Cargo, FolkId.Aldric) })
+                Quests.Add(new QuestSlot { Kind = (byte)kind, Giver = (byte)who, State = (byte)ContractStatus.Active, Room = QuestSlot.NoRoom });
             SpawnQuestObjects();
             yield return null;
-            var cargo = System.Array.Find(FindObjectsByType<QuestCargo>(FindObjectsSortMode.None), c => c.Who == FolkId.Hobb);
-            var finds = System.Array.FindAll(FindObjectsByType<QuestTrinket>(FindObjectsSortMode.None), t => t.Who == FolkId.Aldric);
-            ulong markId = 0; foreach (var kv in marks) if (kv.Value == FolkId.Brann) markId = kv.Key;
-            string why = "cargo " + (cargo != null) + ", finds " + finds.Length + ", mark " + (markId != 0);
-            bool placed = cargo != null && finds.Length >= 1 && markId != 0;
-            int ok = 0;
+            var hammer = QuestCargo.Of(FolkId.Hobb);
+            var mark = NetworkManager.SpawnManager.SpawnedObjects.Values.FirstOrDefault(o => marks.TryGetValue(o.NetworkObjectId, out var who) && who == FolkId.Brann);
+            var places = new List<Vector3>(QuestPlaces(Layout));
+            bool placed = hammer != null && QuestCargo.Of(FolkId.Aldric) != null && mark != null && places.Count == 3;
+            string why = "cargo " + (hammer != null) + ", mark " + (mark != null) + ", on the map " + places.Count + "/3";
+            bool delivered = false, killed = false, free = false;
             if (placed)
             {
-                var taker = (Player.NetworkPlayer.Local != null ? Player.NetworkPlayer.Local.GetComponent<Progression.PlayerProgress>() : null)
-                    ?? System.Linq.Enumerable.FirstOrDefault(Player.PlayerLife.All, p => p != null)?.GetComponent<Progression.PlayerProgress>();
-                cargo.ServerDebugCarry(taker);
-                foreach (var t in finds) if (taker != null) t.ServerTake(taker);
-                yield return new WaitForSeconds(0.3f);
-
-                bool waiting = Quests[baseCount].Status == ContractStatus.Active && Quests[baseCount + 1].Progress == 0 && Quests[baseCount + 1].Held == finds.Length;
-                why += ", held " + Quests[baseCount + 1].Held + " waiting " + waiting;
-
-                for (int strike = 0; strike < 4 && marks.ContainsKey(markId); strike++)
+                hammer.ServerDrop(Layout.BossRoom.Center);
+                yield return null;
+                yield return null;
+                delivered = Quests[0].Status == ContractStatus.Fulfilled && QuestCargo.Of(FolkId.Hobb) == null;
+                var health = mark.GetComponent<Health>();
+                for (int strike = 0; strike < 4 && Quests[1].Status == ContractStatus.Active; strike++)
                 {
-                    if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(markId, out var markObj) && markObj.GetComponent<Health>().IsAlive)
-                        markObj.GetComponent<Health>().ServerDamage(1e6f, markObj.transform.position);
+                    if (health != null && health.IsAlive) health.ServerDamage(1e6f, health.transform.position);
                     yield return new WaitForSeconds(0.8f);
                 }
+                killed = Quests[1].Status == ContractStatus.Fulfilled;
+                int favour = Favour(FolkId.Aldric);
                 QuestSettleOnAscent();
                 yield return null;
-                for (int i = baseCount; i < Quests.Count; i++) if (Quests[i].Status == ContractStatus.Fulfilled) ok++;
-                why += " (cargo " + Quests[baseCount].Status + ", finds " + Quests[baseCount + 1].Status + " " + Quests[baseCount + 1].Progress + "/" + Quests[baseCount + 1].Goal + ", mark " + Quests[baseCount + 2].Status + ")";
-                if (!waiting) ok = -1;
-
-                Quests.Add(new QuestSlot { Kind = (byte)Contract.Cargo, Giver = (byte)FolkId.Marta, State = (byte)ContractStatus.Active, Goal = 1 });
-                SpawnQuestObjects();
-                yield return null;
-                QuestCargoAtSeal();
-                yield return null;
-                bool leftBehind = Quests[Quests.Count - 1].Status == ContractStatus.Failed;
-                why += ", left behind at the seal " + leftBehind;
-                if (!leftBehind) ok = -1;
+                free = Quests[2].Status == ContractStatus.Lapsed && Favour(FolkId.Aldric) == favour && QuestCargo.Of(FolkId.Aldric) == null;
             }
-            why += ", fulfilled " + ok + "/3";
-            while (Quests.Count > baseCount) Quests.RemoveAt(Quests.Count - 1);
-            if (cargo != null && cargo.IsSpawned) cargo.NetworkObject.Despawn();
-            done(placed && ok == 3, why);
+            Quests.Clear();
+            QuestsDone.Value = done0;
+            done(delivered && killed && free, why + ", delivered in the arena " + delivered + ", mark killed " + killed + (killed || !placed ? "" : " (" + (mark == null ? "gone" : mark.name + " alive " + mark.GetComponent<Health>().IsAlive) + ", still marked " + marks.ContainsValue(FolkId.Brann) + ")") + ", unfinished costs nothing " + free);
         }
-
-        public void ServerCargoDelivered(FolkId who) => Advance(Contract.Cargo, 1, who);
-        public void ServerTrinketFound(FolkId who) => Advance(Contract.Gather, 1, who);
-
-        public void ServerCargoRuined(FolkId who)
-        {
-            for (int i = 0; i < Quests.Count; i++)
-                if (Quests[i].Status == ContractStatus.Active && Quests[i].Contract == Contract.Cargo && Quests[i].Who == who) FailQuest(i);
-        }
-
-        public void ServerCargoSpill(Vector3 at) => ServerDropLoot(at + Vector3.up * 0.4f, LootKind.Gold, Difficulty.Gold(8));
     }
 }

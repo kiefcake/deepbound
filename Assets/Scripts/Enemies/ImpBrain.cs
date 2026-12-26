@@ -14,13 +14,16 @@ namespace Deepbound.Enemies
 
         protected override RigAction RangedPose => RigAction.Hurl;
 
+        public override bool WadesLava => true;
+
         protected override void DressRig(HumanoidRig rig) =>
             CharacterArt.Bedevil(rig, new CharacterArt.DevilLook { Horns = 0.8f, Wings = true, Tail = true, Eyes = new Color(1f, 0.75f, 0.2f) });
 
         protected override bool ChooseSpecialAttack(float distanceToTarget)
         {
             agent.stoppingDistance = PreferredRange;
-            if (distanceToTarget > 4f || Time.time < nextHop) return false;
+            if (distanceToTarget > 4f) return TryPattern(BulletPattern.Skim, distanceToTarget);
+            if (Time.time < nextHop) return false;
             nextHop = Time.time + HopCooldown;
             var away = transform.position - target.transform.position;
             away.y = 0f;

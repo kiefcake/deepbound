@@ -84,7 +84,7 @@ namespace Deepbound.Networking
                 return b;
             }
 
-            foreach (var (kind, dist) in new[] { ("siren", 5.5f), ("bearer", 6f), ("flagellant", 5f), ("splitter", 6f) })
+            foreach (var (kind, dist) in new[] { ("bearer", 6f), ("flagellant", 5f), ("splitter", 6f) })
             {
                 var e = Put(kind, hub);
                 yield return new WaitForSeconds(1f);
@@ -468,13 +468,13 @@ namespace Deepbound.Networking
             motor.SetPitch(0f);
             yield return new WaitForSeconds(0.3f);
             var eye = Art.ViewCamera.Current.transform;
-            int first = Loot.Relics.Count - 10;
+            int first = Loot.Relics.All.Length - 10;
             for (int half = 0; half < 2; half++)
             {
                 var shelf = new GameObject("RelicClose").transform;
                 shelf.SetPositionAndRotation(eye.position + Flat3(eye.forward) * 0.8f, Quaternion.LookRotation(-Flat3(eye.forward)));
                 for (int i = 0; i < 5; i++)
-                    Art.RelicArt.Build(Art.MeshKit.Pivot(shelf, "R" + i, new Vector3((2 - i) * 0.2f, 0f, 0f), new Vector3(0f, -20f, 0f)), (Loot.Relic)(first + half * 5 + i));
+                    Art.RelicArt.Build(Art.MeshKit.Pivot(shelf, "R" + i, new Vector3((2 - i) * 0.2f, 0f, 0f), new Vector3(0f, -20f, 0f)), Loot.Relics.All[first + half * 5 + i]);
                 var lamp = new GameObject("RelicLamp").AddComponent<Light>();
                 lamp.transform.SetParent(shelf, false);
                 lamp.transform.localPosition = new Vector3(0f, 0.3f, 0.6f);
@@ -554,9 +554,8 @@ namespace Deepbound.Networking
             yield return new WaitForSeconds(0.8f);
             var items = new System.Collections.Generic.List<System.Action<Transform>>();
             var names = new System.Collections.Generic.List<string>();
-            for (int i = 0; i < Loot.Relics.Count; i++)
+            foreach (var r in Loot.Relics.All)
             {
-                var r = (Loot.Relic)i;
                 items.Add(slot => Art.RelicArt.Build(slot, r, 1.6f));
                 names.Add(r.ToString());
             }

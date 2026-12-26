@@ -50,8 +50,8 @@ namespace Deepbound.World
                 var r = Relics.Random();
                 if (!picks.Contains(r) && (tries >= 90 || SomeoneCanTake(r))) picks.Add(r);
             }
-            for (int r = 0; picks.Count < Slots && r < Relics.Count; r++)
-                if (!picks.Contains((Relic)r) && !Relics.NotRandom((Relic)r)) picks.Add((Relic)r);
+            foreach (var r in Relics.All)
+                if (picks.Count < Slots && !picks.Contains(r) && !Relics.NotRandom(r)) picks.Add(r);
             int packed = 0;
             for (int i = 0; i < Slots; i++) packed |= (int)picks[i] << (i * 6);
             Offer.Value = packed;

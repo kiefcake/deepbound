@@ -110,6 +110,9 @@ Pincer (two allies 120° apart x1.15), Convergence. A combo is named on screen t
   Knight and Flagellant are slowed through wind-up and strike; hits shove non-heavy enemies.
 - Ranged weight: a landed hit that kills or takes 20% of a foe's health gives a small `ConfirmLanded` kick (from the
   hit mark), skipped within 0.2 s of a melee confirm so melee is not doubled.
+- Carried objects (`World/Carryable`): the object itself sits at `HoldOffset`, where the rules and the carrier's own view use it. On a visible
+  body `HumanoidRig.Hold` moves its look to the arms: `Shoulder` (boxes, casks, weights), `Hand` (lamp, hammer, standard, torch, soul skull;
+  stays up while attacking) or `Arms` (Oath Stone, Reliquary, thrown props). The left side carries, the right for the Ranger, whose bow is in the left.
 - View model: spring sway and lag, strafe roll, sprint carry pose, raise on rebuild, punch on hit; idles per class;
   cast gestures (`ViewGesture`, keyed by `RigAction`) after the class animator. Other players see a body pose per
   ability (`NetworkPlayer.Act`).

@@ -11,6 +11,8 @@ namespace Deepbound.World
         public override float CarrySpeed => 0.8f;
         public override float DeliverRange => -1f;
         protected override Vector3 HoldOffset => new Vector3(0f, 0.95f, 0.55f);
+        protected override CarryKind Carry => CarryKind.Arms;
+        protected override Vector3 GripAt => new Vector3(0f, 0.8f, 0.55f);
         public override Color MarkerColor => new Color(0.55f, 0.75f, 1f);
         protected override bool DeliversAtWaystone => false;
         public override string CarryingLine => "Carrying the Oath Stone: set it down on a plate (F)";

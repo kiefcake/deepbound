@@ -183,16 +183,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Deepbound.Enemies.MotherMarrowBrain
   ShowTopMostFoldoutHeaderGroup: 1
-  maxHealth: 800
-  damage: 22
-  defense: 3
+  maxHealth: 1400
+  damage: 25
+  defense: 4
   moveSpeed: 2.7
   attackRange: 3
   attackArc: 100
   windup: 0.6
   recovery: 1.1
   aggroRange: 22
-  leashRange: 40
+  leashRange: 60
   visualKind: 27
   lootPrefab: {fileID: 8565890832741848749, guid: bba2f0e37d1afa54ab4ecc279f414bc7, type: 3}
   minionPrefab: {fileID: 0}

@@ -18,6 +18,8 @@ namespace Deepbound.World
         }
         private byte nextVigil;
         private const float VigilFoot = 0.3f, PrisonerFoot = 0.7f, ChandelierFoot = 0.9f;
+        // Under a lower roof the arches come down past the pillar's capital.
+        private const float PillarRoof = 5.5f;
 
         public readonly NetworkVariable<uint> CampKeeps = new NetworkVariable<uint>();
 
@@ -67,7 +69,7 @@ namespace Deepbound.World
                     Occupancy.Add(hang, ChandelierFoot);
                 }
 
-                if (breakablePrefab != null && !TestMode && rng.NextDouble() < 0.35)
+                if (breakablePrefab != null && !TestMode && rng.NextDouble() < 0.35 && room.Height > PillarRoof)
                 {
                     int n = 1 + (room.Size.x > 24f && room.Size.y > 24f ? rng.Next(2) : 0);
                     for (int i = 0; i < n; i++)
@@ -76,7 +78,7 @@ namespace Deepbound.World
                         var at = room.Center + new Vector3(((float)rng.NextDouble() * 2f - 1f) * hx, 0f, ((float)rng.NextDouble() * 2f - 1f) * hz);
                         if (Vector3.Distance(at, room.Center) < 2.5f) at += (at - room.Center).normalized * 2.5f + Vector3.right * 0.01f;
                         if (!NavMesh.SamplePosition(at, out var ph, 1.2f, NavMesh.AllAreas)) continue;
-                        SpawnBreakable(Breakable.Kind.CrackedPillar, ph.position, true);
+                        SpawnBreakable(Breakable.Kind.CrackedPillar, ph.position);
                     }
                 }
             }

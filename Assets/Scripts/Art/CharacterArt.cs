@@ -321,7 +321,7 @@ namespace Deepbound.Art
             else Object.DestroyImmediate(pivot.gameObject);
         }
 
-        public enum SkeletonKind { Warrior, King, Archer, Gravewarden, Lich, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Entling, Orbweaver, ChoirAcolyte, AbyssEye, BonePiper, Cantor, RimeMagus, InkLamprey, WitheringHag, Bellringer, Slime, SirenHusk, StandardBearer, Flagellant, AbyssalSplitter, Reliquary, Lanternwight, ChainWarden, Stalker }
+        public enum SkeletonKind { Warrior, King, Archer, Gravewarden, Lich, Ghoul, Brute, Necromancer, Wraith, Cardinal, Shieldbearer, Mimic, Hoarder, Gargoyle, Plaguebearer, FrostWight, Hexer, Mourner, Unsung, Entling, ChoirAcolyte = 21, AbyssEye, BonePiper, RimeMagus = 25, InkLamprey, WitheringHag, Bellringer, Slime, StandardBearer = 31, Flagellant, AbyssalSplitter, Reliquary, Lanternwight, ChainWarden, Stalker }
 
         public static int SkeletonVariant;
 
@@ -351,10 +351,9 @@ namespace Deepbound.Art
                 : kind == SkeletonKind.Ghoul || kind == SkeletonKind.Plaguebearer ? new Color(0.6f, 1f, 0.2f)
                 : kind == SkeletonKind.FrostWight ? new Color(0.55f, 0.85f, 1f)
                 : kind == SkeletonKind.Hexer ? new Color(0.7f, 0.3f, 1f)
-                : kind == SkeletonKind.Orbweaver ? new Color(1f, 0.62f, 0.2f)
                 : kind == SkeletonKind.ChoirAcolyte ? new Color(1f, 0.82f, 0.4f)
                 : kind == SkeletonKind.BonePiper ? new Color(0.4f, 1f, 0.9f)
-                : kind == SkeletonKind.Cantor || kind == SkeletonKind.Bellringer ? new Color(0.78f, 0.78f, 1f)
+                : kind == SkeletonKind.Bellringer ? new Color(0.78f, 0.78f, 1f)
                 : kind == SkeletonKind.RimeMagus ? new Color(0.65f, 0.92f, 1f)
                 : kind == SkeletonKind.InkLamprey ? new Color(0.6f, 0.4f, 0.95f)
                 : kind == SkeletonKind.WitheringHag ? new Color(0.62f, 0.9f, 0.25f)
@@ -382,7 +381,9 @@ namespace Deepbound.Art
 
             if (king)
             {
-                DressKing(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
+                // Both kings are dressed by BossArt: the skeleton brings only the eyes and the weak point.
+                rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
+                SetGem(rig.Head, new Vector3(0f, 0.212f, 0.146f), Vector3.forward, 0.05f, rig.GlowColor, new Color(0.86f, 0.66f, 0.28f), false);
             }
             else if (kind == SkeletonKind.Hoarder)
             {
@@ -394,8 +395,7 @@ namespace Deepbound.Art
             }
             else if (kind == SkeletonKind.Gravewarden)
             {
-                BuildGravewarden(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>());
-
+                rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>() };
                 WeakPoint.Add(rig.Torso, new Vector3(0f, 0.45f, -0.22f), 0.1f, new Color(1f, 0.55f, 0.2f));
             }
             else if (kind == SkeletonKind.Cardinal)
@@ -431,11 +431,6 @@ namespace Deepbound.Art
                 BuildLich(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>(), new Color(0.14f, 0.2f, 0.1f), new Color(0.65f, 0.25f, 0.95f), false);
                 DressHexer(rig);
             }
-            else if (kind == SkeletonKind.Orbweaver)
-            {
-                BuildLich(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>(), new Color(0.24f, 0.13f, 0.08f), new Color(1f, 0.62f, 0.2f), false);
-                DressOrbweaver(rig);
-            }
             else if (kind == SkeletonKind.ChoirAcolyte)
             {
                 BuildLich(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>(), new Color(0.62f, 0.58f, 0.48f), new Color(1f, 0.82f, 0.4f), false);
@@ -461,18 +456,9 @@ namespace Deepbound.Art
                 BuildLich(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>(), new Color(0.28f, 0.19f, 0.14f), new Color(0.78f, 0.78f, 1f), false);
                 DressBellringer(rig);
             }
-            else if (kind == SkeletonKind.Cantor)
-            {
-                BuildLich(rig, grip, eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>(), new Color(0.22f, 0.22f, 0.27f), new Color(0.78f, 0.78f, 1f), false);
-                DressCantor(rig);
-            }
             else if (kind == SkeletonKind.BonePiper)
             {
                 BuildBonePiper(rig);
-            }
-            else if (kind == SkeletonKind.SirenHusk)
-            {
-                BuildSirenHusk(rig);
             }
             else if (kind == SkeletonKind.StandardBearer)
             {

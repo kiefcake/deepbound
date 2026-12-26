@@ -73,27 +73,27 @@ namespace Deepbound.Art
             return shade ? s.Shade(mesh, c, Vector3.zero, Quaternion.identity) : s.Light(mesh, c, Vector3.zero, Quaternion.identity);
         }
 
-        private static Mesh rubbleMesh;
-
         public static void Rubble(Vector3 at, int count, float speed)
         {
             for (int i = 0; i < count; i++)
             {
                 var dir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-                var p = Vfx.Spawn(rubbleMesh ??= MeshKit.Box(Vector3.one), Mat.Rubble, at + dir * Random.Range(0.2f, 0.8f) + Vector3.up * 0.1f,
-                    dir * speed * Random.Range(0.4f, 1f) + Vector3.up * speed * Random.Range(0.9f, 1.6f), Random.Range(0.6f, 0.9f), Random.Range(0.1f, 0.2f), 0.04f, null, 16f, 0.3f);
-                p.transform.rotation = Random.rotation;
+                Vfx.Chip(Mat.Rubble, at + dir * Random.Range(0.2f, 0.8f) + Vector3.up * 0.1f,
+                    dir * speed * Random.Range(0.4f, 1f) + Vector3.up * speed * Random.Range(0.9f, 1.6f), Random.Range(0.6f, 0.9f), Random.Range(0.1f, 0.2f), 0.04f, 16f, 0.3f);
             }
         }
 
+        private static readonly Vector2[] ShardOutline = { new Vector2(0f, -0.6f), new Vector2(0.24f, -0.1f), new Vector2(0.1f, 0.55f), new Vector2(-0.2f, 0.12f) };
+
         public static void Shards(Vector3 at, Vector3 dir, int count, Color glow, float speed, float size = 0.12f)
         {
-            var mesh = MeshKit.Box(new Vector3(1f, 0.55f, 0.08f));
+            var mesh = BeastKit.Extrude("vfxShard", ShardOutline, 0.08f, 0.02f);
             for (int i = 0; i < count; i++)
             {
                 var v = (dir + Random.insideUnitSphere * 0.9f + Vector3.up * 0.3f).normalized * speed * Random.Range(0.5f, 1f);
                 var p = Vfx.Spawn(mesh, Mat.Glow, at + Random.insideUnitSphere * 0.25f, v, Random.Range(0.35f, 0.6f), size * Random.Range(0.6f, 1.2f), 0f, glow, 9f, 1.2f);
                 p.transform.rotation = Random.rotation;
+                p.Spin = Random.Range(-420f, 420f);
             }
         }
 
@@ -315,11 +315,17 @@ namespace Deepbound.Art
             return s;
         }
 
+        private const float SmiteMarkNear = 1f, SmiteMarkFull = 5f;
+
         public static void SmiteLanded(Vector3 at)
         {
             if (!Live) return;
-            HolyCross(at, 1.1f, H(Holy, 2.8f, 1f), 0.4f, Vector3.up * 0.25f);
-            FxSprite.Billboard("light_01", at, Vector3.zero, 0.3f, 0.6f, 1.6f, new Color(1f, 0.9f, 0.6f, 0.7f));
+            // A bolt that hits this player lands at their eyes: near marks shrink so none of them covers the view.
+            float gap = Vector3.Distance(CamPos, at);
+            if (gap < SmiteMarkNear) return;
+            float size = Mathf.Min(1f, gap / SmiteMarkFull);
+            HolyCross(at, 1.1f * size, H(Holy, 2.8f, 1f), 0.4f, Vector3.up * 0.25f);
+            FxSprite.Billboard("light_01", at, Vector3.zero, 0.3f, 0.6f * size, 1.6f * size, new Color(1f, 0.9f, 0.6f, 0.7f));
         }
 
         public static void MendMote(Transform who)

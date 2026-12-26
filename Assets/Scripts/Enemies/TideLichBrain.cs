@@ -12,7 +12,7 @@ namespace Deepbound.Enemies
 {
     public class TideLichBrain : BossBrain
     {
-        private const float PreferredRange = 6f, CrowdRange = 3.5f, StunCap = 0.6f;
+        private const float PreferredRange = 6f, CloseInRange = 4.5f, CrowdRange = 3.5f, StunCap = 0.6f;
         private const float VolleyCooldown = 3.6f, VolleyWindup = 0.9f, VolleyRecover = 0.6f, VolleySpeed = 16f, VolleyRange = 24f, VolleyLaneWidth = 1.1f, VolleyLaneSpread = 10f, VolleyHeight = 1.3f;
         private const int VolleyLanes = 5, LastTideLanes = 7, RebukeLanes = 3;
         private const float BoltHit = 0.5f, FanHit = 0.4f, PoolHit = 0.9f, EbbHit = 0.6f, EyeHit = 0.3f, WhirlHit = 0.3f, FloodHit = 0.7f, RebukeHit = 0.8f;
@@ -226,7 +226,7 @@ namespace Deepbound.Enemies
 
         protected override bool ChooseSpecialAttack(float distanceToTarget)
         {
-            agent.stoppingDistance = PreferredRange;
+            agent.stoppingDistance = distanceToTarget < CloseInRange ? attackRange * SlotStop : PreferredRange;
             if (crowdedFor >= HugLimit && Time.time >= nextEbb)
             {
                 BeginEbb();

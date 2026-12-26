@@ -17,6 +17,7 @@ namespace Deepbound.World
         public readonly NetworkVariable<float> Ritual = new NetworkVariable<float>();
 
         protected Transform visual;
+        protected bool InArms { get; private set; }
         private float carrierHealthLast;
 
         public bool Carried => Carrier.Value != ulong.MaxValue;
@@ -28,6 +29,8 @@ namespace Deepbound.World
         public virtual float DeliverRange => 3.2f;
 
         protected virtual Vector3 HoldOffset => new Vector3(0f, 1.15f, 0.45f);
+        protected virtual CarryKind Carry => CarryKind.Shoulder;
+        protected virtual Vector3 GripAt => HoldOffset;
         public abstract string ItemName { get; }
         public virtual Color MarkerColor => new Color(0.78f, 0.6f, 1f);
         protected virtual bool CanCarry(PlayerProgress who) => true;
@@ -129,8 +132,19 @@ namespace Deepbound.World
             {
                 transform.position = Rest.Value;
             }
+            if (visual != null) visual.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             VisualTick(carrier != null);
+            InArms = carrier != null && HoldInBody(carrier);
             if (IsServer) ServerTick(carrier);
+        }
+
+        // Only the look moves to the body's arms: the object itself stays at HoldOffset, where the rules and the carrier's own view want it.
+        private bool HoldInBody(NetworkObject carrier)
+        {
+            if (!carrier.TryGetComponent<NetworkPlayer>(out var player) || player.Rig == null || !player.BodyShown) return false;
+            bool bowInLeft = carrier.TryGetComponent<PlayerProgress>(out var progress) && progress.ClassId.Value == Classes.ClassId.Ranger;
+            player.Rig.Hold(Carry, visual != null ? visual : transform, GripAt, bowInLeft);
+            return true;
         }
 
         protected NetworkObject CarrierObject()

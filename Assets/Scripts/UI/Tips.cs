@@ -14,7 +14,7 @@ namespace Deepbound.UI
         {
             "breath", "pings", "history", "reach", "rift", "shieldcharge", "blink", "repulse", "breach", "cellar", "jam", "choke",
             "flamevents", "expedition", "edges", "relictray", "hone", "purse", "falloff", "entling", "rare", "necro", "hiddenplates", "gravewarden", "silenced",
-            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "orbweaver", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "cantor", "slime", "lurker", "sunderer", "tormentor", "lava", "rubble", "sinkhole", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
+            "camp", "quests", "tavern", "emotewheel", "potions", "gamble2", "levers", "voice", "phases", "mourner", "pingwheel", "reliquary", "inventory", "bleed", "soul", "shield", "weak", "afflicted", "gargoyle", "pendulum", "ritual", "cistern", "hoarder", "bones", "tide", "lantern", "bell", "altar", "pyre", "gauntlet", "treasury", "beggar", "proving", "armoury", "mirror", "piper", "graze", "tallyman", "oath", "acolyte", "abysseye", "lightless", "shelter", "slime", "lurker", "sunderer", "tormentor", "lava", "rubble", "sinkhole", "magus", "lamprey", "hag", "bellringer", "blinded", "accursed", "dazed", "decree", "stagger", "brand", "eclipse", "teamwork", "soulbound", "casino3", "poker", "questfloor", "oil", "chandelier", "pillar", "vigil", "prisoner", "watchers", "chimes", "fishing", "knives", "bells", "wrestle", "mirrors", "scales", "counter", "draught", "eruption", "spikes",
         };
 
         private static readonly System.Collections.Generic.HashSet<string> sessionSeen = new System.Collections.Generic.HashSet<string>();
@@ -109,11 +109,6 @@ namespace Deepbound.UI
             foreach (var i in Interactable.All)
                 if (i is PrisonerCage pc && Vector3.Distance(pc.transform.position, me) < 10f)
                 { Offer("prisoner", "PRISONER: free them (F) to gain an ally for the floor. Occasionally, the prisoner is not what it seems."); break; }
-            var questDir = DungeonDirector.Instance;
-            if (questDir != null)
-                foreach (var q in questDir.Quests)
-                    if (q.Status == DungeonDirector.ContractStatus.Active && (q.Contract == Contract.Cargo || q.Contract == Contract.Gather || q.Contract == Contract.Mark))
-                    { Offer("questfloor", "QUEST ON THIS FLOOR: carry cargo into the guardian's arena before it seals, hold finds when the lift rises, and slay named marks."); break; }
             var myKit = player.ActiveKit;
             if (myKit != null && myKit.AttackRange > 6f) Offer("falloff", "RANGED ATTACKS deal less damage beyond half range and drop over distance. Aim slightly high at long range.");
             if (EnemyBrain.All.Any(e => e is EntlingBrain && !e.IsDead && Vector3.Distance(e.transform.position, me) < 16f))
@@ -162,7 +157,7 @@ namespace Deepbound.UI
             if (deb != null && deb.Dazed)
                 Offer("dazed", "DAZED: you turn at half speed for a moment. Block or dodge heavy attacks to avoid it.");
             if (deb != null && deb.Silenced)
-                Offer("silenced", "SILENCED: you cannot use Q, E or your ultimate for a few seconds. Avoid the Cantor's circles; Holy Water removes it.");
+                Offer("silenced", "SILENCED: you cannot use Q, E or your ultimate for a few seconds. Holy Water (3) removes it.");
 
             foreach (var h in Health.All)
             {
@@ -188,10 +183,8 @@ namespace Deepbound.UI
                 if (b is SundererBrain) Offer("sunderer", "SUNDERER: its slam breaks your armour. Each hit stacks 15% more damage taken. Holy Water mends it.");
                 if (b is TormentorBrain) Offer("tormentor", "TORMENTOR: its orbs Confuse you, turning your movement keys around. Holy Water clears it.");
                 if (b is SlimeBrain) Offer("slime", "GRAVE OOZE: it splits into smaller oozes when killed. Its largest form poisons on hit.");
-                if (b is CantorBrain) Offer("cantor", "TONGUELESS CANTOR: step out of its closing circle or be Silenced. Stun it mid-cast or remove it with Holy Water. It is frail.");
                 if (b is BonePiperBrain) Offer("piper", "BONE PIPER: each tune fires a different pattern. It stands still while playing; hit the glowing bag.");
-                if (b is BonePiperBrain || b is OrbweaverBrain) Offer("graze", "GRAZE: near-misses from projectiles build a streak. Weave through patterns rather than fleeing them.");
-                if (b is OrbweaverBrain) Offer("orbweaver", "ORBWEAVER: its orbs fire spiral and ring patterns. Find the gaps, and kill the Orbweaver to destroy its orbs.");
+                if (b is BonePiperBrain) Offer("graze", "GRAZE: near-misses from projectiles build a streak. Weave through patterns rather than fleeing them.");
                 if (b is MournerBrain) Offer("mourner", "MOURNER: it only moves while no one is looking at it. Keep it in view and listen for scraping stone.");
                 if (b is GravewardenBrain) Offer("gravewarden", "THE GRAVEWARDEN: its shield blocks frontal attacks. Strike after its Mace Sweep, from behind, or while it is dazed from charging into a wall.");
                 if (b is ShieldbearerBrain sb && sb.ShieldUp) Offer("shield", "SHIELDBEARER: its shield blocks frontal attacks. Kick (V) or Shield Bash to break its guard, or attack from behind.");

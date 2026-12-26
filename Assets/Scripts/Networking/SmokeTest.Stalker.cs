@@ -84,6 +84,8 @@ namespace Deepbound.Networking
                 int mauls0 = lunger.Mauls;
                 if (caught)
                 {
+                    life.Health.Shield.Value = 0f;
+                    life.ServerDebugInvulnerable(0f);
                     lunger.ServerDebugBeginMaul();
                     warned = lunger.Mauling && deb.Seized && lunger.Mauls == mauls0;
                     yield return new WaitForSeconds(StalkerBrain.MaulWindup * 0.5f);
@@ -92,7 +94,7 @@ namespace Deepbound.Networking
                 }
                 bool mauled = lunger.Mauls == mauls0 + 1 && lunger.LastMaul > 0f && !deb.Seized;
                 Log("stalker grab tell", "winds up before it seizes " + told + " (" + approach + "), a dodge makes it whiff " + dodged + " (whiffs " + lunger.Whiffs + "), caught on a later lunge " + caught
-                    + ", rears up before the maul " + (warned && heldThrough) + ", the maul lands " + mauled + " (" + lunger.LastMaul.ToString("F0") + ")",
+                    + ", rears up before the maul " + (warned && heldThrough) + ", the maul lands " + mauled + " (" + lunger.LastMaul.ToString("F0") + ", mauls " + (lunger.Mauls - mauls0) + ", still held " + deb.Seized + ", shield " + life.Health.Shield.Value.ToString("F0") + ", hp " + life.Health.Current.Value.ToString("F0") + ")",
                     told && dodged && caught && warned && heldThrough && mauled);
                 if (lunger.IsSpawned) lunger.NetworkObject.Despawn();
                 local.RescueRpc(home);

@@ -4,13 +4,13 @@ namespace Deepbound.Art
 {
     public class BossWindup : MonoBehaviour
     {
+        private const float GlareAhead = 1.4f, GlarePeak = 1.4f;
+
         private Transform body;
         private Vector3 baseScale;
         private float start, end = -1f, releaseAt = -1f, strength = 1f;
         private Color color = new Color(1f, 0.4f, 0.2f);
-        private Transform core;
-        private Renderer coreRenderer;
-        private Light coreLight;
+        private Light glare;
         private float height = 2f, nextEmber;
 
         public static BossWindup For(GameObject boss, HumanoidRig rig, float height)
@@ -32,16 +32,17 @@ namespace Deepbound.Art
             start = Time.time;
             end = Time.time + Mathf.Max(0.15f, seconds);
             strength = Mathf.Clamp(k, 0.2f, 1.5f);
-            if (core == null)
+            if (glare == null)
             {
-                core = MeshKit.Part(transform, "WindupCore", MeshKit.Ball(0.25f, 10, 8), Mat.Glow, Vector3.up * height * 0.62f).transform;
-                coreRenderer = core.GetComponent<Renderer>();
-                coreRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                coreLight = core.gameObject.AddComponent<Light>();
-                coreLight.type = LightType.Point;
-                coreLight.shadows = LightShadows.None;
-                coreLight.range = 6f;
+                glare = new GameObject("WindupGlare").AddComponent<Light>();
+                glare.transform.SetParent(transform, false);
+                glare.type = LightType.Point;
+                glare.shadows = LightShadows.None;
+                glare.range = 6f;
+                glare.color = color;
             }
+            // Ahead of the body and low: a light inside the chest would only reach faces turned away from it.
+            glare.transform.localPosition = new Vector3(0f, height * 0.3f, GlareAhead);
         }
 
         public void Release()
@@ -80,17 +81,10 @@ namespace Deepbound.Art
             }
             if (body != null)
                 body.localScale = new Vector3(baseScale.x * (1f + squash * 0.6f - stretch * 0.4f), baseScale.y * (1f - squash + stretch), baseScale.z * (1f + squash * 0.6f - stretch * 0.4f));
-            if (core != null)
+            if (glare != null)
             {
-                bool on = glow > 0.01f;
-                if (core.gameObject.activeSelf != on) core.gameObject.SetActive(on);
-                if (on)
-                {
-                    core.localScale = Vector3.one * (0.4f + glow * 1.4f * strength);
-                    ArtLibrary.SetGlow(coreRenderer, color * (0.6f + glow * 1.6f));
-                    coreLight.color = color;
-                    coreLight.intensity = glow * 4f * strength;
-                }
+                glare.enabled = glow > 0.01f;
+                glare.intensity = glow * GlarePeak * strength;
             }
         }
     }

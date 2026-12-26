@@ -44,10 +44,8 @@ namespace Deepbound.Loot
             foreach (var pl in Player.PlayerLife.All)
             {
                 if (pl == null || !pl.TryGetComponent<PlayerProgress>(out var bp) || !bp.HasRelic(Relic.BannerOfTheFallen)) continue;
-                bool band = Relics.Has(bp, Relics.Synergy.WarBand);
-                float reach = band ? 12f : 8f;
-                if ((pl.transform.position - p.transform.position).sqrMagnitude < reach * reach)
-                    banner = Mathf.Max(banner, bp.RelicPower(Relic.BannerOfTheFallen) * (band ? 1.5f : 1f));
+                if ((pl.transform.position - p.transform.position).sqrMagnitude < Relics.BannerReach * Relics.BannerReach)
+                    banner = Mathf.Max(banner, bp.RelicPower(Relic.BannerOfTheFallen));
             }
             if (banner > 0f) m *= 1f + 0.08f * banner;
 
@@ -69,23 +67,7 @@ namespace Deepbound.Loot
                 m *= 1f + Relics.HoundDamage * p.RelicPower(Relic.HoundsCollar);
                 p.ServerRelicFired(Relic.HoundsCollar);
             }
-            if (p.HasRelic(Relic.DuelistsRibbon) && Isolated(target))
-            {
-                m *= 1f + Relics.DuelistDamage * p.RelicPower(Relic.DuelistsRibbon);
-                p.ServerRelicFired(Relic.DuelistsRibbon);
-            }
             if (p.HasRelic(Relic.MisersTooth)) m *= 1f + MiserBonus(p);
-            if (!Health.InTick && p.HasRelic(Relic.QuickdrawTassel) && p.ServerConsumeSwapStrike())
-            {
-                m *= 1f + RelicProcs.SwapBonus * p.RelicPower(Relic.QuickdrawTassel);
-                p.RelicBurstFxRpc((byte)Relic.QuickdrawTassel, target.Center, 1f);
-                p.ServerRelicFired(Relic.QuickdrawTassel);
-            }
-            if (p.HasRelic(Relic.HangmansHook) && RelicProcs.HoldsPlayer(target))
-            {
-                m *= 1f + RelicProcs.HookBonus * p.RelicPower(Relic.HangmansHook);
-                if (p.ServerRelicFired(Relic.HangmansHook)) p.RelicBurstFxRpc((byte)Relic.HangmansHook, target.Center, 1.2f);
-            }
             if (p.HasRelic(Relic.RegicidePin) && target.TryGetComponent<EnemyBrain>(out var core) && core.IsCore)
             {
                 m *= 1f + RelicProcs.CoreBonus * p.RelicPower(Relic.RegicidePin);
@@ -94,15 +76,7 @@ namespace Deepbound.Loot
             m *= Player.Ultimates.OutgoingMultiplier(p) * MythicRelics.Outgoing(target, p);
             if (p.TryGetComponent<Player.Emotes>(out var em) && em.Brothers) m *= 1.1f;
             if (Player.Teamwork.InLastStand(p.GetComponent<Player.PlayerLife>())) m *= Player.Teamwork.LastStandDamage;
-            if (p.TryGetComponent<Player.PlayerDebuffs>(out var curse))
-            {
-                m *= curse.DamageMultiplier;
-                if (curse.Rooted && p.HasRelic(Relic.RootbreakerCharm))
-                {
-                    m *= 1f + 0.5f * p.RelicPower(Relic.RootbreakerCharm);
-                    p.ServerRelicFired(Relic.RootbreakerCharm);
-                }
-            }
+            if (p.TryGetComponent<Player.PlayerDebuffs>(out var curse)) m *= curse.DamageMultiplier;
 
             if (!World.DungeonDirector.TestMode && Random.value < CritChance(p))
             {
@@ -126,13 +100,6 @@ namespace Deepbound.Loot
         }
 
         public static float MiserBonus(PlayerProgress p) => Mathf.Min(Relics.MiserMax, p.Gold.Value / Relics.MiserPerGold * 0.01f) * p.RelicPower(Relic.MisersTooth);
-
-        public static bool Isolated(Health target)
-        {
-            foreach (var h in Health.All)
-                if (h != null && h != target && h.Team == Team.Enemies && h.IsAlive && (h.transform.position - target.transform.position).sqrMagnitude < Relics.DuelistGap * Relics.DuelistGap) return false;
-            return true;
-        }
 
         public static float CritChance(PlayerProgress p) => 0.05f + p.BuildCritBonus + p.Value(Core.StatType.DEX) / 650f
             + (p.WeaponLevel.Value >= World.Anvil.MasterworkLevel ? World.Anvil.MasterworkCrit : 0f)
@@ -181,7 +148,7 @@ namespace Deepbound.Loot
             if (p.Wears(GearId.Bloodstone)) p.GetComponent<Health>().HealedBy(p.NetworkObjectId).ServerHeal(p.GetComponent<Health>().Max.Value * 0.04f);
             if (p.Wears(GearId.CardinalVestments)) p.ServerJudgement(target.transform.position);
 
-            if (p.Wears(GearId.MarrowgutsRib) && !boneBursting)
+            if (p.Wears(GearId.MarrowNeedle) && !boneBursting)
             {
                 boneBursting = true;
                 var at = target.transform.position;

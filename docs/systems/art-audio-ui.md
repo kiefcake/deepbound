@@ -7,7 +7,8 @@ touches; git holds the history.
 - URP with a post grade (bloom, split toning, SSAO) and a RETRO GOTHIC full-screen pass on by default
   (`Shaders/Retro.shader`, `UI/RetroLook`: Fine/Classic/Chunky = 480/360/270 lines, point upscale, a gothic ramp,
   Bayer dither). Brightness is the retro pass's gamma. The IMGUI HUD stays sharp.
-- Procedural meshes (`Art/MeshKit`, `Props`, `PlateKit`, `GothicKit`, `GuardianKit`) plus CC0 Poly Haven models in
+- New characters are modelled in Blender by scripts in `tools/blender` and loaded by `Art/BlenderKit` (models.md,
+  "Blender models"). The rest are procedural meshes (`Art/MeshKit`, `Props`, `PlateKit`, `GothicKit`, `GuardianKit`) plus CC0 Poly Haven models in
   `Resources/Models/<slug>/` (placed with `ModelKit.Place` or `Batcher.AddModel`, procedural fallback when missing).
   Heavy ones are placed reduced with `ModelLod.Add`: `ArtBaker.Reduced` bakes each entry of `ModelBudgets` to
   `Resources/ReducedModels` during a build, only when its FBX, budget or the reducer changed. To add one, add its row.
@@ -21,10 +22,12 @@ touches; git holds the history.
   (pooled puffs, off on Low).
 - Shadows are soft (URP soft shadows, medium). Retro on Low keeps 14 m of shadows and Retro on Medium keeps SSAO: the
   retro pass renders at 270-480 lines, so both are cheap there.
-- `Art/PresenceLight` (a shadowless warm light up to 3 m ahead of the camera, always 0.4 m short of what it faces) keeps nearby enemies from reading as black
+- `Art/PresenceLight` (a shadowless warm light up to 3 m ahead of the camera, 0.4 m short of what it faces, or 1.5 m short of a boss and dimmed, so pale cloth does not burn white; in camp 1 m short, or halfway when that is under 2 m, and dimmed to match, so paper and stone read evenly: `InCamp`, `InDungeon`, `OnBoss`) keeps nearby enemies from reading as black
   cut-outs. Torches animate and flicker only when seen.
 - VFX: `Art/Vfx` (rings, embers, dust, fireballs, ice, flashes) layered with Kenney CC0 sprites (`Art/FxSprite`,
   URP Unlit materials baked by `ArtBaker.BakeFxSprites`), blood decals, scorch marks, floor stains.
+  Sparks are `Vfx.Spark` (a slim diamond that lies along its path and draws out with speed), debris is `Vfx.Chip`
+  (a tumbling splinter): never a bare `MeshKit.Box` particle, which reads as a white square up close.
 - Each ability has its own silhouette (the user rejected generic shared VFX): render it in a gallery and iterate.
 
 ## Show, don't tell
@@ -37,7 +40,7 @@ combos, crits, boss attack names, rewards and invisible saves. Lethal rules expl
 Every sound is a CC0 recording (no synthesised effects); a sound with no clip warns once and stays silent. Pooled
 voices (48), per-voice low-pass for distance and walls, a reverb zone that follows the camera through corridor,
 chamber, hall and nave spaces (Options "Room echo"). Music by act, boss layers and a final boss track. The tavern
-band's tunes are original music synthesised in `Art/TavernMusic`. Proximity voice chat with a mic light in parties.
+band plays four CC0 recordings (`Art/TavernMusic`, `Audio/Music/Tavern`, streamed like all music). Proximity voice chat with a mic light in parties.
 Combat hits are layered by `Art/Impacts`: every peer hears what was struck (bone rattle, armour clang, stone slam,
 slime, spirit whisper or flesh thud, by the enemy's skeleton kind, throttled per target), and the attacker hears
 their own weapon (blade, blunt, pierce or spell; heirlooms count) with a heavier layer on big hits. Crits add a
@@ -57,17 +60,20 @@ from the existing CC0 war-cry and impact sets). Picked-up loot and gear fly into
 - Tips: only `Tips.Essential` (controls and lethal or unreadable rules) unless Options "Explain every mechanic".
 - Menus: title (splash, staged buttons, credits from `Resources/Credits.txt` made by `tools/make_credits.py`),
   pause (Guide with bestiary sketches, options, invite friends, run logs), loading screens with lore lines, the
-  floor report and the Tab sheet (stats, damage, healing done, this run). Healing is credited to the healer through
+  floor report. The inventory (I) has three pages: BAG, CRAFT and STATS (stats, damage per attack, relics, this run
+  for the whole party). Healing is credited to the healer through
 `Health.HealedBy(id).ServerHeal`; the run summary has a FIELD SURGEON line.
 - Large map (M): hold Alt to free the mouse and drag to draw; strokes go to the whole party in your slot colour
   (`PlayerPings.MapInk`: 24 strokes each, 64 points a stroke, oldest dropped), right-click or Backspace clears
-  yours, and they clear on every floor rebuild.
+  yours, and they clear on every floor rebuild. The wheel zooms only this map; the small map keeps the zoom set in
+  Options (`Settings.MinimapZoom`: Far, Medium, Near).
 - The inventory relic grid shrinks its tiles (46 down to 26 px, gem icon swapped for a colour bar) so every held
   relic shows, in parties too. A full pack opens a PACK FULL picker on pickup (choose the item to leave on the
   ground, or cancel); a found weapon goes into the weapon rack (inventory WEAPONS row), never swapping the held weapon unasked.
-- Options: GAME / DISPLAY / AUDIO tabs (resolution, window mode, frame limit, interface size, minimap, crosshair,
+- Options: GAME / DISPLAY / AUDIO tabs (resolution, window mode, frame limit, interface size, minimap size and zoom, crosshair,
   invert look, head bob, retro, brightness, volumes, room echo, rebinding). Field of view defaults to 86 (60-110);
-a saved value equal to the old 78 default moves to 86, a custom one is kept. Pads drive menus through `UI/PadCursor`.
+a saved value equal to the old 78 default moves to 86, a custom one is kept. Key bindings are saved by name (`db.bind.<Bind>`), so members can be added or
+removed; `Binds.Defaults` keeps the enum order. Pads drive menus through `UI/PadCursor`.
 
 ## Shots
 A visual change is not done until it has been seen in a render (see `netcode-and-tools.md` for the shot and gallery

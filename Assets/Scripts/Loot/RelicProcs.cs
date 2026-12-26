@@ -10,17 +10,17 @@ namespace Deepbound.Loot
 {
     public static class RelicProcs
     {
-        public const float SwapWindow = 3f, SwapBonus = 0.5f, ManaPerKill = 0.03f, ManaShare = 0.3f, ManaShareRange = 12f,
+        public const float ManaPerKill = 0.03f, ManaShare = 0.3f, ManaShareRange = 12f,
             TetherShield = 0.1f, TetherSeconds = 3f, TetherRange = 10f, TetherSlow = 1.25f,
             LifelineRate = 0.35f, LifelineShield = 0.12f, LifelineSeconds = 6f,
-            HookBonus = 0.35f, HookStun = 1.5f, HookReach = 12f, CoreBonus = 0.3f, CoreHeal = 0.12f, CoreReach = 16f,
+            CoreBonus = 0.3f, CoreHeal = 0.12f, CoreReach = 16f,
             ThrownBonus = 0.6f, BondSelf = 0.12f, BondAlly = 0.06f, BondRange = 8f;
 
         public const int TrophyEvery = 2;
 
         public static readonly Relic[] Chronicled =
         {
-            Relic.QuickdrawTassel, Relic.WellspringCup, Relic.DancersTether, Relic.LifelineRope, Relic.HangmansHook,
+            Relic.WellspringCup, Relic.DancersTether, Relic.LifelineRope,
             Relic.RegicidePin, Relic.TrophyHook, Relic.BombersBandolier, Relic.MagpiesRing, Relic.BondLocket,
             Relic.GamblersBones, Relic.HourglassOfRuin, Relic.DominoSkull, Relic.WispLantern, Relic.MartyrsThorns, Relic.LodestoneHeart,
         };
@@ -75,31 +75,6 @@ namespace Deepbound.Loot
             p.RelicBurstFxRpc((byte)Relic.RegicidePin, at, CoreReach * 0.4f);
             p.ServerRelicFired(Relic.RegicidePin);
             return mended;
-        }
-
-        public static bool HoldsPlayer(Health target)
-        {
-            foreach (var pl in PlayerLife.All)
-                if (pl != null && pl.TryGetComponent<PlayerDebuffs>(out var d) && d.SeizedBy.Value == target.NetworkObjectId) return true;
-            return false;
-        }
-
-        public static bool StunGrabber(PlayerDebuffs victim, ulong holderId)
-        {
-            var net = NetworkManager.Singleton;
-            if (net == null || !net.SpawnManager.SpawnedObjects.TryGetValue(holderId, out var holder) || !holder.TryGetComponent<ICrowdControl>(out var cc)) return false;
-            PlayerProgress best = null;
-            foreach (var pl in PlayerLife.All)
-            {
-                if (pl == null || !pl.TryGetComponent<PlayerProgress>(out var pp) || !pp.HasRelic(Relic.HangmansHook)) continue;
-                if ((pl.transform.position - holder.transform.position).sqrMagnitude > HookReach * HookReach) continue;
-                if (best == null || pp.RelicPower(Relic.HangmansHook) > best.RelicPower(Relic.HangmansHook)) best = pp;
-            }
-            if (best == null) return false;
-            cc.ServerStun(HookStun * best.RelicPower(Relic.HangmansHook));
-            best.RelicBurstFxRpc((byte)Relic.HangmansHook, holder.transform.position, 1.6f);
-            best.ServerRelicFired(Relic.HangmansHook);
-            return true;
         }
 
         public static int PotionMana(PlayerProgress drinker)

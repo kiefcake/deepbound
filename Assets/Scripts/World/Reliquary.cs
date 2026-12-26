@@ -23,6 +23,7 @@ namespace Deepbound.World
         protected override float DropFraction => 0.12f;
         public override float DeliverSeconds => 3f;
         protected override Vector3 HoldOffset => new Vector3(0f, 0.85f, 0.75f);
+        protected override CarryKind Carry => CarryKind.Arms;
         public override Color MarkerColor => new Color(1f, 0.85f, 0.45f);
 
         public static Reliquary Current

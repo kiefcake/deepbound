@@ -223,6 +223,10 @@ namespace Deepbound.Enemies
             return true;
         }
 
+        public float Reach => attackRange;
+
+        public void ServerDebugNoLunge() => lungeReadyAt = float.PositiveInfinity;
+
         private void ChaseStraight()
         {
             agent.isStopped = false;
@@ -238,7 +242,11 @@ namespace Deepbound.Enemies
                 count++;
                 if (e.NetworkObjectId < NetworkObjectId) index++;
             }
-            if (count < 2 || !Thinks) return t + Quaternion.Euler(0f, surroundAngle, 0f) * Vector3.forward * radius;
+            if (count < 2)
+            {
+                var side = Vector3.ProjectOnPlane(transform.position - t, Vector3.up);
+                return t + (side.sqrMagnitude > 0.01f ? side.normalized : Vector3.forward) * radius;
+            }
             float yaw = target.transform.eulerAngles.y + 180f + index * 360f / count;
             return t + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * radius;
         }

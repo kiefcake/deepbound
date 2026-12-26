@@ -84,6 +84,7 @@ namespace Deepbound.EditorTools
             BakeUnlit("Telegraph", unlit, new Color(1f, 0.15f, 0.1f, 0.45f), transparent: true);
             BakeUnlit("Smoke", unlit, new Color(0.17f, 0.15f, 0.2f, 0.32f), transparent: true);
             BakeOutline();
+            BakeWard();
             BakeWater("Water", lit);
             BakeTrail("Trail");
             BakeFxSprites();
@@ -167,7 +168,7 @@ namespace Deepbound.EditorTools
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
                 if (mat == null) { mat = new Material(lit); AssetDatabase.CreateAsset(mat, matPath); }
                 mat.shader = lit;
-                mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(diff));
+                mat.SetTexture("_BaseMap", BookCovers.TryGetValue(stem, out var cover) ? BindBook(stem, diff, cover) : AssetDatabase.LoadAssetAtPath<Texture2D>(diff));
                 var nt = nor != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(nor) : null;
                 if (nt != null) { mat.SetTexture("_BumpMap", nt); mat.SetFloat("_BumpScale", 1f); mat.EnableKeyword("_NORMALMAP"); }
                 string s = stem.ToLowerInvariant();
@@ -190,6 +191,41 @@ namespace Deepbound.EditorTools
                 }
                 EditorUtility.SetDirty(mat);
             }
+        }
+
+        // The book set comes with blank covers the colour of its pages. top is where the covers end in the texture and the page edges begin.
+        private static readonly System.Collections.Generic.Dictionary<string, (Color Leather, float Top, bool Gilt)> BookCovers = new System.Collections.Generic.Dictionary<string, (Color, float, bool)>
+        {
+            ["book_hardcover_01"] = (new Color(0.36f, 0.12f, 0.09f), 0.678f, true),
+            ["book_softcover_01"] = (new Color(0.33f, 0.21f, 0.12f), 0.666f, true),
+            ["catalogue_hardcover_01"] = (new Color(0.13f, 0.2f, 0.15f), 0.572f, false),
+            ["catalogue_softcover_01"] = (new Color(0.22f, 0.13f, 0.09f), 0.568f, false),
+            ["magazine_01"] = (new Color(0.15f, 0.17f, 0.25f), 0.688f, false),
+        };
+
+        private static Texture2D BindBook(string stem, string source, (Color Leather, float Top, bool Gilt) cover)
+        {
+            const int size = 512;
+            // Read from the file: the imported texture is compressed and not readable.
+            var raw = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            raw.LoadImage(File.ReadAllBytes(source));
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    var c = raw.GetPixelBilinear(u, v);
+                    if (v > cover.Top) c = new Color(c.r * 0.86f, c.g * 0.78f, c.b * 0.6f);
+                    else
+                    {
+                        bool gilt = cover.Gilt && u > 0.445f && u < 0.555f && (Mathf.Abs(v - 0.13f) < 0.007f || Mathf.Abs(v - 0.16f) < 0.004f || Mathf.Abs(v - 0.5f) < 0.004f || Mathf.Abs(v - 0.53f) < 0.007f);
+                        c = (gilt ? new Color(0.72f, 0.54f, 0.24f) : cover.Leather) * (c.grayscale / 0.57f);
+                    }
+                    c.a = 1f;
+                    pixels[y * size + x] = c;
+                }
+            UnityEngine.Object.DestroyImmediate(raw);
+            return SaveTexture(stem + "_Bound", pixels, isNormal: false, size);
         }
 
         private static void ApplyDetail(string material, string normalPath, float tiling, float strength)
@@ -293,6 +329,13 @@ namespace Deepbound.EditorTools
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Width", 0.0022f);
             EditorUtility.SetDirty(mat);
+        }
+
+        private static void BakeWard()
+        {
+            var shader = Shader.Find("Deepbound/Ward");
+            if (shader == null) { Debug.LogError("[ArtBaker] Deepbound/Ward shader missing"); return; }
+            EditorUtility.SetDirty(GetOrCreateMaterial("Ward", shader));
         }
 
         private static void BakeUnlit(string name, Shader shader, Color color, bool transparent)
@@ -713,11 +756,11 @@ namespace Deepbound.EditorTools
             return normals;
         }
 
-        private static Texture2D SaveTexture(string name, Color[] pixels, bool isNormal)
+        private static Texture2D SaveTexture(string name, Color[] pixels, bool isNormal, int size = Size)
         {
             string path = TextureDir + "/" + name + ".png";
 
-            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false, linear: isNormal);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false, linear: isNormal);
             tex.SetPixels(pixels);
             tex.Apply();
             File.WriteAllBytes(path, tex.EncodeToPNG());

@@ -21,7 +21,7 @@ namespace Deepbound.Player
 
         public const int SunderMax = 3;
         public const float SunderPerStack = 0.15f, SunderSeconds = 8f, ConfuseSeconds = 3.5f;
-        public static readonly Color SunderColor = new Color(1f, 0.5f, 0.18f), ConfuseColor = new Color(0.62f, 0.95f, 0.45f);
+        public static readonly Color SunderColor = new Color(1f, 0.5f, 0.18f), ConfuseColor = new Color(0.62f, 0.95f, 0.45f), SilenceColor = new Color(0.78f, 0.78f, 1f);
 
         public readonly NetworkVariable<double> HexUntil = new NetworkVariable<double>();
         public readonly NetworkVariable<ulong> HexSource = new NetworkVariable<ulong>(ulong.MaxValue);
@@ -119,7 +119,7 @@ namespace Deepbound.Player
         public void ServerPoison(float seconds, float dps)
         {
             if (!IsServer || life.Downed.Value || Warded) return;
-            if (TryGetComponent<Progression.PlayerProgress>(out var hide) && hide.Wears(Loot.GearId.GorrsHide)) return;
+            if (TryGetComponent<Progression.PlayerProgress>(out var hide) && hide.Wears(Loot.GearId.VeylesVeil)) return;
             poisonDps = Mathf.Max(poisonDps * (Poisoned ? 1f : 0f), dps);
             PoisonUntil.Value = System.Math.Max(PoisonUntil.Value, Now + seconds);
         }
@@ -135,7 +135,6 @@ namespace Deepbound.Player
         public void ServerCurse(float seconds, ulong source)
         {
             if (!IsServer || life.Downed.Value || Warded) return;
-            if (TryGetComponent<Progression.PlayerProgress>(out var pp) && pp.HasRelic(Loot.Relic.IronPsalter)) seconds *= 0.5f;
             CurseUntil.Value = Now + seconds;
             CurseSource.Value = source;
         }
@@ -143,7 +142,6 @@ namespace Deepbound.Player
         public bool ServerAccurse(float seconds, ulong source)
         {
             if (!IsServer || life.Downed.Value || Warded || Unshakable) return false;
-            if (TryGetComponent<Progression.PlayerProgress>(out var pp) && pp.HasRelic(Loot.Relic.IronPsalter)) seconds *= 0.5f;
             HexUntil.Value = Now + seconds;
             HexSource.Value = source;
             AfflictedRpc(5);
@@ -169,7 +167,6 @@ namespace Deepbound.Player
         public void ServerMania(float seconds)
         {
             if (!IsServer || life.Downed.Value || Now < maniaGraceUntil || Warded || Unshakable) return;
-            if (TryGetComponent<Progression.PlayerProgress>(out var pp) && pp.HasRelic(Loot.Relic.IronPsalter)) return;
             ManiaUntil.Value = Now + seconds;
             maniaGraceUntil = Now + seconds * 3f;
             AfflictedRpc(0);
@@ -178,8 +175,6 @@ namespace Deepbound.Player
         public bool ServerSilence(float seconds)
         {
             if (!IsServer || life.Downed.Value || Now < silenceGraceUntil || Warded || Unshakable) return false;
-
-            if (TryGetComponent<Progression.PlayerProgress>(out var pp) && pp.HasRelic(Loot.Relic.IronPsalter)) seconds *= 0.5f;
             SilenceUntil.Value = Now + seconds;
             silenceGraceUntil = Now + seconds * 2.5f;
             AfflictedRpc(2);
@@ -240,7 +235,6 @@ namespace Deepbound.Player
         public void ServerRoot(float seconds)
         {
             if (!IsServer || life.Downed.Value || Now < rootGraceUntil || Warded || Unshakable) return;
-            if (TryGetComponent<Progression.PlayerProgress>(out var pp) && pp.HasRelic(Loot.Relic.RootbreakerCharm)) seconds *= 0.5f;
             RootUntil.Value = Now + seconds;
             rootGraceUntil = Now + seconds * 2.5f;
             AfflictedRpc(1);
@@ -282,7 +276,7 @@ namespace Deepbound.Player
             }
             else if (kind == 2)
             {
-                global::Deepbound.Art.Vfx.Ring(transform.position + Vector3.up * 1.55f, 0.5f, Enemies.CantorBrain.HushColor, 0.6f);
+                global::Deepbound.Art.Vfx.Ring(transform.position + Vector3.up * 1.55f, 0.5f, SilenceColor, 0.6f);
                 Sfx.Play(Sound.Whisper, at, 0.8f, 0.6f);
             }
             else

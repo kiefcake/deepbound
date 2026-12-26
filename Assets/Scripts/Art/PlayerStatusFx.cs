@@ -30,7 +30,7 @@ namespace Deepbound.Art
         private readonly System.Collections.Generic.Dictionary<Transform, Renderer> diamondLower = new System.Collections.Generic.Dictionary<Transform, Renderer>();
         private float nextMote;
         private bool hidden = true;
-        private static Mesh speck, blob;
+        private static Mesh blob;
 
         public readonly System.Collections.Generic.List<string> Showing = new System.Collections.Generic.List<string>();
 
@@ -175,10 +175,9 @@ namespace Deepbound.Art
 
         private static void Drip(Vector3 at, Color c, float size = 0.05f)
         {
-            if (speck == null) speck = MeshKit.Box(Vector3.one);
             var p = at + new Vector3(Random.Range(-0.25f, 0.25f), 0f, Random.Range(-0.25f, 0.25f));
-            bool dark = c.maxColorComponent < 0.2f;
-            Vfx.Spawn(dark ? (blob != null ? blob : blob = MeshKit.Ball(1f, 6, 4)) : speck, dark ? Mat.Smoke : Mat.Glow, p, Vector3.down * 0.3f, 0.9f, size, size * 0.4f, dark ? (Color?)null : c * 1.5f, 6f, 0.5f);
+            if (c.maxColorComponent < 0.2f) Vfx.Spawn(blob != null ? blob : blob = MeshKit.Ball(1f, 6, 4), Mat.Smoke, p, Vector3.down * 0.3f, 0.9f, size, size * 0.4f, null, 6f, 0.5f);
+            else Vfx.Spark(p, Vector3.down * 0.3f, 0.9f, size, size * 0.4f, c * 1.5f, 6f, 0.5f);
         }
 
         private static Mesh ringMesh;

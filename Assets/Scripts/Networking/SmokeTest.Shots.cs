@@ -526,7 +526,6 @@ namespace Deepbound.Networking
             dc.ServerDebugFavour(FolkId.Brann, 0);
             dc.ServerTakeQuest(FolkId.Hobb, "Shots");
             dc.ServerTakeQuest(FolkId.Marta, "Shots");
-            dc.ServerTakeQuest(FolkId.Corwin, "Shots");
             yield return new WaitForSeconds(0.5f);
             yield return Shot(dir, "talk_10_quest_log");
             var notice = FindObjectsByType<BountyNotice>(FindObjectsSortMode.None).FirstOrDefault();
@@ -648,9 +647,9 @@ namespace Deepbound.Networking
             dc.CampKeeps.Value = 0xFFFFFFFFu;
             yield return new WaitForSeconds(0.5f);
             foreach (var (name, offset) in new[] { ("GravewardenShield", new Vector3(0f, -6.5f, -9f)), ("CoachLamp", new Vector3(1.5f, -1.2f, -5f)), ("LichCrown", new Vector3(-3f, 0.2f, -1f)),
-                ("KingsCrown", new Vector3(-3.5f, -1.2f, 0f)), ("CardinalMitre", new Vector3(3f, -1f, 0f)), ("WardenJaw", new Vector3(3.5f, -0.5f, 0f)),
+                ("KingsCrown", new Vector3(-3.5f, -1.2f, 0f)), ("CardinalMitre", new Vector3(3f, -1f, 0f)), ("GuardianJaw", new Vector3(3.5f, -0.5f, 0f)),
                 ("FathersHammer", new Vector3(2.4f, -0.4f, 0f)), ("Strongbox", new Vector3(2f, 1.2f, -0.5f)), ("DeepcellarCask", new Vector3(2.2f, 0.2f, 0f)), ("DeepSilk", new Vector3(2.4f, 0.6f, -0.5f)),
-                ("SaintsBones", new Vector3(-2.6f, 1f, 0f)), ("SquadStandard", new Vector3(4f, 0.6f, 1f)), ("RuneShards", new Vector3(0f, -1.5f, -4f)) })
+                ("SaintsBones", new Vector3(-2.6f, 1f, 0f)), ("SquadStandard", new Vector3(6.5f, 0.6f, 1.6f)), ("RuneShards", new Vector3(0f, -1.5f, -4f)) })
             {
                 var piece = GameObject.Find(name);
                 if (piece == null) { Debug.Log("[TalkShots] memory piece missing: " + name); continue; }
@@ -751,8 +750,8 @@ namespace Deepbound.Networking
                 dc.Weather.Value = (byte)wk;
                 yield return null;
                 CampWeather.DebugSettle();
-                var at = Lobby.PondSpot + new Vector3(-3f, 0.1f, -6f);
-                motor.Teleport(at, Quaternion.LookRotation(Lobby.PondSpot + new Vector3(0f, 0f, 8f) - at));
+                var at = Lobby.PondPoint(-3f, 0.1f, -7f);
+                motor.Teleport(at, Quaternion.LookRotation(Lobby.PondPoint(0f, 0f, 8f) - at));
                 motor.SetPitch(4f);
                 yield return new WaitForSeconds(1.2f);
                 yield return Shot(dir, tag);
@@ -847,8 +846,8 @@ namespace Deepbound.Networking
                 var well = FindObjectsByType<PondFishing>(FindObjectsSortMode.None).FirstOrDefault();
                 if (well != null)
                 {
-                    var stand = well.transform.position + new Vector3(-1.6f, 0.1f, 0f);
-                    motor.Teleport(stand, Quaternion.LookRotation(Vector3.right));
+                    var stand = Lobby.PondPoint(PondBuilder.DockHead - 0.7f, PondBuilder.DeckTop + 0.1f, 0f);
+                    motor.Teleport(stand, Lobby.PondTurn * Quaternion.LookRotation(Vector3.right));
                     motor.SetPitch(14f);
                     well.ServerDebugCast(prog, 1.4f);
                     yield return new WaitForSeconds(0.7f);
@@ -1121,15 +1120,6 @@ namespace Deepbound.Networking
                 lobbyMotor.SetPitch(0f);
             }
 
-            var silasBody = FindObjectsByType<CampFolk>(FindObjectsSortMode.None).FirstOrDefault(f => f.Who.Value == (byte)FolkId.Silas);
-            if (silasBody != null)
-            {
-                local.GetComponent<UI.GameHud>().DebugCloseMenus();
-                silasBody.GetComponent<Health>().ServerDamage(20f, local.transform.position, local.NetworkObjectId);
-                yield return new WaitForSeconds(0.25f);
-                yield return Shot(dir, "1b_merchant_struck");
-            }
-
             foreach (var (vendor, spot, tag) in new[] { (Shop.Vendor.Smith, Lobby.AnvilSpot + Vector3.left * 2.2f, "1b_smith_panel"), (Shop.Vendor.Shrine, Lobby.ShrineSpot + Vector3.left * 2.4f, "1b_shrine_panel"), (Shop.Vendor.Carriage, Lobby.CarriageAt + new Vector3(2.2f, 0f, 2.2f), "1b_corwin_panel") })
             {
                 lobbyMotor.Teleport(spot + Vector3.up * 0.1f, Quaternion.LookRotation(Vector3.right));
@@ -1317,7 +1307,7 @@ namespace Deepbound.Networking
 
                 var rFrom = Lobby.Origin + Lobby.S(4f, 0.1f, -10f);
                 lobbyMotor.Teleport(rFrom, Quaternion.LookRotation(Vector3.forward));
-                DungeonDirector.Instance.ServerDropLoot(rFrom + new Vector3(0f, 0f, 6f), LootKind.Relic, (int)Relic.LongShadow, null, false);
+                DungeonDirector.Instance.ServerDropLoot(rFrom + new Vector3(0f, 0f, 6f), LootKind.Relic, (int)Relic.EchoStone, null, false);
                 yield return new WaitForSeconds(0.9f);
                 yield return Shot(dir, "1d_relic_beacon");
                 foreach (var ld in FindObjectsByType<LootDrop>(FindObjectsSortMode.None)) if (ld.NetworkObject.IsSpawned && ld.Kind.Value == LootKind.Relic) ld.NetworkObject.Despawn();
@@ -1354,12 +1344,15 @@ namespace Deepbound.Networking
                 wheelPings.DebugShowWheel(false, Vector2.zero);
                 lobbyMotor.SetPitch(0f);
 
-                for (int ri = 0; ri < 18; ri++) ap.ServerAddRelic((Relic)ri);
+                foreach (var r in Relics.All.Take(18)) ap.ServerAddRelic(r);
                 yield return null;
-                UI.GameHud.DebugShowStats = true;
+                var sheetHud = local.GetComponent<UI.GameHud>();
+                sheetHud.DebugInventoryTab(2);
+                sheetHud.DebugOpenInventory(true);
                 yield return null;
                 yield return Shot(dir, "1e_stat_sheet");
-                UI.GameHud.DebugShowStats = false;
+                sheetHud.DebugInventoryTab(0);
+                sheetHud.DebugOpenInventory(false);
                 ap.ServerStow(new GearItem(GearId.KingsguardHauberk, 2, 1));
                 ap.ServerStow(new GearItem(GearId.LuckyKnucklebone, 0, 0));
                 ap.ServerStow(new GearItem(GearId.WardensBulwark, 3, 0));
@@ -1592,7 +1585,7 @@ namespace Deepbound.Networking
 
                 {
                     var row = new System.Collections.Generic.List<EnemyBrain>();
-                    var affixes = new[] { EliteAffix.Warded, EliteAffix.Swift, EliteAffix.Frenzied, EliteAffix.Thorned, EliteAffix.Volatile, EliteAffix.Splitting };
+                    var affixes = new[] { EliteAffix.Warded, EliteAffix.Vampiric, EliteAffix.Frenzied, EliteAffix.Hushing, EliteAffix.Volatile, EliteAffix.Emberbound };
                     var fwd = local.transform.forward; var side = local.transform.right;
                     for (int i = 0; i < affixes.Length; i++)
                     {
@@ -2081,7 +2074,7 @@ namespace Deepbound.Networking
                         yield return new WaitForSeconds(0.3f);
                     }
 
-                    foreach (var type in new[] { typeof(GhoulBrain), typeof(BruteBrain), typeof(NecromancerBrain), typeof(WraithBrain), typeof(ShieldbearerBrain), typeof(HoarderBrain), typeof(GargoyleBrain), typeof(PlaguebearerBrain), typeof(FrostWightBrain), typeof(HexerBrain), typeof(EntlingBrain), typeof(OrbweaverBrain), typeof(ChoirAcolyteBrain), typeof(AbyssEyeBrain), typeof(BonePiperBrain), typeof(CantorBrain) })
+                    foreach (var type in new[] { typeof(GhoulBrain), typeof(BruteBrain), typeof(NecromancerBrain), typeof(WraithBrain), typeof(ShieldbearerBrain), typeof(HoarderBrain), typeof(GargoyleBrain), typeof(PlaguebearerBrain), typeof(HexerBrain), typeof(EntlingBrain), typeof(ChoirAcolyteBrain), typeof(AbyssEyeBrain), typeof(BonePiperBrain) })
                     {
                         var e = FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).FirstOrDefault(b => b.GetType() == type && !b.IsDead);
                         if (e == null) continue;
@@ -2359,15 +2352,10 @@ namespace Deepbound.Networking
                 var inside = DungeonDirector.Layout.BossRoom.Center + Vector3.up * 0.1f;
                 motor.Teleport(inside, Quaternion.LookRotation(Flat3(boss.transform.position - inside)));
                 yield return new WaitForSeconds(9f);
-                yield return Around(boss, "aldous", 7.5f);
-                boss.GetComponent<Health>().ServerDamage(BossBrain.KillDamage, boss.transform.position, local.NetworkObjectId);
-                yield return new WaitForSeconds(5f);
             }
-            var br = DungeonDirector.Layout.BossRoom;
-            var tc = dd.ServerDebugSpawnLair(2, br.Center, br.Size);
-            yield return new WaitForSeconds(3.2f);
             foreach (var t2 in FindObjectsByType<TwiceCrownedBrain>(FindObjectsSortMode.None)) t2.ServerStun(30f);
             yield return new WaitForSeconds(0.5f);
+            var tc = boss as TwiceCrownedBrain;
             if (tc != null) yield return Around(tc, "twicecrowned", 6.5f);
 
             if (tc != null)

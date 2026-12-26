@@ -6,14 +6,7 @@ namespace Deepbound.World
 {
     public partial class DungeonDirector
     {
-        public const float TallyBaseSeconds = 420f, TallyPerRoom = 20f, TallyBellLead = 120f, TallyLedgerDelay = 180f;
-
-        public static bool AnyoneHolds(Loot.Relic r)
-        {
-            foreach (var p in PlayerLife.All)
-                if (p != null && p.TryGetComponent<Progression.PlayerProgress>(out var prog) && prog.HasRelic(r)) return true;
-            return false;
-        }
+        public const float TallyBaseSeconds = 420f, TallyPerRoom = 20f, TallyBellLead = 120f;
 
         public readonly NetworkVariable<float> TallyArriveAfter = new NetworkVariable<float>(540f);
         public float TallyArriveSeconds => TallyArriveAfter.Value;

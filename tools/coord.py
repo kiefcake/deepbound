@@ -24,7 +24,10 @@ LOCK = LOGS / "buildlock"
 OWNER = LOCK / "owner.txt"
 CLAIMS = LOGS / "claims.json"
 CLAIMS_GUARD = LOGS / "claims.lock"
+QUEUE = LOGS / "buildqueue"
 STALE_MINUTES = 25
+POLL_SECONDS = 10
+TICKET_SECONDS = 90
 
 
 def now():
@@ -51,7 +54,8 @@ def project_processes():
     return found
 
 
-TOOL_FLAGS = ("-gallery", "-shots", "-camptour", "-bosstest", "-autoplay", "-navcheck", "-smoketest", "-testclient", "-perfprobe")
+TOOL_FLAGS = ("-gallery", "-shots", "-camptour", "-bosstest", "-autoplay", "-navcheck", "-smoketest", "-testclient", "-perfprobe",
+              "-talkshots", "-ixshots", "-floortour")
 
 
 def kind(name, cmd):
@@ -120,6 +124,36 @@ def release(who, force=False):
     return True
 
 
+def waiting():
+    """Tickets of live waiters, oldest first. A waiter rewrites its ticket on every poll, so an old one belongs to a dead process."""
+    live = []
+    for t in sorted(QUEUE.glob("*.txt")) if QUEUE.exists() else []:
+        with contextlib.suppress(OSError):
+            if time.time() - t.stat().st_mtime < TICKET_SECONDS:
+                live.append(t)
+            else:
+                t.unlink()
+    return live
+
+
+def wait_for_lock(who, why, minutes):
+    QUEUE.mkdir(parents=True, exist_ok=True)
+    ticket = QUEUE / f"{time.time_ns()}_{os.getpid()}.txt"
+    text = f"{who} | {why} | waiting since {now().isoformat()}\n"
+    deadline = time.time() + minutes * 60
+    try:
+        while True:
+            ticket.write_text(text, encoding="utf-8")
+            if waiting()[:1] == [ticket] and take(who, why):
+                return True
+            if time.time() >= deadline:
+                return False
+            time.sleep(POLL_SECONDS)
+    finally:
+        with contextlib.suppress(OSError):
+            ticket.unlink()
+
+
 def cmd_status(_):
     state, text, age, procs = lock_state()
     if state == "free":
@@ -128,6 +162,9 @@ def cmd_status(_):
         print(f"lock: {state} by {text}" + (f" ({age:.0f} min)" if age is not None else ""))
     for line in describe(procs) or ["  no Unity or Deepbound processes for this project"]:
         print(line)
+    for place, t in enumerate(waiting(), 1):
+        with contextlib.suppress(OSError):
+            print(f"  next {place}: {t.read_text(encoding='utf-8').strip()}")
     claims = load_claims()
     print("claims:" if claims else "claims: none")
     for path, c in sorted(claims.items()):
@@ -153,12 +190,9 @@ def cmd_run(a):
         print("give the command after --")
         return 2
     bash = shutil.which("bash")
-    deadline = time.time() + a.wait * 60
-    while not take(a.who, a.why):
-        if time.time() >= deadline:
-            print(f"lock still held: {read_owner()[0]}")
-            return 1
-        time.sleep(30)
+    if not wait_for_lock(a.who, a.why, a.wait):
+        print(f"gave up after {a.wait:.0f} min: {read_owner()[0]}")
+        return 1
     procs = project_processes() or []
     if any(kind(n, c).startswith("the user's game") for _, n, c in procs):
         release(a.who)
@@ -253,7 +287,7 @@ def main():
     sub.add_parser("status").set_defaults(fn=cmd_status)
     p = sub.add_parser("take"); p.add_argument("who"); p.add_argument("why"); p.set_defaults(fn=cmd_take)
     p = sub.add_parser("release"); p.add_argument("who"); p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_release)
-    p = sub.add_parser("run"); p.add_argument("who"); p.add_argument("why"); p.add_argument("--wait", type=float, default=60)
+    p = sub.add_parser("run"); p.add_argument("who"); p.add_argument("why"); p.add_argument("--wait", type=float, default=240)
     p.set_defaults(fn=cmd_run)
     p = sub.add_parser("claim"); p.add_argument("who"); p.add_argument("why"); p.add_argument("paths", nargs="+"); p.set_defaults(fn=cmd_claim)
     p = sub.add_parser("unclaim"); p.add_argument("who"); p.add_argument("paths", nargs="*"); p.set_defaults(fn=cmd_unclaim)

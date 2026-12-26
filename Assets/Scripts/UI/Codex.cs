@@ -116,9 +116,6 @@ namespace Deepbound.UI
                 new Part { Key = "elite.Warded", Text = "WARDED: nearly immune until stunned or chilled." },
                 new Part { Key = "elite.Vampiric", Text = "VAMPIRIC: heals from its hits; a Mark stops it." },
                 new Part { Key = "elite.Volatile", Text = "VOLATILE: explodes on death." },
-                new Part { Key = "elite.Swift", Text = "SWIFT: fast; chill slows it." },
-                new Part { Key = "elite.Splitting", Text = "SPLITTING: splits into two." },
-                new Part { Key = "elite.Thorned", Text = "THORNED: damages melee attackers." },
                 new Part { Key = "elite.Frenzied", Text = "FRENZIED: attacks faster below half health." },
                 new Part { Key = "elite.Gravebound", Text = "GRAVEBOUND: rises again unless you stand on its bones." },
                 new Part { Key = "elite.Hushing", Text = "HUSHING: hits Silence." },
@@ -139,7 +136,7 @@ namespace Deepbound.UI
         public static readonly Section[] DungeonRight =
         {
             new Section { Title = "BOSS PHASES", Key = "boss", Hint = "Every floor ends in an arena. What waits there has rules of its own.", Body = "Bosses change phase at set health thresholds and are briefly invulnerable between them. WARDED: kill the guards first. SURVIVE: dodge until the timer ends. ARMORED: damage is reduced. From floor 2, bosses hunt with trails of red circles and aimed lances; keep changing direction. Bosses crouch and glow before heavy attacks. Arenas may include healing pylons, ballistas, chandeliers or sanctum braziers. BREAK METER: weak points, headshots, stuns and kicks fill it; when full, the boss is Broken and takes 50% more damage. SHARED DOOM: everyone inside the dark ring splits its damage; stack on the marked player." },
-            new Section { Title = "THE DESCENT", Body = "Ten floors across five acts: the Ossuary, Drowned Vaults, Hollow Throne, Black Cathedral and the Abyss. Each act ends at a Warden and then its master; the Unsung waits on floor 10. Some floors carry an EVENT, shown on the floor banner. Do not linger: after a few minutes a bell tolls, and two minutes later the Tallyman arrives. He cannot be harmed and drains your life on contact. Holy Water holds him briefly; sealing the guardian's arena makes him leave." },
+            new Section { Title = "THE DESCENT", Body = "Ten floors across five acts: the Ossuary, Drowned Vaults, Hollow Throne, Black Cathedral and the Abyss. Each act's first floor ends at a guardian and its second at the act's master; the Unsung waits on floor 10. Some floors carry an EVENT, shown on the floor banner. Do not linger: after a few minutes a bell tolls, and two minutes later the Tallyman arrives. He cannot be harmed and drains your life on contact. Holy Water holds him briefly; sealing the guardian's arena makes him leave." },
             new Section { Title = "THE SEALS", Key = "seals", Hint = "A champion of the first acts carries a broken piece of something.", Body = "Each act's Champion in the first four acts carries a Seal fragment. Every Seal broken weakens the Unsung; every one left makes it 15% tougher." },
             new Section { Title = "FLOORS", Intro = "Each act has a trick of its own, written here when you first reach it.", Parts = new[]
             {
@@ -149,10 +146,10 @@ namespace Deepbound.UI
                 new Part { Key = "act.3", Text = "BLACK CATHEDRAL: jump the bell's shockwave." },
                 new Part { Key = "act.4", Text = "THE ABYSS: the light fails at times; stay together." },
             } },
-            new Section { Title = "INVENTORY", Body = "Press I to open it. Bone, cloth and iron drop throughout the dungeon and craft potions, flasks, run upgrades and throwable tools (Z): Caltrops slow and damage, and a Bone Rattle lures enemies away. The pack holds eight pieces: click to equip, right-click at Hobb's anvil to scrap, shift-click to drop. Loot is shared by default; the host toggles this with L at camp." },
+            new Section { Title = "INVENTORY", Body = "Press I to open it. Bone, cloth and iron drop throughout the dungeon and craft potions, flasks, run upgrades and throwable tools (Z): Caltrops slow and damage, and a Bone Rattle lures enemies away. The pack holds eight pieces: click to equip, right-click at Hobb's anvil to scrap, shift-click to drop. The STATS page lists your stats, damage, relics and this run. Loot is shared by default; the host toggles this with L at camp." },
             new Section { Title = "GIVING", Body = "Look at a nearby ally and hold G to open the give wheel: potions, gold, embers, your rare item, or an emote. Flick toward a slice and release." },
             new Section { Title = "VOICE", Body = "Proximity voice reaches about 30 m, muffled through walls. Shouting wakes nearby enemies. Push-to-talk (T) and all key bindings are in Options. Gamepads are fully supported. Press Enter to type in chat." },
-            new Section { Title = "AT CAMP", Body = "SILAS sells potions and provisions. HOBB tempers weapons, scraps gear and sells armour. YSOLDE turns Sigils into ability ranks. The SHRINE offers Holy Water, relics and Aldric's prayer, which prevents one downing. At the tavern, Marta sells mead (+4% damage per level, at the cost of your footing). Take a contract from the bounty board, or turn the Omen Stone for a harder run and more Renown. BRANN sells drills that raise a stat for the run. CORWIN runs the carriage: difficulty, the Daily Descent, the solo Endless Descent, scout maps, smelling salts and climbing ropes. LEGACY (pause menu) spends Renown on permanent boons and lets you bring one relic from your last run as an Heirloom. MISTRESS VEY sells cosmetics and companions; every pet fetches gold and has a trick of its own." },
+            new Section { Title = "AT CAMP", Body = "SILAS sells potions and provisions. HOBB tempers weapons, scraps gear and sells armour. YSOLDE turns Sigils into ability ranks. The SHRINE offers Holy Water, relics and Aldric's prayer, which prevents one downing. At the tavern, Marta sells mead (+4% damage per level, at the cost of your footing). Take a contract from the bounty board, or turn the Omen Stone for a harder run and more Renown. BRANN sells drills that raise a stat for the run, and trains you as another class between runs. CORWIN runs the carriage: difficulty, the Daily Descent, the solo Endless Descent, scout maps, smelling salts and climbing ropes. LEGACY (pause menu) spends Renown on permanent boons and lets you bring one relic from your last run as an Heirloom. MISTRESS VEY sells cosmetics and companions; every pet fetches gold and has a trick of its own." },
             new Section { Title = "RELIC SYNERGIES", Intro = "Some relics awaken something more together. A pair is written here once you have carried both.", Parts = SynergyParts() },
             new Section { Title = "RELIC NOTES", Intro = "Relics that answer one part of the game. A note is written here once you have carried the relic.", Parts = RelicNoteParts() },
         };
@@ -265,7 +262,7 @@ namespace Deepbound.UI
 
             if (p.Bloodlust || p.Rallied || (p.TryGetComponent<Player.Flasks>(out var fl) && fl.Bloodfury)) return;
             if (now < announced * 1.03f || now - announced < 1f) return;
-            GameHud.Feed(lines[0].Name + " now hits for " + Mathf.RoundToInt(now) + " (was " + Mathf.RoundToInt(announced) + "). Hold " + Binds.Label(Bind.Stats) + " for all your damage.", new Color(1f, 0.85f, 0.5f));
+            GameHud.Feed(lines[0].Name + " now hits for " + Mathf.RoundToInt(now) + " (was " + Mathf.RoundToInt(announced) + "). The STATS page of your inventory (" + Binds.Label(Bind.Inventory) + ") lists all your damage.", new Color(1f, 0.85f, 0.5f));
             announced = now;
         }
 

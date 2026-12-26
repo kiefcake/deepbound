@@ -113,6 +113,10 @@ namespace Deepbound.World
             return false;
         }
 
+        // Covers the bed and the crust plates floating on it, and stops short of the rock tops and banks, which stay walkable.
+        public static Bounds LavaBed(Room room) =>
+            new Bounds(new Vector3(room.Low.center.x, room.Center.y - 0.5f, room.Low.center.y), new Vector3(room.Low.width, 0.7f, room.Low.height));
+
         public static bool InLavaPool(Room room, Vector3 p) =>
             room != null && room.Feature == RoomFeature.Lavafield && !OnRock(room, p) && p.y < room.Center.y - 0.15f;
     }

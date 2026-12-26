@@ -60,24 +60,19 @@ namespace Deepbound.Progression
             Prefs.Save();
         }
 
-        public static Relic[] LastRelics()
+        public static Relic[] LastRelics() => Cosmetics.TestMode ? System.Array.Empty<Relic>() : ParseRelics(Prefs.GetString(KeyLast, ""));
+
+        public static Relic[] ParseRelics(string saved)
         {
             var list = new System.Collections.Generic.List<Relic>();
-            if (Cosmetics.TestMode) return list.ToArray();
-            foreach (var part in Prefs.GetString(KeyLast, "").Split(','))
-                if (int.TryParse(part, out var id) && id >= 0 && id < Relics.Count && !list.Contains((Relic)id)) list.Add((Relic)id);
+            foreach (var part in saved.Split(','))
+                if (int.TryParse(part, out var id) && Relics.Exists(id) && !list.Contains((Relic)id)) list.Add((Relic)id);
             return list.ToArray();
         }
 
-        public static Relic? Heirloom
-        {
-            get
-            {
-                if (Cosmetics.TestMode) return null;
-                int v = Prefs.GetInt(KeyHeir, 0) - 1;
-                return v >= 0 && v < Relics.Count ? (Relic)v : (Relic?)null;
-            }
-        }
+        public static Relic? Heirloom => Cosmetics.TestMode ? null : ParseHeirloom(Prefs.GetInt(KeyHeir, 0));
+
+        public static Relic? ParseHeirloom(int savedPlusOne) => Relics.Exists(savedPlusOne - 1) ? (Relic)(savedPlusOne - 1) : (Relic?)null;
 
         public static void ChooseHeirloom(Relic r)
         {

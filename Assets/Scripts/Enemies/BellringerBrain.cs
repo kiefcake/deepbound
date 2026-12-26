@@ -67,7 +67,7 @@ namespace Deepbound.Enemies
                 {
                     if (!w.Strikes(p, out var outward)) continue;
                     p.Health.Tag("Toll").ServerDamage(damage * 0.4f, w.Origin + Vector3.up, NetworkObjectId);
-                    if (p.TryGetComponent<PlayerDebuffs>(out var deb) && deb.ServerSilence(TollSilence)) Silenced++;
+                    if (p.TryGetComponent<PlayerDebuffs>(out var deb) && DisableGap.Silence(deb, TollSilence)) Silenced++;
                     if (p.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(outward * 4f + Vector3.up * 1.5f);
                 }
             }
@@ -82,7 +82,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void TollWarnRpc(Vector3 at, float seconds)
         {
-            Telegraph.Show(at, 2.4f, seconds, this, new Color(CantorBrain.HushColor.r, CantorBrain.HushColor.g, CantorBrain.HushColor.b, 0.26f));
+            Telegraph.Show(at, 2.4f, seconds, this, new Color(PlayerDebuffs.SilenceColor.r, PlayerDebuffs.SilenceColor.g, PlayerDebuffs.SilenceColor.b, 0.26f));
             Sfx.Play(Sound.Chain, at + Vector3.up * 2f, 0.6f, 0.7f);
         }
 
@@ -92,7 +92,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void TollRpc(Vector3 origin)
         {
-            ShockwaveRing.Spawn(origin, TollSpeed, TollReach, CantorBrain.HushColor);
+            ShockwaveRing.Spawn(origin, TollSpeed, TollReach, PlayerDebuffs.SilenceColor);
             Sfx.Play(Sound.Toll, origin + Vector3.up * 2f, 1f, 0.75f);
             var local = NetworkPlayer.Local;
             if (local != null && Vector3.Distance(local.transform.position, origin) < 12f) local.AddShake(0.2f);

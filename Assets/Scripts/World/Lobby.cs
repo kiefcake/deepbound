@@ -87,12 +87,15 @@ namespace Deepbound.World
         public static readonly Vector3 RecordsSpot = BountySpot + new Vector3(0f, 0f, -3.4f);
         public static readonly Vector3 BountyFacing = Vector3.right;
 
-        public static readonly Vector3 PondSpot = Origin + new Vector3(10.8f, 0f, -6.8f);
+        public static readonly Vector3 PondSpot = Origin + new Vector3(-26f, 0f, 1.5f);
+        // The pond is built along its own x axis, dock first; this lays it north to south with the dock's foot to the north.
+        public static readonly Quaternion PondTurn = Quaternion.Euler(0f, 90f, 0f);
+        public static Vector3 PondPoint(float x, float y, float z) => PondSpot + PondTurn * new Vector3(x, y, z);
         public const float PondSurface = 0.075f;
-        public static readonly Vector3 DockSpot = PondSpot + new Vector3(-0.8f, PondBuilder.DeckTop, 0f);
-        public static readonly Vector3 PondShore = PondSpot + new Vector3(-6.8f, 0f, 2.6f);
+        public static readonly Vector3 DockSpot = PondPoint(PondBuilder.DockHead, PondBuilder.DeckTop, 0f);
+        public static readonly Vector3 PondShore = PondPoint(-6.8f, 0f, 2.6f);
         private static readonly Vector2[] FloatOffsets = { new Vector2(3.4f, -2.2f), new Vector2(4.5f, -0.7f), new Vector2(4.5f, 0.9f), new Vector2(3.4f, 2.4f) };
-        public static Vector3 FloatSpot(int slot) => PondSpot + new Vector3(FloatOffsets[slot].x, PondSurface, FloatOffsets[slot].y);
+        public static Vector3 FloatSpot(int slot) => PondPoint(FloatOffsets[slot].x, PondSurface, FloatOffsets[slot].y);
 
         public static readonly Vector3 TallyStallSpot = Origin + S(-6.6f, 0f, 8.2f);
         public static readonly Vector3 TallyStallFacing = Vector3.right;
@@ -118,9 +121,9 @@ namespace Deepbound.World
             amb.Chimneys.Add(ForgeChimney);
             var rng = new System.Random(7);
 
-            foreach (var (x, z, k) in new[] { (8.2f, 16.2f, 1f), (19f, 1f, 0.9f) })
+            foreach (var (spot, k) in new[] { (S(8.2f, 0f, 16.2f), 1f), (S(19f, 0f, 1f), 0.9f), (ShrineWalk.TreeAt, 0.85f) })
             {
-                var at = o + S(x, -0.04f, z);
+                var at = o + spot + Vector3.down * 0.04f;
                 amb.Crowns.Add(Tree(d, at, k, rng));
                 amb.Glades.Add(at);
             }
@@ -254,6 +257,7 @@ namespace Deepbound.World
             BuildRange(dressing, lights);
             BuildGreenery(o, dressing, root.transform);
             PondBuilder.Build(root.transform);
+            ShrineWalk.Build(root.transform, dressing);
             BuildSky(lights);
             MeshKit.MergeParts(lampPanes);
 
@@ -483,11 +487,11 @@ namespace Deepbound.World
                 foreach (float side in new[] { -1f, 1f })
                     LampPost(d, lights, o + new Vector3(side * 4.6f, 0f, z), Vector3.left * side, 10f, 2.2f);
 
+            var verges = new MeshKit.Batcher();
+            var rng = new System.Random(29);
             foreach (var (x, z, r) in new[] { (-18f, -16f, 3.2f), (18f, -15f, 2.8f), (-19f, -9f, 2.5f), (19f, 1f, 3f) })
-            {
-                var g = MeshKit.Part(lights, "Grass", MeshKit.Cylinder(r, r, 0.03f, 14), Mat.Cloth, o + S(x, 0.015f, z));
-                ArtLibrary.Tint(g.GetComponent<Renderer>(), new Color(0.13f, 0.19f, 0.08f));
-            }
+                CampGreen.Verge(lights, verges, o + S(x, 0f, z), r, rng);
+            verges.Build(lights, "VergesDecor", collide: false);
         }
 
         private static void BuildCastleLife(Vector3 o, MeshKit.Batcher d, Transform lights)
@@ -808,18 +812,17 @@ namespace Deepbound.World
             CampKit.NoticeBoard(d, bs);
             var bl = new GameObject("BountyLamp").AddComponent<Light>();
             bl.transform.SetParent(lights, false);
-            bl.transform.position = bs + new Vector3(1.2f, 2.4f, 0f);
+            bl.transform.position = bs + new Vector3(2f, 2.6f, 0f);
             bl.type = LightType.Point;
             bl.color = Fire;
             bl.range = 5f;
-            bl.intensity = 1.5f;
+            bl.intensity = 2.4f;
 
             var rs = RecordsSpot;
             d.AddBox(rs + new Vector3(0f, 0.2f, 0f), new Vector3(0.7f, 0.4f, 1.5f), Mat.StoneWall);
-            d.AddBox(rs + new Vector3(0f, 1.2f, 0f), new Vector3(0.22f, 1.7f, 1.2f), Mat.Marble, new Color(0.5f, 0.48f, 0.46f), Quaternion.identity);
+            d.AddBox(rs + new Vector3(0f, 1.2f, 0f), new Vector3(0.22f, 1.7f, 1.2f), Mat.Marble, CampKit.RecordStone, Quaternion.identity);
             d.AddBox(rs + new Vector3(0f, 2.1f, 0f), new Vector3(0.3f, 0.12f, 1.32f), Mat.StoneWall);
-            for (int ln = 0; ln < 5; ln++)
-                d.AddBox(rs + new Vector3(0.115f, 1.75f - ln * 0.2f, 0f), new Vector3(0.01f, 0.05f, 0.8f - (ln % 2) * 0.2f), Mat.Gold);
+            CampKit.RecordsSlab(d, rs);
             foreach (float z in new[] { -0.85f, 0.85f })
                 Props.AddFlame(lights, rs + new Vector3(0.1f, 0.48f, z), 0.25f, Fire, 0f, 1f, false, light: false);
 
@@ -1378,9 +1381,10 @@ namespace Deepbound.World
             d.AddBox(line + new Vector3(0f, 2.2f, -3.4f), new Vector3(0.08f, 0.5f, 1f), Mat.Wood);
 
             for (int i = 0; i < 5; i++)
-                d.AddBox(Origin + S(21.2f, 0.45f, 7.5f + i * 1.6f), new Vector3(1f, 0.9f, 1.5f), Mat.Wood, Quaternion.Euler(0f, 12f * (i % 3), 0f));
+                CampKit.StrawBale(d, Origin + S(21.2f, 0.45f, 7.5f + i * 1.6f), new Vector3(1f, 0.9f, 1.5f), Quaternion.Euler(0f, 12f * (i % 3), 0f), i);
             foreach (int i in new[] { 1, 3 })
-                d.AddBox(Origin + S(21.2f, 1.35f, 7.5f + i * 1.6f), new Vector3(0.9f, 0.9f, 1.3f), Mat.Wood, Quaternion.Euler(0f, 12f * (i % 3) + 6f, 0f));
+                CampKit.StrawBale(d, Origin + S(21.2f, 1.35f, 7.5f + i * 1.6f), new Vector3(0.9f, 0.9f, 1.3f), Quaternion.Euler(0f, 12f * (i % 3) + 6f, 0f), i + 5);
+            CampKit.ArrowTub(d, line + new Vector3(0.3f, 0f, 1.45f));
             Props.Brazier(lights, line + new Vector3(-0.8f, 0f, 3.6f), Fire, false);
         }
 

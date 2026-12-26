@@ -23,9 +23,9 @@ namespace Deepbound.Enemies
         public RestPose RestFor => visualKind switch
         {
             CharacterArt.SkeletonKind.Warrior or CharacterArt.SkeletonKind.Archer or CharacterArt.SkeletonKind.Shieldbearer
-                or CharacterArt.SkeletonKind.Brute or CharacterArt.SkeletonKind.Plaguebearer or CharacterArt.SkeletonKind.FrostWight => RestPose.Sit,
+                or CharacterArt.SkeletonKind.Brute or CharacterArt.SkeletonKind.Plaguebearer => RestPose.Sit,
             CharacterArt.SkeletonKind.Necromancer or CharacterArt.SkeletonKind.ChoirAcolyte or CharacterArt.SkeletonKind.Hexer
-                or CharacterArt.SkeletonKind.Cantor or CharacterArt.SkeletonKind.RimeMagus or CharacterArt.SkeletonKind.WitheringHag => RestPose.Kneel,
+                or CharacterArt.SkeletonKind.RimeMagus or CharacterArt.SkeletonKind.WitheringHag => RestPose.Kneel,
             CharacterArt.SkeletonKind.Ghoul => RestPose.Feed,
             _ => RestPose.None,
         };

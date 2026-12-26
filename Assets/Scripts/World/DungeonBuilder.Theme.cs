@@ -99,7 +99,7 @@ namespace Deepbound.World
                 bool byHole = false;
                 foreach (var hole in room.Holes)
                     if (Vector3.Distance(room.HoleFace(hole), spot) < WallHole.Width / 2f + 2.4f + margin) byHole = true;
-                if (byHole) continue;
+                if (byHole || OnRamp(room, spot, RubblePass + local.extents.x)) continue;
                 if (!Occupancy.Take(Piece(spot, Quaternion.LookRotation(-outward), local, what), PieceRule))
                 {
                     if (ghost != null && !haunted) HauntWall(what, spot, -outward, ghost);

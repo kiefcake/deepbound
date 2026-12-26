@@ -1,0 +1,116 @@
+{
+ "Hooks": [
+  {
+   "Name": "ShieldMount",
+   "Parent": "ArmL",
+   "Position": {
+    "x": -0.06,
+    "y": -0.4,
+    "z": 0.12
+   },
+   "Euler": {
+    "x": 0,
+    "y": -90,
+    "z": 0
+   }
+  },
+  {
+   "Name": "Headstones",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "BrokenStones",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "SoulLanterns",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "VaultShut",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "VaultOpen",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "MaceHead",
+   "Parent": "Grip",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "GraveFlail",
+   "Parent": "Grip",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ]
+}

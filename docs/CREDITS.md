@@ -12,7 +12,7 @@ credited here anyway, with thanks.
 | Impact Sounds | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 | hits, blocks, shield bashes, bone breaks, slams, hurt thuds, stone footsteps, grass footsteps at camp, the heavy down thud (`Thud`) |
 | Casino Audio | Kenney (kenney.nl) | https://kenney.nl/assets/casino-audio | CC0 | cards, chips and dice at Deadman's Hand and the dice table |
 | Interface Sounds | Kenney (kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 | menus and stalls opening and closing, buying errors |
-| 80 CC0 creature SFX #2 | rubberduck | https://opengameart.org/content/80-cc0-creture-sfx-2 | CC0 | growls, roars, death cries and attack snarls for ghouls, brutes, gargoyles, mimics, plaguebearers, frost wights, entlings, hoarders; boss roars |
+| 80 CC0 creature SFX #2 | rubberduck | https://opengameart.org/content/80-cc0-creture-sfx-2 | CC0 | growls, roars, death cries and attack snarls for ghouls, brutes, gargoyles, mimics, plaguebearers, the Lantern Fisher, entlings, hoarders; boss roars |
 | RPG Sound Pack | artisticdude | https://opengameart.org/content/rpg-sound-pack | CC0 | weapon swooshes (`Swing`), a blade drawn when you take up a class (`Unsheathe`), wraith voices (`Shade`), plaguebearer gurgles and spit (`Slime`) |
 | 40 CC0 water / splash / slime SFX | rubberduck | https://opengameart.org/content/40-cc0-water-splash-slime-sfx | CC0 | splashes: wading the Drowned Vaults, thrown vials (`Splash`); the fountain's running water (`Ambience/water_loop.ogg`, from loop_water_02) |
 | 80 CC0 RPG SFX | rubberduck | https://opengameart.org/content/80-cc0-rpg-sfx | CC0 | fire spells, fuses, flame traps and embers (`Fire`); chains on the Flagellant's lash, the grave lift, portcullises and levers (`Chain`); since 2026-11-01 also summoning spells (`Summon`) and gem chimes for relics (`Relic`) |
@@ -51,6 +51,10 @@ Added 2026-11-01, when the last synthesised sounds were replaced ("no more coded
 | `boss.wav` | Epic Boss Battle [Seamlessly Looping] | Juhani Junkala (via SubspaceAudio) | https://opengameart.org/node/55649 | CC0 | boss fights |
 | `boss_final.ogg` | the_final_battle.ogg ("The Final Battle") | skrjablin | https://opengameart.org/node/73591 | CC0 | the Unsung's fight (the final boss) |
 | `boss_intro.wav` | Heavy Concept A Bass Master ("Dramatic Boss Encounter") | cynicmusic (cynicmusic.com, pixelsphere.org) | https://opengameart.org/content/dramatic-boss-encounter | CC0 | the sting when a guardian's arena seals |
+| `Tavern/tavern_old_tower_inn.ogg` | Loop_The_Old_Tower_Inn.wav ("Medieval: The Old Tower Inn") | RandomMind | https://opengameart.org/content/medieval-the-old-tower-inn | CC0 | a tavern band tune (levelled, Vorbis) |
+| `Tavern/tavern_kings_feast.ogg` | Loop_Kings_Feast_0.wav ("Medieval: King's Feast") | RandomMind | https://opengameart.org/content/medieval-kings-feast | CC0 | a tavern band tune (levelled, Vorbis) |
+| `Tavern/tavern_minstrel_dance.ogg` | Loop_Minstrel_Dance_0.wav ("Medieval: Minstrel Dance") | RandomMind | https://opengameart.org/content/medieval-minstrel-dance | CC0 | a tavern band tune (levelled, Vorbis) |
+| `Tavern/tavern_rejoicing.ogg` | Loop_Rejoicing.wav ("Medieval: Rejoicing") | RandomMind | https://opengameart.org/content/medieval-rejoicing | CC0 | a tavern band tune (levelled, Vorbis) |
 
 ## Room tone (`Assets/Resources/Audio/Ambience/`)
 
@@ -75,7 +79,7 @@ Added 2026-11-01, when the last synthesised sounds were replaced ("no more coded
 
 ## Models (`Assets/Resources/Models/<name>/`)
 
-3D models from Poly Haven (FBX + 1k colour/normal maps, textures capped at 512 px on import). Materials are rebuilt for URP by `Editor/ArtBaker.BakeModels`, toned a little toward the dungeon palette; `Art/ModelKit` places them. Downloaded 2026-11-20. In use: crates, casks, powder barrels, urns, great urns and oil jars (`World/Breakable`), dressing crates and barrels (`World/Props`), furnished room corners (tables laid with goblets, plates and books, stools, gothic cabinets and commodes with brass candleholders, statues, mossy rocks, buckets, baskets and pots), the armoury's arms (kite shields, war hammer, mace, estoc), the treasury's strongbox and bust, library tables, corridor barrels and buckets, Mother Veyle's hand mirror, the camp tavern's round tables and stools.
+3D models from Poly Haven (FBX + 1k colour/normal maps, textures capped at 512 px on import). Materials are rebuilt for URP by `Editor/ArtBaker.BakeModels`, toned a little toward the dungeon palette, and the book set's blank covers bound in leather colours (`BindBook`); `Art/ModelKit` places them. Downloaded 2026-11-20. In use: crates, casks, powder barrels, urns, great urns and oil jars (`World/Breakable`), dressing crates and barrels (`World/Props`), furnished room corners (tables laid with goblets, plates and books, stools, gothic cabinets and commodes with brass candleholders, statues, mossy rocks, buckets, baskets and pots), the armoury's arms (kite shields, war hammer, mace, estoc), the treasury's strongbox and bust, library tables, corridor barrels and buckets, Mother Veyle's hand mirror, the camp tavern's round tables and stools.
 
 | Model | Author | Source | Licence |
 |---|---|---|---|

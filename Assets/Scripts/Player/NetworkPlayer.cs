@@ -93,6 +93,7 @@ namespace Deepbound.Player
         public float FxHandScale => IsOwner ? 0.4f : 1f;
         public Vector3 AimForward => playerCamera.transform.forward;
         private bool selfShown;
+        public bool BodyShown => !IsOwner || selfShown;
         private HumanoidRig selfShownRig;
         private PlayerDebuffs debuffsRef;
 

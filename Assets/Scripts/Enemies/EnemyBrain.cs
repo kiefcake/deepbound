@@ -296,6 +296,8 @@ namespace Deepbound.Enemies
         protected int scaledPlayersBase = 1;
 
         public float PartyHealthScale => Difficulty.PartyHealth(scaledPlayersBase, IsBoss, depthForLoot) / Difficulty.PartyHealth(1, IsBoss, depthForLoot);
+        // SlotReach + SlotStop must stay below 1: a foe rests up to SlotStop short of its slot and only strikes within attackRange.
+        protected const float SlotReach = 0.8f, SlotStop = 0.15f;
         private float surroundAngle;
 
         protected virtual void Awake()
@@ -306,6 +308,8 @@ namespace Deepbound.Enemies
         }
 
         protected virtual float VisualScale => 1f;
+
+        public virtual bool WadesLava => false;
 
         protected virtual void DressRig(HumanoidRig rig) { }
 
@@ -385,11 +389,12 @@ namespace Deepbound.Enemies
 
             surroundAngle = (NetworkObjectId * 137.508f) % 360f;
 
+            if (!WadesLava) agent.areaMask &= ~(1 << NavMesh.GetAreaFromName(World.DungeonDirector.LavaArea));
             agent.enabled = true;
             agent.speed = moveSpeed;
             agent.angularSpeed = 540f;
             agent.acceleration = 30f;
-            agent.stoppingDistance = attackRange * 0.75f;
+            agent.stoppingDistance = attackRange * SlotStop;
             agent.autoBraking = true;
             if (NavMesh.SamplePosition(transform.position, out var hit, 3f, NavMesh.AllAreas)) agent.Warp(hit.position);
         }
@@ -431,7 +436,7 @@ namespace Deepbound.Enemies
         public CharacterArt.SkeletonKind BodyKind => visualKind;
 
         public bool EnragesOnWeakHit => visualKind == CharacterArt.SkeletonKind.Brute || visualKind == CharacterArt.SkeletonKind.Ghoul
-            || visualKind == CharacterArt.SkeletonKind.Gargoyle || visualKind == CharacterArt.SkeletonKind.FrostWight
+            || visualKind == CharacterArt.SkeletonKind.Gargoyle
             || visualKind == CharacterArt.SkeletonKind.Plaguebearer || visualKind == CharacterArt.SkeletonKind.Mimic;
         public const float EnrageSeconds = 6f, EnragePace = 0.75f, EnrageSpeed = 1.35f, EnrageTaken = 1.15f;
 
@@ -458,9 +463,9 @@ namespace Deepbound.Enemies
             get
             {
                 float lap = Elite.Value ? World.DungeonDirector.LapElitePace : 1f;
-                if (!Frenzied) return (Enraged ? EnragePace : 1f) * World.DungeonDirector.OmenPace * lap * (ChampionTrait == ChampionTraits.Patient ? 1.3f : 1f) * PacePhase;
+                if (!Frenzied) return (Enraged ? EnragePace : 1f) * lap * (ChampionTrait == ChampionTraits.Patient ? 1.3f : 1f) * PacePhase;
                 if (!frenzyAnnounced && IsServer) { frenzyAnnounced = true; FrenzyRpc(); }
-                return FrenzyPace * World.DungeonDirector.OmenPace * lap * PacePhase;
+                return FrenzyPace * lap * PacePhase;
             }
         }
 
@@ -487,9 +492,7 @@ namespace Deepbound.Enemies
                 wardUp = true;
                 health.IncomingModifiers.Add(WardModifier);
             }
-            if (affix == EliteAffix.Swift) moveSpeed *= 1.35f;
             if (affix == EliteAffix.Vampiric) EnsureVampireHook();
-            if (affix == EliteAffix.Thorned) EnsureThornHook();
             if (affix == EliteAffix.Hushing || affix == EliteAffix.Concussive) EnsureAfflictHook();
         }
 
@@ -505,32 +508,10 @@ namespace Deepbound.Enemies
                 var net = NetworkManager.Singleton;
                 if (net == null || !net.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var obj)) return;
                 if (!obj.TryGetComponent<EnemyBrain>(out var brain) || brain.IsDead || !target.TryGetComponent<Player.PlayerDebuffs>(out var deb)) return;
-                if (brain.AffixKind == EliteAffix.Hushing) deb.ServerSilence(2.5f);
-                else if (brain.AffixKind == EliteAffix.Concussive) deb.ServerDaze(1.5f);
+                if (brain.AffixKind == EliteAffix.Hushing) DisableGap.Silence(deb, 2.5f);
+                else if (brain.AffixKind == EliteAffix.Concussive) DisableGap.Daze(deb, 1.5f);
             };
         }
-
-        private static bool thornHooked;
-
-        private static void EnsureThornHook()
-        {
-            if (thornHooked) return;
-            thornHooked = true;
-            Health.ServerAnyDamaged += (target, dealt, attackerId) =>
-            {
-                if (target == null || target.Team != Team.Enemies || dealt <= 0f || attackerId == ulong.MaxValue) return;
-                if (!target.TryGetComponent<EnemyBrain>(out var brain) || brain.AffixKind != EliteAffix.Thorned) return;
-                var net = NetworkManager.Singleton;
-                if (net == null || !net.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var obj)) return;
-                if (!obj.TryGetComponent<Health>(out var attacker) || attacker.Team != Team.Players) return;
-                if (Vector3.Distance(attacker.transform.position, target.transform.position) > 3.5f) return;
-                attacker.ServerDamage(dealt * 0.2f, target.transform.position);
-                brain.ThornFxRpc(attacker.Center);
-            };
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void ThornFxRpc(Vector3 at) => Vfx.Embers(at, 4, new Color(0.5f, 0.75f, 0.3f), 2.5f, 0.04f, 0.3f);
 
         private float WardModifier(float dealt, Vector3 attackerPosition)
         {
@@ -770,6 +751,7 @@ namespace Deepbound.Enemies
                 agent.isStopped = true;
                 return;
             }
+            if (TickPattern()) return;
             if (Time.time < anchoredUntil)
             {
                 TickAnchor();
@@ -784,7 +766,8 @@ namespace Deepbound.Enemies
                 return;
             }
 
-            if (!attacking)
+            // A told attack is drawn where the foe stood: backing off or dodging now would land it somewhere else.
+            if (!attacking && Time.time >= specialTellUntil)
             {
                 TryDodge();
                 if (Ranged && target != null) TryKite(FlatDistance(target.transform.position));
@@ -870,6 +853,7 @@ namespace Deepbound.Enemies
 
             float dist = FlatDistance(target.transform.position);
             if (TryBossDash(dist)) return;
+            if (GiveRoom(dist)) return;
             if (TickTactics(dist)) return;
             if (ChooseSpecialAttack(dist)) return;
             if (TryLunge(dist)) return;
@@ -897,11 +881,13 @@ namespace Deepbound.Enemies
             }
         }
 
+        protected virtual bool GiveRoom(float distanceToTarget) => false;
+
         protected virtual Vector3 ChaseDestination(float distanceToTarget)
         {
             var t = target.transform.position;
             if (distanceToTarget > 6f) return t;
-            var p = SpreadSlot(t, attackRange * 0.8f);
+            var p = SpreadSlot(t, attackRange * SlotReach);
             return NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas) ? hit.position : t;
         }
 
@@ -912,6 +898,7 @@ namespace Deepbound.Enemies
         protected virtual void InterruptWindup(float stagger)
         {
             EndCrushTell();
+            ServerCancelPattern();
             attacking = false;
             busyUntil = Time.time + stagger;
             PlayActionRpc(RigAction.Stagger, stagger);
@@ -1442,6 +1429,7 @@ namespace Deepbound.Enemies
         {
             if (IsDead || !IsSpawned) return;
             EndSeize();
+            ServerCancelPattern();
             stunnedUntil = Mathf.Max(stunnedUntil, Time.time + seconds);
             if (attacking) EndCrushTell();
             attacking = false;
@@ -1465,6 +1453,7 @@ namespace Deepbound.Enemies
             target = null;
             taunter = null;
             attacking = false;
+            ServerCancelPattern();
         }
 
         private Vector3 investigateAt;
@@ -1537,7 +1526,7 @@ namespace Deepbound.Enemies
 
         protected virtual float SpeedScale => 1f;
 
-        protected float TravelSpeed => (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.OmenSpeed * World.DungeonDirector.EventSpeed * Mathf.Lerp(1f, WoundedPace, Wounded);
+        protected float TravelSpeed => (health.Chilled.Value ? moveSpeed * 0.5f : moveSpeed) * SpeedScale * World.DungeonDirector.WaterSlow(transform.position) * (Enraged ? EnrageSpeed : 1f) * World.DungeonDirector.EventSpeed * Mathf.Lerp(1f, WoundedPace, Wounded);
 
         protected virtual bool TickErrand() => false;
 
@@ -1547,7 +1536,10 @@ namespace Deepbound.Enemies
 
         protected void TellSpecial(float seconds)
         {
-            if (IsServer) specialTellUntil = Mathf.Max(specialTellUntil, Time.time + seconds);
+            if (!IsServer) return;
+            // A plan outranks busyUntil: a retreat already under way would walk the foe off its own warning.
+            tacticUntil = 0f;
+            specialTellUntil = Mathf.Max(specialTellUntil, Time.time + seconds);
         }
 
         private void ServerSyncStatus()
@@ -1625,7 +1617,7 @@ namespace Deepbound.Enemies
                 ServerAddThreat(attackerId, amount * ClassThreat(hitter.ClassId.Value));
 
             MaybeRally();
-            if (!IsBoss && WindingUp && amount >= health.Max.Value * Difficulty.PoiseBreakFraction)
+            if (!IsBoss && (WindingUp || PatternTelling) && amount >= health.Max.Value * Difficulty.PoiseBreakFraction)
             {
                 InterruptWindup(0.6f);
                 PoiseBreakRpc();
@@ -1654,11 +1646,10 @@ namespace Deepbound.Enemies
         {
             if (IsDead) return;
             ReleaseSeizure();
+            ServerCancelPattern();
             if (CoreFlag.Value) ServerCoreFell();
             if (AffixKind == EliteAffix.Volatile || ChampionTrait == ChampionTraits.Marrowgrin) StartCoroutine(VolatileBlast());
             if (tithe > 0) World.DungeonDirector.Instance?.ServerDropLoot(transform.position + Vector3.up * 0.5f, LootKind.Gold, Mathf.RoundToInt(tithe * 1.5f), transform.position, fixedSum: true);
-            if (AffixKind == EliteAffix.Splitting) World.DungeonDirector.Instance?.ServerSpawnSplit(transform.position, scaledPlayersBase, depthForLoot);
-
             if (AffixKind == EliteAffix.Gravebound) World.DungeonDirector.Instance?.ServerGravebound(this);
             ServerDropKey();
             IsDead = true;
@@ -1682,7 +1673,7 @@ namespace Deepbound.Enemies
             }
             if (!NoLoot && lootPrefab != null)
             {
-                LootDrop.ServerSpawnFromTable(lootPrefab, Elite.Value ? LootTable.Elite : Loot, transform.position, (1f + 0.3f * World.DungeonDirector.Tier(depthForLoot))  * World.DungeonDirector.OmenGold * World.DungeonDirector.EventGold * (Elite.Value ? World.DungeonDirector.EventEliteLoot : 1f),
+                LootDrop.ServerSpawnFromTable(lootPrefab, Elite.Value ? LootTable.Elite : Loot, transform.position, (1f + 0.3f * World.DungeonDirector.Tier(depthForLoot)) * World.DungeonDirector.EventGold * (Elite.Value ? World.DungeonDirector.EventEliteLoot : 1f),
                     this is BossBrain || IsChampion || this is HoarderBrain || this is MimicBrain ? Difficulty.FixedLootShare(Difficulty.Party) : Difficulty.KillLootShare(Difficulty.Party));
 
                 if (this is BossBrain)

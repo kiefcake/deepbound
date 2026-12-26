@@ -35,6 +35,7 @@ namespace Deepbound.Enemies
             UI.GameHud.ShowBossTaunt(who, words);
             Art.BossFall.Play(transform.position, Rig != null ? Mathf.Max(1f, Rig.transform.lossyScale.y * 0.6f) : 1f, Rig != null ? Rig.GlowColor : new Color(1f, 0.85f, 0.6f));
             UI.GameHud.ShowTitleCard(who.ToUpperInvariant() + " FALLS", Epithet, new Color(1f, 0.82f, 0.4f));
+            if (OpensAct) Progression.Deeds.Add(Progression.Deeds.Deed.FirstGuardian);
             if (Progression.Deeds.Add((Progression.Deeds.Deed)deed))
             {
                 int page = UI.Journal.EulogyFor(deed);
@@ -42,6 +43,7 @@ namespace Deepbound.Enemies
             }
         }
 
+        public virtual bool OpensAct => false;
         public virtual string Hint => "Watch for the red ! and jump its shockwaves.";
         public Health Health => health;
 
@@ -296,6 +298,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void ImmuneFxRpc(Vector3 at)
         {
+            wardStruckAt = Time.time;
             UI.GameHud.ShowCombo(at, "IMMUNE", new Color(0.6f, 0.75f, 1f));
             Sfx.Play(Sound.Block, at, 0.5f, 1.5f);
         }
@@ -307,6 +310,8 @@ namespace Deepbound.Enemies
             Sfx.Play(Sound.Whisper, transform.position + Vector3.up * 2f, 1f, 0.55f);
         }
 
+        private const float WardFlash = 0.3f;
+        private float wardStruckAt = -10f;
         private Transform bubble;
         private Renderer bubbleRenderer;
 
@@ -331,7 +336,7 @@ namespace Deepbound.Enemies
             if (show && bubble == null)
             {
                 float r = Mathf.Max(health.BodyRadius * 1.9f, health.CenterHeight * 1.25f);
-                var go = MeshKit.Part(transform, "PhaseBubble", MeshKit.Ball(1f, 16, 12), Mat.Telegraph, Vector3.up * health.CenterHeight, default, Vector3.one * r * 2f);
+                var go = MeshKit.Part(transform, "PhaseBubble", MeshKit.Ball(1f, 40, 24), Mat.Ward, Vector3.up * health.CenterHeight, default, Vector3.one * r);
                 bubble = go.transform;
                 bubbleRenderer = go.GetComponent<Renderer>();
                 bubbleRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -341,7 +346,8 @@ namespace Deepbound.Enemies
             bubble.gameObject.SetActive(show);
             if (!show) return;
             var c = CurrentStance == Stance.Survival ? new Color(1f, 0.55f, 0.3f) : new Color(0.55f, 0.75f, 1f);
-            c.a = 0.05f + 0.02f * Mathf.Sin(Time.time * 4f);
+            float struck = 1f - Mathf.Clamp01((Time.time - wardStruckAt) / WardFlash);
+            c.a = 0.6f + 0.06f * Mathf.Sin(Time.time * 4f) + 0.8f * struck * struck;
             ArtLibrary.Tint(bubbleRenderer, c);
         }
         protected float castUntil;
@@ -506,12 +512,13 @@ namespace Deepbound.Enemies
 
         protected virtual bool ClaimsActiveOnSpawn => true;
 
-        public static void ClaimActive(BossBrain b)
+        protected void YieldActive(BossBrain heir)
         {
-            if (b != null) { Active = b; return; }
-            Active = null;
+            if (Active != this) return;
+            Active = heir;
+            if (heir != null) return;
             foreach (var other in FindObjectsByType<BossBrain>(FindObjectsSortMode.None))
-                if (other != null && other.ClaimsActiveOnSpawn && other.IsSpawned && !other.IsDead) { Active = other; break; }
+                if (other != this && other.ClaimsActiveOnSpawn && other.IsSpawned && !other.IsDead) { Active = other; break; }
         }
 
         public override void OnNetworkSpawn()
@@ -544,7 +551,7 @@ namespace Deepbound.Enemies
         public override void OnNetworkDespawn()
         {
             Form.OnValueChanged -= OnFormChanged;
-            if (Active == this) { Active = null; if (!ClaimsActiveOnSpawn) ClaimActive(null); }
+            YieldActive(null);
             base.OnNetworkDespawn();
         }
 
@@ -653,6 +660,15 @@ namespace Deepbound.Enemies
         }
 
         public bool Dormant { get; set; }
+
+        private bool woken;
+
+        public virtual void ServerWake()
+        {
+            Dormant = false;
+            woken = true;
+            ServerEntrance();
+        }
 
         protected override bool CanDash => base.CanDash && !Dormant && !Immune && !InEntrance && AutoDash;
 
@@ -973,6 +989,30 @@ namespace Deepbound.Enemies
             Sfx.Play(Sound.Bow, at, 0.8f, 1.4f);
         }
 
+        public const float RoomShare = 0.7f, RoomClear = 0.85f, RoomPace = 6f, RoomSeconds = 0.3f, RoomEvery = 2.5f, PressingSpeed = 0.5f;
+        private float roomUntil, roomReadyAt;
+
+        // Bodies do not collide, so a boss can end up in a player's view. It never yields to one walking into it, or players could herd it.
+        protected override bool GiveRoom(float distanceToTarget)
+        {
+            bool hopping = Time.time < roomUntil;
+            if (Crushes || target == null || distanceToTarget >= attackRange * (hopping ? RoomClear : RoomShare)) return false;
+            var away = transform.position - target.transform.position;
+            away.y = 0f;
+            away = away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward;
+            if (target.TryGetComponent<PlayerLife>(out var p) && Vector3.Dot(p.ServerVelocity, away) > PressingSpeed) return false;
+            if (!hopping)
+            {
+                if (Time.time < roomReadyAt) return false;
+                roomUntil = Time.time + RoomSeconds;
+                roomReadyAt = Time.time + RoomEvery;
+                PlayActionRpc(RigAction.HopBack, RoomSeconds);
+            }
+            agent.Move(away * RoomPace * Time.deltaTime);
+            FaceTarget(0.3f);
+            return true;
+        }
+
         protected override void BeginAttack()
         {
             if (TryMeleeCombo(target != null ? FlatDistance(target.transform.position) : 0f)) return;
@@ -1246,6 +1286,25 @@ namespace Deepbound.Enemies
             foreach (var p in PlayerLife.All) if (p != null && p.Targetable) yield return p;
         }
 
+        // A woken boss is sealed in with the party, so cover that hides a player from it must not leave it idle.
+        protected override Health PickTarget() => base.PickTarget() ?? (woken ? NearestInArena() : null);
+
+        private Health NearestInArena()
+        {
+            var room = World.DungeonDirector.Layout?.BossRoom;
+            if (room == null) return null;
+            Health best = null;
+            float nearest = float.MaxValue;
+            foreach (var p in Standing())
+            {
+                float d = FlatDistance(p.transform.position);
+                if (d >= nearest || !room.Contains(p.transform.position)) continue;
+                nearest = d;
+                best = p.Health;
+            }
+            return best;
+        }
+
         protected PlayerLife NearestStanding(Vector3 from)
         {
             PlayerLife best = null; float bd = float.MaxValue;
@@ -1276,7 +1335,6 @@ namespace Deepbound.Enemies
         protected virtual bool Hunts => true;
         protected virtual bool LanceFans => true;
         protected virtual bool Dooms => true;
-        protected virtual float HuntDamageScale => 1f;
         protected virtual bool Reaches(PlayerLife p) => p != null;
 
         public const float StrikeRadius = 2.2f, LanceLength = 24f, LanceWidth = 1.7f;
@@ -1329,7 +1387,7 @@ namespace Deepbound.Enemies
                     if (p == null || !p.Targetable || !Reaches(p)) continue;
                     var at = PredictedFeet(p, tell + 0.1f);
                     LastStrikeAt = at;
-                    strikes.Add(new PendingStrike { At = at, When = Time.time + tell, Radius = StrikeRadius, Damage = damage * 0.55f * HuntDamageScale });
+                    strikes.Add(new PendingStrike { At = at, When = Time.time + tell, Radius = StrikeRadius, Damage = damage * 0.55f });
                     StrikeCircleRpc(at, StrikeRadius, tell);
                 }
                 yield return new WaitForSeconds(0.42f);
@@ -1354,7 +1412,7 @@ namespace Deepbound.Enemies
                 {
                     var dir = Quaternion.Euler(0f, (i - (lines - 1) / 2f) * spread, 0f) * to;
                     float length = LanceReach(from, dir);
-                    strikes.Add(new PendingStrike { At = from, Dir = dir, When = Time.time + tell, Damage = damage * 0.65f * HuntDamageScale, Length = length, Line = true });
+                    strikes.Add(new PendingStrike { At = from, Dir = dir, When = Time.time + tell, Damage = damage * 0.65f, Length = length, Line = true });
                     FreeLineTelegraphRpc(from, dir, length, LanceWidth, tell);
                 }
             }

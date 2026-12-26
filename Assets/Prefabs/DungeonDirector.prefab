@@ -108,11 +108,6 @@ MonoBehaviour:
   hearthPrefab: {fileID: 1748497935164898033, guid: 0689a98b9b404564e92254db093dfaba, type: 3}
   lanternwightPrefab: {fileID: 4661969952242048838, guid: 98c52142b8f56f34b99a6846e7769251, type: 3}
   chainWardenPrefab: {fileID: 6936515085497793088, guid: 1a98463e38e05fa41937af8037e65e59, type: 3}
-  lairPrefabs:
-  - {fileID: 670928092646327066, guid: 6773d4175fb7db543848ac34ef629a02, type: 3}
-  - {fileID: 7199358712742663777, guid: e3618e7860a725240a7b973588761a8b, type: 3}
-  - {fileID: 4396745586335258151, guid: 3959f07caae5cc744accecf4ae46969c, type: 3}
-  - {fileID: 2062832792219020808, guid: 991385ccaa970ba4c8af6555667d3f93, type: 3}
   pitBossPrefab: {fileID: 4817415503594187636, guid: abaf3f08afe91dc44814c08e1bbf9b6f, type: 3}
   riftPrefab: {fileID: 2541950566337156274, guid: 584620ec29db8ce4995759ca75b72c9a, type: 3}
   puzzleMirrorPrefab: {fileID: 2631131412916418695, guid: ef875bc161d01d5428564124bd6a4809, type: 3}
@@ -125,7 +120,6 @@ MonoBehaviour:
   bellFramePrefab: {fileID: 3175398819336863962, guid: 49e3cd0e113bfc440beb9c32deb12a7e, type: 3}
   armWrestlePrefab: {fileID: 4254628673237401154, guid: e36255dee42a0b641856b164fd218686, type: 3}
   questCargoPrefab: {fileID: 1004015803005182924, guid: 5dc1bff7c2dd43740a5fb8ae02d50ac5, type: 3}
-  questTrinketPrefab: {fileID: 2205022400048718115, guid: 67d3f9f3a53d22441b1aedf01c727d1d, type: 3}
   reliquaryBossPrefab: {fileID: 3038828552367849157, guid: f82f338c763524245a4ae2023c7212ee, type: 3}
   reliquaryGatePrefab: {fileID: 7129872090545163727, guid: e998d32b92c62ad41a002b6c6a5e169b, type: 3}
   reliquaryCasePrefab: {fileID: 7301586682184215440, guid: 1baaaef6dc76d534cbfe8900e815d58b, type: 3}
@@ -144,14 +138,7 @@ MonoBehaviour:
   necromancerPrefab: {fileID: 8041632183493773884, guid: 6054c828120ee4c4aa840e55e00c4d05, type: 3}
   wraithPrefab: {fileID: 5317749395350274390, guid: 8986d499b153711468cfe0bb0fd051c1, type: 3}
   shieldbearerPrefab: {fileID: 7740348203352512963, guid: 565278e21acb737439a7f0e536f9650f, type: 3}
-  wardenPrefabs:
-  - {fileID: 559905583196393287, guid: ca927bfe4501bbc4385c0df22ed60300, type: 3}
-  - {fileID: 4943291775606223145, guid: 0ade815be526afa45bc2d42f9f7e2dc8, type: 3}
-  - {fileID: 3929165605072170463, guid: 95b79c09857399648a652264d3d28823, type: 3}
-  - {fileID: 5810608347931029524, guid: 8c8ab7ea71416274385eea651c58bf84, type: 3}
-  - {fileID: 3237325445595210370, guid: ffce1296f8149f349bd358ebf686b6e9, type: 3}
   entlingPrefab: {fileID: 695369655124008559, guid: 80364f47367451142b6e392b07269b25, type: 3}
-  orbweaverPrefab: {fileID: 4591463457241889542, guid: 335df18dc79bd1446b233cfecc3423f6, type: 3}
   mimicPrefab: {fileID: 57016346618195320, guid: b43ed699c2fdba84d987d5ce62a3d452, type: 3}
   hoarderPrefab: {fileID: 4366552995233553530, guid: a7d697832657ad549ae0a28dfa3a3b4d, type: 3}
   gargoylePrefab: {fileID: 486367888570501251, guid: 81da41a3b76a7a642a8bcc1007264e5e, type: 3}
@@ -159,7 +146,6 @@ MonoBehaviour:
   reliquaryPrefab: {fileID: 7456022026734247851, guid: c4202f3ee5916f6419f765db10512879, type: 3}
   lorePagePrefab: {fileID: 3022257250427469928, guid: bd89482a151f0d748a0b1ed351bad854, type: 3}
   plaguebearerPrefab: {fileID: 8219523605163527064, guid: 06883212e72b9124782360dd9a579f02, type: 3}
-  frostWightPrefab: {fileID: 2523612389223368176, guid: 9ae6b7eeef2aa36498d6d2e3ef5d3d2c, type: 3}
   hexerPrefab: {fileID: 9099394919089818623, guid: 1a478868dedba2047aaa69623444d732, type: 3}
   acolytePrefab: {fileID: 2261373335432661186, guid: c6dbd86c0b184264ba54308f8bd2ec79, type: 3}
   soulRiftPrefab: {fileID: 4316799812595865892, guid: 56c02fcd2ec7e274183bdfe32a25417c, type: 3}
@@ -167,12 +153,10 @@ MonoBehaviour:
   remainsPrefab: {fileID: 7635441762980678569, guid: 48e1ac97f96c8de42bdcf47776d553e8, type: 3}
   abyssEyePrefab: {fileID: 436945408862097884, guid: bab2d226deb87ee4185b939de9bed426, type: 3}
   bonePiperPrefab: {fileID: 2089347321912224805, guid: 276bb5f6daaadfb4780be9e8e65862a9, type: 3}
-  cantorPrefab: {fileID: 4056981001575210563, guid: 7e3314b77febaa048ae17921074b8f79, type: 3}
   magusPrefab: {fileID: 2041145244596695743, guid: a65c04822df1edf46a3f93da7f1f9e4a, type: 3}
   lampreyPrefab: {fileID: 5148698724188142227, guid: f63c42ac0263c804c992b9b11d990e22, type: 3}
   hagPrefab: {fileID: 2642255694079347852, guid: 412e1238b833aaa4e9c342f4cee8adbc, type: 3}
   ringerPrefab: {fileID: 4523230964976537946, guid: 88b76b526dd6dca418fbdde0ad15dee5, type: 3}
-  sirenPrefab: {fileID: 2692996292240808521, guid: e63cee159773c3c47b8fa134df4bb734, type: 3}
   bearerPrefab: {fileID: 7831003892433302054, guid: e963a6b0b2589c64a957b04a83dbe82b, type: 3}
   flagellantPrefab: {fileID: 587400124300590283, guid: ca40a614a846d734ab4aece26b00630d, type: 3}
   fateWheelPrefab: {fileID: 5332673811175829373, guid: f3cf4823e8237f04f855c69286e7b9d8, type: 3}
@@ -188,10 +172,15 @@ MonoBehaviour:
   trapPrefab: {fileID: 3299383595831697311, guid: 65d910444904cd6488d160127a6ede6c, type: 3}
   lootPrefab: {fileID: 8565890832741848749, guid: bba2f0e37d1afa54ab4ecc279f414bc7, type: 3}
   bossPrefabs:
+  - {fileID: 670928092646327066, guid: 6773d4175fb7db543848ac34ef629a02, type: 3}
   - {fileID: 20747158987279396, guid: d2d6dd6ea69cd2949b00b5eb613813ac, type: 3}
+  - {fileID: 7199358712742663777, guid: e3618e7860a725240a7b973588761a8b, type: 3}
   - {fileID: 80050251579762826, guid: e50c8f43e8b20974081dcef8d7335902, type: 3}
+  - {fileID: 4396745586335258151, guid: 3959f07caae5cc744accecf4ae46969c, type: 3}
   - {fileID: 3877447612689356978, guid: d66e1663c1ead4a4e928da4c1bf57c4d, type: 3}
+  - {fileID: 2062832792219020808, guid: 991385ccaa970ba4c8af6555667d3f93, type: 3}
   - {fileID: 8287679039109031053, guid: 6f219e4d6a82dc44c8504d814c0daf0a, type: 3}
+  - {fileID: 2871988897540244111, guid: 1f45feaef3e236a4e97baaea611c7b04, type: 3}
   - {fileID: 366185698614671944, guid: 9b784d5a1ab092a43a6b21d50b689810, type: 3}
   dummyPrefab: {fileID: 1671632005222932136, guid: 8ae0bd93a6b1b75429f4fc585838b6b7, type: 3}
   catPrefab: {fileID: 8688019866811902009, guid: a328bf0c5617260438a433756e6a25bb, type: 3}

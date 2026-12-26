@@ -28,7 +28,7 @@ namespace Deepbound.World
         private static IEnumerable<(Rect r, float y)> Levels(Room room)
         {
             foreach (var d in room.Decks) if (d.h >= AnnexMinLevel) yield return d;
-            foreach (var d in room.Raised) if (d.h >= AnnexMinLevel) yield return d;
+            for (int i = 0; i < room.Raised.Count; i++) if (room.Raised[i].h >= AnnexMinLevel && (room.Feature != RoomFeature.Terrace || TopTier(i))) yield return room.Raised[i];
             foreach (int side in room.Balconies)
             {
                 var b = room.Bounds;

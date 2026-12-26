@@ -9,8 +9,6 @@ namespace Deepbound.World
         public float BaseIntensity = 6f;
 
         public float Dim = 1f;
-        private static Mesh emberMesh;
-        private static Mesh EmberMesh => emberMesh ??= Art.MeshKit.Box(Vector3.one);
 
         private float offset;
         private Vector3 flameScale;
@@ -149,7 +147,7 @@ namespace Deepbound.World
                     nextEmber = Time.time + Random.Range(0.35f, 1.2f);
                     var cam = Art.ViewCamera.Current;
                     if (cam != null && (cam.transform.position - Flame.position).sqrMagnitude < 14f * 14f)
-                        Art.Vfx.Spawn(EmberMesh, Art.Mat.Glow, Flame.position + Random.insideUnitSphere * 0.05f, Vector3.up * Random.Range(0.6f, 1.2f) + Random.insideUnitSphere * 0.25f,
+                        Art.Vfx.Spark(Flame.position + Random.insideUnitSphere * 0.05f, Vector3.up * Random.Range(0.6f, 1.2f) + Random.insideUnitSphere * 0.25f,
                             Random.Range(0.8f, 1.6f), 0.025f * Mathf.Max(1f, flameScale.x * 1.6f), 0f, (Light != null ? Light.color : new Color(1f, 0.6f, 0.3f)) * 2.5f, -0.4f, 0.8f);
                 }
             }

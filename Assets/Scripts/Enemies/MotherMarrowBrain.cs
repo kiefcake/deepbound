@@ -7,12 +7,14 @@ using UnityEngine;
 
 namespace Deepbound.Enemies
 {
-    public class MotherMarrowBrain : LairBrain
+    public class MotherMarrowBrain : ArenaBossBrain
     {
         public override string DisplayName => "Mother Marrow";
         public override string Epithet => "Who Knits the Dead";
         public override string LastWords => "Unravel... me... gently...";
         public override string Hint => "Her threads catch the feet.";
+        public override Progression.Deeds.Deed Deed => Progression.Deeds.Deed.MotherMarrow;
+        protected override float FuryAfter => 225f;
         protected override float VisualScale => 1.55f;
         private static readonly float[] MarrowGates = { 0.7f, 0.4f, 0.15f };
         protected override float[] PhaseGates => MarrowGates;
@@ -253,7 +255,7 @@ namespace Deepbound.Enemies
 
         protected override void Update()
         {
-            if (IsServer && !IsDead && Engaged.Value && !Dormant) TickMarrow();
+            if (IsServer && !IsDead && Engaged && !Dormant) TickMarrow();
             base.Update();
             UpdateCocoon();
         }
@@ -581,18 +583,7 @@ namespace Deepbound.Enemies
 
         protected override void DressRig(HumanoidRig rig)
         {
-            if (rig.Torso == null || rig.Head == null) return;
-
-            for (int i = 0; i < 12; i++)
-            {
-                float a = (-75f + i * 13.6f) * Mathf.Deg2Rad;
-                MeshKit.Part(rig.Torso, "Vertebra", MeshKit.Box(new Vector3(0.07f, 0.05f, 0.05f)), Mat.Bone, new Vector3(Mathf.Sin(a) * 0.26f, 0.5f - Mathf.Abs(Mathf.Sin(a)) * 0.08f, Mathf.Cos(a) * 0.2f));
-            }
-            foreach (var arm in new[] { rig.ArmL, rig.ArmR })
-                if (arm != null) MeshKit.Part(arm, "Needle", MeshKit.Cylinder(0.02f, 0f, 0.9f, 5), Mat.Bone, new Vector3(0f, -0.75f, 0.12f), new Vector3(70f, 0f, 0f));
-            GlowPart(MeshKit.Part(rig.Head, "Eyes", MeshKit.Box(new Vector3(0.14f, 0.025f, 0.01f)), Mat.Glow, new Vector3(0f, 0.08f, 0.15f)), BoneLight * 1.6f);
-
-            GuardianKit.Marrow(rig, BoneLight);
+            BossArt.MotherMarrow(rig, BoneLight);
             restGlow = rig.GlowColor;
 
             cocoonGrow = 0f;
@@ -609,32 +600,13 @@ namespace Deepbound.Enemies
             if (IsSpawned && Form.Value >= 1) ApplyForm(rig, Form.Value);
         }
 
-        private static readonly string[] Shawl = { "Shawl", "BoneBasket", "BasketRib", "BasketBone" };
         private const float UnknitArm = 1.25f;
 
         protected override void ApplyForm(HumanoidRig rig, byte form)
         {
-            if (rig.Torso == null || rig.Head == null) return;
             bool unknit = form >= 1;
-            foreach (Transform part in rig.Torso)
-                if (System.Array.IndexOf(Shawl, part.name) >= 0) part.gameObject.SetActive(!unknit);
-            foreach (var arm in new[] { rig.ArmL, rig.ArmR })
-            {
-                if (arm == null) continue;
-                bool clawed = arm.Find("NeedleClaw0") != null;
-                if (unknit == clawed) continue;
-                if (!unknit)
-                {
-                    for (int k = 0; k < 3; k++) { var c = arm.Find("NeedleClaw" + k); if (c != null) Destroy(c.gameObject); }
-                    arm.localScale /= UnknitArm;
-                    continue;
-                }
-                arm.localScale *= UnknitArm;
-                for (int k = 0; k < 3; k++)
-                    TintPart(MeshKit.Part(arm, "NeedleClaw" + k, MeshKit.Cylinder(0.05f, 0f, 0.5f, 5), Mat.Bone, new Vector3((k - 1) * 0.05f, -0.7f, 0.04f), new Vector3(170f, 0f, (k - 1) * 14f)), BoneLight);
-            }
-            var eyes = rig.Head.Find("Eyes");
-            if (eyes != null) GlowPart(eyes.gameObject, (unknit ? UnknitLight : BoneLight) * 1.6f);
+            BossArt.Unknit(rig, unknit);
+            foreach (var arm in new[] { rig.ArmL, rig.ArmR }) arm.localScale = Vector3.one * (unknit ? UnknitArm : 1f);
             rig.GlowColor = unknit ? UnknitLight : restGlow;
             rig.RefreshGlow();
             if (unknit && health != null) HitZones.Forget(health);

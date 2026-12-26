@@ -15,7 +15,7 @@ namespace Deepbound.Progression
         {
             var d = DungeonDirector.Instance;
             if (d == null || !DungeonDirector.InLobby || d.RunInProgress || d.Phase.Value != RunPhase.Lobby) return "Only at camp, before a run";
-            if (relicPlusOne < 1 || relicPlusOne - 1 >= Relics.Count) return "No heirloom chosen";
+            if (!Relics.Exists(relicPlusOne - 1)) return "No heirloom chosen";
             if (heirloomPending >= 0) return "Already brought for this run";
             if (!CanTakeRelic((Relic)(relicPlusOne - 1))) return "Your tray cannot take it";
             return null;

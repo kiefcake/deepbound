@@ -163,11 +163,10 @@ Cardinal is singing them to wake.
 
 *(Design note: the Cardinal is a bare skull under a two-peaked mitre, never a hood over a face.)*
 
-### The lair keepers (built 2026-11-14)
+### The first guardians
 
-Not every terrible thing below Ravenhold guards a door. Some simply made a home, sealed it, and went to
-sleep. Each act has one: a side chamber whose gates drop behind whoever wakes its keeper, and lift
-again only when one of them is dead or the room is empty.
+The masters were set to guard the lower doors. Nobody set these. They made a home on the first floor of each act,
+sealed it, and went to sleep, and the way down happens to run through it.
 
 **Mother Marrow, of the Ossuary.** She was the bonesetter of Cathedra, the one the dying were carried
 to. She never stopped mending. Her knitters bring her what they find and she knits it into a cocoon
@@ -208,7 +207,7 @@ scale to however many came in: a fight for one or for four.)*
   with wards against thieves. The wards are still working.
 - **Bone Hoarders** carry off whatever gold the dead dropped, out of habit.
 - **Plaguebearers** died of the sickness that emptied the upper city, and still carry it.
-  **Frost Wights** are the dead of the year the river froze. **Hexers** were the witches the
+  **Hexers** were the witches the
   Cardinal buried at the bottom so their curses would sink, but curses do not sink.
 - **The Mourners** are the statues that stood over the graves of the important dead, carved
   weeping. They do not move while anyone is looking at them. Nobody has ever seen one move.

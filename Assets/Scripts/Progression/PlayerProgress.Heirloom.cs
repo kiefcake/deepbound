@@ -96,7 +96,6 @@ namespace Deepbound.Progression
             bool swapped = EquippedItem.Value != item;
             if (swapped) serverDrawUntil = Time.time + Weapons.SwapSeconds * 0.8f;
             EquippedItem.Value = item;
-            if (swapped) ServerOnWeaponSwap();
         }
 
         private void ServerSetRack(int i, ushort item)

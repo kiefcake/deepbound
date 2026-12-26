@@ -7,7 +7,11 @@ namespace Deepbound.World
 {
     public class OmenStone : Interactable
     {
-        private Renderer rune;
+        private const float TurnSeconds = 0.45f;
+        private Renderer sign;
+        private Transform carved;
+        private Omen shown;
+        private float shownAt;
         private Light glow;
         public override float Range => 2.6f;
 
@@ -15,7 +19,7 @@ namespace Deepbound.World
         {
             var d = DungeonDirector.Instance;
             if (d == null || !DungeonDirector.InLobby || d.RunInProgress) return null;
-            var next = (Omen)(((int)d.RunOmen + 1) % DungeonDirector.OmenCount);
+            var next = DungeonDirector.NextOmen(d.RunOmen);
             return "Turn the Omen Stone: " + DungeonDirector.OmenName(d.RunOmen) + "  ->  " + DungeonDirector.OmenName(next) +
                 (next != Omen.None ? "  (" + DungeonDirector.OmenText(next) + ")" : "");
         }
@@ -24,7 +28,7 @@ namespace Deepbound.World
         {
             var d = DungeonDirector.Instance;
             if (d == null || d.RunInProgress) return;
-            d.ServerSetOmen((Omen)(((int)d.RunOmen + 1) % DungeonDirector.OmenCount));
+            d.ServerSetOmen(DungeonDirector.NextOmen(d.RunOmen));
             TurnFxRpc();
         }
 
@@ -45,13 +49,8 @@ namespace Deepbound.World
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
-            MeshKit.Part(transform, "Base", MeshKit.Box(new Vector3(1.2f, 0.3f, 1.2f)), Mat.StoneWall, Vector3.up * 0.15f);
-            MeshKit.Part(transform, "Stone", MeshKit.Lathe("omenStone", new[]
-            {
-                new Vector2(0.5f, 0f), new Vector2(0.45f, 1.4f), new Vector2(0.32f, 2.1f), new Vector2(0f, 2.4f),
-            }, 5), Mat.StoneWall, Vector3.up * 0.3f, Vector3.zero, new Vector3(1f, 1f, 0.6f));
-            rune = MeshKit.Part(transform, "Rune", MeshKit.Box(new Vector3(0.1f, 0.9f, 0.04f)), Mat.Glow, new Vector3(0f, 1.5f, 0.28f)).GetComponent<Renderer>();
-            MeshKit.Part(transform, "RuneBar", MeshKit.Box(new Vector3(0.45f, 0.08f, 0.04f)), Mat.Glow, new Vector3(0f, 1.75f, 0.28f));
+            var body = MeshKit.Pivot(transform, "Monolith", Vector3.zero);
+            OmenArt.Monolith(body);
             glow = new GameObject("OmenLight").AddComponent<Light>();
             glow.transform.SetParent(transform, false);
             glow.transform.localPosition = new Vector3(0f, 1.6f, 0.9f);
@@ -64,12 +63,24 @@ namespace Deepbound.World
         private void Update()
         {
             var d = DungeonDirector.Instance;
-            if (d == null || rune == null) return;
-            var c = DungeonDirector.OmenColor(d.RunOmen);
-            ArtLibrary.SetGlow(rune, c * (1f + 0.3f * Mathf.Sin(Time.time * 2f)));
-            var bar = transform.Find("RuneBar");
-            if (bar != null) ArtLibrary.SetGlow(bar.GetComponent<Renderer>(), c * (1f + 0.3f * Mathf.Sin(Time.time * 2f)));
+            if (d == null || glow == null) return;
+            var omen = d.RunOmen;
+            if (sign == null || omen != shown) Show(omen);
+            float grown = Mathf.Clamp01((Time.time - shownAt) / TurnSeconds);
+            sign.transform.localScale = Vector3.one * Mathf.SmoothStep(0.05f, 1f, grown);
+            var c = DungeonDirector.OmenColor(omen);
+            ArtLibrary.SetGlow(sign, c * (1f + 0.25f * Mathf.Sin(Time.time * 2f) + 1.2f * (1f - grown)));
             glow.color = c;
+            glow.intensity = omen == Omen.None ? 0.5f : 1f;
+        }
+
+        private void Show(Omen omen)
+        {
+            if (carved != null) Destroy(carved.gameObject);
+            carved = MeshKit.Pivot(transform, "Carved", Vector3.zero);
+            sign = OmenArt.Sign(carved, omen);
+            shown = omen;
+            shownAt = Time.time;
         }
     }
 }

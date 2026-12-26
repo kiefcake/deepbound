@@ -47,7 +47,6 @@ namespace Deepbound.Art
         HopBack = 37,
         Retch = 38,
         Conduct = 39,
-        Sing = 40,
         Wobble = 41,
         Cataclysm = 42,
         Release = 43,
@@ -80,6 +79,8 @@ namespace Deepbound.Art
     public enum GaitKind : byte { Plain = 0, Lurch = 1, Stomp = 2, Glide = 3, Shamble = 4, Knuckle = 5 }
 
     public enum BondKind : byte { None = 0, Hauling = 1, Pinning = 2, Dragged = 3, Pinned = 4 }
+
+    public enum CarryKind : byte { Arms = 0, Shoulder = 1, Hand = 2 }
 
     public class HumanoidRig : MonoBehaviour
     {
@@ -124,6 +125,66 @@ namespace Deepbound.Art
         }
         public bool Downed;
 
+        private CarryKind carryKind;
+        private Transform load;
+        private Vector3 loadAt;
+        private bool loadRight, weaponsAway;
+        private static readonly Vector3 Palm = new Vector3(0f, -0.6f, 0.02f);
+
+        // Asked for every frame: the load is only placed once this frame's arms are posed, then let go.
+        // at: Hand, the point of the load the hand grips; Arms, where the load sits from the body.
+        public void Hold(CarryKind kind, Transform what, Vector3 at, bool rightSide)
+        {
+            carryKind = kind;
+            load = what;
+            loadAt = at;
+            loadRight = rightSide;
+        }
+
+        private void PoseCarry(ref Vector3 armR, ref Vector3 armL)
+        {
+            bool busy = action != RigAction.None || Blocking;
+            bool holding = load != null && !Downed && (!busy || carryKind == CarryKind.Hand);
+            PutWeaponsAway(holding && carryKind == CarryKind.Arms);
+            if (!holding) return;
+            if (carryKind == CarryKind.Arms)
+            {
+                armR = new Vector3(-58f, 0f, 4f);
+                armL = new Vector3(-58f, 0f, -4f);
+                return;
+            }
+            float side = loadRight ? 1f : -1f;
+            var arm = carryKind == CarryKind.Shoulder ? new Vector3(-116f, 0f, 14f * side) : new Vector3(-62f, 0f, 14f * side);
+            if (loadRight) armR = arm; else armL = arm;
+        }
+
+        private void PutWeaponsAway(bool away)
+        {
+            if (away == weaponsAway) return;
+            weaponsAway = away;
+            foreach (var arm in new[] { ArmR, ArmL })
+                foreach (var name in new[] { "Grip", "BowGrip" })
+                {
+                    var grip = arm != null ? arm.Find(name) : null;
+                    if (grip != null) grip.gameObject.SetActive(!away);
+                }
+        }
+
+        private void PlaceLoad()
+        {
+            var arm = loadRight ? ArmR : ArmL;
+            if (load != null && arm != null)
+            {
+                if (carryKind == CarryKind.Hand)
+                    load.SetPositionAndRotation(arm.TransformPoint(Palm) - transform.rotation * loadAt, transform.rotation);
+                else if (carryKind == CarryKind.Shoulder)
+                    load.SetPositionAndRotation(Torso.TransformPoint(arm.localPosition + new Vector3(loadRight ? 0.08f : -0.08f, 0.13f, 0.02f)), Torso.rotation * Quaternion.Euler(0f, 90f, 0f));
+                else
+                    load.SetPositionAndRotation(transform.TransformPoint(loadAt), transform.rotation);
+            }
+            load = null;
+        }
+
         public GaitKind Gait;
 
         public struct Stance
@@ -158,7 +219,7 @@ namespace Deepbound.Art
                 case CharacterArt.SkeletonKind.Brute: case CharacterArt.SkeletonKind.Gravewarden: case CharacterArt.SkeletonKind.Unsung: case CharacterArt.SkeletonKind.Entling: case CharacterArt.SkeletonKind.ChainWarden:
                     return GaitKind.Stomp;
                 case CharacterArt.SkeletonKind.Wraith: case CharacterArt.SkeletonKind.Lich: case CharacterArt.SkeletonKind.Necromancer: case CharacterArt.SkeletonKind.Cardinal:
-                case CharacterArt.SkeletonKind.Hexer: case CharacterArt.SkeletonKind.Cantor: case CharacterArt.SkeletonKind.RimeMagus:
+                case CharacterArt.SkeletonKind.Hexer: case CharacterArt.SkeletonKind.RimeMagus:
                     return GaitKind.Glide;
                 case CharacterArt.SkeletonKind.Warrior: case CharacterArt.SkeletonKind.Archer: case CharacterArt.SkeletonKind.Shieldbearer:
                 case CharacterArt.SkeletonKind.StandardBearer: case CharacterArt.SkeletonKind.BonePiper: case CharacterArt.SkeletonKind.Hoarder: case CharacterArt.SkeletonKind.Lanternwight:
@@ -329,7 +390,7 @@ namespace Deepbound.Art
 
         private static bool Strains(RigAction kind) => kind != RigAction.Recover && kind != RigAction.Kneel && kind != RigAction.Plant && kind != RigAction.Channel
             && kind != RigAction.Pray && kind != RigAction.Roar && kind != RigAction.Retch && kind != RigAction.Conduct && kind != RigAction.Transform
-            && kind != RigAction.Cast && kind != RigAction.Summon && kind != RigAction.Point && kind != RigAction.Sing && kind != RigAction.Wobble && kind != RigAction.Hoist && kind != RigAction.Scramble;
+            && kind != RigAction.Cast && kind != RigAction.Summon && kind != RigAction.Point && kind != RigAction.Wobble && kind != RigAction.Hoist && kind != RigAction.Scramble;
 
         private void TickHoldSound()
         {
@@ -920,19 +981,6 @@ namespace Deepbound.Art
                     break;
                 }
 
-                case RigAction.Sing:
-                {
-                    float rise = Ease(t / 0.15f), w = rise * (1f - Ease((t - 0.88f) / 0.12f));
-                    float lilt = Mathf.Sin(Time.time * 3.2f), swell = Mathf.Abs(Mathf.Sin(Time.time * 2.4f));
-                    armR = Vector3.Lerp(armR, new Vector3(-30f + 8f * lilt, 0f, 70f + 10f * swell), w);
-                    armL = Vector3.Lerp(armL, new Vector3(-30f - 8f * lilt, 0f, -70f - 10f * swell), w);
-                    torso += new Vector3(-12f - 4f * swell, 10f * lilt, 5f * lilt) * w;
-                    head += new Vector3(-32f + 6f * swell, -8f * lilt, 6f * lilt) * w;
-                    hipsOffset += new Vector3(0.04f * lilt, 0.05f * swell, 0f) * w;
-                    glow = 1f + (1.2f + 1.8f * swell) * w;
-                    break;
-                }
-
                 case RigAction.Wobble:
                 {
                     float decay = Mathf.Exp(-actionTime * 5f), ring = Mathf.Sin(actionTime * 24f);
@@ -1314,6 +1362,8 @@ namespace Deepbound.Art
                 torso += new Vector3(2f, 6f, 0f);
             }
 
+            PoseCarry(ref armR, ref armL);
+
             if (EmoteNow != Emote.None)
             {
                 if (Time.time > emoteUntil || Downed || action == RigAction.Death || (walkAmount > 0.45f && EmoteNow != Emote.Dance)) EmoteNow = Emote.None;
@@ -1445,6 +1495,7 @@ namespace Deepbound.Art
             if (Pirouette) transform.localRotation = Quaternion.Euler(0f, action == RigAction.SweepStrike ? 360f * swingSide * Ease(t * 1.7f) : 0f, 0f);
             if (Soft && Torso != null) Torso.localScale = new Vector3(1f - softSquash * 0.6f, 1f + softSquash, 1f - softSquash * 0.6f);
             PoseGuardShield(dt, Blocking && action == RigAction.None && !Downed);
+            PlaceLoad();
 
             ApplyGlow(glow);
         }
@@ -1633,7 +1684,7 @@ namespace Deepbound.Art
             switch (action)
             {
                 case RigAction.Windup: case RigAction.WindHeavy: case RigAction.WindSweep: case RigAction.Charge: case RigAction.Cast: case RigAction.Channel:
-                case RigAction.Summon: case RigAction.Roar: case RigAction.Pray: case RigAction.Sing: case RigAction.Cataclysm: case RigAction.Retch: case RigAction.Draw: case RigAction.CrushWind:
+                case RigAction.Summon: case RigAction.Roar: case RigAction.Pray: case RigAction.Cataclysm: case RigAction.Retch: case RigAction.Draw: case RigAction.CrushWind:
                     s -= 0.2f * Ease(t * 1.5f);
                     break;
                 case RigAction.Swing: case RigAction.Cleave: case RigAction.SweepStrike: case RigAction.Slam: case RigAction.Bash: case RigAction.Lash: case RigAction.Thrust:

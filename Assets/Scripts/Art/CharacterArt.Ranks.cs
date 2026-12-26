@@ -8,8 +8,6 @@ namespace Deepbound.Art
         public const int RageWeltGroups = 5;
         public const string RageWeltsName = "RageWelts";
 
-        private static readonly Color SirenTide = new Color(0.52f, 0.66f, 0.6f);
-        private static readonly Color SirenLure = new Color(0.55f, 1f, 0.9f);
         private static readonly Color BannerGold = new Color(1f, 0.78f, 0.25f);
         private static readonly Color WeltRed = new Color(1f, 0.16f, 0.08f);
         private static readonly Color VoidViolet = new Color(0.72f, 0.3f, 1f);
@@ -21,89 +19,6 @@ namespace Deepbound.Art
                 float w = width * (1f - 0.55f * v) * (0.8f + 0.25f * Mathf.Sin(v * 9f + seed));
                 return root + new Vector3((u - 0.5f) * w + sway * Mathf.Sin(v * 4.2f + seed) * v, -len * v, -0.03f * v + 0.015f * Mathf.Sin(v * 6f + seed * 0.7f));
             }, 0.004f, root + new Vector3(0f, -len * 0.5f, 0.2f));
-        }
-
-        private static Mesh Barnacle(float r) => BeastKit.Sweep("barnacle" + BeastKit.K(r), new[] { Vector3.zero, new Vector3(0f, r * 0.55f, 0f), new Vector3(0f, r * 0.95f, 0f), new Vector3(0f, r * 1.05f, 0f) },
-            new[] { r, r * 0.8f, r * 0.5f, r * 0.3f }, new[] { r, r * 0.8f, r * 0.5f, r * 0.3f }, 7, null, false);
-
-        private static void BuildSirenHusk(HumanoidRig rig)
-        {
-            FleshBody(rig, new FleshLook { Skin = SirenTide, Girth = 1.25f, Belly = 1f, Limb = 1.15f, Claws = true });
-            var bloat = SirenTide * 0.78f;
-            var barnacle = new Color(0.72f, 0.7f, 0.62f);
-            var fang = new Color(0.86f, 0.88f, 0.8f);
-
-            Tinted(rig.Hips, "Gown", BeastKit.Drape("sirenGown", new[] { new Vector2(0.22f, 0.08f), new Vector2(0.26f, -0.14f), new Vector2(0.32f, -0.5f), new Vector2(0.4f, -0.8f), new Vector2(0.45f, -0.94f) },
-                180f, 250f, 7, 0.03f, 0.14f, 5, 0.95f, 0.007f, 30, 8), Mat.Cloth, new Color(0.14f, 0.26f, 0.24f), Vector3.zero);
-            for (int i = 0; i < 6; i++)
-            {
-                float a = i * 60f + 20f;
-                var dir = Quaternion.Euler(0f, a, 0f);
-                Tinted(rig.Hips, "Rag", KelpStrand("sirenRag" + i, dir * new Vector3(0f, -0.62f, 0.38f), 0.3f + (i % 3) * 0.1f, 0.1f, 0.03f, i), Mat.Cloth, new Color(0.1f, 0.2f, 0.18f), Vector3.zero, new Vector3(0f, a, 0f));
-            }
-
-            for (int i = 0; i < 14; i++)
-            {
-                var at = new Vector3((i % 2 == 0 ? -1f : 1f) * (0.12f + (i % 3) * 0.05f), 0.28f + (i * 0.037f % 0.32f), (i % 4 < 2 ? -0.13f : 0.13f));
-                Tinted(rig.Torso, "Barnacle", Barnacle(0.026f + (i % 3) * 0.007f), Mat.Bone, barnacle * (0.85f + 0.05f * (i % 3)), at, new Vector3(at.z > 0f ? 80f : -80f, 0f, at.x * 160f));
-            }
-            foreach (float side in BothSides)
-                for (int k = 0; k < 4; k++)
-                    Tinted(rig.Torso, "ShoulderBarnacle", Barnacle(0.034f - k * 0.004f), Mat.Bone, barnacle, new Vector3(side * (0.2f + k * 0.03f), 0.63f, -0.04f + k * 0.03f), new Vector3(0f, 0f, side * -20f));
-
-            var head = rig.Head;
-            Tinted(head, "Dome", BeastKit.Blob("sirenDome", new Vector3(0.2f, 0.15f, 0.18f), 14, 10, p =>
-            {
-                p.y += 0.03f * Mathf.Sin(p.x * 30f) * Mathf.Clamp01(p.y / 0.15f);
-                if (p.y < 0f) p.y *= 0.7f;
-                return p;
-            }), Mat.Bone, bloat, new Vector3(0f, 0.13f, -0.02f));
-            Tinted(head, "UpperLip", BeastKit.Blob("sirenLip", new Vector3(0.15f, 0.03f, 0.1f), 12, 6, p => { if (p.z > 0f) p.y -= 0.02f * (p.z / 0.1f); return p; }), Mat.Bone, bloat * 0.9f, new Vector3(0f, 0.045f, 0.1f));
-            Tinted(head, "Underbite", BeastKit.Shell("sirenJaw", new Vector3(0.18f, 0.1f, 0.2f), -90f, 0f, -95f, 95f, 0.02f, 14, 5), Mat.Bone, SirenTide * 0.95f, new Vector3(0f, 0.02f, 0.02f));
-            Tinted(head, "Gullet", BeastKit.Egg(new Vector3(0.13f, 0.045f, 0.1f), 10, 6), Mat.Dark, new Color(0.04f, 0.06f, 0.06f), new Vector3(0f, 0f, 0.08f));
-            for (int i = 0; i < 9; i++)
-            {
-                float x = -0.13f + i * 0.0325f;
-                float big = 1.2f - Mathf.Abs(x) * 2f;
-                Tinted(head, "LowFang", BeastKit.Claw(0.085f * big, 0.011f * big, -18f, 0.8f, 5, 4), Mat.Bone, fang, new Vector3(x, -0.03f, 0.1f + 0.1f * Mathf.Cos(x * 9f)), new Vector3(-10f, 0f, x * 40f));
-                if (i % 2 == 0)
-                    Tinted(head, "TopFang", BeastKit.Claw(0.07f, 0.009f, 15f, 0.8f, 5, 4), Mat.Bone, fang, new Vector3(x, 0.035f, 0.17f + 0.02f * Mathf.Cos(x * 9f)), new Vector3(170f, 0f, -x * 30f));
-            }
-            var eyeL = Lit(head, "DeadEyeL", BeastKit.Egg(new Vector3(0.024f, 0.02f, 0.018f), 7, 5), new Color(0.75f, 0.85f, 0.8f) * 0.35f, new Vector3(-0.155f, 0.16f, 0.09f));
-            var eyeR = Lit(head, "DeadEyeR", BeastKit.Egg(new Vector3(0.024f, 0.02f, 0.018f), 7, 5), new Color(0.75f, 0.85f, 0.8f) * 0.35f, new Vector3(0.155f, 0.16f, 0.09f));
-            foreach (float side in BothSides)
-                Tinted(head, "Lid", BeastKit.Shell("sirenLid", new Vector3(0.03f, 0.026f, 0.024f), 10f, 90f, -120f, 120f, 0.004f, 8, 3), Mat.Bone, bloat * 0.85f, new Vector3(side * 0.155f, 0.162f, 0.088f), new Vector3(0f, side * 30f, 0f));
-
-            var stalk = BeastKit.Curve(10, new Vector3(0f, 0.27f, -0.02f), new Vector3(0f, 0.46f, 0.08f), new Vector3(0f, 0.42f, 0.34f), new Vector3(0f, 0.27f, 0.44f));
-            Tinted(head, "Stalk", BeastKit.Sweep("sirenStalk", stalk, BeastKit.Taper(10, 0.022f, 0.01f), BeastKit.Taper(10, 0.022f, 0.01f), 7), Mat.Bone, bloat, Vector3.zero);
-            for (int k = 1; k < 9; k += 2)
-                Tinted(head, "Stalk", BeastKit.Egg(new Vector3(0.016f, 0.01f, 0.016f), 6, 4), Mat.Bone, bloat * 0.85f, stalk[k]);
-            var bulb = Lit(head, "LureBulb", BeastKit.Egg(new Vector3(0.055f, 0.065f, 0.055f), 10, 7), SirenLure, new Vector3(0f, 0.22f, 0.46f));
-            Tinted(head, "LureCap", BeastKit.Shell("lureCap", new Vector3(0.06f, 0.05f, 0.06f), 30f, 90f, 0f, 360f, 0.004f, 10, 3), Mat.Bone, bloat * 0.9f, new Vector3(0f, 0.235f, 0.46f));
-            WeakPoint.Add(head, new Vector3(0f, 0.22f, 0.46f), 0.09f, SirenLure);
-
-            var hair = new Color(0.07f, 0.12f, 0.1f);
-            for (int i = 0; i < 13; i++)
-            {
-                float a = (-110f + i * 18f) * Mathf.Deg2Rad;
-                float len = 0.7f + (i % 4) * 0.15f;
-                Tinted(head, "Kelp", KelpStrand("sirenHair" + i, new Vector3(Mathf.Sin(a) * 0.18f, 0.16f, -Mathf.Cos(a) * 0.15f - 0.04f), len, 0.04f, 0.04f, i), Mat.Cloth, hair * (0.9f + 0.06f * (i % 3)), Vector3.zero);
-            }
-            foreach (var arm in new[] { rig.ArmL, rig.ArmR })
-                for (int k = 0; k < 2; k++)
-                    Tinted(arm, "Kelp", KelpStrand("sirenArmKelp" + k, new Vector3((k - 0.5f) * 0.06f, -0.2f, 0.05f), 0.46f, 0.05f, 0.03f, k + 3), Mat.Cloth, new Color(0.18f, 0.32f, 0.2f), Vector3.zero, new Vector3(0f, k * 40f, 0f));
-
-            rig.Rest = new HumanoidRig.Stance
-            {
-                Torso = new Vector3(12f, 0f, 5f),
-                Head = new Vector3(-6f, 6f, -3f),
-                ArmR = new Vector3(-9f, 0f, 6f),
-                ArmL = new Vector3(-9f, 0f, -8f),
-                LegR = new Vector3(-4f, 0f, 0f),
-                LegL = new Vector3(4f, 0f, 0f),
-            };
-            rig.GlowRenderers = new[] { eyeL.GetComponent<Renderer>(), eyeR.GetComponent<Renderer>(), bulb.GetComponent<Renderer>() };
-            rig.StrideLength = 1.1f;
         }
 
         private static void BuildStandardBearer(HumanoidRig rig, Transform grip, Renderer eyeL, Renderer eyeR)

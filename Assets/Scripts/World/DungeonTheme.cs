@@ -82,7 +82,7 @@ namespace Deepbound.World
 
         public static DungeonTheme ForDepth(int depth) => DungeonDirector.InCinderPit ? Pit
             : DungeonLayout.Molten(depth) ? Molten(DungeonDirector.Act(depth))
-            : DungeonDirector.IsWardenFloor(depth) ? ForAct(DungeonDirector.Act(depth)) : Deeper(DungeonDirector.Act(depth));
+            : DungeonDirector.OpensAct(depth) ? ForAct(DungeonDirector.Act(depth)) : Deeper(DungeonDirector.Act(depth));
 
         public static readonly DungeonTheme Pit = new DungeonTheme
         {

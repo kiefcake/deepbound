@@ -86,7 +86,7 @@ namespace Deepbound.World
 
         private void OnKillForBones(Health target)
         {
-            if (Layout == null || InTutorial || Act(Layout.Depth) != 0 || skeletonPrefab == null) return;
+            if (Layout == null || InTutorial || Act(Layout.Depth) != 0 || skeletonPrefab == null || RunOmen == Omen.BloodMoon) return;
             if (!target.TryGetComponent<EnemyBrain>(out var brain) || brain.GetType() != typeof(EnemyBrain)) return;
             if (brain.Elite.Value || risen.Contains(target.NetworkObjectId)) return;
             if (Layout.BossRoom.Contains(target.transform.position, 1f)) return;

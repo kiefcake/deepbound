@@ -112,18 +112,6 @@ namespace Deepbound.Art
                     for (int i = 0; i < 3; i++)
                         Solid(root, "Pearl" + i, ItemKit.Orb(0.007f), Mat.Marble, new Color(0.95f, 0.93f, 0.9f), Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0.05f, -0.05f, 0.02f));
                     break;
-                case Relic.BloodPact:
-                {
-                    var scroll = root.Find("Scroll");
-                    ItemKit.Rivets(scroll, "SealRim", new Vector3(0f, 0f, 0.041f), Vector3.forward, 0.022f, 10, 0.0028f, ItemKit.Oxblood);
-                    ItemKit.Tassel(scroll, "RibbonEnd", new Vector3(0.03f, -0.02f, 0.03f), 0.06f, ItemKit.Oxblood, gold);
-                    for (int i = 0; i < 5; i++)
-                        Solid(scroll, "Line" + i, ItemKit.Slab(new Vector3(0.002f, 0.09f - (i % 2) * 0.02f, 0.002f)), Mat.Dark, new Color(0.25f, 0.08f, 0.06f), new Vector3(Mathf.Cos(1.2f + i * 0.22f) * 0.036f, -0.07f, Mathf.Sin(1.2f + i * 0.22f) * 0.036f));
-                    var dagger = root.Find("Dagger");
-                    ItemKit.Setting(dagger, "Pommel", new Vector3(0f, 0.075f, 0f), Up, 0.008f, c, gold);
-                    ItemKit.Filigree(dagger, "Quillon", new Vector3(0f, 0.04f, 0f), Vector3.zero, 0.012f, 4, 0.002f, gold);
-                    break;
-                }
                 case Relic.ExecutionersCoin:
                 {
                     var coin = root.Find("Coin");
@@ -133,12 +121,6 @@ namespace Deepbound.Art
                     Solid(coin, "Loop", ItemKit.Torus(0.014f, 0.0035f), Mat.Steel, new Color(0.6f, 0.58f, 0.55f), new Vector3(0f, 0f, 0.112f), new Vector3(0f, 0f, 90f));
                     break;
                 }
-                case Relic.WraithChain:
-                    ItemKit.Rivets(root, "ShackleRivet", new Vector3(0f, -0.17f, 0f), Vector3.forward, 0.042f, 6, 0.004f, ItemKit.Silver);
-                    Solid(root, "LockBody", ItemKit.Slab(new Vector3(0.04f, 0.034f, 0.016f)), Mat.Steel, iron * 1.4f, new Vector3(0f, -0.225f, 0f));
-                    Solid(root, "LockHasp", ItemKit.Torus(0.013f, 0.0035f, 24, 6, 180f), Mat.Steel, iron * 1.8f, new Vector3(0f, -0.208f, 0f), new Vector3(-90f, 0f, 0f));
-                    Lit(root, "Keyhole", ItemKit.Slab(new Vector3(0.005f, 0.012f, 0.004f)), c * 1.8f, new Vector3(0f, -0.228f, 0.009f));
-                    break;
                 case Relic.WarlordsHorn:
                 {
                     var horn = root.Find("Horn");
@@ -155,64 +137,6 @@ namespace Deepbound.Art
                         var dir = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
                         Lit(root, "Frost" + i, ItemKit.Thorn(0.004f, 0.022f), c * 1.3f, dir * 0.03f + Vector3.down * (0.07f + 0.01f * (i % 3)), Along((dir + Vector3.down * 0.6f).normalized));
                     }
-                    break;
-                case Relic.IronPsalter:
-                {
-                    var book = root.Find("Book");
-                    foreach (float sx in new[] { -1f, 1f })
-                        foreach (float sy in new[] { -1f, 1f })
-                        {
-                            Solid(book, "CornerH", ItemKit.Slab(new Vector3(0.04f, 0.012f, 0.016f)), Mat.Gold, dark, new Vector3(sx * 0.064f, sy * 0.1f, 0.03f));
-                            Solid(book, "CornerV", ItemKit.Slab(new Vector3(0.012f, 0.04f, 0.016f)), Mat.Gold, dark, new Vector3(sx * 0.078f, sy * 0.086f, 0.03f));
-                        }
-                    ItemKit.Setting(book, "CrossGem", new Vector3(0.005f, 0.035f, 0.036f), Vector3.zero, 0.009f, c, gold);
-                    ItemKit.Rivets(book, "SpineRivet", new Vector3(-0.082f, 0f, 0f), Vector3.right, 0.028f, 6, 0.004f, dark);
-                    for (int i = 0; i < 4; i++)
-                        Solid(book, "Leaf" + i, ItemKit.Slab(new Vector3(0.145f, 0.195f, 0.002f)), Mat.Cloth, new Color(0.8f, 0.74f, 0.58f), new Vector3(0.005f, 0f, -0.012f + i * 0.008f));
-                    break;
-                }
-                case Relic.LongShadow:
-                {
-                    var blade = root.Find("Stiletto");
-                    foreach (float side in new[] { -1f, 1f })
-                        Solid(blade, "QuillonEnd", ItemKit.Orb(0.009f), Mat.Steel, iron * 1.2f, new Vector3(side * 0.037f, 0.04f, 0f));
-                    for (int i = 0; i < 5; i++) Solid(blade, "Wrap" + i, ItemKit.Torus(0.011f, 0.002f), Mat.Leather, new Color(0.2f, 0.16f, 0.22f), new Vector3(0f, 0.055f + i * 0.012f, 0f));
-                    ItemKit.Setting(blade, "GuardGem", new Vector3(0f, 0.04f, 0.01f), Vector3.zero, 0.007f, c, ItemKit.Silver);
-                    break;
-                }
-                case Relic.PilgrimsPurse:
-                    for (int i = 0; i < 12; i++)
-                    {
-                        float a = i / 11f * Mathf.PI;
-                        Solid(root, "Stitch" + i, ItemKit.Slab(new Vector3(0.006f, 0.0025f, 0.0025f)), Mat.Cloth, new Color(0.85f, 0.75f, 0.5f), new Vector3(Mathf.Cos(a) * 0.069f, -0.04f - Mathf.Sin(a) * 0.062f, 0.012f), new Vector3(0f, 0f, a * Mathf.Rad2Deg));
-                    }
-                    Lit(root, "Coin2", ItemKit.Tube(0.02f, 0.02f, 0.005f, 12), gold * 1.1f, new Vector3(-0.03f, 0.075f, 0.005f), new Vector3(60f, 0f, -30f));
-                    ItemKit.Rivets(root, "CoinMill", new Vector3(0.012f, 0.07f, 0.01f), Quaternion.Euler(70f, 0f, 20f) * Vector3.up, 0.022f, 12, 0.0018f, gold);
-                    foreach (float side in new[] { -1f, 1f })
-                        ItemKit.Tassel(root, "Tie" + side, new Vector3(side * 0.035f, -0.025f, 0.03f), 0.04f, new Color(0.75f, 0.65f, 0.45f), dark);
-                    break;
-                case Relic.RootbreakerCharm:
-                    for (int i = 0; i < 5; i++)
-                    {
-                        float a = i * 72f;
-                        Solid(root, "Leaf" + i, ItemKit.Orb(0.016f), Mat.Cloth, new Color(0.25f, 0.42f, 0.18f) * (0.85f + 0.06f * i), Quaternion.Euler(0f, a, 0f) * new Vector3(0.068f, 0.02f, 0f), new Vector3(0f, a, 30f), new Vector3(1.6f, 0.25f, 0.8f));
-                    }
-                    for (int i = 0; i < 3; i++) Solid(root, "BrokenLink" + i, ItemKit.Torus(0.012f, 0.003f), Mat.Steel, iron * 1.6f, new Vector3(0.07f + i * 0.01f, -0.04f - i * 0.018f, 0.02f), new Vector3(0f, i * 90f, 90f));
-                    break;
-                case Relic.TallymansLedger:
-                {
-                    var book = root.Find("Ledger");
-                    foreach (float sy in new[] { -1f, 1f })
-                        foreach (float sx in new[] { -1f, 1f })
-                            Solid(book, "Corner", ItemKit.Slab(new Vector3(0.026f, 0.026f, 0.05f)), Mat.Gold, dark, new Vector3(sx * 0.058f, sy * 0.097f, 0f));
-                    Solid(book, "Strap", ItemKit.Slab(new Vector3(0.05f, 0.016f, 0.05f)), Mat.Leather, new Color(0.25f, 0.15f, 0.1f), new Vector3(0.06f, 0f, 0f));
-                    ItemKit.Engrave(book, "EyeRim", new Vector3(0f, 0.02f, 0.025f), Flat, 0.03f, 0.002f, gold, 12);
-                    break;
-                }
-                case Relic.LamplightersOil:
-                    ItemKit.Rivets(root, "Seam", new Vector3(0f, -0.04f, 0f), Vector3.up, 0.066f, 14, 0.003f, dark);
-                    ItemKit.Engrave(root, "Shoulder", new Vector3(0f, 0.005f, 0f), Vector3.zero, 0.063f, 0.002f, gold, 16);
-                    for (int i = 0; i < 4; i++) Solid(root, "HandleWrap" + i, ItemKit.Torus(0.008f, 0.0025f), Mat.Leather, new Color(0.3f, 0.2f, 0.12f), new Vector3(-0.1f, -0.03f + i * 0.007f, 0f), new Vector3(0f, 0f, 90f));
                     break;
                 case Relic.ChoristersBell:
                     ItemKit.Engrave(root, "Waist", new Vector3(0f, -0.05f, 0f), Vector3.zero, 0.051f, 0.0022f, dark, 16);
@@ -236,14 +160,6 @@ namespace Deepbound.Art
                     ItemKit.Setting(pair, "VowGemB", new Vector3(0.088f, 0f, 0f), new Vector3(0f, 90f, 0f), 0.011f, c, ItemKit.Silver);
                     break;
                 }
-                case Relic.RallyingBell:
-                    foreach (float side in new[] { -1f, 1f })
-                        ItemKit.Rivets(root, "PostRivet" + side, new Vector3(side * 0.085f, 0.105f, 0f), Vector3.forward, 0.008f, 4, 0.003f, iron * 1.8f);
-                    ItemKit.Engrave(root, "BellBand", new Vector3(0f, 0.04f, 0f), Vector3.zero, 0.044f, 0.0022f, gold, 14);
-                    Solid(root, "Roof", ItemKit.Slab(new Vector3(0.24f, 0.012f, 0.05f)), Mat.Wood, new Color(0.3f, 0.18f, 0.1f), new Vector3(0f, 0.124f, 0f));
-                    Solid(root, "Pull", ItemKit.Tube(0.0025f, 0.0025f, 0.1f, 6), Mat.Cloth, new Color(0.75f, 0.65f, 0.45f), new Vector3(0f, -0.11f, 0f));
-                    ItemKit.Tassel(root, "PullEnd", new Vector3(0f, -0.11f, 0f), 0.035f, new Color(0.75f, 0.12f, 0.1f), gold);
-                    break;
                 case Relic.WhettedFang:
                     Solid(root, "Whetstone", ItemKit.Slab(new Vector3(0.09f, 0.022f, 0.03f)), Mat.Marble, new Color(0.42f, 0.42f, 0.45f), new Vector3(-0.05f, -0.13f, 0.01f), new Vector3(0f, 20f, 6f));
                     ItemKit.Tassel(root.Find("Knife"), "Lanyard", new Vector3(0f, -0.165f, 0f), 0.045f, new Color(0.55f, 0.45f, 0.3f), dark);
@@ -265,15 +181,6 @@ namespace Deepbound.Art
                     ItemKit.Setting(crown, "Heartfire", new Vector3(0f, 0.022f, 0.077f), Vector3.zero, 0.012f, c, new Color(0.3f, 0.27f, 0.25f));
                     break;
                 }
-                case Relic.DuelistsRibbon:
-                {
-                    var blade = root.Find("Rapier");
-                    ItemKit.Filigree(blade, "CupLace", new Vector3(0f, -0.004f, 0f), Vector3.zero, 0.028f, 8, 0.0022f, dark);
-                    Solid(blade, "Quillon", ItemKit.Tube(0.004f, 0.004f, 0.08f, 8), Mat.Gold, gold, new Vector3(-0.04f, 0.006f, 0f), new Vector3(0f, 0f, -90f));
-                    for (int i = 0; i < 4; i++) Solid(blade, "Wire" + i, ItemKit.Torus(0.0095f, 0.0018f), Mat.Gold, gold, new Vector3(0f, -0.08f + i * 0.012f, 0f));
-                    ItemKit.Tassel(root, "RibbonTail", new Vector3(0.05f, -0.05f, 0.012f), 0.045f, c, gold);
-                    break;
-                }
                 case Relic.HoundsCollar:
                 {
                     var collar = root.Find("Collar");
@@ -289,27 +196,11 @@ namespace Deepbound.Art
                     for (int i = 0; i < 4; i++)
                         Solid(root, "Run" + i, ItemKit.Tube(0.005f, 0.003f, 0.05f + 0.01f * i, 8), Mat.Dark, new Color(0.14f, 0.11f, 0.14f), new Vector3(Mathf.Cos(i * 1.6f + 0.4f) * 0.027f, 0.0f - i * 0.012f, Mathf.Sin(i * 1.6f + 0.4f) * 0.027f), new Vector3(180f, 0f, 0f));
                     break;
-                case Relic.SaintsVial:
-                    foreach (float yaw in new[] { 0f, 90f })
-                        Solid(root, "CageStrap" + yaw, ItemKit.Torus(0.05f, 0.0025f), Mat.Gold, gold, new Vector3(0f, -0.045f, 0f), new Vector3(90f, yaw, 0f), new Vector3(1f, 1f, 1.2f));
-                    ItemKit.Filigree(root, "NeckLace", new Vector3(0f, 0.04f, 0f), Vector3.zero, 0.02f, 6, 0.002f, gold);
-                    Solid(root, "Seal", ItemKit.Cabochon(0.019f, 0.01f), Mat.Leather, ItemKit.Oxblood, new Vector3(0f, 0.097f, 0f));
-                    break;
-                case Relic.Stormglass:
-                    ItemKit.Filigree(root, "CapLace", new Vector3(0f, 0.12f, 0f), Vector3.zero, 0.038f, 8, 0.0024f, dark);
-                    ItemKit.Filigree(root, "BaseLace", new Vector3(0f, -0.085f, 0f), Vector3.zero, 0.046f, 8, 0.0024f, dark);
-                    ItemKit.Setting(root, "Finial", new Vector3(0f, 0.13f, 0f), Up, 0.01f, c, gold);
-                    break;
                 case Relic.MisersTooth:
                     ItemKit.Setting(root, "CapGem", new Vector3(0f, 0.04f, 0.022f), Vector3.zero, 0.008f, new Color(0.4f, 1f, 0.5f), gold);
                     ItemKit.Chain(root, "Chain", new Vector3(0f, 0.08f, 0f), new Vector3(0f, 0.15f, 0f), 0.01f, gold);
                     for (int i = 0; i < 4; i++)
                         Lit(root, "Stack" + i, ItemKit.Tube(0.017f, 0.017f, 0.004f, 12), c * 1.05f, new Vector3(0.05f, -0.13f + i * 0.005f, 0f), new Vector3(0f, i * 23f, 0f));
-                    break;
-                case Relic.QuickdrawTassel:
-                    ItemKit.Filigree(root, "CollarLace", new Vector3(0f, 0.11f, 0f), Vector3.zero, 0.024f, 6, 0.002f, dark);
-                    ItemKit.Setting(root, "BeadGem", new Vector3(0f, 0.06f, 0.028f), Vector3.zero, 0.009f, c, gold);
-                    ItemKit.Engrave(root, "BeadBand", new Vector3(0f, 0.06f, 0f), Vector3.zero, 0.0305f, 0.0018f, dark, 14);
                     break;
                 case Relic.WellspringCup:
                     for (int i = 0; i < 3; i++)
@@ -332,10 +223,6 @@ namespace Deepbound.Art
                     Solid(root, "Tag", ItemKit.Slab(new Vector3(0.03f, 0.022f, 0.004f)), Mat.Gold, gold, new Vector3(-0.07f, 0.05f, 0.025f));
                     break;
                 }
-                case Relic.HangmansHook:
-                    for (int i = 0; i < 5; i++) Solid(root, "RopeTurn" + i, ItemKit.Torus(0.016f, 0.004f), Mat.Cloth, new Color(0.65f, 0.52f, 0.32f), new Vector3(0f, 0.095f + i * 0.007f, 0f));
-                    ItemKit.Rivets(root, "Collar", new Vector3(0f, 0.04f, 0f), Vector3.up, 0.013f, 6, 0.0025f, ItemKit.Silver);
-                    break;
                 case Relic.RegicidePin:
                     ItemKit.Filigree(root, "BandLace", new Vector3(0f, 0.1f, 0f), Vector3.zero, 0.04f, 10, 0.0022f, dark);
                     ItemKit.Setting(root, "Gem", new Vector3(0f, 0.105f, 0.04f), Vector3.zero, 0.011f, c, gold);

@@ -58,7 +58,7 @@ namespace Deepbound.World
                     var p1 = room.Center + axis * half;
                     p0.y = p1.y = 0f;
                     bool flip = rng.NextDouble() < 0.5;
-                    layout.Currents.Add(new Current { From = flip ? p1 : p0, To = flip ? p0 : p1, Width = RoomCurrentWidth });
+                    if (LaneOpen(room, p0, p1, RoomCurrentWidth / 2f)) layout.Currents.Add(new Current { From = flip ? p1 : p0, To = flip ? p0 : p1, Width = RoomCurrentWidth });
                 }
 
                 bool pit = room.Feature == RoomFeature.Undercroft && room.Low.width > 0f;
@@ -81,7 +81,8 @@ namespace Deepbound.World
                         if (Vector3.Distance(new Vector3(at.x, 0f, at.z), new Vector3(room.Center.x, 0f, room.Center.z)) < VentClear) continue;
                         if (room.Low.width > 0f && room.Low.Contains(new Vector2(at.x, at.z))) continue;
                         if (room.Hollow.width > 0f && room.Hollow.Contains(new Vector2(at.x, at.z))) continue;
-                        if (OnCurrent(layout, at, 1.5f)) continue;
+                        if (OnCurrent(layout, at, 1.5f) || Blocked(room, at, SpawnClear)) continue;
+                        if (room.Decks.Exists(d => d.h > 0.5f && d.r.Contains(new Vector2(at.x, at.z)))) continue;
                         at.y = room.RaisedAt(at);
                     }
                     if (layout.Vents.Exists(v => (v.At - at).sqrMagnitude < 25f)) continue;

@@ -34,6 +34,7 @@ namespace Deepbound.World
             guard.ServerScaleDamage(PanoplyGuardDamage);
             string who = WraithNames[Mathf.Abs(Floor.Value.x / 7) % WraithNames.Length];
             guard.Title.Value = who + ", who wore the " + Gear.BaseName(piece);
+            if (seating) Occupancy.Resettle(guard, room);
             hp.Died += _ => ServerPanoplyWon(stand, piece, who);
         }
 

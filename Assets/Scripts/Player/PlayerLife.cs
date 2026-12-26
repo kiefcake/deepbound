@@ -192,15 +192,7 @@ namespace Deepbound.Player
         private Flasks pouch => cachedPouch != null ? cachedPouch : (cachedPouch = GetComponent<Flasks>());
         private Flasks cachedPouch;
 
-        private bool HandsFull
-        {
-            get
-            {
-                if (!World.Carryable.IsCarrying(NetworkObjectId)) return false;
-
-                return progress == null || !progress.HasRelic(Loot.Relic.LamplightersOil);
-            }
-        }
+        private bool HandsFull => World.Carryable.IsCarrying(NetworkObjectId);
 
         public const float DragSpeed = 0.55f, DragGap = 1.15f, DragBreak = 4f;
 
@@ -699,17 +691,6 @@ namespace Deepbound.Player
             ReviveProgress.Value = 0f;
             reviveServer = 0f;
             reviver = null;
-
-            float bell = 0f;
-            foreach (var p in All)
-                if (p != null && p.progress != null && p.progress.HasRelic(Loot.Relic.RallyingBell) && Vector3.Distance(p.transform.position, transform.position) < 15f)
-                {
-                    bell = Mathf.Max(bell, p.progress.RelicPower(Loot.Relic.RallyingBell));
-                    p.progress.ServerRelicFired(Loot.Relic.RallyingBell);
-                }
-            if (bell > 0f)
-                foreach (var p in All)
-                    if (p != null && p.progress != null && Vector3.Distance(p.transform.position, transform.position) < 15f) p.progress.ServerRally(5f, bell);
         }
 
         public static PlayerLife DownedNear(Vector3 from, PlayerLife exclude)

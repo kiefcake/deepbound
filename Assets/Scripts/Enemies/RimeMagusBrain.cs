@@ -9,7 +9,7 @@ namespace Deepbound.Enemies
     public class RimeMagusBrain : EnemyBrain
     {
         [SerializeField] private float preferredRange = 11f, stormCooldown = 12f, stormWindup = 1.1f;
-        public const float StormRadius = 3.2f, StormSpeed = 2.3f, StormSeconds = 6.5f, StormTick = 0.5f, StormDamage = 0.25f;
+        public const float StormRadius = 3.2f, StormSpeed = 2.3f, StormSeconds = 6.5f, StormTick = 0.5f, StormDamage = 0.25f, StormAfterGate = 3f, DrenchSeconds = 5f;
         public static readonly Color RimeColor = new Color(0.7f, 0.9f, 1f);
         private float nextStorm, castAt = -1f, stormUntil = -1f, nextTick, nextFx;
         private Vector3 stormPos;
@@ -38,10 +38,20 @@ namespace Deepbound.Enemies
         protected override bool ChooseSpecialAttack(float distanceToTarget)
         {
             agent.stoppingDistance = preferredRange;
+            if (!StormUp && TryPattern(BulletPattern.Gate, distanceToTarget))
+            {
+                nextStorm = Mathf.Max(nextStorm, busyUntil + StormAfterGate);
+                return true;
+            }
             if (Time.time < nextStorm || StormUp || distanceToTarget > 18f || target == null) return false;
             if (!CombatQuery.ClearLine(transform.position + Vector3.up * 1.6f, target)) return false;
             BeginStorm(target, stormWindup);
             return true;
+        }
+
+        protected override void OnPatternHit(Health victim)
+        {
+            if (victim.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerAfflict(Ailment.Drenched, DrenchSeconds);
         }
 
         private void BeginStorm(Health who, float windup)

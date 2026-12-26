@@ -49,9 +49,6 @@ namespace Deepbound.UI
 
         private Shop.Vendor shopVendor;
 
-        public static bool DebugShowStats;
-        private bool statsHeld;
-
         private struct FeedLine { public string Text; public Color Color; public float Time; public int Count; }
         private static readonly List<FeedLine> FeedLines = new List<FeedLine>();
 
@@ -408,7 +405,7 @@ namespace Deepbound.UI
                 int depth = DungeonDirector.Layout.Depth;
                 bannerTitle = "FLOOR " + (depth + 1) + "  -  " + DungeonTheme.FloorName(depth).ToUpperInvariant();
                 int act = DungeonDirector.Act(depth);
-                bannerSub = (act < FloorNames.Length ? FloorNames[act] : "The Deep") + (DungeonDirector.IsWardenFloor(depth) ? "  ·  a Warden bars the way down" : "  ·  the act's master waits below");
+                bannerSub = (act < FloorNames.Length ? FloorNames[act] : "The Deep") + (DungeonDirector.OpensAct(depth) ? "  ·  a guardian bars the way down" : "  ·  the act's master waits below");
                 bannerHint = DungeonDirector.GimmickHint(depth);
                 var dd0 = DungeonDirector.Instance;
                 if (dd0 != null && dd0.DailyRun.Value) bannerSub += "  ·  DAILY DESCENT " + DungeonDirector.DateLabel(dd0.DailyDate.Value);
@@ -642,6 +639,20 @@ namespace Deepbound.UI
             floorReadout = SealGap + SealRow;
         }
 
+        private static string QuestStep(QuestSlot q)
+        {
+            switch (q.Status)
+            {
+                case DungeonDirector.ContractStatus.Taken: return "Waiting on the next floor";
+                case DungeonDirector.ContractStatus.Fulfilled: return "Complete";
+                case DungeonDirector.ContractStatus.Active when q.Contract == Contract.Mark: return "Kill this enemy: marked on the map";
+                case DungeonDirector.ContractStatus.Active:
+                    var cargo = QuestCargo.Of(q.Who);
+                    return cargo != null && cargo.Carried ? "Carry it into the guardian's arena" : "Find it: marked on the map";
+                default: return "Left unfinished";
+            }
+        }
+
         private void DrawContract()
         {
             questBottom = 0f;
@@ -656,21 +667,11 @@ namespace Deepbound.UI
             {
                 var q = d.Quests[i];
                 var state = q.Status;
-                string task = DungeonDirector.QuestTask(q);
-                string line = state == DungeonDirector.ContractStatus.Taken ? "Next floor: " + task
-                    : state == DungeonDirector.ContractStatus.Active ? task + (q.Goal > 1 ? "  (" + (q.Progress + q.Held) + " / " + q.Goal + (q.Held > 0 ? ", " + q.Held + " held" : "") + ")" : "")
-                    : state == DungeonDirector.ContractStatus.Fulfilled ? "COMPLETE" : state == DungeonDirector.ContractStatus.Failed ? "FAILED" : "";
-
-                bool racing = state == DungeonDirector.ContractStatus.Active && !DungeonDirector.InLobby
-                    && (q.Clause == (byte)DungeonDirector.QuestClause.BeforeBell || q.Contract == Contract.SwiftBlade);
-                double bellLeft = racing ? d.FloorBegan.Value + d.TallyWarnSeconds - Unity.Netcode.NetworkManager.Singleton.ServerTime.Time : 0;
-                if (racing && bellLeft > 0) line = Mathf.FloorToInt((float)bellLeft / 60f) + ":" + Mathf.FloorToInt((float)bellLeft % 60f).ToString("00") + "  " + line;
-                var col = state == DungeonDirector.ContractStatus.Fulfilled ? new Color(0.5f, 1f, 0.55f) : state == DungeonDirector.ContractStatus.Failed ? new Color(0.9f, 0.4f, 0.35f) : new Color(0.9f, 0.88f, 0.84f);
-                if (racing && bellLeft > 0 && bellLeft < 60) col = Color.Lerp(new Color(1f, 0.45f, 0.3f), new Color(1f, 0.85f, 0.6f), 0.5f + 0.5f * Mathf.Sin(Time.time * 8f));
+                var col = state == DungeonDirector.ContractStatus.Fulfilled ? new Color(0.5f, 1f, 0.55f) : new Color(0.9f, 0.88f, 0.84f);
                 float y = 36 + top + i * 38;
-                GUI.Label(new Rect(22, y, 340, 18), Dialogue.NameOf(q.Who) + "  ·  " + DungeonDirector.ContractName(q.Contract).ToUpperInvariant() + (q.Special ? "  ★" : ""),
+                GUI.Label(new Rect(22, y, 340, 18), Dialogue.NameOf(q.Who) + "  ·  " + DungeonDirector.QuestName(q).ToUpperInvariant() + (q.Special ? "  ★" : ""),
                     UiSkin.Derive(small, new Color(0.95f, 0.82f, 0.55f), fontStyle: FontStyle.Bold));
-                GUI.Label(new Rect(22, y + 17, 340, 18), UiSkin.Fit(line, small, 340), UiSkin.Derive(small, col));
+                GUI.Label(new Rect(22, y + 17, 340, 18), UiSkin.Fit(QuestStep(q), small, 340), UiSkin.Derive(small, col));
             }
         }
 
@@ -783,7 +784,7 @@ namespace Deepbound.UI
             UiSkin.Panel(new Rect(px - 12, py - 12, pw + 24, ph + 24), 0.96f);
 
             var tabSt = UiSkin.Derive(UiSkin.Heading, UiSkin.Heading.normal.textColor, align: TextAnchor.MiddleLeft, fontSize: 24, slot: 104);
-            foreach (var (tab, title, tx) in new[] { (0, "BAG", px), (1, "CRAFT", px + 90f) })
+            foreach (var (tab, title, tx) in new[] { (0, "BAG", px), (1, "CRAFT", px + 90f), (2, "STATS", px + 200f) })
             {
                 var tr = new Rect(tx, py, 84, 30);
                 bool on = invTab == tab;
@@ -810,6 +811,7 @@ namespace Deepbound.UI
                 Purse(MapIcons.Id.Coin, progress.Gold.Value, Gold);
             }
             if (invTab == 1) { DrawWorkbench(px, py + 44, pw, ph - 50); return; }
+            if (invTab == 2) { DrawStatSheet(px, py + 44, pw, ph - 44); return; }
 
             var ev = Event.current;
             var mouse = ev.mousePosition;
@@ -1324,8 +1326,8 @@ namespace Deepbound.UI
             bool host = Unity.Netcode.NetworkManager.Singleton.IsHost;
             string cls = ClassDefinition.For(progress.ClassId.Value).Name;
             string line2 = midRun
-                ? (progress.LateJoiner.Value ? cls + " (" + Binds.Show("B") + " to choose your class)   ·   " : "") + "Rest, trade and gamble.   The carriage goes down to floor " + (director.NextDepth.Value + 1) + "."
-                : cls + " (" + Binds.Show("B") + " to change)   ·   " + diff.Name + " difficulty (" + (host ? "set it with Corwin" : "the host sets it with Corwin") + ")" +
+                ? (progress.LateJoiner.Value ? cls + " (choose your class with Sergeant Brann)   ·   " : "") + "Rest, trade and gamble.   The carriage goes down to floor " + (director.NextDepth.Value + 1) + "."
+                : cls + " (change it with Sergeant Brann)   ·   " + diff.Name + " difficulty (" + (host ? "set it with Corwin" : "the host sets it with Corwin") + ")" +
                   (director.RunOmen != Omen.None ? "   ·   Omen: " + DungeonDirector.OmenName(director.RunOmen) : "");
             if (Unity.Netcode.NetworkManager.Singleton.ConnectedClientsIds.Count > 1 || PlayerLife.All.Count > 1)
                 line2 += "   ·   Loot: " + (director.FindersKeepers.Value ? "finders keepers" : "shared") + (host ? " (set it with Corwin)" : "");
@@ -1617,8 +1619,7 @@ namespace Deepbound.UI
             bool inspect = keyboard != null && keyboard.leftAltKey.isPressed && !life.Downed.Value;
             MenuOpen = shopOpen || forgeOpen || invOpen || runeOpen || ReplaceOpen || DevMenu.Open || inspect || BlackjackTable.LocalOpen || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen || CharacterSelect.Open || PauseMenu.Open || Wardrobe.Open || Dialogue.Open;
             InventoryOpen = invOpen;
-            statsHeld = DebugShowStats || (keyboard != null && Binds.Held(Bind.Stats) && !Wardrobe.Open);
-            PanelShowing = MenuOpen || statsHeld || pageShown >= 0;
+            PanelShowing = MenuOpen || pageShown >= 0;
 
             if (keyboard != null && PlayerProgress.ClassChangeAllowed && !MenuOpen)
             {
@@ -1737,7 +1738,7 @@ namespace Deepbound.UI
             bool wheelOpen = Player.PlayerPings.WheelOpenLocal || Player.Emotes.WheelOpenLocal;
             if (!wheelOpen) DrawBanner(w, h);
             UiTimer.Mark("DrawBanner");
-            if (!statsHeld && !wheelOpen) DrawTitleCard(w, h);
+            if (!wheelOpen) DrawTitleCard(w, h);
             UiTimer.Mark("DrawTitleCard");
             DrawBossIntro(w, h);
             UiTimer.Mark("DrawBossIntro");
@@ -1746,7 +1747,7 @@ namespace Deepbound.UI
             DrawPage(w, h);
             UiTimer.Mark("DrawPage");
 
-            bool panel = shopOpen || forgeOpen || runeOpen || invOpen || statsHeld || pageShown >= 0 || EventLog.Showing;
+            bool panel = shopOpen || forgeOpen || runeOpen || invOpen || pageShown >= 0 || EventLog.Showing;
             if (!panel && !MenuOpen) DrawControlsHint(w, h);
             UiTimer.Mark("DrawControlsHint");
             DrawHold(w, h);
@@ -1777,9 +1778,6 @@ namespace Deepbound.UI
             var toastPhase = World.DungeonDirector.Instance != null ? World.DungeonDirector.Instance.Phase.Value : RunPhase.Exploring;
             if (!panel && !PauseMenu.Open && toastPhase != RunPhase.Wiped && toastPhase != RunPhase.RunComplete) DrawToasts(w, h);
             UiTimer.Mark("DrawToasts");
-            if (statsHeld) DrawStatSheet(w, h);
-            UiTimer.Mark("DrawStatSheet");
-
             if (invOpen) DrawInventory(w, h);
             else if (ReplaceOpen) DrawReplace(w, h);
             UiTimer.Mark("DrawInventory");
@@ -2227,7 +2225,7 @@ namespace Deepbound.UI
             {
                 var band = new Rect(silence.x - 2f, silence.center.y - 11f, silence.width + 4f, 22f);
                 Rect(band.x, band.y, band.width, band.height, new Color(0.05f, 0.05f, 0.09f, 0.85f));
-                UiSkin.Shadowed(band, "SILENCED", UiSkin.Derive(UiSkin.Small, Enemies.CantorBrain.HushColor, 14, FontStyle.Bold, TextAnchor.MiddleCenter));
+                UiSkin.Shadowed(band, "SILENCED", UiSkin.Derive(UiSkin.Small, PlayerDebuffs.SilenceColor, 14, FontStyle.Bold, TextAnchor.MiddleCenter));
             }
             if (hasBelt) DrawBelt(belt, x + GroupGap, baseY);
             GUI.matrix = keepMatrix;
@@ -2605,8 +2603,6 @@ namespace Deepbound.UI
             return 36f + cardStats.Count * GearStatRow + effectH + setH + (compare ? 40f : 0f);
         }
 
-        private float GearCardHeight(GearItem item, bool compare) => GearCardHeight(item, compare, out _, out _);
-
         private string RelicOfferStatus(Relic r, out bool can)
         {
             can = progress.CanTakeRelic(r);
@@ -2739,15 +2735,15 @@ namespace Deepbound.UI
             if (target == null)
             {
                 if (Dialogue.Open || PokerDiceTable.LocalSeated || BellFrame.LocalOpen || ArmWrestle.LocalOpen) return;
-                if (Dialogue.Aimed != null && !statsHeld) { PromptLine(w, h, "F   Talk to " + Dialogue.Aimed.DisplayName); return; }
-                if (CampStations.LocalAimed != null && !statsHeld && !MenuOpen) { PromptLine(w, h, StationPrompt(CampStations.LocalAimed)); return; }
+                if (Dialogue.Aimed != null) { PromptLine(w, h, "F   Talk to " + Dialogue.Aimed.DisplayName); return; }
+                if (CampStations.LocalAimed != null && !MenuOpen) { PromptLine(w, h, StationPrompt(CampStations.LocalAimed)); return; }
                 var use = Interactable.Nearest(player.AimOrigin, player.AimForward, progress);
-                if (use != null && !statsHeld) PromptLine(w, h, "F   " + use.Prompt(progress));
-                else if (use == null && !statsHeld && progress.CanUseRope) PromptLine(w, h, "F   Climb the rope back to camp  (the run goes on; this floor starts over)");
-                else if (use == null && !statsHeld && World.SpikeTrap.PromptFor(progress) is string jam) PromptLine(w, h, jam);
-                else if (use == null && !statsHeld && !DungeonDirector.InLobby && DungeonDirector.ChokePrompt(progress) is string choke) PromptLine(w, h, choke);
-                if (use is GearDrop gear && !statsHeld) DrawGearCard(gear.Item.Value, w / 2f - 180, h / 2f + 70, true);
-                if (use is Triptych triptych && !statsHeld)
+                if (use != null) PromptLine(w, h, "F   " + use.Prompt(progress));
+                else if (use == null && progress.CanUseRope) PromptLine(w, h, "F   Climb the rope back to camp  (the run goes on; this floor starts over)");
+                else if (use == null && World.SpikeTrap.PromptFor(progress) is string jam) PromptLine(w, h, jam);
+                else if (use == null && !DungeonDirector.InLobby && DungeonDirector.ChokePrompt(progress) is string choke) PromptLine(w, h, choke);
+                if (use is GearDrop gear) DrawGearCard(gear.Item.Value, w / 2f - 180, h / 2f + 70, true);
+                if (use is Triptych triptych)
                 {
                     triptych.MarkFocused();
                     if (triptych.Aimed >= 0) DrawRelicOffer(triptych.OfferAt(triptych.Aimed), w / 2f - 180, h / 2f + 70);
@@ -2848,7 +2844,7 @@ namespace Deepbound.UI
             ("WASD", "Move"), ("Shift", "Sprint"), ("Space", "Jump; into a ledge to climb"),
             ("F", "Use or trade; hold to revive, tap to drag"), ("Ctrl", "Dodge; slide while sprinting"), ("V", "Kick"),
             ("R", "Ultimate, once charged"), ("1", "Drink a Health potion"), ("2 / 3", "Throw Frost / Holy Water"),
-            ("Tab / I", "Stats / inventory"), ("G", "Give to the ally you face"), ("Z", "Throw tool"),
+            ("I", "Inventory and stats"), ("G", "Give to the ally you face"), ("Z", "Throw tool"),
             ("H", "Wave; hold for emotes"), ("M", "Map"), ("Esc", "Free the mouse"),
         };
 
@@ -3409,7 +3405,7 @@ namespace Deepbound.UI
             ult ? UltimateRanks.Get(id, tier, b) : AbilityRanks.Get(id, slot, tier, b);
 
         private float[] shopRowH = new float[16];
-        private static readonly string[] PracticeNames = { "Marrow", "Warden", "Drowned", "Lich", "Aldous", "King", "Choir", "Cardinal", "Gorr", "Unsung" };
+        private static readonly string[] PracticeNames = { "Marrow", "Grave", "Fisher", "Lich", "Twins", "King", "Veyle", "Cardinal", "Choir", "Unsung" };
 
         private void DrawMerchant(float w, float h)
         {
@@ -3457,15 +3453,6 @@ namespace Deepbound.UI
             if (vendor == Shop.Vendor.Smith && GUI.Button(new Rect(x + pw - 300, y + 8, 160, 24), "Back to the anvil")) { shopOpen = false; forgeOpen = true; }
             if (vendor == Shop.Vendor.Runewright && GUI.Button(new Rect(x + pw - 300, y + 8, 160, 24), "Back to the stones")) { shopOpen = false; runeOpen = true; }
 
-            int amends = progress.AmendsCost(vendor);
-            if (amends > 0)
-            {
-                int pct = Mathf.RoundToInt((progress.PriceMultiplier(vendor) - 1f) * 100f);
-                GUI.Label(new Rect(x + 14, y + ph + 6, pw - 200, 22), "You struck them: +" + pct + "% on everything here.", UiSkin.Derive(small, new Color(0.95f, 0.45f, 0.35f)));
-                GUI.enabled = progress.Gold.Value >= amends;
-                if (GUI.Button(new Rect(x + pw - 190, y + ph + 4, 190, 26), "Make amends (" + amends + " gold)")) progress.AmendsRpc(vendor);
-                GUI.enabled = true;
-            }
             GUI.Label(new Rect(x + pw - 120, y + 10, 106, 24), progress.Gold.Value + " gold", UiSkin.Derive(label, Gold, align: TextAnchor.UpperRight));
             if (top > 0f)
             {
@@ -3618,7 +3605,11 @@ namespace Deepbound.UI
             _ => p.GoldEarned.Value,
         };
 
-        private void DrawRunStats(float x, float y, float h)
+        private const float RunNameWidth = 120f, RunColumnWidth = 70f;
+
+        private static float RunStatsWidth => 24f + RunNameWidth + Mathf.Clamp(PlayerLife.All.Count, 1, 4) * RunColumnWidth;
+
+        private void DrawRunStats(float x, float y)
         {
             var party = new List<PlayerProgress>();
             foreach (var life in PlayerLife.All)
@@ -3626,9 +3617,8 @@ namespace Deepbound.UI
             if (party.Count == 0) return;
             party.Sort((a, b) => a == progress ? -1 : b == progress ? 1 : b.Kills.Value.CompareTo(a.Kills.Value));
             int cols = Mathf.Min(party.Count, 4);
-            const float nameW = 120f, colW = 70f, rowH = 21f;
+            const float nameW = RunNameWidth, colW = RunColumnWidth, rowH = 21f;
             float w = 24f + nameW + cols * colW, ph = 62f + (RunStatNames.Length + 1) * rowH + 30f;
-            if (y + ph > h - 160f) return;
             Rect(x, y, w, ph, Panel);
             GUI.Label(new Rect(x + 12, y + 10, w - 24, 20), "THIS RUN", UiSkin.Derive(label, Gold));
             var dd = DungeonDirector.Instance;
@@ -3677,75 +3667,40 @@ namespace Deepbound.UI
             return tier > 0 ? "x" + Relics.Power(tier).ToString("0.#") + ": " + about : about;
         }
 
-        private void DrawStatSheet(float w, float h)
+        private Vector2 relicListScroll;
+
+        private void DrawRelicList(Rect area)
         {
-            float cardY = h - 150;
-            foreach (var slot in new[] { GearSlot.Charm, GearSlot.Armor })
+            const float margin = 12f, nameH = 18f, gapH = 6f, barW = 18f;
+            int count = progress.RelicCount;
+            Rect(area.x, area.y, area.width, area.height, Panel);
+            GUI.Label(new Rect(area.x + margin, area.y + 10, area.width - margin * 2f, 22), "RELICS  (" + count + " / " + Relics.MaxCarried + ")", UiSkin.Derive(label, Gold));
+            var desc = UiSkin.Derive(small, small.normal.textColor, wrap: true, slot: 2);
+            var view = new Rect(area.x + margin, area.y + 36, area.width - margin * 2f, area.height - 46f);
+            float textW = view.width - barW, total = 0f;
+            for (int i = 0; i < count; i++) total += nameH + MeasureHeight(desc, RelicSheetLine(i), textW) + gapH;
+            relicListScroll = GUI.BeginScrollView(view, relicListScroll, new Rect(0, 0, textW, total));
+            float y = 0f;
+            for (int i = 0; i < count; i++)
             {
-                var g = progress.Equipped(slot);
-                if (g.IsEmpty) continue;
-                cardY -= GearCardHeight(g, false) + 12f;
-                DrawGearCard(g, w - 300 - 24 - 360 - 12, cardY, false);
+                string line = RelicSheetLine(i);
+                float lineH = MeasureHeight(desc, line, textW);
+                GUI.Label(new Rect(0, y - 2, textW, 22), progress.RelicLabel(i), UiSkin.Derive(label, UiSkin.Readable(Relics.GemColor(progress.RelicAt(i))), fontSize: 14, fontStyle: FontStyle.Bold));
+                GUI.Label(new Rect(0, y + nameH, textW, lineH), line, desc);
+                y += nameH + lineH + gapH;
             }
+            GUI.EndScrollView();
+        }
 
-            if (progress.RelicCount > 0)
-            {
-                float room = cardY - 12f - 20f;
-                int count = progress.RelicCount;
-                var desc = UiSkin.Derive(small, small.normal.textColor, wrap: true, slot: 2);
-                const float colW = 380f, nameH = 18f, descW = colW - 24f, gapH = 6f;
-                int cols = 0, perCol = count;
-                float rh = 0f;
-                for (int tryCols = 1; tryCols <= 2 && cols == 0; tryCols++)
-                {
-                    int per = (count + tryCols - 1) / tryCols;
-                    float tallest = 0f;
-                    for (int c = 0; c < tryCols; c++)
-                    {
-                        float colH = 0f;
-                        for (int i = c * per; i < Mathf.Min(count, (c + 1) * per); i++) colH += nameH + MeasureHeight(desc, RelicSheetLine(i), descW) + gapH;
-                        tallest = Mathf.Max(tallest, colH);
-                    }
-                    if (40f + tallest <= room) { cols = tryCols; perCol = per; rh = 40f + tallest; }
-                }
-                bool wrapped = cols > 0;
-                if (!wrapped)
-                {
-                    cols = count > 9 || 40f + count * 38f > room ? 2 : 1;
-                    perCol = (count + cols - 1) / cols;
-                }
-                float rw = colW * cols, relRowH = wrapped ? 0f : Mathf.Clamp((room - 40f) / Mathf.Max(1, perCol), 20f, 38f);
-                if (!wrapped) rh = 40 + perCol * relRowH;
-                float rx = w - 300 - 24 - rw - 12, ry = Mathf.Max(20f, Mathf.Min(h / 2f - rh / 2f, cardY - 12f - rh));
-                Rect(rx, ry, rw, rh, Panel);
-                GUI.Label(new Rect(rx + 12, ry + 10, rw, 22), "RELICS  (" + count + " / " + Relics.MaxCarried + ")", UiSkin.Derive(label, Gold));
-                var fitDesc = UiSkin.Derive(small, small.normal.textColor, wrap: false, slot: 3);
-                float cy = ry + 36;
-                for (int i = 0; i < count; i++)
-                {
-                    var r = progress.RelicAt(i);
-                    var nameStyle = UiSkin.Derive(label, UiSkin.Readable(Relics.GemColor(r)), fontSize: 14, fontStyle: FontStyle.Bold);
-                    string rd = RelicSheetLine(i);
-                    float cx = rx + 12 + (i / perCol) * colW;
-                    if (wrapped)
-                    {
-                        if (i % perCol == 0) cy = ry + 36;
-                        GUI.Label(new Rect(cx, cy - 2, colW - 20, 22), progress.RelicLabel(i), nameStyle);
-                        float dh = MeasureHeight(desc, rd, descW);
-                        GUI.Label(new Rect(cx, cy + nameH, descW, dh), rd, desc);
-                        cy += nameH + dh + gapH;
-                        continue;
-                    }
-                    float rowY = ry + 36 + (i % perCol) * relRowH;
-                    GUI.Label(new Rect(cx, rowY - 2, colW - 20, 22), progress.RelicLabel(i), nameStyle);
-                    if (relRowH >= 30f) GUI.Label(new Rect(cx, rowY + 17, descW, 20), UiSkin.Fit(rd, fitDesc, descW), fitDesc);
-                }
-            }
-
+        private void DrawStatSheet(float left, float top, float width, float height)
+        {
+            const float gap = 24f, damageW = 330f, relicsMinW = 200f;
             var hits = Progression.DamageSheet.For(progress);
             float pw = 300, rowH = 26, ph = 50 + Stats.Count * rowH + 70 + 88 + 22 + 22;
 
-            float x = w - pw - 24, y = Mathf.Max(h / 2f - ph / 2f, Mathf.Min(RightColumnTop + 8f, h - ph - 66f));
+            float x = left + width - pw, y = top;
+            float relicsX = left + Mathf.Max(damageW, RunStatsWidth) + gap, relicsW = x - gap - relicsX;
+            if (relicsW >= relicsMinW) DrawRelicList(new Rect(relicsX, top, relicsW, height));
             Rect(x, y, pw, ph, Panel);
 
             float gy = y + 46 + Stats.Count * rowH;
@@ -3804,7 +3759,7 @@ namespace Deepbound.UI
 
             if (hits.Count > 0)
             {
-                float dw = 330, dh = 44 + hits.Count * 22, dx = 24, dy = 24;
+                float dw = damageW, dh = 44 + hits.Count * 22, dx = left, dy = top;
                 Rect(dx, dy, dw, dh, Panel);
                 GUI.Label(new Rect(dx + 12, dy + 10, dw - 24, 20), "DAMAGE", UiSkin.Derive(label, Gold));
                 GUI.Label(new Rect(dx + 12, dy + 12, dw - 24, 20), "a plain hit  ·  since the run began", UiSkin.Derive(small, new Color(1f, 1f, 1f, 0.5f), align: TextAnchor.UpperRight, wrap: false));
@@ -3820,7 +3775,7 @@ namespace Deepbound.UI
                     ry2 += 22;
                 }
             }
-            DrawRunStats(24f, hits.Count > 0 ? 24f + 44f + hits.Count * 22f + 12f : 24f, h);
+            DrawRunStats(left, hits.Count > 0 ? top + 44f + hits.Count * 22f + 12f : top);
 
             GUI.Label(new Rect(x + 12, y + 10, pw, 22), progress.Class.Name.ToUpperInvariant() + "  -  " + ClassDefinition.WeaponName(progress.ClassId.Value) + " +" + progress.WeaponLevel.Value
                 + (progress.Hones.Value > 0 ? "  (honed " + progress.Hones.Value + ")" : ""),
@@ -4168,7 +4123,7 @@ namespace Deepbound.UI
             Alert(mania, wasMania, "MANIA!  -  you cannot control your feet", new Color(1f, 0.4f, 0.9f));
             Alert(root, wasRoot, debuffs.Entangled ? "ENTANGLED  -  kill the Entling holding you" : "ROOTED  -  your feet are frozen", new Color(0.75f, 0.9f, 0.55f));
             Alert(daze, wasDaze, "DAZED  -  your head rings: turning is sluggish", new Color(0.95f, 0.85f, 0.55f));
-            Alert(silence, wasSilence, "SILENCED  -  no abilities for a moment (Holy Water lifts it)", Enemies.CantorBrain.HushColor);
+            Alert(silence, wasSilence, "SILENCED  -  no abilities for a moment (Holy Water lifts it)", PlayerDebuffs.SilenceColor);
             bool sunder = debuffs.Sundered, bewildered = debuffs.Bewildered;
             Alert(sunder, wasSunder, "SUNDERED  -  your armour is broken: you take more damage", PlayerDebuffs.SunderColor);
             Alert(bewildered, wasBewildered, "CONFUSED  -  your movement keys are turned around", PlayerDebuffs.ConfuseColor);

@@ -23,6 +23,7 @@ namespace Deepbound.UI
         private Page page;
         private string line;
         private int about;
+        private uint thanked;
         private float openedAt;
 
         private FolkId? holding;
@@ -68,11 +69,25 @@ namespace Deepbound.UI
             page = Page.Main;
             about = 0;
             openedAt = Time.time;
-            line = CampChatter.GreetingFor(w) ?? "Yes?";
-            if (progress != null && progress.Grudge(w) >= 2) line = "*" + NameOf(w) + " looks at you coldly.* What.";
+            line = FreshThanks(w) ?? CampChatter.GreetingFor(w) ?? "Yes?";
             Open = true;
             Hold(w);
             Art.Sfx.Play2D(Art.Sound.UiOpen, 0.6f);
+        }
+
+        // Each finished quest is thanked for once, the first time its giver is spoken to.
+        private string FreshThanks(FolkId w)
+        {
+            uint owed = DungeonDirector.Instance != null ? DungeonDirector.Instance.QuestThanks.Value : 0u;
+            thanked &= owed;
+            foreach (var kind in new[] { Contract.Cargo, Contract.Mark })
+            {
+                uint bit = DungeonDirector.QuestBit(w, kind);
+                if ((owed & ~thanked & bit) == 0) continue;
+                thanked |= bit;
+                return DialogueLines.Thanks(w, kind);
+            }
+            return null;
         }
 
         private void Close()
@@ -177,6 +192,8 @@ namespace Deepbound.UI
                     line = "*Marta pours a glass of milk and pushes it over.* Drink up. The Deep wants you steady.";
                 }));
             if (who == FolkId.Hobb && Anvil.Near(transform.position) != null) options.Add(("Work the forge.", () => { Close(); Hud?.OpenForge(); }));
+            if (who == FolkId.Brann && progress.CanChangeClass && TryGetComponent<CharacterSelect>(out var select))
+                options.Add(("Train me as another class.", () => { Close(); select.Show(); }));
             var craft = DialogueLines.CraftLabel(who);
             if (craft != null) options.Add((craft, () => { line = DialogueLines.Craft(who, player); }));
             options.Add(("Got any work?", () => { page = Page.Work; line = null; }));
@@ -220,16 +237,15 @@ namespace Deepbound.UI
             if (idx >= 0)
             {
                 var q = d.Quests[idx];
-                say = q.Status == DungeonDirector.ContractStatus.Taken ? "You've got my job. It starts when you reach the next floor."
-                    : "You're on my job: " + DungeonDirector.QuestTask(q) + "  (" + q.Progress + " / " + q.Goal + ")";
+                say = q.Status == DungeonDirector.ContractStatus.Taken ? "It's waiting on the next floor. I'll be here."
+                    : DungeonDirector.QuestTask(q);
                 return false;
             }
-            if (progress != null && progress.Grudge(who) >= 3) { say = DialogueLines.Grudged(who); return false; }
             string why = d.CannotTakeQuest(who);
             if (why != null)
             {
                 say = why.StartsWith("That was all") ? "That's all I have for you this visit. Come back after the next floor."
-                    : why.StartsWith("Three") ? "You've three jobs on already. Finish one and come back." : why;
+                    : why.StartsWith("Two") ? "Your hands are full with two quests. Come back after the next floor." : why;
                 return false;
             }
             var offer = d.OfferOf(who);
@@ -269,7 +285,7 @@ namespace Deepbound.UI
                 if (offer)
                 {
                     var q = d.OfferOf(who);
-                    task = (q.Special ? "SPECIAL  -  " : "") + DungeonDirector.ContractName(q.Contract).ToUpperInvariant() + ":  " + DungeonDirector.QuestTask(q) + " on the next floor";
+                    task = DungeonDirector.QuestName(q).ToUpperInvariant() + (q.Special ? "  ★" : "") + "\n" + DungeonDirector.QuestTask(q) + " It is marked on the next floor's map.";
                     reward = "Reward: " + DungeonDirector.QuestReward(q) + "  +  " + NameOf(who) + "'s favour";
                 }
             }

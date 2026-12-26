@@ -6,13 +6,14 @@ holds the history. Rule: never place props by numbers alone; run `-camptour` and
 
 ## Layout (`World/Lobby.cs`)
 A round curtain wall with six towers, a gatehouse onto a dark pine road (Corwin's carriage), a gothic keep, a market
-square (Silas and Hobb on the trade row west, the pond and dock east of the central road), Brann's training yard, Ysolde's standing stones, the shrine
+square (Silas and Hobb on the trade row west), the fishing pond by the west wall between Vey's shop and the yard, a paved and
+planted walk from the central road east to the shrine (`World/ShrineWalk`), Brann's training yard, Ysolde's standing stones, the shrine
 and Aldric, the tailor shop with a live mirror, the Gutted Lantern tavern, the gaming tent, the bounty board, the Hall
 of Records slab, the Omen Stone, the spawn fire with log seats, the Tally Goods stall. Every literal position goes
 through `Lobby.S(x,y,z)` (`Radius` 35, `Spread` 1.35). `Lobby.Footprints` + smoke "camp props clear" catch clutter that
 overlaps. Ironwork, lamps and workstation props are built in `World/CampKit*.cs` (lamp posts, lanterns, anvil and
 brazier, gong and frame; `.Smithy`: forge, bellows, grindstone; `.Yard`: training dummy, hearth stones, log seats; `.Counter`: Silas's
-wares; `.Fire`: the campfire; `.Tavern`: Marta's bar, shelves and kegs; `.Notices`: the quest board and its sheets). Glow colours are read as linear light, so the kit converts them with `PropKit.Emissive`. Its
+wares; `.Fire`: the campfire; `.Tavern`: Marta's bar, shelves and kegs; `.Notices`: the quest board and its sheets; `.Records`: the Hall of Records slab, its words cut into the stone and gilded; `.Range`: straw bales, targets, arrow tub and the Cardinal's mitre). Glow colours are read as linear light, so the kit converts them with `PropKit.Emissive`. Its
 builders write to a `Sink`, so one shape can go into the static batch or under a transform. `IntoDecor` (`Batcher.AddDecor`)
 draws a part with the batch but leaves it out of the collider and the navmesh: only for trim in front of something solid. The baked Steel albedo is
 near white: steel in the lobby batch takes `CampKit.Iron` through `BatchTint`, and any other camp steel part needs its
@@ -28,8 +29,8 @@ open, the gate is a barrier).
   visit, and stay home in rain. Their models are built in `World/Props.Folk.cs` (see `models.md`).
 - Trade follows the PERSON: look at someone within reach and press F for a conversation (trade, work, news, about,
   farewell); the shop panels close when you walk off.
-- Striking a folk adds a grudge (prices +25% a level, make amends for gold); favour from quests lowers prices and
-  unlocks a special quest.
+- Nobody in camp can be struck, the cat included: they have no `Health`, so attacks pass by and cost nothing (smoke
+  "folk cannot be struck"). Favour from quests lowers prices and unlocks a special quest.
 - Dialogue is grounded in trade: Hobb reads your weapon, Vey your look, Ysolde your rank marks, Brann your drills,
   Silas your purse, Corwin the next floor, Aldric hears confession, Marta passes on omens.
 
@@ -37,7 +38,8 @@ open, the gate is a barrier).
 - Silas: Health, Frost and Holy potions, charm pendants, a rare item. Hobb: ember pouches, the Sigil, armour pieces,
   Tinker's Picks. Shrine: Holy Water, two seeded relics and two blessings. Corwin: Scout's Map, Smelling Salts,
   Hooded Lantern, Climbing Rope; difficulty, loot rule, Daily and Endless toggles and boss practice. Brann: drills by
-  REGIMEN (Martial / Skirmish / Arcane by class). Vey: cosmetics for Renown. The dungeon peddler sells flasks at a
+  REGIMEN (Martial / Skirmish / Arcane by class), and talking to him opens the class screen whenever a class change is allowed
+  (it also opens by itself on first arrival). Vey: cosmetics for Renown. The dungeon peddler sells flasks at a
   markup.
 - SMITHY stations, used by looking and pressing F: ANVIL (temper, path, edges), GRINDSTONE (hone a +10 blade), FORGE
   hearth (scrap pack gear for embers). Each sparks or flares on every peer.
@@ -60,27 +62,37 @@ open, the gate is a barrier).
     still happens at the hearth. Walking up still works and still plays the station's sparks.
 - Crafting (`Progression/Crafting.cs`): parts (bone, cloth, iron) from the dungeon make items at camp.
 
-## Quests (`World/DungeonDirector.Bounties.cs`, `QuestDungeon.cs`)
-Up to three party-shared quests from the board or from people. Kinds include kill counts, elites, room sweeps, urns,
-gold runs, and on the floor: CARGO (carry a fragile or heavy thing into the guardian's arena and up the lift), GATHER
-(one find a room, held until the lift), MARK (a named champion). Clauses (before the bell, unbowed, dry) pay more;
-failing costs favour. Rewards gold, embers, sigils, signature relics on special quests.
+## Quests (`World/DungeonDirector.Bounties.cs`, `QuestDungeon.cs`, `QuestCargo.cs`)
+Up to two party-shared quests for the next floor, taken from the board or from the person. There are two kinds, and each
+of the eight givers has one of each, so every quest is its own errand:
+- FETCH (`Contract.Cargo`): one lost thing of theirs (Hobb's father's hammer, Aldric's reliquary, Brann's standard)
+  waits in a far room. Carry it into the guardian's arena, before or after the fight, and it is delivered at once. Each
+  slows its bearer by its weight; a hard hit knocks it loose, unharmed. Corwin's lamp lights the way.
+- HUNT (`Contract.Mark`): one named champion waits in a far fighting room until it notices the party.
+
+The map marks each quest's place from the start (`QuestPlaces`), and follows a carried object that has left its room.
+A quest left unfinished ends with the floor and costs nothing. Every quest pays gold, embers and a Sigil each, and one
+favour with its giver. At favour 2 a giver's next quest is special: 1.5x pay and their signature relic, once a run.
+Within a run a giver offers the kind not done yet (`QuestsDone`). Back in camp the giver thanks the party by name of the
+deed (`QuestThanks`, `DialogueLines.Thanks`), and what was fetched stays in camp. The same models serve both
+(`World/CampKit.QuestGoods.cs`). The `Contract` numbers in between belonged to retired kinds and must not be reused.
 
 ## Tavern, casino and pastimes
 - The Gutted Lantern: Marta's mead (Tipsy/Merry/Sloshed: courage and a swaying view; Sloshed shuffles your keys), a
   glass of milk sobers. Once a player is Sloshed Marta cuts them off (`TavernKeep.CutOff`, a bit per client) and refuses
-  with a short line until the next camp visit (the keep is respawned each visit); milk is still served; the band plays four original tunes (`Art/TavernMusic`, synthesised) for a fee; the Board of the
+  with a short line until the next camp visit (the keep is respawned each visit); milk is still served; the band plays four recorded tunes (`Art/TavernMusic`) and takes a fee to change the song; the Board of the
   Fallen lists this machine's lost delvers.
 - Gaming tent: BLACKJACK against a skeleton dealer (shared four-seat round, 3D cards, insurance, double, split,
   surrender), BONE REELS slots with a progressive pot and a nudge, SKULL POKER dice (2-4 players, Old Wick sits in
   with a lone player), the LOCKSMITH'S COFFER (pick three locks for rising prizes).
 - Pastimes: pond fishing, the knife board, bell peal (a blessing for the next floor), arm wrestling (Big Gorm, or
   delver against delver), the gong Test of Might, the training dummies and archery range.
-- THE POND (`World/PondBuilder`, `World/CampPond`, `Lobby.PondSpot`): in the open courtyard east of the central road,
-  between the spawn fire road and the shrine, so it is in view from the fire. An ellipse of calm dark water
-  (`RadiusX` 5.4 x `RadiusZ` 4.2 m) on its own lawn (`PondLawn`, `LawnX` 7.4 x `LawnZ` 5.8 m) with a mossy rim of stones,
-  cattail reeds, lily pads with flowers, a plank dock that starts at the road edge and runs east to the middle, rope
-  rails, a lantern post, a bucket and crate, a weeping willow on the north-east bank, a bench on the north bank facing
+- THE POND (`World/PondBuilder`, `World/CampPond`, `Lobby.PondSpot`): by the west curtain wall, between Vey's shop and
+  the yard, away from the fire, the road and the stalls. `PondBuilder` builds it along its own x axis, dock first, and
+  `Lobby.PondTurn` lays it north to south; use `Lobby.PondPoint(x, y, z)` for any place in or round it. An ellipse of
+  calm dark water (10.8 x 8.4 m) on its own lawn (14.8 x 11.6 m) with a mossy rim of stones, cattail reeds, lily pads
+  with flowers, a plank dock entered from the north that runs to the middle, rope rails, a lantern post, a bucket and
+  crate, a weeping willow, a bench facing
   the water, ferns, wildflowers, grass tufts, four garden lanterns and a cool moon light. The water uses a calmer clone
   of the Water material (low bump, gentle highlights). The curtain wall is whole: the old garden annex outside it is gone.
   `CampPond` swims six dark and koi-coloured fish under the surface, sends a ripple ring now and then and drifts
@@ -108,10 +120,10 @@ failing costs favour. Rewards gold, embers, sigils, signature relics on special 
 
 ## Camp life
 - WEATHER (`World/CampWeather`): clear, mist or rain (15% of visits, falls in showers); always clear in tests.
-- CAMP MEMORY: boss deeds and delivered quest finds put trophies up in camp for good; the First Expedition roll in the
+- CAMP MEMORY: boss deeds and fetched quest objects put trophies up in camp for good; the First Expedition roll in the
   gaming tent.
-- The castle cat walks a route, can be petted (a coin once a visit), follows its petter, perches on the carriage, and
-  snubs anyone who strikes it. Ravens, fireflies, chimney smoke, falling leaves, gate fog.
+- The castle cat walks a route, can be petted (a coin once a visit), follows its petter, and perches on the
+  carriage. Ravens, fireflies, chimney smoke, falling leaves, gate fog.
 - CARRIAGE: everyone seated starts a 3 s countdown and a 7.5 s ride to the floor. Seated players cannot act.
 
 ## Tools

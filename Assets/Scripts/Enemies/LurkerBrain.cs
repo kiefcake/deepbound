@@ -8,7 +8,7 @@ namespace Deepbound.Enemies
 {
     public class LurkerBrain : EnemyBrain
     {
-        public const float TriggerRadius = 3.2f, DropWarning = 0.9f, DropSeconds = 0.32f, DropRadius = 2f, DropDaze = 1.2f, DropShare = 1.6f, CeilingGap = 0.25f, MaxClimb = 14f;
+        public const float TriggerRadius = 3.2f, DropWarning = 0.9f, DropSeconds = 0.32f, DropRadius = 2f, DropDaze = 1.2f, DropShare = 1.6f, CeilingGap = 0.25f, MaxClimb = 14f, MinClimb = 3f;
 
         private static readonly Color LurkerSkin = new Color(0.5f, 0.54f, 0.6f), LurkerEyes = new Color(0.95f, 0.85f, 0.25f);
 
@@ -42,7 +42,17 @@ namespace Deepbound.Enemies
         private void ServerHang()
         {
             floorY = transform.position.y;
-            if (!Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.up, out var hit, MaxClimb, ~0, QueryTriggerInteraction.Ignore) || !hit.collider.name.StartsWith("Structure")) return;
+            if (!Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.up, out var hit, MaxClimb, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Debug.Log("[Lurker] no ceiling above " + transform.position);
+                return;
+            }
+            // Vault ribs and roof beams are dressing; a low lintel or shelf is no ceiling.
+            if (hit.point.y - floorY < MinClimb || !(hit.collider.name.StartsWith("Structure") || hit.collider.name.StartsWith("Dressing")))
+            {
+                Debug.Log("[Lurker] cannot hang at " + transform.position + " under " + hit.collider.name + " of " + hit.collider.transform.root.name + ", " + (hit.point.y - floorY).ToString("F1") + " m up");
+                return;
+            }
             ceilingY = hit.point.y - CeilingGap;
             agent.enabled = false;
             transform.position = new Vector3(transform.position.x, ceilingY, transform.position.z);
@@ -111,7 +121,7 @@ namespace Deepbound.Enemies
             foreach (var victim in CombatQuery.Circle(at, DropRadius, Team.Players))
             {
                 victim.ServerDamage(damage * DropShare, at, NetworkObjectId);
-                if (victim.TryGetComponent<PlayerDebuffs>(out var debuffs)) debuffs.ServerDaze(DropDaze);
+                if (victim.TryGetComponent<PlayerDebuffs>(out var debuffs)) DisableGap.Daze(debuffs, DropDaze);
             }
             agent.enabled = true;
             agent.Warp(at);

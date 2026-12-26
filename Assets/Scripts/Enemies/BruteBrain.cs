@@ -140,7 +140,7 @@ namespace Deepbound.Enemies
             {
                 victim.ServerDamage(CrushHit, at, NetworkObjectId);
                 if (!Seizing && Random.value < PinChance && BeginSeize(victim, Player.PlayerDebuffs.SeizePin)) { nextPinTick = Time.time + 1f; continue; }
-                if (victim.TryGetComponent<Player.PlayerDebuffs>(out var daze)) daze.ServerDaze(1.6f);
+                if (victim.TryGetComponent<Player.PlayerDebuffs>(out var daze)) DisableGap.Daze(daze, 1.6f);
                 var push = victim.transform.position - at;
                 push.y = 0f;
                 if (victim.TryGetComponent<Player.KnockbackReceiver>(out var k)) k.KnockbackRpc(push.normalized * 9f + Vector3.up * 3f);

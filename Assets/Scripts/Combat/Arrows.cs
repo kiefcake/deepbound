@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace Deepbound.Combat
 {
-    public enum ProjectileKind : byte { Arrow = 0, Firebolt = 1, Frostbolt = 2, ShadowBolt = 3, Smite = 4, Knife = 5, Spit = 6, Vial = 7, Tonic = 8, Soul = 9, Seedpod = 10, Ember = 11, Fang = 12, Glint = 13 }
+    public enum ProjectileKind : byte { Arrow = 0, Firebolt = 1, Frostbolt = 2, ShadowBolt = 3, Smite = 4, Knife = 5, Spit = 6, Vial = 7, Tonic = 8, Soul = 9, Seedpod = 10, Ember = 11, Fang = 12, Glint = 13, Hail = 14, Keen = 15, Seeker = 16, Needle = 17, Bile = 18, Skim = 19 }
 
-    public class Arrows : MonoBehaviour
+    public partial class Arrows : MonoBehaviour
     {
         public const float Speed = 21f;
 
@@ -14,13 +14,6 @@ namespace Deepbound.Combat
         public static int LiveCount => instance != null ? instance.live.Count : 0;
 
         public const float FalloffStart = 0.45f, FalloffFloor = 0.6f;
-        private static bool LongShadow(ulong shooter)
-        {
-            var nm = Unity.Netcode.NetworkManager.Singleton;
-            return nm != null && nm.SpawnManager != null && nm.SpawnManager.SpawnedObjects.TryGetValue(shooter, out var o) &&
-                o.TryGetComponent<Progression.PlayerProgress>(out var p) && p.HasRelic(Loot.Relic.LongShadow);
-        }
-
         public static float Falloff(float travelled, float range) =>
             Mathf.Lerp(1f, FalloffFloor, Mathf.InverseLerp(range * FalloffStart, range, travelled));
 
@@ -77,6 +70,10 @@ namespace Deepbound.Combat
             public bool Pierce;
 
             public float Gravity;
+
+            public Health Quarry;
+            public float Turn;
+
             public HashSet<Health> AlreadyHit;
 
             public bool Grazed;
@@ -179,7 +176,11 @@ namespace Deepbound.Combat
         public static void Clear()
         {
             if (instance == null) return;
-            foreach (var a in instance.live) if (a.Visual != null) Destroy(a.Visual.gameObject);
+            foreach (var a in instance.live)
+            {
+                var gone = a;
+                Retire(ref gone);
+            }
             instance.live.Clear();
         }
 
@@ -194,6 +195,7 @@ namespace Deepbound.Combat
                     a.Velocity += Vector3.down * a.Gravity * dt;
                     if (a.Visual != null && a.Velocity.sqrMagnitude > 0.01f) a.Visual.rotation = Quaternion.LookRotation(a.Velocity);
                 }
+                if (a.Turn > 0f) Steer(ref a, dt);
                 var step = a.Velocity * dt;
                 bool done = false;
 
@@ -208,6 +210,11 @@ namespace Deepbound.Combat
                         if (a.Kind == ProjectileKind.Smite) Art.ClassFx.SmiteLanded(wall.point);
                         Destroy(a.Visual.gameObject);
                         a.Visual = null;
+                    }
+                    if (a.Visual != null && PatternShotArt.Draws(a.Kind))
+                    {
+                        Vfx.Embers(wall.point, 2, HostileColor(a.Kind), 1.5f, 0.04f, 0.3f);
+                        Retire(ref a);
                     }
                     if (a.Visual != null)
                     {
@@ -242,7 +249,7 @@ namespace Deepbound.Combat
                     if (a.ServerSide && a.OnEnd != null) { try { a.OnEnd(a.Position); } catch (System.Exception e) { Debug.LogException(e); } }
                     if (a.Burst.a > 0f && a.Visual != null) Art.BoltFx.Impact(a.Position, a.Kind, a.Burst);
                     if (a.Kind == ProjectileKind.Smite && a.Visual != null) Art.ClassFx.SmiteLanded(a.Position);
-                    if (a.Visual != null) Destroy(a.Visual.gameObject);
+                    Retire(ref a);
                     live.RemoveAt(i);
                 }
                 else
@@ -265,7 +272,7 @@ namespace Deepbound.Combat
                     return true;
                 }
 
-                float falloff = a.Targets == Team.Enemies && !LongShadow(a.Shooter) ? Falloff(a.Travelled, a.Range > 0f ? a.Range : MaxRange) : 1f;
+                float falloff = a.Targets == Team.Enemies ? Falloff(a.Travelled, a.Range > 0f ? a.Range : MaxRange) : 1f;
                 if (a.OnHit != null)
                 {
                     var spellZone = HitZones.Along(h, from - a.Velocity.normalized * 0.5f, to + a.Velocity.normalized * 0.5f, out var spellPoint);

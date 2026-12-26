@@ -470,60 +470,25 @@ namespace Deepbound.Enemies
             if (!IsDead && IsSpawned && CurrentStance == Stance.Transition && rest > 0.1f) PlayHeldRpc(RigAction.Transform, rest, 0.55f, 0f);
         }
 
+        protected override void DressRig(HumanoidRig rig) => BossArt.Gravewarden(rig);
+
         protected override void ApplyForm(HumanoidRig rig, byte form)
         {
             bool lastStand = form >= 1;
-            var mount = rig.ArmL != null ? rig.ArmL.Find("ShieldMount") : null;
-            if (mount != null) mount.gameObject.SetActive(!lastStand);
+            BossArt.OpenVault(rig, lastStand);
             rig.Blocking = !lastStand && GuardUp.Value;
-            var grip = rig.ArmR != null ? rig.ArmR.Find("Grip") : null;
-            var flail = grip != null ? grip.Find("GraveFlail") : null;
-            if (!lastStand)
-            {
-                if (flail != null) Destroy(flail.gameObject);
-                return;
-            }
-            if (grip != null && flail == null) BuildFlail(grip);
+            if (!lastStand) return;
             rig.GlowColor = LastStandGlow * 1.6f;
             rig.RefreshGlow();
             if (health != null) HitZones.Forget(health);
         }
 
-        private static void Tinted(GameObject part, Color c) => ArtLibrary.Tint(part.GetComponent<Renderer>(), c);
-
-        private static void BuildFlail(Transform grip)
-        {
-            var root = MeshKit.Pivot(grip, "GraveFlail", Vector3.zero);
-            MeshKit.Part(root, "LongHaft", MeshKit.Cylinder(0.028f, 0.025f, 0.5f, 6), Mat.Wood, new Vector3(0f, -0.6f, 0f));
-            Tinted(MeshKit.Part(root, "Pommel", MeshKit.Ball(0.05f, 8, 6), Mat.Steel, new Vector3(0f, -0.62f, 0f)), Rust);
-            for (int i = 0; i < 4; i++)
-                Tinted(MeshKit.Part(root, "Link" + i, MeshKit.Cylinder(0.022f, 0.022f, 0.1f, 6), Mat.Steel, new Vector3(0.03f * i, 0.66f + i * 0.1f, 0f), new Vector3(0f, i * 90f, -8f * i)), Rust * 0.8f);
-            var ball = new Vector3(0.14f, 1.12f, 0f);
-            Tinted(MeshKit.Part(root, "FlailHead", MeshKit.Ball(0.15f, 10, 8), Mat.Steel, ball), Rust * 0.9f);
-            for (int i = 0; i < 10; i++)
-            {
-                var dir = Quaternion.Euler(i < 5 ? 35f : -35f, i * 72f + (i < 5 ? 0f : 36f), 0f) * Vector3.forward;
-                Tinted(MeshKit.Part(root, "Spike" + i, MeshKit.Cylinder(0.035f, 0f, 0.14f, 5), Mat.Steel, ball + dir * 0.13f, Quaternion.FromToRotation(Vector3.up, dir).eulerAngles), Rust * 1.1f);
-            }
-        }
-
-        private static void BuildShield(Transform parent)
-        {
-            var shield = MeshKit.Pivot(parent, "ThrownShield", Vector3.zero, new Vector3(-14f, 0f, 0f));
-            MeshKit.Part(shield, "Board", MeshKit.Box(new Vector3(2.3f, 1.9f, 0.14f)), Mat.Wood, new Vector3(0f, 0.85f, 0f));
-            Tinted(MeshKit.Part(shield, "Face", MeshKit.Box(new Vector3(2.2f, 1.8f, 0.06f)), Mat.Steel, new Vector3(0f, 0.85f, 0.1f)), Rust);
-            for (int i = 0; i < 3; i++)
-                Tinted(MeshKit.Part(shield, "Band" + i, MeshKit.Box(new Vector3(2.32f, 0.1f, 0.06f)), Mat.Steel, new Vector3(0f, 0.2f + i * 0.65f, 0.14f)), Rust * 0.8f);
-            Tinted(MeshKit.Part(shield, "Boss", MeshKit.Ball(0.3f, 10, 6), Mat.Steel, new Vector3(0f, 0.95f, 0.16f), Vector3.zero, new Vector3(1f, 1f, 0.6f)), Rust);
-            MeshKit.Part(shield, "Emblem", MeshKit.Ball(0.24f, 8, 6), Mat.Bone, new Vector3(0f, 1.5f, 0.18f), Vector3.zero, new Vector3(1f, 1f, 0.5f));
-        }
-
         private static void DressShield(Transform piece)
         {
             var art = piece.Find("MasonryArt");
-            if (art == null || art.Find("ThrownShield") != null) return;
+            if (art == null || art.Find("Door") != null) return;
             foreach (var r in art.GetComponentsInChildren<Renderer>()) r.enabled = false;
-            BuildShield(art);
+            BlenderKit.Place(art, "GraveDoor");
         }
 
         protected override void OnBroken()
@@ -672,7 +637,7 @@ namespace Deepbound.Enemies
         [Rpc(SendTo.ClientsAndHost)]
         private void ShieldThrowRpc(Vector3 from, Vector3 end, ulong piece)
         {
-            var mount = Rig != null && Rig.ArmL != null ? Rig.ArmL.Find("ShieldMount") : null;
+            var mount = Rig != null && Rig.ArmL != null ? Rig.ArmL.Find(BossArt.ShieldMount) : null;
             if (mount != null) mount.gameObject.SetActive(false);
             Sfx.Play(Sound.Swing, from, 1f, 0.5f);
             StartCoroutine(FlyShield(from, end, piece));
@@ -685,7 +650,14 @@ namespace Deepbound.Enemies
             var facing = Quaternion.LookRotation(dir.sqrMagnitude > 0.01f ? -dir : Vector3.back);
             var flying = new GameObject("FlyingShield").transform;
             flying.SetPositionAndRotation(from, facing);
-            BuildShield(flying);
+            var mount = Rig != null ? Rig.ArmL.Find(BossArt.ShieldMount) : null;
+            if (mount != null)
+            {
+                var door = Instantiate(mount.gameObject, flying);
+                door.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                door.transform.localScale = mount.lossyScale;
+                door.SetActive(true);
+            }
             for (float t = 0f; t < ThrowFlight; t += Time.deltaTime)
             {
                 float k = t / ThrowFlight;

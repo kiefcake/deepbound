@@ -30,7 +30,7 @@ namespace Deepbound.World
 
         public static int Act(int depth) => Endless ? Mathf.Max(0, depth) / 2 % ActCount : Mathf.Clamp(Mathf.Max(0, depth) / 2, 0, ActCount - 1);
 
-        public static bool IsWardenFloor(int depth) => depth % 2 == 0;
+        public static bool OpensAct(int depth) => depth % 2 == 0;
 
         public static float Tier(int depth) => Mathf.Max(0, depth) * 0.5f;
 
@@ -80,11 +80,8 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject wraithPrefab;
         [SerializeField] private NetworkObject shieldbearerPrefab;
 
-        [SerializeField] private NetworkObject[] wardenPrefabs;
-
         [SerializeField] private NetworkObject entlingPrefab;
 
-        [SerializeField] private NetworkObject orbweaverPrefab;
         [SerializeField] private NetworkObject mimicPrefab;
         [SerializeField] private NetworkObject hoarderPrefab;
         [SerializeField] private NetworkObject gargoylePrefab;
@@ -102,7 +99,7 @@ namespace Deepbound.World
             b.ServerScale(1, 0);
             return b;
         }
-        [SerializeField] private NetworkObject plaguebearerPrefab, frostWightPrefab, hexerPrefab;
+        [SerializeField] private NetworkObject plaguebearerPrefab, hexerPrefab;
 
         [SerializeField] private NetworkObject acolytePrefab;
         [SerializeField] private NetworkObject soulRiftPrefab;
@@ -115,11 +112,36 @@ namespace Deepbound.World
                && (r.Feature == RoomFeature.None || (kind == RoomKind.Combat && (r.Feature == RoomFeature.GreatHall || r.Feature == RoomFeature.Crypt)))
                && !(layout.PeddlerSpot.HasValue && r.Contains(layout.PeddlerSpot.Value, 0.5f));
 
-        private const float RemainsFoot = 0.9f, PageFoot = 0.45f, AltarFoot = 0.85f, WheelFoot = 1.55f;
+        private const float RemainsFoot = 0.9f, PageFoot = 0.45f, AltarFoot = 0.85f, AltarSet = 1.8f, WheelFoot = 1.55f;
         private const float WheelHeight = 4f, WheelLift = 2.11f;
         private const float SteerMin = 0.35f, SteerHeight = 1.6f;
         private bool seating;
         private static readonly Vector3 WheelClear = new Vector3(1.1f, 1.85f, 0.38f);
+
+        // The middle of a wall without a door, else beside a door: never on the way in, where it would hide the room.
+        private static (Vector3 At, Quaternion Facing) AltarSpot(DungeonLayout.Room room)
+        {
+            (Vector3, Quaternion)? beside = null;
+            for (int pass = 0; pass < 2; pass++)
+                for (int side = 0; side < 4; side++)
+                {
+                    if (room.Doors[side] != (pass == 1)) continue;
+                    var d = DungeonLayout.Dir[side];
+                    var outward = new Vector3(d.x, 0f, d.y);
+                    bool alongX = side == 0 || side == 2;
+                    float half = (alongX ? room.Size.y : room.Size.x) / 2f, aside = (alongX ? room.Size.x : room.Size.y) / 2f - 2.4f;
+                    var tangent = alongX ? Vector3.right : Vector3.forward;
+                    foreach (float t in new[] { 0f, aside, -aside })
+                    {
+                        if (pass == 1 && t == 0f) continue;
+                        var at = OnFloor(room, room.Center + outward * (half - AltarSet) + tangent * t);
+                        var spot = (at, Quaternion.LookRotation(-outward));
+                        beside ??= t != 0f ? spot : null;
+                        if (Occupancy.Fits(at, AltarFoot, 1f, room, Occupancy.Rule.Loose)) return spot;
+                    }
+                }
+            return beside.Value;
+        }
 
         private void SpawnFateWheel(DungeonLayout.Room room)
         {
@@ -189,12 +211,11 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject abyssEyePrefab;
 
         [SerializeField] private NetworkObject bonePiperPrefab;
-        [SerializeField] private NetworkObject cantorPrefab;
 
-        [SerializeField] private NetworkObject magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, sirenPrefab, bearerPrefab, flagellantPrefab;
+        [SerializeField] private NetworkObject magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, bearerPrefab, flagellantPrefab;
         [SerializeField] private NetworkObject fateWheelPrefab;
 
-        private static bool WheelFloorOk(DungeonLayout.Room r) => !DungeonLayout.PitFloor(r.Feature) && r.Feature != RoomFeature.Crypt && r.Feature != RoomFeature.SunkenCourt
+        private static bool WheelFloorOk(DungeonLayout.Room r) => !DungeonLayout.PitFloor(r.Feature) && r.Feature != RoomFeature.Annex && r.Feature != RoomFeature.Crypt && r.Feature != RoomFeature.SunkenCourt
             && r.Feature != RoomFeature.Cistern && r.Feature != RoomFeature.Lavafield && r.Feature != RoomFeature.Terrace && r.Feature != RoomFeature.Ziggurat && r.Feature != RoomFeature.Undercroft && r.Feature != RoomFeature.Descent && r.Feature != RoomFeature.Rampart && r.Feature != RoomFeature.Stairwell && !r.Under && r.Height >= WheelHeight + 0.3f;
 
         private static Vector3 OnFloor(DungeonLayout.Room room, Vector3 at)
@@ -205,24 +226,6 @@ namespace Deepbound.World
         }
         [SerializeField] private NetworkObject bountyNoticePrefab;
         [SerializeField] private NetworkObject omenStonePrefab;
-
-        public void ServerSpawnSplit(Vector3 at, int players, int depth)
-        {
-            if (skeletonPrefab == null) return;
-            var points = new Vector3[2];
-            for (int i = 0; i < 2; i++)
-            {
-                var p = DropSpots.Stand(at, at + Quaternion.Euler(0f, i * 180f + 90f, 0f) * Vector3.forward * 1.1f, 0.3f, 0.8f);
-                var obj = Spawn(skeletonPrefab, p, Quaternion.identity);
-                var brain = obj.GetComponent<EnemyBrain>();
-                brain.NoLoot = true;
-                brain.ServerScale(players, depth);
-                brain.ServerAggroNearest();
-                spawned.Add(obj);
-                points[i] = p;
-            }
-            RiseFxRpc(points);
-        }
 
         [SerializeField] private NetworkObject arenaEnginePrefab;
         private float nextSnuff;
@@ -504,15 +507,13 @@ namespace Deepbound.World
         [SerializeField] private NetworkObject[] bossPrefabs;
 
         private System.Collections.Generic.IEnumerable<NetworkObject> AllEnemyPrefabNetworkObjects() => new[] { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab, stalkerPrefab };
+                shieldbearerPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, hexerPrefab, entlingPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab, stalkerPrefab };
 
         public System.Collections.Generic.IEnumerable<EnemyBrain> AllEnemyPrefabs()
         {
             var all = new System.Collections.Generic.List<NetworkObject> { skeletonPrefab, archerPrefab, ghoulPrefab, brutePrefab, necromancerPrefab, wraithPrefab,
-                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, frostWightPrefab, hexerPrefab, mournerPrefab, entlingPrefab, orbweaverPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, cantorPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, sirenPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab, stalkerPrefab };
+                shieldbearerPrefab, mimicPrefab, hoarderPrefab, gargoylePrefab, plaguebearerPrefab, hexerPrefab, mournerPrefab, entlingPrefab, acolytePrefab, abyssEyePrefab, bonePiperPrefab, magusPrefab, lampreyPrefab, hagPrefab, ringerPrefab, slimePrefab, lurkerPrefab, impPrefab, fiendPrefab, sundererPrefab, tormentorPrefab, bearerPrefab, flagellantPrefab, splitterPrefab, lanternwightPrefab, chainWardenPrefab, stalkerPrefab };
             if (bossPrefabs != null) all.AddRange(bossPrefabs);
-            if (wardenPrefabs != null) all.AddRange(wardenPrefabs);
-            if (lairPrefabs != null) all.AddRange(lairPrefabs);
             if (pitBossPrefab != null) all.Add(pitBossPrefab);
             if (reliquaryBossPrefab != null) all.Add(reliquaryBossPrefab);
             foreach (var p in all) if (p != null && p.TryGetComponent<EnemyBrain>(out var b)) yield return b;
@@ -589,6 +590,7 @@ namespace Deepbound.World
             if (IsServer) GearDrop.Prefab = gearDropPrefab;
             if (IsServer) Player.PlayerVoice.ServerHeard += ServerNoise;
             if (IsServer) Combat.Health.ServerAnyDamaged += ServerHitMark;
+            if (IsServer) Combat.Health.ServerAnyDamaged += ServerCountDeath;
             Instance = this;
             Floor.OnValueChanged += (_, now) => BuildLocal(now);
             TripSprung.OnValueChanged += (_, now) => Art.TripWireArt.Sprung(now);
@@ -628,6 +630,7 @@ namespace Deepbound.World
         public override void OnNetworkDespawn()
         {
             if (IsServer) Combat.Health.ServerAnyDamaged -= ServerHitMark;
+            if (IsServer) Combat.Health.ServerAnyDamaged -= ServerCountDeath;
             if (IsServer) Player.PlayerVoice.ServerHeard -= ServerNoise;
             if (Instance == this) Instance = null;
             if (built != null) Destroy(built);
@@ -643,8 +646,8 @@ namespace Deepbound.World
             {
                 "skeleton" => skeletonPrefab, "archer" => archerPrefab, "ghoul" => ghoulPrefab, "brute" => brutePrefab,
                 "necromancer" => necromancerPrefab, "wraith" => wraithPrefab, "shieldbearer" => shieldbearerPrefab, "gargoyle" => gargoylePrefab,
-                "plaguebearer" => plaguebearerPrefab, "frostwight" => frostWightPrefab, "hexer" => hexerPrefab, "mourner" => mournerPrefab,
-                "entling" => entlingPrefab, "orbweaver" => orbweaverPrefab, "mimic" => mimicPrefab, "hoarder" => hoarderPrefab, "acolyte" => acolytePrefab, "eye" => abyssEyePrefab, "piper" => bonePiperPrefab, "cantor" => cantorPrefab, "slime" => slimePrefab, "lurker" => lurkerPrefab, "magus" => magusPrefab, "lamprey" => lampreyPrefab, "hag" => hagPrefab, "ringer" => ringerPrefab, "imp" => impPrefab, "fiend" => fiendPrefab, "sunderer" => sundererPrefab, "tormentor" => tormentorPrefab, "siren" => sirenPrefab, "bearer" => bearerPrefab, "flagellant" => flagellantPrefab, "splitter" => splitterPrefab, "lanternwight" => lanternwightPrefab, "warden" => chainWardenPrefab, _ => null,
+                "plaguebearer" => plaguebearerPrefab, "hexer" => hexerPrefab, "mourner" => mournerPrefab,
+                "entling" => entlingPrefab, "mimic" => mimicPrefab, "hoarder" => hoarderPrefab, "acolyte" => acolytePrefab, "eye" => abyssEyePrefab, "piper" => bonePiperPrefab, "slime" => slimePrefab, "lurker" => lurkerPrefab, "magus" => magusPrefab, "lamprey" => lampreyPrefab, "hag" => hagPrefab, "ringer" => ringerPrefab, "imp" => impPrefab, "fiend" => fiendPrefab, "sunderer" => sundererPrefab, "tormentor" => tormentorPrefab, "bearer" => bearerPrefab, "flagellant" => flagellantPrefab, "splitter" => splitterPrefab, "lanternwight" => lanternwightPrefab, "warden" => chainWardenPrefab, _ => null,
             };
             if (prefab == null) return null;
             if (NavMesh.SamplePosition(at, out var hit, 4f, NavMesh.AllAreas)) at = hit.position;
@@ -658,7 +661,7 @@ namespace Deepbound.World
             return b;
         }
 
-        public static readonly string[] DebugSpawnKinds = { "skeleton", "archer", "ghoul", "brute", "necromancer", "wraith", "shieldbearer", "gargoyle", "plaguebearer", "frostwight", "hexer", "mourner", "entling", "mimic", "hoarder", "orbweaver", "acolyte", "eye", "piper", "cantor", "slime", "lurker", "imp", "fiend", "sunderer", "tormentor" };
+        public static readonly string[] DebugSpawnKinds = { "skeleton", "archer", "ghoul", "brute", "necromancer", "wraith", "shieldbearer", "gargoyle", "plaguebearer", "hexer", "mourner", "entling", "mimic", "hoarder", "acolyte", "eye", "piper", "slime", "lurker", "imp", "fiend", "sunderer", "tormentor" };
 
         private void EnterLobby(bool keepRun = false)
         {
@@ -693,7 +696,6 @@ namespace Deepbound.World
             foreach (var p in PlayerLife.All)
             {
                 if (p.TryGetComponent<PlayerProgress>(out var blessed)) { blessed.ServerClearBlessing(); blessed.ServerSetMirrorCursed(false); }
-                if (keepRun && p.TryGetComponent<PlayerProgress>(out var sore)) sore.ServerEaseGrudges();
                 if (!keepRun && p.TryGetComponent<PlayerProgress>(out var progress) && progress.Stats != null) progress.ServerResetRun();
                 p.ServerRevive(1f);
                 p.Health.ServerSetFraction(1f);
@@ -874,7 +876,7 @@ namespace Deepbound.World
 
             BuildLocal(Floor.Value);
 
-            TallyArriveAfter.Value = TallyBaseSeconds + TallyPerRoom * Layout.Rooms.Count + (AnyoneHolds(Relic.TallymansLedger) ? TallyLedgerDelay : 0f)
+            TallyArriveAfter.Value = TallyBaseSeconds + TallyPerRoom * Layout.Rooms.Count
                 - (DifficultyIndex.Value >= Difficulty.TormentIndex ? Difficulty.TormentTallySooner : 0f) - LapTallyCut(Layout.Depth);
             TallyArriveAfter.Value = Mathf.Max(180f, TallyArriveAfter.Value);
 
@@ -882,7 +884,6 @@ namespace Deepbound.World
             Occupancy.NavMeshReady();
             seating = true;
             FoesLeftOut = 0;
-            SetupLair(Layout);
             SpawnObjects(Layout);
             SetupEncounters(Layout);
             SetupFeatures(Layout);
@@ -894,7 +895,7 @@ namespace Deepbound.World
             SpawnEnemies(Layout);
             AssignKeys(Layout);
             seating = false;
-            if (!Practice.Value && !tutorial) BeginContract(Layout.Depth);
+            if (!Practice.Value && !tutorial) BeginContract();
 
             Scried.Value = false;
             foreach (var p in PlayerLife.All)
@@ -995,50 +996,46 @@ namespace Deepbound.World
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
             surface.minRegionArea = 6f;
-            AddSolidVolumes();
+            AddAreaVolumes();
             surface.BuildNavMesh();
         }
 
-        private void AddSolidVolumes()
+        private void AddAreaVolumes()
         {
-            var host = Layout?.Stairwell;
-            if (host == null || built == null) return;
-            int solid = NavMesh.GetAreaFromName("Not Walkable");
-            foreach (var box in DungeonLayout.StairMassVolumes(host))
-            {
-                var go = new GameObject("StairMassVolume");
-                go.transform.SetParent(built.transform, false);
-                go.transform.position = box.center;
-                var volume = go.AddComponent<NavMeshModifierVolume>();
-                volume.center = Vector3.zero;
-                volume.size = box.size;
-                volume.area = solid;
-            }
+            if (Layout == null || built == null) return;
+            if (Layout.Stairwell != null)
+                foreach (var mass in DungeonLayout.StairMassVolumes(Layout.Stairwell)) AddAreaVolume(mass, "Not Walkable");
+            foreach (var room in Layout.Rooms)
+                if (room.Feature == RoomFeature.Lavafield) AddAreaVolume(DungeonLayout.LavaBed(room), LavaArea);
+        }
+
+        private void AddAreaVolume(Bounds box, string area)
+        {
+            var go = new GameObject("AreaVolume");
+            go.transform.SetParent(built.transform, false);
+            go.transform.position = box.center;
+            var volume = go.AddComponent<NavMeshModifierVolume>();
+            volume.center = Vector3.zero;
+            volume.size = box.size;
+            volume.area = NavMesh.GetAreaFromName(area);
+        }
+
+        private void ServerCountDeath(Combat.Health target, float dealt, ulong from)
+        {
+            if (target == null || target.IsAlive || target.Team != Combat.Team.Enemies || !pileFor.Add(target.NetworkObjectId)) return;
+            OnKillForBones(target);
+            QuestMarkKilled(target);
         }
 
         private void BakeNavMesh()
         {
             Combat.Health.FreezesWhenChilled = h => InWater(h.transform.position);
-            if (!bonesHooked)
-            {
-                bonesHooked = true;
-                Combat.Health.ServerAnyDamaged += (t, dealt, from) =>
-                {
-                    if (t != null && !t.IsAlive && t.Team == Combat.Team.Enemies && Instance == this && !pileFor.Contains(t.NetworkObjectId))
-                    {
-                        pileFor.Add(t.NetworkObjectId);
-                        OnKillForBones(t);
-                        ContractOnKill(t);
-                    }
-                    else if (t != null && !t.IsAlive && t.Team == Combat.Team.Players && Instance == this) ContractOnKill(t);
-                };
-            }
             Combat.Health.FrozenFx = h => FrozenFxRpc(h.Center);
             var surface = built.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
             surface.minRegionArea = 6f;
-            AddSolidVolumes();
+            AddAreaVolumes();
             surface.BuildNavMesh();
         }
 
@@ -1117,7 +1114,11 @@ namespace Deepbound.World
             {
                 var champion = candidates[UnityEngine.Random.Range(0, candidates.Count)];
                 champion.ServerMakeChampion();
-                if (Occupancy.TryResettle(champion, null, out string blame)) break;
+                if (Occupancy.TryResettle(champion, null, out string blame))
+                {
+                    Debug.Log($"[Director] champion {champion.GetType().Name} seated at {champion.transform.position}, body {Occupancy.FoeRadiusOf(champion):F2} x {Occupancy.FoeHeightOf(champion):F2} m");
+                    break;
+                }
                 candidates.Remove(champion);
                 LeaveOut(champion, blame);
             }
@@ -1130,7 +1131,8 @@ namespace Deepbound.World
                 {
                     if (o == null || !o.TryGetComponent<EnemyBrain>(out var tb) || !SoulboundCandidate(tb)) continue;
                     var room = layout.RoomAt(o.transform.position);
-                    if (room == null || room.Kind != RoomKind.Combat) continue;
+                    // A bound pair grows, and an annex is too small for two of that size.
+                    if (room == null || room.Kind != RoomKind.Combat || room.Feature == RoomFeature.Annex) continue;
                     if (!byRoom.TryGetValue(room, out var list)) byRoom[room] = list = new System.Collections.Generic.List<EnemyBrain>();
                     list.Add(tb);
                 }
@@ -1141,7 +1143,9 @@ namespace Deepbound.World
                     int r = UnityEngine.Random.Range(0, rooms.Count);
                     var list = rooms[r];
                     rooms.RemoveAt(r);
-                    EnemyBrain.ServerBind(list[0], list[1]);
+                    if (!EnemyBrain.ServerBind(list[0], list[1])) continue;
+                    Occupancy.Resettle(list[0]);
+                    Occupancy.Resettle(list[1]);
                 }
             }
 
@@ -1273,37 +1277,57 @@ namespace Deepbound.World
             }
 
             var spawn = layout.BossSpawn;
-            int act = Act(layout.Depth);
             var bossPrefab = IsReliquarySeed(layout.Seed) && reliquaryBossPrefab != null ? reliquaryBossPrefab
                 : layout.Seed < 0 && pitBossPrefab != null ? pitBossPrefab
-                : IsWardenFloor(layout.Depth) && wardenPrefabs != null && act < wardenPrefabs.Length && wardenPrefabs[act] != null
-                ? wardenPrefabs[act] : bossPrefabs[Mathf.Clamp(act, 0, bossPrefabs.Length - 1)];
-            var bossObj = Instantiate(bossPrefab, spawn, Quaternion.LookRotation(layout.BossRoom.Center - spawn + Vector3.back * 0.01f));
-            bossObj.Spawn(destroyWithScene: true);
-            boss = bossObj.GetComponent<BossBrain>();
-
-            if (boss is VharothBrain)
-                boss.SetMinionPrefab(ghoulPrefab != null ? ghoulPrefab : skeletonPrefab);
-            else if (boss is ReliquaryBrain)
-                boss.SetMinionPrefab(acolytePrefab != null ? acolytePrefab : skeletonPrefab);
-            else if (boss is WardenBrain)
-                boss.SetMinionPrefab(act == 1 && lampreyPrefab != null ? lampreyPrefab : act == 2 && shieldbearerPrefab != null ? shieldbearerPrefab
-                    : act == 3 && wraithPrefab != null ? wraithPrefab : act == 4 && plaguebearerPrefab != null ? plaguebearerPrefab : skeletonPrefab);
-            else
-                boss.SetMinionPrefab(skeletonPrefab);
-            boss.SetGuardPrefab(boss is UnsungBrain && mournerPrefab != null ? mournerPrefab
-                : boss is WardenBrain wb && wb.Act == 3 && acolytePrefab != null ? acolytePrefab : shieldbearerPrefab);
-            boss.ServerScaleBoss(players, layout.Depth);
-
+                : BossPrefab(layout.Depth);
+            boss = SpawnBoss(bossPrefab, spawn, Quaternion.LookRotation(layout.BossRoom.Center - spawn + Vector3.back * 0.01f), layout.BossRoom.Center, layout.BossRoom.Size, players, layout.Depth);
             if (boss is UnsungBrain)
             {
                 int missing = SealTotal - SealCount;
                 if (missing > 0) boss.Health.ServerSetMax(boss.Health.Max.Value * (1f + UnsungPerMissingSeal * missing), refill: true);
             }
             boss.Dormant = portcullisPrefab != null;
-            spawned.Add(bossObj);
             bossSeen = true;
             SpawnArenaQuirk(layout, players);
+        }
+
+        private NetworkObject BossPrefab(int depth) => bossPrefabs[Endless ? depth % bossPrefabs.Length : Mathf.Clamp(depth, 0, bossPrefabs.Length - 1)];
+
+        private BossBrain SpawnBoss(NetworkObject prefab, Vector3 at, Quaternion facing, Vector3 centre, Vector2 size, int players, int depth)
+        {
+            var obj = Instantiate(prefab, at, facing);
+            obj.Spawn(destroyWithScene: true);
+            spawned.Add(obj);
+            var guardian = obj.GetComponent<BossBrain>();
+            if (guardian is ArenaBossBrain keeper)
+            {
+                keeper.RoomCenter = centre;
+                keeper.RoomSize = size;
+            }
+            guardian.SetMinionPrefab(guardian switch
+            {
+                TwiceCrownedBrain or MirrorNunBrain => prefab,
+                LanternFisherBrain => lampreyPrefab,
+                ChoirmasterBrain => wraithPrefab,
+                VharothBrain => ghoulPrefab,
+                ReliquaryBrain => acolytePrefab,
+                _ => skeletonPrefab,
+            });
+            guardian.SetGuardPrefab(guardian switch
+            {
+                UnsungBrain => mournerPrefab,
+                ChoirmasterBrain => acolytePrefab,
+                _ => shieldbearerPrefab,
+            });
+            guardian.ServerScaleBoss(players, depth);
+            return guardian;
+        }
+
+        public BossBrain ServerDebugSpawnBoss(int depth, Vector3 at, Vector2 roomSize)
+        {
+            var guardian = SpawnBoss(BossPrefab(depth), at, Quaternion.identity, at, roomSize, 1, Mathf.Max(0, Floor.Value.y));
+            guardian.ServerWake();
+            return guardian;
         }
 
         private void SpawnObjects(DungeonLayout layout)
@@ -1361,7 +1385,8 @@ namespace Deepbound.World
 
                 if (room == altarRoom)
                 {
-                    Spawn(altarPrefab, Occupancy.Claim(room.Center + new Vector3(0f, 0f, room.Size.y / 2f - 1.8f), AltarFoot, room, 1f, Occupancy.Rule.Loose), Quaternion.Euler(0f, 180f, 0f));
+                    var (altarAt, altarFacing) = AltarSpot(room);
+                    Spawn(altarPrefab, Occupancy.Claim(altarAt, AltarFoot, room, 1f, Occupancy.Rule.Loose), altarFacing);
                 }
 
                 if (room.Kind == RoomKind.Boss || room.Kind == RoomKind.Start) continue;
@@ -1456,7 +1481,6 @@ namespace Deepbound.World
             }
         }
 
-        private bool bonesHooked;
         private readonly System.Collections.Generic.HashSet<ulong> pileFor = new System.Collections.Generic.HashSet<ulong>();
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -1591,7 +1615,7 @@ namespace Deepbound.World
                     switch (i % 3)
                     {
                         case 0: return hexerPrefab != null ? hexerPrefab : archerPrefab;
-                        case 1: return orbweaverPrefab != null ? orbweaverPrefab : archerPrefab;
+                        case 1: return bonePiperPrefab != null ? bonePiperPrefab : archerPrefab;
                         default: return magusPrefab != null ? magusPrefab : hexerPrefab;
                     }
             }
@@ -1635,15 +1659,13 @@ namespace Deepbound.World
         {
             float r = UnityEngine.Random.value;
             if (Act(depth) >= 1 && r < 0.18f && hexerPrefab != null) return hexerPrefab;
-            if (depth >= 1 && r < 0.3f && orbweaverPrefab != null) return orbweaverPrefab;
+            if (Act(depth) >= 1 && r < 0.3f && magusPrefab != null) return magusPrefab;
             return archerPrefab;
         }
 
         private NetworkObject PickEnemy(int depth, DungeonTheme theme, ref bool hasBrute, ref bool hasNecro, out int pack)
         {
             pack = 1;
-            int act = Act(depth);
-            float tier = Tier(depth);
             if (InCinderPit)
             {
                 float pr = UnityEngine.Random.value;
@@ -1656,74 +1678,7 @@ namespace Deepbound.World
                 return skeletonPrefab;
             }
             if (DungeonLayout.Molten(depth)) return PickDevil(ref hasBrute, ref hasNecro, out pack);
-            var stray = PickStrayDevil(act, tier, ref hasBrute, ref hasNecro);
-            if (stray != null) return stray;
-            float brute = brutePrefab != null && !hasBrute ? 0.06f + 0.03f * tier : 0f;
-            float necro = necromancerPrefab != null && !hasNecro && act >= 1 ? 0.06f + 0.03f * tier : 0f;
-            float ghoul = ghoulPrefab != null ? 0.22f : 0f;
-            float archer = archerPrefab != null ? theme.ArcherChance : 0f;
-
-            float wraith = wraithPrefab != null ? Mathf.Min(0.14f, 0.05f + 0.025f * tier) : 0f;
-            float r0 = UnityEngine.Random.value;
-            if (r0 < wraith) return wraithPrefab;
-
-            float entling = entlingPrefab != null && act >= 1 ? 0.05f + 0.02f * tier : 0f;
-            if (UnityEngine.Random.value < entling) { pack = UnityEngine.Random.value < 0.35f ? 2 : 1; return entlingPrefab; }
-
-            float roll = UnityEngine.Random.value;
-            if ((roll -= brute) < 0f) { hasBrute = true; return brutePrefab; }
-            if ((roll -= necro) < 0f) { hasNecro = true; return necromancerPrefab; }
-            if ((roll -= ghoul) < 0f) { pack = 2; return ghoulPrefab; }
-            float slime = slimePrefab != null ? 0.05f + 0.01f * tier : 0f;
-            if ((roll -= slime) < 0f) return slimePrefab;
-            float lurker = lurkerPrefab != null && depth >= 1 ? 0.04f + 0.01f * tier : 0f;
-            if ((roll -= lurker) < 0f) return lurkerPrefab;
-            if ((roll -= archer) < 0f) return archerPrefab;
-
-            float plague = plaguebearerPrefab != null ? 0.06f + 0.02f * tier : 0f;
-            float frost = frostWightPrefab != null && act >= 1 ? 0.07f + 0.02f * tier : 0f;
-            float hex = hexerPrefab != null && act >= 1 ? 0.04f + 0.02f * tier : 0f;
-            float orb = orbweaverPrefab != null && depth >= 1 ? 0.04f + 0.015f * tier : 0f;
-            if ((roll -= orb) < 0f) return orbweaverPrefab;
-            float piper = bonePiperPrefab != null && depth >= 1 ? 0.04f + 0.012f * tier : 0f;
-            if ((roll -= piper) < 0f) return bonePiperPrefab;
-
-            float cantor = cantorPrefab != null && act >= 2 ? 0.04f + 0.01f * tier : 0f;
-            if ((roll -= cantor) < 0f) return cantorPrefab;
-
-            float magus = magusPrefab != null && act >= 1 ? 0.045f + 0.01f * tier : 0f;
-            if ((roll -= magus) < 0f) return magusPrefab;
-            float lamprey = lampreyPrefab != null && act >= 1 ? 0.045f + 0.01f * tier : 0f;
-            if ((roll -= lamprey) < 0f) return lampreyPrefab;
-            float hag = hagPrefab != null && act >= 2 ? 0.04f + 0.01f * tier : 0f;
-            if ((roll -= hag) < 0f) return hagPrefab;
-            float ringer = ringerPrefab != null && act >= 3 ? 0.05f + 0.01f * tier : 0f;
-            if ((roll -= ringer) < 0f) return ringerPrefab;
-
-            float siren = sirenPrefab != null && act == 1 ? 0.06f + 0.01f * tier : 0f;
-            if ((roll -= siren) < 0f) return sirenPrefab;
-            float bearer = bearerPrefab != null && act == 2 ? 0.07f + 0.01f * tier : 0f;
-            if ((roll -= bearer) < 0f) return bearerPrefab;
-            float flagellant = flagellantPrefab != null && act == 3 ? 0.07f + 0.01f * tier : 0f;
-            if ((roll -= flagellant) < 0f) return flagellantPrefab;
-            float splitter = splitterPrefab != null && act == 4 ? 0.08f + 0.01f * tier : 0f;
-            if ((roll -= splitter) < 0f) return splitterPrefab;
-            float lanternwight = lanternwightPrefab != null && act >= 1 && act <= 3 ? 0.05f + 0.01f * tier : 0f;
-            if ((roll -= lanternwight) < 0f) return lanternwightPrefab;
-            float chainWarden = chainWardenPrefab != null && act >= 2 && act <= 4 ? 0.05f + 0.01f * tier : 0f;
-            if ((roll -= chainWarden) < 0f) return chainWardenPrefab;
-
-            float choir = acolytePrefab != null && act >= 3 ? 0.08f + 0.01f * tier : 0f;
-            if ((roll -= choir) < 0f) return acolytePrefab;
-
-            float eye = abyssEyePrefab != null && act >= 4 ? 0.12f : 0f;
-            if ((roll -= eye) < 0f) return abyssEyePrefab;
-            if ((roll -= plague) < 0f) return plaguebearerPrefab;
-            if ((roll -= frost) < 0f) return frostWightPrefab;
-            if ((roll -= hex) < 0f) return hexerPrefab;
-            float shield = shieldbearerPrefab != null && act >= 1 ? 0.1f + 0.03f * tier : shieldbearerPrefab != null ? 0.05f : 0f;
-            if ((roll -= shield) < 0f) return shieldbearerPrefab;
-            return skeletonPrefab;
+            return PickFromTable(depth, theme, ref hasBrute, ref hasNecro, out pack);
         }
 
         private int partySeen;
@@ -1743,7 +1698,6 @@ namespace Deepbound.World
             UpdateTideVisual();
             if (!IsServer || Instance != this) return;
             TickFolkHolds();
-            TickHeldFinds();
             WatchPartySize();
             TickArmourAuras();
             TickWaterways();
@@ -1789,7 +1743,6 @@ namespace Deepbound.World
                     }
                     else if (bossSeen && (boss == null || boss.IsDead))
                     {
-                        ContractOnFloorCleared();
                         if (!Practice.Value) Player.Teamwork.ServerFloorHonours();
 
                         ExitFinal.Value = Floor.Value.y >= FinalDepth && !EndlessRun.Value;

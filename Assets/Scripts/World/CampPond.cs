@@ -21,14 +21,12 @@ namespace Deepbound.World
             public float Phase, Speed;
         }
 
-        private Vector3 centre;
         private float surface, nextRipple;
         private Swimmer[] swimmers;
         private Fly[] flies;
 
-        public void Build(Vector3 at, float radiusX, float radiusZ, float waterY, int seed)
+        public void Build(float radiusX, float radiusZ, float waterY, int seed)
         {
-            centre = at;
             surface = waterY;
             var rng = new System.Random(seed);
             float R(float lo, float hi) => lo + (float)rng.NextDouble() * (hi - lo);
@@ -37,7 +35,7 @@ namespace Deepbound.World
             var tail = MeshKit.Box(new Vector3(0.01f, 0.2f, 0.16f));
             for (int i = 0; i < Fish; i++)
             {
-                var fish = MeshKit.Pivot(transform, "PondFish" + i, at);
+                var fish = MeshKit.Pivot(transform, "PondFish" + i, Vector3.zero);
                 bool koi = i % 3 == 0;
                 var tint = koi ? new Color(0.85f, 0.45f, 0.2f) : new Color(0.07f, 0.1f, 0.11f);
                 float length = koi ? R(0.5f, 0.7f) : R(0.3f, 0.45f);
@@ -59,33 +57,33 @@ namespace Deepbound.World
             var mote = MeshKit.Ball(0.025f, 5, 3);
             for (int i = 0; i < Flies; i++)
             {
-                var g = MeshKit.Part(transform, "PondFly" + i, mote, Mat.Glow, at);
+                var g = MeshKit.Part(transform, "PondFly" + i, mote, Mat.Glow, Vector3.zero);
                 ArtLibrary.SetGlow(g.GetComponent<Renderer>(), new Color(0.75f, 1f, 0.45f) * 1.6f);
                 g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 float a = R(0f, 6.28f);
-                flies[i] = new Fly { T = g.transform, Home = at + new Vector3(Mathf.Cos(a) * radiusX * R(0.5f, 1.15f), R(0.6f, 1.7f), Mathf.Sin(a) * radiusZ * R(0.5f, 1.15f)), Phase = R(0f, 6.28f), Speed = R(0.4f, 0.9f) };
+                flies[i] = new Fly { T = g.transform, Home = new Vector3(Mathf.Cos(a) * radiusX * R(0.5f, 1.15f), R(0.6f, 1.7f), Mathf.Sin(a) * radiusZ * R(0.5f, 1.15f)), Phase = R(0f, 6.28f), Speed = R(0.4f, 0.9f) };
             }
         }
 
         private void Update()
         {
             var cam = ViewCamera.Current;
-            if (cam == null || (cam.transform.position - centre).sqrMagnitude > ViewRange * ViewRange) return;
+            if (cam == null || (cam.transform.position - transform.position).sqrMagnitude > ViewRange * ViewRange) return;
             float t = Time.time;
             for (int i = 0; i < swimmers.Length; i++)
             {
                 var s = swimmers[i];
                 float a = s.Phase + t * s.Speed;
-                var at = centre + new Vector3(Mathf.Cos(a) * s.ScaleX, surface - s.Depth, Mathf.Sin(a) * s.ScaleZ);
+                var at = new Vector3(Mathf.Cos(a) * s.ScaleX, surface - s.Depth, Mathf.Sin(a) * s.ScaleZ);
                 var tangent = new Vector3(-Mathf.Sin(a) * s.ScaleX, 0f, Mathf.Cos(a) * s.ScaleZ) * Mathf.Sign(s.Speed);
-                s.T.position = at;
-                s.T.rotation = Quaternion.LookRotation(tangent.normalized) * Quaternion.Euler(0f, Mathf.Sin(t * 5f + i) * 9f, 0f);
+                s.T.localPosition = at;
+                s.T.localRotation = Quaternion.LookRotation(tangent.normalized) * Quaternion.Euler(0f, Mathf.Sin(t * 5f + i) * 9f, 0f);
             }
             for (int i = 0; i < flies.Length; i++)
             {
                 var f = flies[i];
                 float k = t * f.Speed + f.Phase;
-                f.T.position = f.Home + new Vector3(Mathf.Sin(k * 1.3f) * 0.6f, Mathf.Sin(k * 2.1f) * 0.25f, Mathf.Cos(k) * 0.6f);
+                f.T.localPosition = f.Home + new Vector3(Mathf.Sin(k * 1.3f) * 0.6f, Mathf.Sin(k * 2.1f) * 0.25f, Mathf.Cos(k) * 0.6f);
                 f.T.localScale = Vector3.one * Mathf.Clamp01(Mathf.Sin(k * 1.7f) * 2f + 0.6f);
             }
             if (t < nextRipple) return;

@@ -15,7 +15,7 @@ namespace Deepbound.Networking
     {
         private static readonly Relic[] WornSet =
         {
-            Relic.VampiricFang, Relic.GamblersBones, Relic.ThunderSigil, Relic.FrostCharm, Relic.DominoSkull, Relic.EchoStone, Relic.WintersTooth, Relic.IronPsalter,
+            Relic.VampiricFang, Relic.GamblersBones, Relic.ThunderSigil, Relic.FrostCharm, Relic.DominoSkull, Relic.EchoStone, Relic.WintersTooth, Relic.BlackCandle,
         };
 
         private const int WornBudget = 8500, WornRenderers = 25;
@@ -115,11 +115,11 @@ namespace Deepbound.Networking
         private static WornLoadout GalleryLoadout(int index, int trinket)
         {
             var load = new WornLoadout { Trinket = trinket };
-            const int firstMythic = (int)Relic.GamblersBones;
-            int mythics = Relics.Count - firstMythic;
-            for (int k = 0; k < 6; k++) load.Add((Relic)((index * 6 + k * 7) % firstMythic));
-            load.Add((Relic)(firstMythic + (index * 2) % mythics));
-            load.Add((Relic)(firstMythic + (index * 2 + 1) % mythics));
+            var mythics = Relics.All.Where(MythicRelics.IsMythic).ToArray();
+            var plain = Relics.All.Except(mythics).ToArray();
+            for (int k = 0; k < 6; k++) load.Add(plain[(index * 6 + k * 7) % plain.Length]);
+            load.Add(mythics[index * 2 % mythics.Length]);
+            load.Add(mythics[(index * 2 + 1) % mythics.Length]);
             load.Curio = (Curio)(1 + index % Curios.Count);
             load.Keys = AllKeys;
             return load;

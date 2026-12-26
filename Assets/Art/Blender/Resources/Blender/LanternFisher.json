@@ -1,0 +1,60 @@
+{
+ "Hooks": [
+  {
+   "Name": "Stalk",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0.2,
+    "z": 0.06
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "LanternHang",
+   "Parent": "Stalk",
+   "Position": {
+    "x": 0,
+    "y": 0.5,
+    "z": 0.74
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "Spots",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "FaceSpots",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ]
+}

@@ -284,7 +284,7 @@ namespace Deepbound.World
         {
             if (DungeonLayout.InLowArea(room, p) || room.RaisedAt(p) > 0.05f || OnDeckOrRamp(room, p, pad)) return false;
             if (DungeonLayout.PitFloor(room.Feature) && room.Hollow.Contains(new Vector2(p.x, p.z))) return false;
-            if (NearLift(room, p, 1f) || ByDoor(room, p, 3f)) return false;
+            if (NearLift(room, p, 1f) || ByDoor(room, p, 3f) || DungeonLayout.Blocked(room, p, pad + 0.3f)) return false;
             foreach (var f in room.FeatureSpots) if (Vector3.Distance(f, p) < 1.6f + pad) return false;
             return Mathf.Abs(p.x - room.Center.x) < room.Size.x / 2f - pad && Mathf.Abs(p.z - room.Center.z) < room.Size.y / 2f - pad;
         }
@@ -294,6 +294,12 @@ namespace Deepbound.World
             var flat = new Vector2(p.x, p.z);
             foreach (var (r, _) in room.Decks)
                 if (flat.x > r.xMin - pad && flat.x < r.xMax + pad && flat.y > r.yMin - pad && flat.y < r.yMax + pad) return true;
+            return OnRamp(room, p, pad);
+        }
+
+        private static bool OnRamp(DungeonLayout.Room room, Vector3 p, float pad)
+        {
+            var flat = new Vector2(p.x, p.z);
             foreach (var (low, high, w) in room.Ramps)
             {
                 var a = new Vector2(low.x, low.z);

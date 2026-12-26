@@ -136,6 +136,9 @@ namespace Deepbound.UI
             float map = Settings.MinimapSize;
             Slider("Minimap size  " + Mathf.RoundToInt(map * 100f) + "%", ref map, 0.6f, 1.6f);
             Settings.MinimapSize = map;
+            GUILayout.Label("Minimap zoom", UiSkin.Body);
+            Settings.MinimapZoom = PauseMenu.Choice(Settings.MinimapZoom, Settings.MinimapZoomNames);
+            GUILayout.Space(8);
             float cross = Settings.CrosshairSize;
             Slider("Crosshair size  " + Mathf.RoundToInt(cross * 100f) + "%", ref cross, 0.5f, 2.5f);
             Settings.CrosshairSize = cross;

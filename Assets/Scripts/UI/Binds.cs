@@ -8,9 +8,9 @@ namespace Deepbound.UI
     public enum Bind
     {
         MoveForward, MoveBack, MoveLeft, MoveRight, Jump, Sprint, Dodge, Slide,
-        AbilityQ, AbilityE, Ultimate, Kick, Use, Interact, Emote, Inventory, Map, Ping, Scrap, Stats, Class,
-        Potion1, Potion2, Potion3, Potion4, PushToTalk, Rare,
-        Tool, History, MapZoom, Heirloom, Curio, Upgrades,
+        AbilityQ, AbilityE, Ultimate, Kick, Use, Interact, Emote, Inventory, Map, Ping, Scrap,
+        Potion1, Potion2, Potion3, PushToTalk, Rare,
+        Tool, History, Heirloom, Curio, Upgrades,
     }
 
     public static class Binds
@@ -22,10 +22,9 @@ namespace Deepbound.UI
             (Bind.AbilityQ, "Ability 1", Key.Q), (Bind.AbilityE, "Ability 2", Key.E), (Bind.Ultimate, "Ultimate", Key.R), (Bind.Kick, "Kick", Key.V),
             (Bind.Use, "Use / pick up", Key.F), (Bind.Interact, "Talk / trade / drag", Key.F), (Bind.Emote, "Wave / emote wheel (hold)", Key.H),
             (Bind.Inventory, "Inventory", Key.I), (Bind.Map, "Map", Key.M), (Bind.Ping, "Give to an ally (hold)", Key.G), (Bind.Scrap, "Scrap", Key.X),
-            (Bind.Stats, "Stat sheet (hold)", Key.Tab), (Bind.Class, "Class screen", Key.B),
-            (Bind.Potion1, "Health potion", Key.Digit1), (Bind.Potion2, "Frost flask", Key.Digit2), (Bind.Potion3, "Holy water", Key.Digit3), (Bind.Potion4, "Holy water (spare key)", Key.Digit4),
+            (Bind.Potion1, "Health potion", Key.Digit1), (Bind.Potion2, "Frost flask", Key.Digit2), (Bind.Potion3, "Holy water", Key.Digit3),
             (Bind.PushToTalk, "Push to talk", Key.T), (Bind.Rare, "Rare draught / tome", Key.Digit5),
-            (Bind.Tool, "Throw a crafted tool", Key.Z), (Bind.History, "Recent events and chat", Key.L), (Bind.MapZoom, "Zoom the minimap", Key.N),
+            (Bind.Tool, "Throw a crafted tool", Key.Z), (Bind.History, "Recent events and chat", Key.L),
             (Bind.Heirloom, "Cycle weapons", Key.Y), (Bind.Curio, "Use the curio", Key.Digit6),
             (Bind.Upgrades, "Upgrades (in camp)", Key.U),
         };
@@ -90,7 +89,7 @@ namespace Deepbound.UI
             lockedPressAt = Time.unscaledTime;
             Art.Sfx.Play2D(Art.Sound.UiError, 0.5f);
 
-            if (GameHud.FirstTime("silencedpress")) GameHud.Feed("SILENCED - your abilities return in a moment (Holy Water lifts it)", Enemies.CantorBrain.HushColor);
+            if (GameHud.FirstTime("silencedpress")) GameHud.Feed("SILENCED - your abilities return in a moment (Holy Water lifts it)", Player.PlayerDebuffs.SilenceColor);
         }
         public static bool Up(Bind b) { var c = Control(b); var p = Pad(b); return (c != null && c.wasReleasedThisFrame) || (p != null && p.wasReleasedThisFrame); }
 
@@ -110,7 +109,7 @@ namespace Deepbound.UI
                 case Bind.Kick: return g.rightStickButton;
                 case Bind.Potion1: return g.dpad.left;
                 case Bind.Potion2: return g.dpad.right;
-                case Bind.Potion4: return g.dpad.down;
+                case Bind.Potion3: return g.dpad.down;
                 case Bind.Map: return g.selectButton;
                 default: return null;
             }
@@ -144,7 +143,7 @@ namespace Deepbound.UI
                 case Bind.Sprint: return "L3";
                 case Bind.Potion1: return "LEFT";
                 case Bind.Potion2: return "RIGHT";
-                case Bind.Potion4: return "DOWN";
+                case Bind.Potion3: return "DOWN";
                 case Bind.Map: return "VIEW";
                 default: return null;
             }
@@ -243,10 +242,10 @@ namespace Deepbound.UI
         public static string Live(Bind b) => PadActive && PadLabel(b) != null ? PadLabel(b) : Label(b);
 
         private static readonly System.Text.RegularExpressions.Regex HintKey =
-            new System.Text.RegularExpressions.Regex(@"(?<=^|\n|\u00b7  |   |, |/ )(Q|E|R|F|G|V|M|Z|H|I|X|B|T|Tab|TAB|CTRL|Shift|SHIFT|Space|SPACE|[1-4])(?=  | / | [a-z]| \(|$)", System.Text.RegularExpressions.RegexOptions.Multiline);
+            new System.Text.RegularExpressions.Regex(@"(?<=^|\n|\u00b7  |   |, |/ )(Q|E|R|F|G|V|M|Z|H|I|X|T|CTRL|Shift|SHIFT|Space|SPACE|[1-3])(?=  | / | [a-z]| \(|$)", System.Text.RegularExpressions.RegexOptions.Multiline);
 
         private static readonly System.Text.RegularExpressions.Regex BracketKey =
-            new System.Text.RegularExpressions.Regex(@"\((Q|E|R|F|G|V|M|Z|H|I|X|B|T|Tab|TAB|Ctrl|CTRL|Shift|SHIFT|Space|SPACE|[1-4])\)");
+            new System.Text.RegularExpressions.Regex(@"\((Q|E|R|F|G|V|M|Z|H|I|X|T|Ctrl|CTRL|Shift|SHIFT|Space|SPACE|[1-3])\)");
 
         public static string Rekey(string text)
         {

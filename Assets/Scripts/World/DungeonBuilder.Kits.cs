@@ -64,6 +64,8 @@ namespace Deepbound.World
             float len = alongX ? room.Size.x : room.Size.y;
             float door = DungeonLayout.CorridorWidth / 2f + margin;
             var gaps = new System.Collections.Generic.List<(float a, float b)>();
+            if (room == hallNave && alongX == DungeonLayout.HallRunsX(room) && yLow < DungeonLayout.AisleHeight) return gaps;
+            if (room.Stonework.Count > 0) MasonryGaps(room, side, yLow, yHigh, margin, gaps);
             if (room.Doors[side] && yLow < doorTop) gaps.Add((-door, door));
             var hole = room.HoleOn(side);
             if (hole != null && yLow < WallHole.Height) gaps.Add((hole.Along - WallHole.Width / 2f - margin, hole.Along + WallHole.Width / 2f + margin));
@@ -80,6 +82,25 @@ namespace Deepbound.World
             if (cursor < len / 2f) runs.Add((cursor, len / 2f));
             return runs;
         }
+
+        private static void MasonryGaps(DungeonLayout.Room room, int side, float yLow, float yHigh, float margin, System.Collections.Generic.List<(float a, float b)> gaps)
+        {
+            const float touch = 0.2f;
+            WallFrame(room, side, out var face, out var tangent, out var outward);
+            float reach = Vector3.Dot(face, outward) - touch;
+            foreach (var m in room.Stonework)
+            {
+                if (m.Low >= yHigh || m.High <= yLow) continue;
+                var rot = Quaternion.Euler(0f, m.Yaw, 0f);
+                Vector3 x = rot * Vector3.right * m.Half.x, z = rot * Vector3.forward * m.Half.y;
+                if (Vector3.Dot(m.At, outward) + Mathf.Abs(Vector3.Dot(x, outward)) + Mathf.Abs(Vector3.Dot(z, outward)) < reach) continue;
+                float at = Vector3.Dot(m.At - face, tangent), half = Mathf.Abs(Vector3.Dot(x, tangent)) + Mathf.Abs(Vector3.Dot(z, tangent)) + margin;
+                gaps.Add((at - half, at + half));
+            }
+        }
+
+        // Rooms too low for a kit's ceiling: their own masonry carries the vault.
+        private static bool LowVaulted(DungeonLayout.Room room) => room.Feature == RoomFeature.Crypt || room.Feature == RoomFeature.Lightless || room.Feature == RoomFeature.Armoury || room.Feature == RoomFeature.Cistern || room.Feature == RoomFeature.Treasury;
 
         private static bool WallFree(DungeonLayout.Room room, int side, float along, float margin, float yLow, float yHigh)
         {
@@ -168,14 +189,18 @@ namespace Deepbound.World
             bool alongX = w < d;
             float span = alongX ? d : w, across = alongX ? w : d;
             float step = theme.Hell ? 4.6f : DrownedTheme ? 4.2f : 4f;
-            for (float t = -span / 2f + 3f; t < span / 2f - 1f; t += step)
+            bool nave = room == hallNave;
+            float walls = nave ? DungeonLayout.AisleHeight : 0f;
+            var ribs = nave ? HallPiers(span / 2f) : new System.Collections.Generic.List<float>();
+            if (!nave) for (float t = 3f - span / 2f; t < span / 2f - 1f; t += step) ribs.Add(t);
+            foreach (float t in ribs)
             {
                 var pos = c + Vector3.up * (h - 0.3f) + (alongX ? new Vector3(0f, 0f, t) : new Vector3(t, 0f, 0f));
                 if (room == liftRoom && Mathf.Abs(alongX ? pos.z - liftHole.z : pos.x - liftHole.x) < LiftHoleHalf + 0.4f) continue;
                 var axis = alongX ? Vector3.right : Vector3.forward;
-                if (DrownedTheme && !(WallFree(room, SideFacing(axis), t, 0.5f, 0f, h) && WallFree(room, SideFacing(-axis), t, 0.5f, 0f, h))) continue;
+                if (DrownedTheme && !(WallFree(room, SideFacing(axis), t, 0.5f, walls, h) && WallFree(room, SideFacing(-axis), t, 0.5f, walls, h))) continue;
                 if (theme.Hell) RockRib(soft, pos + Vector3.up * 0.05f, axis, across, rng);
-                else if (DrownedTheme) VaultRib(b, lights, new Vector3(pos.x, c.y, pos.z), axis, across, h, rng);
+                else if (DrownedTheme) VaultRib(b, lights, new Vector3(pos.x, c.y, pos.z), axis, across, h, walls, rng);
                 else b.AddBox(pos, alongX ? new Vector3(w, 0.5f, 0.4f) : new Vector3(0.4f, 0.5f, d), Mat.Wood);
             }
             if (theme.Hell) Stalactites(room, soft, lights, rng);
@@ -234,7 +259,7 @@ namespace Deepbound.World
             MeshKit.MergeParts(root);
         }
 
-        private static void VaultRib(MeshKit.Batcher b, Transform lights, Vector3 floor, Vector3 axis, float across, float h, System.Random rng)
+        private static void VaultRib(MeshKit.Batcher b, Transform lights, Vector3 floor, Vector3 axis, float across, float h, float footing, System.Random rng)
         {
             float half = across / 2f;
             float rise = Mathf.Min(half * 0.55f, h * 0.35f);
@@ -257,9 +282,9 @@ namespace Deepbound.World
             foreach (float s in new[] { -1f, 1f })
             {
                 var foot = floor + axis * s * (half - 0.25f);
-                b.AddBox(foot + Vector3.up * spring / 2f, new Vector3(0.5f, spring, 0.5f), Mat.StoneWall);
+                b.AddBox(foot + Vector3.up * (footing + spring) / 2f, new Vector3(0.5f, spring - footing, 0.5f), Mat.StoneWall);
                 b.AddBox(foot + Vector3.up * (spring - 0.15f), new Vector3(0.66f, 0.3f, 0.66f), Mat.StoneWall);
-                b.AddBox(foot + Vector3.up * (theme.WaterDepth + 0.25f), new Vector3(0.6f, 0.5f, 0.6f), Mat.StoneWall, SeaDark * 0.7f);
+                b.AddBox(foot + Vector3.up * (footing + theme.WaterDepth + 0.25f), new Vector3(0.6f, 0.5f, 0.6f), Mat.StoneWall, SeaDark * 0.7f);
             }
             if (rng.NextDouble() < 0.6) Seaweed(lights, Point(segs / 2) + Vector3.down * 0.2f, rng);
         }
@@ -583,7 +608,7 @@ namespace Deepbound.World
                         var hole = room.HoleOn(side);
                         if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width) continue;
                         var at = room.Center + outward * (half - 0.5f) + tangent * t;
-                        if (room.RaisedAt(at) > 0.05f || DungeonLayout.InLowArea(room, at)) continue;
+                        if (room.RaisedAt(at) > 0.05f || DungeonLayout.InLowArea(room, at) || OnRamp(room, at, RubblePass + BoulderFoot)) continue;
                         if (!Occupancy.Free(at, BoulderFoot, Occupancy.Rule.Spots | Occupancy.Rule.Hubs)) continue;
                         Occupancy.Add(at, BoulderFoot, Occupancy.Hold.Prop);
                         for (int n = 0; n < 3; n++)

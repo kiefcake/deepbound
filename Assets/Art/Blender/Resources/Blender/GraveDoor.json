@@ -1,0 +1,18 @@
+{
+ "Hooks": [
+  {
+   "Name": "Prop",
+   "Parent": null,
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ]
+}

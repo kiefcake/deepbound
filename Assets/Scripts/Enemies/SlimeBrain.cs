@@ -45,7 +45,7 @@ namespace Deepbound.Enemies
             if (agent != null)
             {
                 agent.speed = moveSpeed;
-                agent.stoppingDistance = attackRange * 0.75f;
+                agent.stoppingDistance = attackRange * SlotStop;
             }
             Stage.Value = (byte)s;
             ShowStage(s);

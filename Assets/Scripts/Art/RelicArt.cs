@@ -6,7 +6,7 @@ namespace Deepbound.Art
     public static partial class RelicArt
     {
         private static readonly Color Ivory = new Color(0.9f, 0.86f, 0.74f), Iron = new Color(0.3f, 0.3f, 0.33f), Brass = new Color(0.78f, 0.6f, 0.3f),
-            Ebony = new Color(0.16f, 0.12f, 0.1f), Parchment = new Color(0.86f, 0.8f, 0.64f), Gilt = new Color(1f, 0.78f, 0.32f), Blood = new Color(0.8f, 0.08f, 0.1f);
+            Ebony = new Color(0.16f, 0.12f, 0.1f), Gilt = new Color(1f, 0.78f, 0.32f), Blood = new Color(0.8f, 0.08f, 0.1f);
 
         public static Transform Build(Transform parent, Relic relic, float scale = 1f)
         {
@@ -26,36 +26,22 @@ namespace Deepbound.Art
                 case Relic.GhostLantern: GhostLantern(root, c); break;
                 case Relic.ThornedMail: BriarCrown(root, c); break;
                 case Relic.HeartOfTheDeep: HeartOfTheDeep(root, c); break;
-                case Relic.BloodPact: BloodPact(root, c); break;
                 case Relic.ExecutionersCoin: ExecutionersCoin(root); break;
-                case Relic.WraithChain: WraithChain(root, c); break;
                 case Relic.WarlordsHorn: WarlordsHorn(root, c); break;
                 case Relic.WintersTooth: WintersTooth(root, c); break;
-                case Relic.IronPsalter: IronPsalter(root, c); break;
-                case Relic.LongShadow: LongShadow(root, c); break;
-                case Relic.PilgrimsPurse: PilgrimsPurse(root); break;
-                case Relic.RootbreakerCharm: RootbreakerKnot(root, c); break;
-                case Relic.TallymansLedger: TallymansLedger(root, c); break;
-                case Relic.LamplightersOil: LamplightersOil(root, c); break;
                 case Relic.ChoristersBell: ChoristersBell(root, c); break;
                 case Relic.BannerOfTheFallen: BannerOfTheFallen(root, c); break;
                 case Relic.SharedVow: SharedVow(root, c); break;
-                case Relic.RallyingBell: RallyingBell(root, c); break;
                 case Relic.WhettedFang: WhettedFang(root, c); break;
                 case Relic.ConvergentStar: ConvergentStar(root, c); break;
                 case Relic.PlagueCenser: PlagueCenser(root, c); break;
                 case Relic.CinderCrown: CinderCrown(root, c); break;
-                case Relic.DuelistsRibbon: DuelistsRibbon(root, c); break;
                 case Relic.HoundsCollar: HoundsCollar(root, c); break;
                 case Relic.BlackCandle: BlackCandle(root, c); break;
-                case Relic.SaintsVial: SaintsVial(root, c); break;
-                case Relic.Stormglass: Stormglass(root, c); break;
                 case Relic.MisersTooth: MisersTooth(root, c); break;
-                case Relic.QuickdrawTassel: QuickdrawTassel(root, c); break;
                 case Relic.WellspringCup: WellspringCup(root, c); break;
                 case Relic.DancersTether: DancersTether(root, c); break;
                 case Relic.LifelineRope: LifelineRope(root, c); break;
-                case Relic.HangmansHook: HangmansHook(root, c); break;
                 case Relic.RegicidePin: RegicidePin(root, c); break;
                 case Relic.TrophyHook: TrophyHook(root, c); break;
                 case Relic.BombersBandolier: BombersBandolier(root, c); break;
@@ -265,21 +251,6 @@ namespace Deepbound.Art
             }
         }
 
-        private static void BloodPact(Transform root, Color c)
-        {
-            var scroll = MeshKit.Pivot(root, "Scroll", new Vector3(0f, -0.03f, 0f), new Vector3(0f, 0f, 100f));
-            Solid(scroll, "Roll", ItemKit.Tube(0.035f, 0.035f, 0.2f, 10), Mat.Cloth, Parchment, new Vector3(0f, -0.1f, 0f));
-            Solid(scroll, "KnobA", ItemKit.Tube(0.015f, 0.015f, 0.025f, 8), Mat.Wood, Ebony, new Vector3(0f, -0.125f, 0f));
-            Solid(scroll, "KnobB", ItemKit.Tube(0.015f, 0.015f, 0.025f, 8), Mat.Wood, Ebony, new Vector3(0f, 0.1f, 0f));
-            Solid(scroll, "Ribbon", Ring(0.037f, 0.005f), Mat.Cloth, new Color(0.5f, 0.05f, 0.08f), Vector3.zero);
-            Lit(scroll, "Seal", ItemKit.Tube(0.022f, 0.022f, 0.008f, 10), new Color(c.r * 2f, 0.02f, c.b * 1.4f), new Vector3(0f, 0f, 0.036f), new Vector3(90f, 0f, 0f));
-            var dagger = MeshKit.Pivot(root, "Dagger", new Vector3(0.02f, 0.02f, 0.02f), new Vector3(0f, 0f, -30f));
-            Solid(dagger, "Blade", ItemKit.Slab(new Vector3(0.014f, 0.15f, 0.004f)), Mat.Steel, new Color(0.75f, 0.75f, 0.8f), new Vector3(0f, -0.04f, 0f));
-            Solid(dagger, "Hilt", ItemKit.Slab(new Vector3(0.05f, 0.01f, 0.012f)), Mat.Gold, Brass, new Vector3(0f, 0.04f, 0f));
-            Solid(dagger, "Grip", ItemKit.Tube(0.008f, 0.008f, 0.045f, 6), Mat.Leather, Ebony * 1.5f, new Vector3(0f, 0.045f, 0f));
-            Lit(dagger, "Bleed", ItemKit.Orb(0.009f), Blood * 1.6f, new Vector3(0f, -0.12f, 0f), Vector3.zero, new Vector3(0.8f, 1.4f, 0.8f));
-        }
-
         private static void ExecutionersCoin(Transform root)
         {
             var coin = MeshKit.Pivot(root, "Coin", Vector3.zero, new Vector3(90f, 0f, 0f));
@@ -293,15 +264,6 @@ namespace Deepbound.Art
                 Solid(coin, "AxeHead", ItemKit.Slab(new Vector3(0.06f, 0.004f, 0.05f)), Mat.Steel, silver * 0.55f, new Vector3(0.03f, y, -0.03f));
                 Lit(coin, "Edge", ItemKit.Slab(new Vector3(0.008f, 0.005f, 0.056f)), Blood * 1.5f, new Vector3(0.062f, y * 1.05f, -0.03f));
             }
-        }
-
-        private static void WraithChain(Transform root, Color c)
-        {
-            for (int i = 0; i < 5; i++)
-                Lit(root, "Link" + i, Ring(0.026f, 0.007f), c * 0.9f, new Vector3(0f, 0.12f - i * 0.058f, 0f), i % 2 == 0 ? new Vector3(90f, 0f, 0f) : new Vector3(90f, 90f, 0f), new Vector3(1f, 1f, 1.5f));
-            Solid(root, "Shackle", Ring(0.042f, 0.009f), Mat.Steel, Iron, new Vector3(0f, -0.17f, 0f), new Vector3(90f, 90f, 0f));
-            for (int i = 0; i < 3; i++)
-                Lit(root, "Wisp" + i, ItemKit.Orb(0.012f), c * 1.3f, new Vector3(i == 1 ? -0.05f : 0.045f, 0.08f - i * 0.09f, 0.02f * i), Vector3.zero, new Vector3(0.6f, 1.6f, 0.6f));
         }
 
         private static void WarlordsHorn(Transform root, Color c)
@@ -335,68 +297,6 @@ namespace Deepbound.Art
             Solid(root, "Cord", Ring(0.02f, 0.004f), Mat.Leather, new Color(0.35f, 0.25f, 0.18f), new Vector3(0f, 0.15f, 0f), new Vector3(90f, 0f, 0f));
         }
 
-        private static void IronPsalter(Transform root, Color c)
-        {
-            var book = MeshKit.Pivot(root, "Book", Vector3.zero, new Vector3(0f, -20f, 0f));
-            Solid(book, "Pages", ItemKit.Slab(new Vector3(0.15f, 0.2f, 0.035f)), Mat.Cloth, Parchment, Vector3.zero);
-            Solid(book, "Front", ItemKit.Slab(new Vector3(0.165f, 0.215f, 0.012f)), Mat.Steel, Iron * 1.1f, new Vector3(0f, 0f, 0.023f));
-            Solid(book, "Back", ItemKit.Slab(new Vector3(0.165f, 0.215f, 0.012f)), Mat.Steel, Iron * 1.1f, new Vector3(0f, 0f, -0.023f));
-            Solid(book, "Spine", ItemKit.Slab(new Vector3(0.014f, 0.215f, 0.058f)), Mat.Steel, Iron * 0.9f, new Vector3(-0.082f, 0f, 0f));
-            Solid(book, "Clasp", ItemKit.Slab(new Vector3(0.03f, 0.025f, 0.065f)), Mat.Steel, Iron * 0.8f, new Vector3(0.085f, 0f, 0f));
-            for (int i = 0; i < 4; i++)
-                Solid(book, "Boss" + i, ItemKit.Orb(0.012f), Mat.Steel, Iron * 1.3f, new Vector3(i % 2 == 0 ? -0.065f : 0.065f, i < 2 ? 0.09f : -0.09f, 0.03f));
-            Lit(book, "CrossV", ItemKit.Slab(new Vector3(0.014f, 0.11f, 0.006f)), c * 1.4f, new Vector3(0.005f, 0.01f, 0.031f));
-            Lit(book, "CrossH", ItemKit.Slab(new Vector3(0.07f, 0.014f, 0.006f)), c * 1.4f, new Vector3(0.005f, 0.035f, 0.031f));
-        }
-
-        private static void LongShadow(Transform root, Color c)
-        {
-            var blade = MeshKit.Pivot(root, "Stiletto", Vector3.zero, new Vector3(0f, 0f, -30f));
-            Solid(blade, "Blade", ItemKit.Lathe("longShadowBlade", new[] { new Vector2(0f, -0.17f), new Vector2(0.012f, -0.11f), new Vector2(0.016f, 0.02f), new Vector2(0.012f, 0.035f), new Vector2(0f, 0.037f) }, 4), Mat.Obsidian, new Color(0.15f, 0.12f, 0.2f), Vector3.zero);
-            Lit(blade, "Fuller", ItemKit.Slab(new Vector3(0.004f, 0.14f, 0.034f)), c * 1.6f, new Vector3(0f, -0.06f, 0f));
-            Solid(blade, "Guard", ItemKit.Slab(new Vector3(0.07f, 0.012f, 0.018f)), Mat.Steel, Iron * 0.7f, new Vector3(0f, 0.04f, 0f));
-            Solid(blade, "Grip", ItemKit.Tube(0.01f, 0.01f, 0.07f, 6), Mat.Leather, new Color(0.12f, 0.1f, 0.14f), new Vector3(0f, 0.046f, 0f));
-            Lit(blade, "Pommel", ItemKit.Orb(0.014f), c * 1.4f, new Vector3(0f, 0.125f, 0f));
-            Solid(root, "Shade", ItemKit.Slab(new Vector3(0.05f, 0.34f, 0.004f)), Mat.Smoke, new Color(0.15f, 0.1f, 0.25f, 0.45f), new Vector3(0.035f, -0.05f, -0.03f), new Vector3(0f, 0f, -30f));
-        }
-
-        private static void PilgrimsPurse(Transform root)
-        {
-            var leather = new Color(0.45f, 0.3f, 0.18f);
-            Solid(root, "Pouch", ItemKit.Orb(0.07f), Mat.Leather, leather, new Vector3(0f, -0.04f, 0f), Vector3.zero, new Vector3(1f, 0.95f, 0.85f));
-            Solid(root, "Neck", ItemKit.Tube(0.04f, 0.03f, 0.04f, 10), Mat.Leather, leather * 0.9f, new Vector3(0f, 0.02f, 0f));
-            Solid(root, "Ruffle", ItemKit.Tube(0.035f, 0.05f, 0.025f, 10), Mat.Leather, leather * 1.05f, new Vector3(0f, 0.055f, 0f));
-            Solid(root, "Draw", Ring(0.036f, 0.005f), Mat.Cloth, new Color(0.75f, 0.65f, 0.45f), new Vector3(0f, 0.04f, 0f));
-            foreach (float side in new[] { -1f, 1f })
-            {
-                Solid(root, "String", ItemKit.Slab(new Vector3(0.004f, 0.06f, 0.004f)), Mat.Cloth, new Color(0.75f, 0.65f, 0.45f), new Vector3(side * 0.03f, 0.01f, 0.03f), new Vector3(0f, 0f, side * 10f));
-                Solid(root, "Bead", ItemKit.Orb(0.008f), Mat.Wood, Ebony * 2f, new Vector3(side * 0.035f, -0.02f, 0.03f));
-            }
-            var shell = MeshKit.Pivot(root, "Shell", new Vector3(0f, -0.07f, 0.058f), new Vector3(-12f, 0f, 0f));
-            var cream = new Color(0.95f, 0.9f, 0.8f);
-            for (int i = -2; i <= 2; i++)
-            {
-                float a = i * 14f * Mathf.Deg2Rad;
-                Solid(shell, "Rib", ItemKit.Slab(new Vector3(0.012f, 0.055f, 0.006f)), Mat.Bone, cream, new Vector3(Mathf.Sin(a) * 0.0275f, Mathf.Cos(a) * 0.0275f, 0f), new Vector3(0f, 0f, -i * 14f));
-            }
-            Solid(shell, "Hinge", ItemKit.Slab(new Vector3(0.025f, 0.008f, 0.008f)), Mat.Bone, cream * 0.9f, Vector3.zero);
-            Lit(root, "Coin", ItemKit.Tube(0.022f, 0.022f, 0.005f, 12), Gilt * 1.2f, new Vector3(0.012f, 0.07f, 0.01f), new Vector3(70f, 0f, 20f));
-        }
-
-        private static void RootbreakerKnot(Transform root, Color c)
-        {
-            var wood = new Color(0.33f, 0.22f, 0.12f);
-            for (int i = 0; i < 3; i++)
-                Solid(root, "Loop" + i, Ring(0.06f, 0.012f), Mat.Wood, wood * (0.9f + i * 0.1f), Vector3.zero, new Vector3(90f, i * 60f, 0f));
-            Lit(root, "Seed", ItemKit.Orb(0.025f), c * 1.5f, Vector3.zero);
-            for (int i = 0; i < 3; i++)
-            {
-                var dir = Quaternion.Euler(0f, i * 120f + 20f, 0f) * Vector3.forward;
-                Solid(root, "Tendril" + i, ItemKit.Tube(0.007f, 0.002f, 0.09f, 5), Mat.Wood, wood * 0.8f, dir * 0.035f + Vector3.down * 0.05f, Along((Vector3.down + dir * 0.35f).normalized));
-            }
-            Solid(root, "Snapped", ItemKit.Lathe("rootbreakerBand", Circle(0.072f, 0.006f), 14, false, 250f), Mat.Steel, Iron, new Vector3(0f, 0.005f, 0f), new Vector3(0f, 30f, 0f));
-        }
-
         private static Vector2[] Circle(float radius, float thickness)
         {
             var profile = new Vector2[9];
@@ -406,30 +306,6 @@ namespace Deepbound.Art
                 profile[i] = new Vector2(radius + Mathf.Cos(a) * thickness, Mathf.Sin(a) * thickness);
             }
             return profile;
-        }
-
-        private static void TallymansLedger(Transform root, Color c)
-        {
-            var book = MeshKit.Pivot(root, "Ledger", Vector3.zero, new Vector3(0f, 25f, 0f));
-            Solid(book, "Cover", ItemKit.Slab(new Vector3(0.13f, 0.21f, 0.045f)), Mat.Leather, new Color(0.16f, 0.28f, 0.2f), Vector3.zero);
-            Solid(book, "Leaves", ItemKit.Slab(new Vector3(0.125f, 0.2f, 0.038f)), Mat.Cloth, Parchment, new Vector3(0.006f, 0f, 0f));
-            for (int i = -1; i <= 1; i++)
-                Solid(book, "SpineBand", ItemKit.Slab(new Vector3(0.012f, 0.008f, 0.05f)), Mat.Gold, Brass, new Vector3(-0.066f, i * 0.06f, 0f));
-            Lit(book, "Eye", ItemKit.Orb(0.018f), c * 1.5f, new Vector3(0f, 0.02f, 0.023f), Vector3.zero, new Vector3(1.6f, 0.7f, 0.3f));
-            Solid(book, "Pupil", ItemKit.Orb(0.008f), Mat.Dark, Color.black, new Vector3(0f, 0.02f, 0.027f));
-            Solid(book, "Ribbon", ItemKit.Slab(new Vector3(0.012f, 0.07f, 0.002f)), Mat.Cloth, new Color(0.6f, 0.1f, 0.1f), new Vector3(0.02f, -0.13f, 0f));
-            Solid(root, "Quill", ItemKit.Tube(0.004f, 0.002f, 0.22f, 5), Mat.Bone, Ivory, new Vector3(0.06f, -0.08f, 0.03f), new Vector3(0f, 0f, -20f));
-            Solid(root, "Vane", ItemKit.Slab(new Vector3(0.025f, 0.1f, 0.003f)), Mat.Cloth, new Color(0.95f, 0.95f, 0.9f), new Vector3(0.115f, 0.07f, 0.03f), new Vector3(0f, 0f, -20f));
-        }
-
-        private static void LamplightersOil(Transform root, Color c)
-        {
-            Solid(root, "Can", ItemKit.Lathe("oilCan", new[] { new Vector2(0f, -0.1f), new Vector2(0.06f, -0.1f), new Vector2(0.065f, -0.08f), new Vector2(0.065f, 0f), new Vector2(0.05f, 0.03f), new Vector2(0.02f, 0.05f), new Vector2(0f, 0.055f) }, 12), Mat.Gold, Brass * 0.85f, Vector3.zero);
-            Solid(root, "Cap", ItemKit.Tube(0.018f, 0.016f, 0.025f, 8), Mat.Gold, Brass, new Vector3(0f, 0.05f, 0f));
-            Solid(root, "Spout", ItemKit.Tube(0.012f, 0.004f, 0.13f, 6), Mat.Gold, Brass, new Vector3(0.04f, 0f, 0f), new Vector3(0f, 0f, -55f));
-            Solid(root, "Handle", Ring(0.04f, 0.006f), Mat.Gold, Brass * 0.8f, new Vector3(-0.065f, -0.02f, 0f), new Vector3(90f, 0f, 0f));
-            Lit(root, "Drip", ItemKit.Orb(0.011f), c * 1.6f, new Vector3(0.15f, 0.055f, 0f), Vector3.zero, new Vector3(0.8f, 1.3f, 0.8f));
-            Lit(root, "Wick", Flame, c * 1.8f, new Vector3(0.148f, 0.085f, 0f), Vector3.zero, Vector3.one * 0.8f);
         }
 
         private static void ChoristersBell(Transform root, Color c)
@@ -472,21 +348,6 @@ namespace Deepbound.Art
             Solid(pair, "RingB", Ring(0.055f, 0.011f), Mat.Steel, new Color(0.85f, 0.87f, 0.9f), new Vector3(0.03f, 0f, 0f));
             Lit(pair, "GemA", ItemKit.Orb(0.014f), c * 1.5f, new Vector3(-0.03f, 0.066f, 0f));
             Lit(pair, "GemB", ItemKit.Orb(0.014f), c * 1.5f, new Vector3(0.096f, 0f, 0f));
-        }
-
-        private static void RallyingBell(Transform root, Color c)
-        {
-            var wood = new Color(0.38f, 0.24f, 0.14f);
-            foreach (float side in new[] { -1f, 1f })
-            {
-                Solid(root, "Post", ItemKit.Slab(new Vector3(0.02f, 0.24f, 0.02f)), Mat.Wood, wood, new Vector3(side * 0.085f, -0.02f, 0f));
-                Solid(root, "Foot", ItemKit.Slab(new Vector3(0.03f, 0.015f, 0.08f)), Mat.Wood, wood * 0.8f, new Vector3(side * 0.085f, -0.14f, 0f));
-            }
-            Solid(root, "Beam", ItemKit.Slab(new Vector3(0.21f, 0.025f, 0.03f)), Mat.Wood, wood * 0.9f, new Vector3(0f, 0.105f, 0f));
-            Solid(root, "Bell", ItemKit.Lathe("rallyBell", new[] { new Vector2(0f, 0f), new Vector2(0.02f, -0.002f), new Vector2(0.035f, -0.02f), new Vector2(0.042f, -0.06f), new Vector2(0.06f, -0.1f), new Vector2(0.062f, -0.11f) }, 12, false), Mat.Gold, new Color(0.72f, 0.5f, 0.28f), new Vector3(0f, 0.09f, 0f));
-            Solid(root, "Hanger", Ring(0.012f, 0.004f), Mat.Steel, Iron, new Vector3(0f, 0.095f, 0f), new Vector3(90f, 0f, 0f));
-            Solid(root, "Ribbon", ItemKit.Slab(new Vector3(0.015f, 0.08f, 0.003f)), Mat.Cloth, new Color(0.75f, 0.12f, 0.1f), new Vector3(0.1f, 0.06f, 0.016f), new Vector3(0f, 0f, 8f));
-            Lit(root, "Peal", Ring(0.064f, 0.004f), c * 1.3f, new Vector3(0f, -0.023f, 0f));
         }
 
         private static void WhettedFang(Transform root, Color c)
@@ -557,21 +418,6 @@ namespace Deepbound.Art
             Lit(crown, "Heart", ItemKit.Orb(0.012f), c * 1.6f, new Vector3(0f, 0.022f, 0.076f));
         }
 
-        private static void DuelistsRibbon(Transform root, Color c)
-        {
-            var blade = MeshKit.Pivot(root, "Rapier", new Vector3(0f, -0.02f, 0f), new Vector3(0f, 0f, 20f));
-            Solid(blade, "Blade", ItemKit.Tube(0.006f, 0.002f, 0.22f, 4), Mat.Steel, new Color(0.85f, 0.85f, 0.9f), new Vector3(0f, 0.02f, 0f));
-            Solid(blade, "Cup", ItemKit.Orb(0.03f), Mat.Gold, Gilt, Vector3.zero, Vector3.zero, new Vector3(1f, 0.45f, 1f));
-            Solid(blade, "Grip", ItemKit.Tube(0.009f, 0.009f, 0.06f, 6), Mat.Leather, Ebony * 1.6f, new Vector3(0f, -0.065f, 0f));
-            Solid(blade, "Pommel", ItemKit.Orb(0.012f), Mat.Gold, Gilt, new Vector3(0f, -0.1f, 0f));
-            for (int i = 0; i < 4; i++)
-            {
-                float y = 0.06f - i * 0.03f;
-                Solid(root, "Ribbon" + i, ItemKit.Orb(0.5f), Mat.Cloth, c, new Vector3(0.035f + 0.012f * Mathf.Sin(i * 1.7f), y, 0.01f), new Vector3(0f, 25f * Mathf.Sin(i * 1.3f), -30f + i * 12f), new Vector3(0.06f, 0.03f, 0.006f));
-            }
-            Lit(root, "Knot", ItemKit.Orb(0.011f), c * 1.4f, new Vector3(0.01f, 0.085f, 0.012f));
-        }
-
         private static void HoundsCollar(Transform root, Color c)
         {
             var collar = MeshKit.Pivot(root, "Collar", Vector3.zero, new Vector3(70f, 0f, 0f));
@@ -599,30 +445,6 @@ namespace Deepbound.Art
             Solid(root, "Handle", Ring(0.022f, 0.005f), Mat.Steel, Iron, new Vector3(0.065f, -0.095f, 0f), new Vector3(0f, 0f, 90f));
         }
 
-        private static void SaintsVial(Transform root, Color c)
-        {
-            Lit(root, "Water", ItemKit.Orb(0.04f), c * 1.1f, new Vector3(0f, -0.05f, 0f), Vector3.zero, new Vector3(1f, 1.1f, 1f));
-            Solid(root, "Glass", ItemKit.Lathe("saintVial", new[] { new Vector2(0f, -0.1f), new Vector2(0.045f, -0.08f), new Vector2(0.05f, -0.04f), new Vector2(0.02f, 0.02f), new Vector2(0.014f, 0.07f), new Vector2(0.018f, 0.075f) }, 12), Mat.Marble, new Color(0.85f, 0.9f, 0.95f), Vector3.zero, Vector3.zero, new Vector3(1.03f, 1f, 1.03f));
-            Solid(root, "Cork", ItemKit.Tube(0.014f, 0.017f, 0.025f, 8), Mat.Wood, new Color(0.6f, 0.45f, 0.3f), new Vector3(0f, 0.085f, 0f));
-            Solid(root, "Cross", ItemKit.Slab(new Vector3(0.006f, 0.04f, 0.004f)), Mat.Gold, Gilt, new Vector3(0f, -0.04f, 0.052f));
-            Solid(root, "CrossBar", ItemKit.Slab(new Vector3(0.026f, 0.006f, 0.004f)), Mat.Gold, Gilt, new Vector3(0f, -0.03f, 0.052f));
-            Solid(root, "Cord", Ring(0.018f, 0.004f), Mat.Cloth, Parchment, new Vector3(0f, 0.06f, 0f), new Vector3(90f, 0f, 0f));
-        }
-
-        private static void Stormglass(Transform root, Color c)
-        {
-            Solid(root, "Base", ItemKit.Tube(0.05f, 0.045f, 0.025f, 12), Mat.Wood, Ebony * 2f, new Vector3(0f, -0.11f, 0f));
-            Solid(root, "Cap", ItemKit.Tube(0.035f, 0.04f, 0.02f, 12), Mat.Gold, Brass, new Vector3(0f, 0.1f, 0f));
-            Solid(root, "Tube", ItemKit.Tube(0.035f, 0.035f, 0.19f, 12), Mat.Marble, new Color(0.75f, 0.85f, 0.95f), new Vector3(0f, -0.005f, 0f));
-            for (int i = 0; i < 4; i++)
-            {
-                float y = -0.08f + i * 0.045f;
-                Lit(root, "Bolt" + i, ItemKit.Slab(new Vector3(0.006f, 0.04f, 0.004f)), c * (1.2f + 0.2f * i), new Vector3(0.008f * (i % 2 == 0 ? 1f : -1f), y, 0.038f), new Vector3(0f, 0f, i % 2 == 0 ? 30f : -30f));
-            }
-            foreach (float side in new[] { -1f, 1f })
-                Solid(root, "Post" + side, ItemKit.Tube(0.005f, 0.005f, 0.2f, 4), Mat.Gold, Brass, new Vector3(side * 0.045f, -0.005f, 0f));
-        }
-
         private static void MisersTooth(Transform root, Color c)
         {
             var tooth = MeshKit.Pivot(root, "Tooth", new Vector3(0f, 0.03f, 0f), new Vector3(180f, 0f, 8f));
@@ -631,21 +453,6 @@ namespace Deepbound.Art
             Solid(root, "Loop", Ring(0.014f, 0.004f), Mat.Gold, Gilt, new Vector3(0f, 0.065f, 0f));
             for (int i = 0; i < 3; i++)
                 Lit(root, "Coin" + i, ItemKit.Tube(0.018f, 0.018f, 0.004f, 10), c * 1.1f, new Vector3(-0.05f + i * 0.012f, -0.1f + i * 0.006f, 0.02f), new Vector3(80f, 0f, i * 20f));
-        }
-
-        private static void QuickdrawTassel(Transform root, Color c)
-        {
-            Solid(root, "Loop", Ring(0.025f, 0.005f), Mat.Leather, new Color(0.3f, 0.18f, 0.12f), new Vector3(0f, 0.135f, 0f), new Vector3(90f, 0f, 0f));
-            Solid(root, "Collar", ItemKit.Tube(0.02f, 0.03f, 0.03f, 10), Mat.Gold, Brass, new Vector3(0f, 0.095f, 0f));
-            Solid(root, "Bead", ItemKit.Orb(0.03f), Mat.Gold, Gilt, new Vector3(0f, 0.06f, 0f));
-            for (int i = 0; i < 9; i++)
-            {
-                float a = i * 40f * Mathf.Deg2Rad;
-                var dir = new Vector3(Mathf.Cos(a) * 0.22f, -1f, Mathf.Sin(a) * 0.22f).normalized;
-                var start = new Vector3(Mathf.Cos(a) * 0.016f, 0.04f, Mathf.Sin(a) * 0.016f);
-                Solid(root, "Strand" + i, ItemKit.Tube(0.005f, 0.003f, 0.13f, 8), Mat.Cloth, Color.Lerp(c, Blood, 0.3f * (i % 3)), start + dir * 0.065f, Along(dir));
-            }
-            Lit(root, "Gem", ItemKit.Orb(0.01f), c * 1.7f, new Vector3(0f, 0.06f, 0.03f));
         }
 
         private static void WellspringCup(Transform root, Color c)
@@ -692,22 +499,6 @@ namespace Deepbound.Art
             Solid(root, "Knot", ItemKit.Orb(0.014f), Mat.Cloth, rope * 0.9f, new Vector3(0.082f, -0.153f, 0.02f));
             Solid(root, "Clip", Ring(0.026f, 0.005f), Mat.Steel, Iron * 1.7f, new Vector3(-0.07f, 0.09f, 0.02f), new Vector3(90f, 0f, 0f), new Vector3(1f, 1f, 1.4f));
             Lit(root, "Gate", ItemKit.Orb(0.009f), c * 1.7f, new Vector3(-0.07f, 0.11f, 0.02f));
-        }
-
-        private static void HangmansHook(Transform root, Color c)
-        {
-            Solid(root, "Eye", Ring(0.024f, 0.006f), Mat.Steel, Iron * 1.5f, new Vector3(0f, 0.14f, 0f), new Vector3(90f, 0f, 0f));
-            Solid(root, "Shank", ItemKit.Tube(0.013f, 0.011f, 0.17f, 6), Mat.Steel, Iron * 1.3f, new Vector3(0f, 0.04f, 0f));
-            Lit(root, "Rune", Ring(0.015f, 0.003f), c * 1.6f, new Vector3(0f, 0.07f, 0f));
-            const float radius = 0.05f;
-            for (int i = 0; i < 6; i++)
-            {
-                float mid = 195f + i * 30f;
-                float rad = mid * Mathf.Deg2Rad;
-                var at = new Vector3(radius + radius * Mathf.Cos(rad), -0.045f + radius * Mathf.Sin(rad), 0f);
-                Solid(root, "Bend" + i, ItemKit.Tube(0.011f - 0.0012f * i, 0.011f - 0.0012f * (i + 1), 0.028f, 6), Mat.Steel, Iron * 1.3f, at, new Vector3(0f, 0f, mid));
-            }
-            Solid(root, "Barb", ItemKit.Tube(0.005f, 0f, 0.04f, 6), Mat.Steel, Iron * 1.8f, new Vector3(0.1f, -0.025f, 0f));
         }
 
         private static void RegicidePin(Transform root, Color c)

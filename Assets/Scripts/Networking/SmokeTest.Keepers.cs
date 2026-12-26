@@ -119,6 +119,13 @@ namespace Deepbound.Networking
             return before - h.Current.Value;
         }
 
+        // The middle of three: a relic that fires on some hits must not pass for the blow itself.
+        private static float StruckUsual(Health h, Vector3 from, ulong by)
+        {
+            float a = Struck(h, from, by), b = Struck(h, from, by), c = Struck(h, from, by);
+            return Mathf.Max(Mathf.Min(a, b), Mathf.Min(Mathf.Max(a, b), c));
+        }
+
         private static Vector3 Ahead(Component of, float reach)
         {
             var f = of.transform.forward;
@@ -132,6 +139,8 @@ namespace Deepbound.Networking
             var fwd = OpenLane(home, local.transform.forward, 18f);
             var life = local.GetComponent<PlayerLife>();
             var prog = local.GetComponent<PlayerProgress>();
+            // A relic from an earlier check's chest can strike back or add damage: Martyr's Thorns stuns the warden with his own slam.
+            foreach (var relic in Loot.Relics.All) prog.ServerDebugRemoveRelic(relic);
 
             var wight = dd.ServerDebugSpawn("lanternwight", home + fwd * 11f, false, true) as LanternwightBrain;
             var guest = dd.ServerDebugSpawn("skeleton", home + fwd * 13f, false, true);
@@ -144,8 +153,9 @@ namespace Deepbound.Networking
                 float far = EnemyBrain.LanternReach + 22f;
                 bool guarded = guest.LanternGuarded;
                 int openers0 = guest.Openers;
-                float cut = Struck(gh, Ahead(guest, far), local.NetworkObjectId);
-                float full = Struck(gh, wight.transform.position, local.NetworkObjectId);
+                gh.ServerSetMax(500f, refill: true);
+                float cut = StruckUsual(gh, Ahead(guest, far), local.NetworkObjectId);
+                float full = StruckUsual(gh, wight.transform.position, local.NetworkObjectId);
                 bool unaware = guest.Openers == openers0;
                 bool ratio = full > 0.1f && Mathf.Abs(cut / full - EnemyBrain.LanternTaken) < 0.05f;
 
@@ -173,7 +183,7 @@ namespace Deepbound.Networking
                 }
                 bool spent = wight.State == LanternwightBrain.LampState.Spent && wight.Relights == 0 && !LanternwightBrain.Shelters(guestAt);
                 local.RescueRpc(home);
-                Log("lanternwight light", "outsiders take " + (cut / Mathf.Max(0.01f, full)).ToString("F2") + " of a lit hit, guarded " + guarded + ", no opener " + unaware + ", struck lantern douses " + doused
+                Log("lanternwight light", "outsiders take " + (cut / Mathf.Max(0.01f, full)).ToString("F2") + " of a lit hit (" + cut.ToString("F2") + " of " + full.ToString("F2") + "), guarded " + guarded + ", no opener " + unaware + ", struck lantern douses " + doused
                     + ", dark foes take full " + darkFull + " (outside " + darkOut.ToString("F2") + ", inside " + darkIn.ToString("F2") + ", sheltered " + sheltered + ", ring " + ringed + ", hp " + gh.Current.Value.ToString("F0") + ")"
                     + ", backstabs return in the dark " + backstab + " (x" + backRatio.ToString("F2") + ")"
                     + ", standing on it keeps it dark " + spent + " (" + wight.State + ")",
@@ -250,7 +260,7 @@ namespace Deepbound.Networking
                 }
                 reelTime = reelStart < 0f ? 0f : Time.time - reelStart;
                 string reelWhy = " (peak pull " + warden.PeakPull.ToString("F1") + " m/s, " + reelFrames + " samples over " + reelTime.ToString("F1") + " s, motor off " + motorOff + ", ironbark or stasis " + held
-                    + ", fps " + (1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString("F0") + ", " + meter + ", bystanders cleared " + bystanders + ", in the way " + blocker + ", slam landed " + warden.LastSlamLanded + " at " + warden.LastSlamGap.ToString("F1") + " m)";
+                    + ", fps " + (1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString("F0") + ", " + meter + ", bystanders cleared " + bystanders + ", in the way " + blocker + ", last hit by " + life.Health.LastHitTag + ", hook missed " + warden.Misses + ", snapped " + warden.Snaps + ", warden at " + (warden.GetComponent<Health>().Fraction * 100f).ToString("F0") + "% stunned " + warden.IsStunned + ", slam landed " + warden.LastSlamLanded + " at " + warden.LastSlamGap.ToString("F1") + " m)";
                 float lost = hp0 - life.Health.Current.Value;
                 float dealt = warden.LastSlam;
                 bool slammed = warden.Slams == 1 && dealt > 0f && dealt <= warden.SlamHit + 0.01f && dealt < life.Health.Max.Value * 0.9f;

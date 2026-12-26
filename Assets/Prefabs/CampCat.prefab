@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 4568973884785960434}
   - component: {fileID: 8688019866811902009}
   - component: {fileID: 5052389930575034996}
-  - component: {fileID: 5793236593060295668}
   - component: {fileID: 6324541486407973958}
   m_Layer: 0
   m_Name: CampCat
@@ -85,21 +84,6 @@ CapsuleCollider:
   m_Height: 0.55
   m_Direction: 1
   m_Center: {x: 0, y: 0.27, z: 0}
---- !u!114 &5793236593060295668
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1788452667943559061}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e556442ea32beb4d8aea9978fbbd5df, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Deepbound.Combat.Health
-  ShowTopMostFoldoutHeaderGroup: 1
-  team: 2
-  centerHeight: 0.4
 --- !u!114 &6324541486407973958
 MonoBehaviour:
   m_ObjectHideFlags: 0

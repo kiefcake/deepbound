@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Deepbound.Combat;
 using Deepbound.Enemies;
@@ -454,7 +455,6 @@ namespace Deepbound.Networking
 
         private IEnumerator CheckHandTorch()
         {
-            sp.ServerDebugRemoveRelic(Relic.LamplightersOil);
             var torch = dd.ServerDebugTorch(local.transform.position + local.transform.forward * 1.5f);
             if (torch != null)
             {
@@ -484,16 +484,6 @@ namespace Deepbound.Networking
                 torch.ServerDrop(local.transform.position);
                 Log("torch set down", "standing and lit " + standing + ", " + restT.magnitude.ToString("F2") + " m ahead, " + standY.ToString("F2") + " m above the feet, taken back up " + retaken,
                     standing && restT.magnitude <= HandTorch.SetDownReach + 0.1f && Mathf.Abs(standY) < 0.6f && retaken);
-
-                if (sp.RelicCount >= Relics.MaxCarried) sp.ServerDebugRemoveRelic(sp.RelicAt(0));
-                sp.ServerAddRelic(Relic.LamplightersOil);
-                torch.ServerDebugCarry(sp);
-                yield return new WaitForSeconds(0.2f);
-                bool oiled = local.GetComponent<PlayerLife>().CanAct;
-                torch.ServerDrop(local.transform.position);
-                Log("lamplighter's oil", "fights with the torch " + oiled, oiled);
-
-                sp.ServerDebugRemoveRelic(Relic.LamplightersOil);
                 if (torch.IsSpawned) torch.NetworkObject.Despawn();
             }
             else Log("hand torch", "no prefab", false);
@@ -521,9 +511,7 @@ namespace Deepbound.Networking
         private void CheckTallymanClock()
         {
             Log("tallyman clock", "arrives after " + dd.TallyArriveSeconds.ToString("F0") + " s for " + DungeonDirector.Layout.Rooms.Count + " rooms, bell at " + dd.TallyWarnSeconds.ToString("F0"),
-
-                Mathf.Approximately(dd.TallyArriveSeconds, DungeonDirector.TallyBaseSeconds + DungeonDirector.TallyPerRoom * DungeonDirector.Layout.Rooms.Count)
-                || Mathf.Approximately(dd.TallyArriveSeconds, DungeonDirector.TallyBaseSeconds + DungeonDirector.TallyPerRoom * DungeonDirector.Layout.Rooms.Count + DungeonDirector.TallyLedgerDelay));
+                Mathf.Approximately(dd.TallyArriveSeconds, DungeonDirector.TallyBaseSeconds + DungeonDirector.TallyPerRoom * DungeonDirector.Layout.Rooms.Count));
         }
 
         private IEnumerator CheckTallyman()
@@ -676,6 +664,7 @@ namespace Deepbound.Networking
                     {
                         var mechanicFeatures = new[] { RoomFeature.PilloryYard, RoomFeature.CollapsedMine, RoomFeature.OssuaryMaze, RoomFeature.BloodwellAltar, RoomFeature.ClockworkHall, RoomFeature.FloodgateLock, RoomFeature.GibbetCages, RoomFeature.AlchemistWorkshop, RoomFeature.GhoulKennel, RoomFeature.PressureVault, RoomFeature.OssuaryLift, RoomFeature.WardingBell, RoomFeature.ScryingPool };
                         bool rooms = true, quiet = true, mazeOk = true, beams = true;
+                        var faults = new List<string>();
                         foreach (var ft in mechanicFeatures)
                         {
                             DungeonLayout.ForcedMechanicRoom = ft;
@@ -687,7 +676,7 @@ namespace Deepbound.Networking
                                 {
                                     if (r.Feature != ft) continue;
                                     seen++;
-                                    if (r.FeatureSpots.Count == 0 || r.Kind != RoomKind.Side) rooms = false;
+                                    if (r.FeatureSpots.Count == 0 || r.Kind != RoomKind.Side) { rooms = false; faults.Add(ft + " on seed " + gl.Seed + " is a " + r.Kind + " room with " + r.FeatureSpots.Count + " spots"); }
                                     if (ft != RoomFeature.CollapsedMine && r.EnemySpawns.Count > 0) quiet = false;
                                     if (ft == RoomFeature.CollapsedMine && gl.Deadfalls.Count(d => r.Contains(d.At, 0.5f)) < 2) beams = false;
                                     if (ft == RoomFeature.OssuaryMaze)
@@ -697,10 +686,10 @@ namespace Deepbound.Networking
                                     }
                                 }
                             }
-                            if (seen == 0) rooms = false;
+                            if (seen == 0) { rooms = false; faults.Add(ft + " placed on none of 30 seeds"); }
                         }
                         DungeonLayout.ForcedMechanicRoom = RoomFeature.None;
-                        Log("mechanic rooms", "pillory, mine, maze, bloodwell, clockwork, floodgate, gibbets, workshop, kennel, lift, bell and pool build on forced seeds: " + rooms + ", no stray foes " + quiet + ", mine beams " + beams + ", maze solvable " + mazeOk, rooms && quiet && beams && mazeOk);
+                        Log("mechanic rooms", "pillory, mine, maze, bloodwell, clockwork, floodgate, gibbets, workshop, kennel, lift, bell and pool build on forced seeds: " + rooms + ", no stray foes " + quiet + ", mine beams " + beams + ", maze solvable " + mazeOk + (faults.Count > 0 ? "; " + string.Join(", ", faults) : ""), rooms && quiet && beams && mazeOk);
                     }
 
                     {
@@ -958,7 +947,8 @@ namespace Deepbound.Networking
                             jp.ServerAddRelic(Loot.Relic.GildedSkull);
                             float g1 = jp.GoldMultiplier;
                             jp.ServerRemoveRelic(Loot.Relic.GildedSkull);
-                            int drops0 = LootDrop.All.Count;
+                            var lying = new HashSet<LootDrop>(LootDrop.All);
+                            var sack = new List<string>();
                             HoarderBrain.DebugAlwaysSkull = true;
                             var hoarder = dd.ServerDebugSpawn("hoarder", local.transform.position + local.transform.forward * 4f, false);
                             yield return null;
@@ -968,22 +958,22 @@ namespace Deepbound.Networking
                                 hoarder.NoLoot = true;
                                 hoarder.GetComponent<Health>().ServerDamage(1e6f, local.transform.position, local.NetworkObjectId);
                                 yield return null;
-                                foreach (var ld in LootDrop.All.Skip(drops0).ToList())
+                                foreach (var ld in LootDrop.All.Where(d => d != null && !lying.Contains(d)).ToList())
                                 {
-                                    if (ld == null) continue;
+                                    sack.Add(ld.Kind.Value + " " + ld.Amount.Value);
                                     if (ld.Kind.Value == LootKind.Relic && ld.Amount.Value == (int)Loot.Relic.GildedSkull) fromSack = true;
                                     if (ld.IsSpawned) ld.NetworkObject.Despawn();
                                 }
                             }
                             HoarderBrain.DebugAlwaysSkull = false;
-                            Log("gilded skull", "never a random roll " + neverRandom + ", not Silas's " + silas + ", gold x" + (g1 - g0 + 1f).ToString("F2") + ", from the hoarder's sack " + fromSack,
+                            Log("gilded skull", "never a random roll " + neverRandom + ", not Silas's " + silas + ", gold x" + (g1 - g0 + 1f).ToString("F2") + ", from the hoarder's sack " + fromSack + (fromSack ? "" : " (hoarder " + (hoarder != null) + ", dropped [" + string.Join(", ", sack) + "])"),
                                 neverRandom && silas && Mathf.Abs(g1 - g0 - 0.25f) < 0.01f && fromSack);
                         }
 
                         {
                             var relMotor = local.GetComponent<FirstPersonMotor>();
                             var pick = Loot.Relic.EchoStone;
-                            foreach (var cand in new[] { Loot.Relic.EchoStone, Loot.Relic.FrostCharm, Loot.Relic.LongShadow, Loot.Relic.ThunderSigil })
+                            foreach (var cand in new[] { Loot.Relic.EchoStone, Loot.Relic.FrostCharm, Loot.Relic.WintersTooth, Loot.Relic.ThunderSigil })
                                 if (!jp.HasRelic(cand)) { pick = cand; break; }
                             jp.ServerRemoveRelic(pick);
                             while (jp.RelicCount >= Loot.Relics.MaxCarried) jp.ServerRemoveRelic(jp.RelicAt(0));
@@ -1153,7 +1143,9 @@ namespace Deepbound.Networking
             {
                 var ap2 = local.GetComponent<PlayerProgress>();
                 var ah = local.GetComponent<Health>();
-                fm2.Teleport(altarT.transform.position + altarT.transform.forward * 1.6f + Vector3.up * 0.1f, Quaternion.LookRotation(-altarT.transform.forward));
+                var altarSpot = altarT.transform.position + altarT.transform.forward * 1.6f + Vector3.up * 0.1f;
+                var altarSeen = "";
+                fm2.Teleport(altarSpot, Quaternion.LookRotation(-altarT.transform.forward));
                 foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
                     if (!(e is BossBrain) && Vector3.Distance(e.transform.position, altarT.transform.position) < 16f) e.GetComponent<Health>().ServerDamage(1e6f, altarT.transform.position);
                 yield return new WaitForSeconds(0.3f);
@@ -1162,8 +1154,11 @@ namespace Deepbound.Networking
                 for (int k = 0; k < BloodAltar.Offerings; k++)
                 {
                     ah.ServerSetFraction(1f);
+                    fm2.Teleport(altarSpot, Quaternion.LookRotation(-altarT.transform.forward));
+                    yield return null;
                     altarT.UseRpc(local.NetworkObject);
                     yield return new WaitForSeconds(0.75f);
+                    altarSeen += " " + altarT.Filled.Value + " at " + Vector3.Distance(local.transform.position, altarT.transform.position).ToString("F1") + " m";
                 }
 
                 float max1 = ah.Max.Value, att1 = ap2.AttackMultiplier, hs1 = ap2.BuildHealthScale;
@@ -1172,7 +1167,7 @@ namespace Deepbound.Networking
                 ap2.BloodOffered.Value = 0;
                 ap2.ServerAddBonus(Core.StatType.HP, 0f);
                 ah.ServerSetFraction(1f);
-                Log("blood altar", "chalice " + altarT.Filled.Value + "/" + BloodAltar.Offerings + ", spent " + altarT.Spent.Value + ", bloodlust " + ap2.Bloodlust + ", relics " + relics0 + " -> " + ap2.RelicCount + ", embers " + emb0 + " -> " + ap2.Embers.Value
+                Log("blood altar", "chalice " + altarT.Filled.Value + "/" + BloodAltar.Offerings + " (" + altarSeen.Trim() + ", range " + altarT.Range.ToString("F1") + " m), spent " + altarT.Spent.Value + ", bloodlust " + ap2.Bloodlust + ", relics " + relics0 + " -> " + ap2.RelicCount + ", embers " + emb0 + " -> " + ap2.Embers.Value
                     + ", max health " + max0.ToString("F0") + " -> " + max1.ToString("F0") + " " + bled + ", damage x" + (att1 / att0).ToString("F2") + " " + paid,
                     altarT.Spent.Value && ap2.Bloodlust && ap2.RelicCount > relics0 && ap2.Embers.Value > emb0 && bled && paid);
             }
@@ -1324,9 +1319,8 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(0.5f);
                 int waveSeen = dir.AmbushWave;
                 bool lonePart = PlayerLife.All.Count < 2 || dir.AmbushParty == 1;
-                bool gatesShut = FindObjectsByType<Portcullis>(FindObjectsSortMode.None).Any(g => g.Closed.Value);
-
                 var ambGates = FindObjectsByType<Portcullis>(FindObjectsSortMode.None).Where(g => g.IsSpawned && Vector3.Distance(g.RoomCenter.Value, amb.Center) < 0.5f).ToArray();
+                bool gatesShut = ambGates.Any(g => g.Closed.Value);
                 int fromInside = ambGates.Count(g => g.CanPickFrom(amb.Center)), fromOutside = ambGates.Count(g => g.CanPickFrom(g.transform.position * 2f - amb.Center));
                 Log("ambush gates both sides", $"{ambGates.Length} gates, pickable {ambGates.Count(g => g.Pickable.Value)}, from inside {fromInside}, from outside {fromOutside}",
                     ambGates.Length > 0 && ambGates.All(g => g.Pickable.Value) && fromInside == ambGates.Length && fromOutside == ambGates.Length);
@@ -1335,7 +1329,7 @@ namespace Deepbound.Networking
                 {
                     am.Teleport(amb.Center + new Vector3(amb.Size.x / 2f + 6f, 0.1f, 0f), local.transform.rotation);
                     yield return new WaitForSeconds(0.5f);
-                    bool lifted = !FindObjectsByType<Portcullis>(FindObjectsSortMode.None).Any(g => g.Closed.Value);
+                    bool lifted = !ambGates.Any(g => g.Closed.Value);
                     Log("ambush gates lift", "no one standing inside: gates open " + lifted + ", wave " + dir.AmbushWave, lifted && dir.AmbushWave >= 1 && dir.AmbushWave < 3);
                     am.Teleport(amb.Center + Vector3.up * 0.1f, local.transform.rotation);
                     yield return new WaitForSeconds(0.3f);
@@ -1348,8 +1342,7 @@ namespace Deepbound.Networking
                 }
                 int chestsAfter = FindObjectsByType<Chest>(FindObjectsSortMode.None).Length;
                 Log("ambush", "before " + wavePre + ", triggered wave " + waveSeen + " (shut in " + dir.AmbushParty + "), gates shut " + gatesShut + ", final wave " + dir.AmbushWave + ", chests " + chestsBefore + " -> " + chestsAfter,
-                    wavePre >= 3 ? dir.AmbushWave == 3 && !FindObjectsByType<Portcullis>(FindObjectsSortMode.None).Any(g => g.Closed.Value)
-
+                    wavePre >= 3 ? dir.AmbushWave == 3 && !ambGates.Any(g => g != null && g.Closed.Value)
                         : waveSeen >= 1 && (gatesShut || wavePre > 0) && dir.AmbushWave == 3 && chestsAfter == chestsBefore + 1 && lonePart);
                 am.Teleport(layout.PlayerSpawnFor(local.OwnerClientId), local.transform.rotation);
                 yield return new WaitForSeconds(0.3f);
@@ -1601,7 +1594,21 @@ namespace Deepbound.Networking
             dc.ServerDebugStartFloor(2);
             yield return new WaitForSeconds(2f);
             Log("act two", "floor " + (dc.Floor.Value.y + 1) + " is act " + (DungeonDirector.Act(dc.Floor.Value.y) + 1) + " (" + DungeonTheme.ForDepth(dc.Floor.Value.y).Name + "), boss " +
-                (BossBrain.Active != null ? BossBrain.Active.DisplayName : "none"), DungeonDirector.Act(dc.Floor.Value.y) == 1 && BossBrain.Active is WardenBrain);
+                (BossBrain.Active != null ? BossBrain.Active.DisplayName : "none"), DungeonDirector.Act(dc.Floor.Value.y) == 1 && BossBrain.Active is LanternFisherBrain);
+        }
+
+        private static (DungeonLayout.Vent vent, Vector3 off) VentGround(DungeonLayout layout)
+        {
+            foreach (var vent in layout.Vents)
+            {
+                if (vent.At.y <= -1f) continue;
+                for (int turn = 0; turn < 8; turn++)
+                {
+                    var off = Quaternion.Euler(0f, turn * 45f, 0f) * Vector3.left;
+                    if (StandsClear(vent.At + off * 0.5f, vent.At.y) && StandsClear(vent.At - off * 0.8f, vent.At.y)) return (vent, off);
+                }
+            }
+            return (layout.Vents[Mathf.Max(0, layout.Vents.FindIndex(v => v.At.y > -1f))], Vector3.left);
         }
 
         private IEnumerator CheckWaterWays()
@@ -1624,16 +1631,16 @@ namespace Deepbound.Networking
             float peak = 0f;
             if (wl.Vents.Count > 0)
             {
-                int ventPick = wl.Vents.FindIndex(v => v.At.y > -1f);
-                var v0 = wl.Vents[Mathf.Max(0, ventPick)];
+                // Beside a terrace step the player would be pushed up onto it, out of the vent's reach.
+                var (v0, off) = VentGround(wl);
                 foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (!(e is BossBrain) && Vector3.Distance(e.transform.position, v0.At) < 14f) e.GetComponent<Health>().ServerDamage(1e6f, e.transform.position);
-                var toss = dc.ServerDebugSpawn("skeleton", v0.At + Vector3.right * 0.8f, false, true);
+                var toss = dc.ServerDebugSpawn("skeleton", v0.At - off * 0.8f, false, true);
                 if (toss != null)
                 {
                     toss.ServerStun(DungeonDirector.VentPeriod + 4f);
-                    if (!DungeonDirector.OnVent(v0, toss.transform.position) && toss.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var tossAgent)) tossAgent.Warp(v0.At + Vector3.right * 0.5f);
+                    if (!DungeonDirector.OnVent(v0, toss.transform.position) && toss.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var tossAgent)) tossAgent.Warp(v0.At - off * 0.5f);
                 }
-                wm.Teleport(v0.At + Vector3.left * 0.5f + Vector3.up * 0.1f, Quaternion.identity);
+                wm.Teleport(v0.At + off * 0.5f + Vector3.up * 0.1f, Quaternion.identity);
                 wh.ServerSetFraction(1f);
                 float th0 = toss != null ? toss.GetComponent<Health>().Current.Value : 0f;
                 float baseY = local.transform.position.y;

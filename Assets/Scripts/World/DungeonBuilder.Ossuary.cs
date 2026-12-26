@@ -46,6 +46,7 @@ namespace Deepbound.World
             float bay = span / bays;
             int sideA = SideFacing(across), sideB = SideFacing(-across);
             var anchors = new List<float>();
+            float walls = room == hallNave ? DungeonLayout.AisleHeight : 0f;
             for (int i = 1; i < bays; i++)
             {
                 float t = -span / 2f + i * bay;
@@ -53,7 +54,7 @@ namespace Deepbound.World
                 if (room == liftRoom && Mathf.Abs(Vector3.Dot(liftHole - mid, run)) < LiftHoleHalf + 0.6f) continue;
                 bool shaft = false;
                 foreach (var s in shaftHoles) if (Mathf.Abs(Vector3.Dot(new Vector3(s.x - mid.x, 0f, s.z - mid.z), run)) < s.y + 0.5f) shaft = true;
-                if (shaft || !WallFree(room, sideA, t, 0.5f, 0f, h) || !WallFree(room, sideB, t, 0.5f, 0f, h)) continue;
+                if (shaft || !WallFree(room, sideA, t, 0.5f, walls, h) || !WallFree(room, sideB, t, 0.5f, walls, h)) continue;
                 SegmentArch(soft, mid, across, wide, spring, rise, 0.56f, 0.44f, Mat.StoneWall, 13);
                 foreach (float s in new[] { -1f, 1f })
                 {

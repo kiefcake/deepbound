@@ -8,8 +8,10 @@ namespace Deepbound.Enemies
 {
     public class TormentorBrain : EnemyBrain
     {
-        public const float PreferredRange = 11f, OrbSpeed = 9f, OrbRange = 18f;
+        public const float PreferredRange = 11f, OrbSpeed = 9f, OrbRange = 18f, GagSeconds = 2.5f;
         private static readonly Color Violet = new Color(0.7f, 0.45f, 1f);
+
+        public override bool WadesLava => true;
 
         protected override void DressRig(HumanoidRig rig)
         {
@@ -29,7 +31,12 @@ namespace Deepbound.Enemies
         protected override bool ChooseSpecialAttack(float distanceToTarget)
         {
             agent.stoppingDistance = PreferredRange;
-            return false;
+            return TryPattern(BulletPattern.Seekers, distanceToTarget);
+        }
+
+        protected override void OnPatternHit(Health victim)
+        {
+            if (victim.TryGetComponent<PlayerDebuffs>(out var deb)) DisableGap.Silence(deb, GagSeconds);
         }
 
         protected override RigAction RangedPose => RigAction.Cast;
@@ -47,7 +54,7 @@ namespace Deepbound.Enemies
 
         private static void Bewilder(Health victim)
         {
-            if (victim != null && victim.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerConfuse(PlayerDebuffs.ConfuseSeconds);
+            if (victim != null && victim.TryGetComponent<PlayerDebuffs>(out var deb)) DisableGap.Confuse(deb, PlayerDebuffs.ConfuseSeconds);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

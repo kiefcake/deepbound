@@ -15,6 +15,9 @@ namespace Deepbound.Art
         public bool FadeIn = true;
 
         public bool Billboard;
+
+        public bool Streak;
+        private const float StreakPerSpeed = 0.3f, StreakMax = 4f;
         public float Spin;
         private float spun;
         private Renderer rend;
@@ -28,8 +31,17 @@ namespace Deepbound.Art
             age = 0f;
             spun = 0f;
             Billboard = false;
+            Streak = false;
             Spin = 0f;
             rend = GetComponent<Renderer>();
+        }
+
+        // Lies along its path and draws out with speed, so a fast spark is a line and a spent one a mote.
+        public void Stretch(float width)
+        {
+            float speed = Velocity.magnitude;
+            if (speed > 0.01f) transform.rotation = Quaternion.FromToRotation(Vector3.up, Velocity);
+            transform.localScale = new Vector3(width, width * (1.2f + Mathf.Min(StreakMax, speed * StreakPerSpeed)), width);
         }
 
         private void Update()
@@ -40,6 +52,7 @@ namespace Deepbound.Art
             Velocity *= Mathf.Exp(-Drag * Time.deltaTime);
             transform.position += Velocity * Time.deltaTime;
             transform.localScale = Vector3.one * Mathf.Lerp(StartScale, EndScale, k);
+            if (Streak) Stretch(transform.localScale.x);
             if (Billboard)
             {
                 spun += Spin * Time.deltaTime;

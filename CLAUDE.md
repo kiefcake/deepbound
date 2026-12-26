@@ -20,7 +20,7 @@ Each `docs/systems/` file describes its area **as it is now**. When a change lan
 |---|---|
 | classes, kits, mana, abilities, ultimates, ranks and paths, movement, first-person view, afflictions, flasks, teamwork | `docs/systems/player-and-classes.md` |
 | enemy kinds, elites, affixes, champions, enemy AI and senses, hit zones, enemy art | `docs/systems/enemies.md` |
-| bosses, Wardens, lairs, arenas, phases, telegraphs | `docs/systems/bosses.md` |
+| bosses, arenas, phases, telegraphs | `docs/systems/bosses.md` |
 | layout, rooms, traps, dressing, floor events, puzzles, verticality, water, rubble, the Tallyman | `docs/systems/dungeon.md` |
 | camp, townsfolk, dialogue, quests, vendors, tavern, pastimes | `docs/systems/camp.md` |
 | items, relics, gear, sigils, curios and keys, economy, difficulty, omens, cosmetics, deeds | `docs/systems/progression-and-balance.md` |
@@ -87,7 +87,7 @@ python tools/run_tests.py --build Builds/DeepboundNext --port 78xx     # ~10 min
 | `Art/` | `ArtLibrary`, `MeshKit` (box/lathe/batcher, `MergeParts`), `CharacterArt` (every humanoid), `HumanoidRig` (`RigAction`), `Vfx`, `Sfx`, `ViewCamera`, `LightBudget`, act garb |
 | `Classes/` | `ClassDefinition` (`ClassId`), `AbilityRanks`, `WeaponPaths`, `PathTriads`, `Combos`, `Heirlooms` |
 | `Combat/` | `Health` (server-authoritative HP and damage pipeline), `CombatQuery`, `Arrows`, `Telegraph`, `TrainingDummy` |
-| `Enemies/` | `EnemyBrain` base (senses, gaze, chase, wind-ups, elites) and kinds, `BossBrain`/`LairBrain` and every boss, `Difficulty` (scaling numbers), `BalanceReport` |
+| `Enemies/` | `EnemyBrain` base (senses, gaze, chase, wind-ups, elites) and kinds, `BossBrain`/`ArenaBossBrain` and every boss, `Difficulty` (scaling numbers), `BalanceReport` |
 | `Player/` | `NetworkPlayer`, `FirstPersonMotor`, `PlayerLife`, the eight `*Kit` classes behind `IClassKit`, `Flasks`, `Ultimates`, `Teamwork`, pets |
 | `Progression/` | `PlayerProgress` (partials: class, stats, weapon, sigils, gear, builds), `Shop` |
 | `Loot/` | `LootKind`, `LootTable`, `LootDrop`, `Relics`, `Gear`/`GearDrop`/`GearEffects` |
@@ -111,7 +111,7 @@ python tools/run_tests.py --build Builds/DeepboundNext --port 78xx     # ~10 min
 1. **One MonoBehaviour/NetworkBehaviour per file, named after the class**, or the prefab silently loses the script.
 2. `NetworkObject` added from script has GlobalObjectIdHash 0; `GameBuilder.SavePrefab` re-runs `OnValidate`. Keep using it.
 3. URP strips shader variants no material asset uses: materials are baked assets in `Resources/Materials`, never `new Material()` with keywords at runtime.
-4. **Enum values are append-only** where synced or saved (`StatType`, `LootKind`, `Relic`, `RunPhase`, `ClassId`, `SkeletonKind`, `ProjectileKind`, `RigAction`, `Team`, `FloorEvent`, `Bind`, `Deeds.Deed`).
+4. **Enum values are append-only** where synced or saved (`StatType`, `LootKind`, `Relic`, `RunPhase`, `ClassId`, `SkeletonKind`, `ProjectileKind`, `RigAction`, `Team`, `FloorEvent`, `Deeds.Deed`).
 5. `CombatQuery.Arc/Circle` return a fresh list per call (a hit can trigger another query mid-loop).
 6. No time-scale hitstop (it slows the whole host); use the `ConfirmHit` camera kick.
 7. Glow is HDR emission; above ~2-3x it blows out under ACES + bloom. `RenderSettings.reflectionIntensity` stays 0.12.

@@ -30,6 +30,7 @@ namespace Deepbound.Enemies
         protected override bool ChooseSpecialAttack(float distanceToTarget)
         {
             agent.stoppingDistance = preferredRange;
+            if (TryPattern(BulletPattern.Needles, distanceToTarget)) return true;
             if (Time.time < nextCurse || distanceToTarget > 18f) return false;
             if (!CombatQuery.ClearLine(transform.position + Vector3.up * 1.6f, target)) return false;
             nextCurse = Time.time + curseCooldown;
@@ -40,6 +41,11 @@ namespace Deepbound.Enemies
             CurseWarnRpc(target.NetworkObjectId);
             TellSpecial(curseWindup);
             return true;
+        }
+
+        protected override void OnPatternHit(Health victim)
+        {
+            if (victim.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerSunder();
         }
 
         protected override void Update()

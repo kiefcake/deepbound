@@ -11,7 +11,7 @@ namespace Deepbound.World
         // The board's face is 0.19 m behind the spot the notice is used from.
         private const float Board = -0.186f;
         private Renderer wax, stamp;
-        private bool? hardShown;
+        private bool? huntShown;
         public override float Range => 2.4f;
 
         public FolkId Giver => (FolkId)Kind.Value;
@@ -21,7 +21,7 @@ namespace Deepbound.World
             var d = DungeonDirector.Instance;
             if (d == null || !DungeonDirector.InLobby || d.CannotTakeQuest(Giver) != null) return null;
             var q = d.OfferOf(Giver);
-            return "Take " + UI.Dialogue.NameOf(Giver) + "'s quest" + (q.Special ? " (SPECIAL)" : "") + ": " + DungeonDirector.QuestTask(q) + "  -  " + DungeonDirector.QuestReward(q);
+            return "Take " + UI.Dialogue.NameOf(Giver) + "'s quest" + (q.Special ? " (SPECIAL)" : "") + ": " + DungeonDirector.QuestTask(q) + "  Reward: " + DungeonDirector.QuestReward(q);
         }
 
         protected override void ServerUse(PlayerProgress who) => DungeonDirector.Instance?.ServerTakeQuest(Giver, who.name);
@@ -50,11 +50,11 @@ namespace Deepbound.World
             var d = DungeonDirector.Instance;
             bool mine = d != null && d.QuestIndexFrom(Giver) >= 0;
             bool taken = mine || (d != null && d.CannotTakeQuest(Giver) != null);
-            bool hard = d != null && DungeonDirector.HardContract(d.OfferOf(Giver).Contract);
-            var c = hard ? new Color(0.8f, 0.15f, 0.12f) : new Color(0.85f, 0.6f, 0.2f);
-            if (hardShown != hard)
+            bool hunt = d != null && d.OfferOf(Giver).Contract == Contract.Mark;
+            var c = hunt ? new Color(0.8f, 0.15f, 0.12f) : new Color(0.85f, 0.6f, 0.2f);
+            if (huntShown != hunt)
             {
-                hardShown = hard;
+                huntShown = hunt;
                 ArtLibrary.Tint(wax, c * 0.75f);
             }
             ArtLibrary.SetGlow(stamp, mine ? c * (1.2f + 0.4f * Mathf.Sin(Time.time * 4f)) : taken ? c * 0.15f : c * 0.6f);

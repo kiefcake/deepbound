@@ -47,14 +47,11 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
   false positive like Marta's bar), `omen_stone` and `carriage_corwin` NO-ROOM, `pond_dock` FACES-AWAY 130 degrees (it
   looks out over the water), `fire_logs` BLOCKED-BY the bonfire. Light is 0.13-0.45 (`yard_brann` lowest at 0.128;
   nothing DIM or DARK).
-- [ ] Pond in the courtyard (third pond pass, rendered with `-camptour -tourquick`): the user called the wall annex "the worst
-  location possible", so the annex is gone (the curtain wall is whole) and the pond sits at `Lobby.PondSpot` (10.8, -6.8)
-  east of the central road, between the road lamps (x 4.3), the shrine and its braziers (x 19+) and the gaming tent
-  (z -13). It is smaller (5.4 x 4.2 m) on its own lawn; the dock starts at the road edge. Seen on the plan and in
-  `pond_from_fire`, `pond_from_road`, the dock and bank shots: in view from the fire and the road, nothing overlaps.
-  Fixed after the render: the willow strands hung across the whole pond and the dock like a thicket of poles (fewer,
-  shorter, crown pulled back to the bank; not re-rendered yet). Still open: the dock lantern glass reads cream at close
-  range; check that folk and the cat path around the fence rather than along the road edge.
+- [ ] Pond at the west wall and the shrine walk (rendered with `-camptour -tourquick`: dock, shore, tailor, road, yard, far bank,
+  willow, above, and the walk from the road, shrine, fire and above). The pond reads as a quiet corner between Vey's shop and
+  the yard, with nothing overlapping; the walk and its two beds fill the old spot. Fixed after the render: four bare green
+  discs by the tavern, tent and range are planted verges, and the hammer trophy was inside the forge masonry. To look at
+  again: `pond_verge_*`, `memory_FathersHammer`, `memory_SquadStandard`, and folk walking round the fence rather than into it.
 - [ ] Pond and clutter pass (rendered with `-camptour -tourquick`, which now also shoots `pond_*` from the dock, the shore,
   the road and the banks): the well is replaced by the pond. REMOVED as purposeless or in the way: the well and its
   torch; the two six-metre banner poles that flanked it; three hay bales, two barrels and a lone plank box by the gate
@@ -95,11 +92,13 @@ Layout code: `Assets/Scripts/World/Lobby.cs` (positions use `S(x, y, z)` = x and
   goblets on the tavern tables (never drawn before) and the kite shield's metal trim.
 - [x] Seen in `Shots/camp_int6`: townsfolk, dealer and blackjack table merged (one capsule per townsperson instead of a box
   per part), the small flask's label scaled to its glass, no collider round the counter goods, deeper shelf flask colours.
-- [ ] Saved, NOT yet rendered: the tavern bar (panelled front, foot rail, mixed shelves, tapped cask, kegs on a rack
+- [x] Seen in `Shots/camp_int10`: the tavern bar (panelled front, foot rail, mixed shelves, tapped cask, kegs on a rack
   instead of 13 cm above the floor, the keg that filled Marta's spot stacked on two others) and the quest board (frame,
   shingles, curled sheets with wax seals, set on the board instead of 18 cm in front of it).
-- [ ] The middle quest sheet washed out to white in `camp_int8`: judge it again without the tour's second light, then the
-  `BountyLamp` 1.3 m from it.
-- [ ] Still weak, not started: Hall of Records (plain bars for writing), the plain crates behind the range, the faceted
-  tree crowns.
+- [ ] Saved, NOT yet seen in the game: the Hall of Records (columns, gable, words cut into the stone and gilded, dishes under
+  its two flames), the archery range (straw bales for the crates, straw butts on easels, an arrow tub), the Cardinal's
+  mitre on Marta's shelf, and an even light on the three quest sheets (the bright spot followed the camera: it was the
+  carried light, `PresenceLight`, now held back and dimmed in camp; `BountyLamp` stands further off).
+- [ ] 79 renderers within 2 m of Marta: `inspect.txt` now names them; decide after reading the list.
+- [ ] Still weak, not started: the faceted tree crowns.
 - [ ] Not seen from close up: the carriage lanterns, the bellows from its handle side, the grindstone turning.

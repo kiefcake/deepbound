@@ -22,18 +22,8 @@ namespace Deepbound.Networking
             bool mastery = bp.Mastered(Core.StatType.VIT) && bp.BuildRegenScale > regen0;
             bp.Drills.Value = drills0;
             bool gifts = System.Enum.GetValues(typeof(Classes.ClassId)).Cast<Classes.ClassId>().All(c => !string.IsNullOrEmpty(PlayerProgress.ClassGift(c)));
-            var dq = World.DungeonDirector.Instance;
-            int passive = 0, clauses = 0;
-            foreach (FolkId who in System.Enum.GetValues(typeof(FolkId)))
-            {
-                if (!World.DungeonDirector.GivesQuests(who)) continue;
-                var q = dq.OfferOf(who);
-                if (!World.DungeonDirector.TakesClause(q.Contract)) continue;
-                passive++;
-                if (q.Clause != 0) clauses++;
-            }
-            Log("build identity", "sets " + sets + ", VIT mastery " + mastery + ", class gifts " + gifts + "; quests that fill themselves carry a clause: " + clauses + " of " + passive,
-                sets && mastery && gifts && clauses == passive);
+            Log("build identity", "sets " + sets + ", VIT mastery " + mastery + ", class gifts " + gifts,
+                sets && mastery && gifts);
         }
 
         private void CheckBuildChoices()
@@ -145,8 +135,6 @@ namespace Deepbound.Networking
                 bool noFRevive = PlayerLife.DownedNear(otherLife.transform.position, local.GetComponent<PlayerLife>()) == null;
                 if (skullT != null)
                 {
-                    local.GetComponent<PlayerProgress>().ServerDebugRemoveRelic(Relic.LamplightersOil);
-
                     local.GetComponent<PlayerLife>().ServerDebugInvulnerable(8f);
                     skullT.ServerDebugCarry(local.GetComponent<PlayerProgress>());
                     DungeonDirector.Instance.ServerDebugSkull(otherLife.transform.position, otherLife.NetworkObjectId);
@@ -445,15 +433,18 @@ namespace Deepbound.Networking
                 var stone = DungeonDirector.Layout.WaystonePosition;
                 var chalkEye = kHome + Vector3.up * 1.5f;
                 bool wallFound = false, drawn = false, spent = false, crossed = false, once = false;
+                string chalkWhy = "";
                 Vector3 wallPoint = default, wallFace = default;
-                for (int a = 0; a < 16 && !wallFound; a++)
+                for (int a = 0; a < 48 && !wallFound; a++)
                 {
-                    var d = Quaternion.Euler(0f, a * 22.5f, 0f) * Vector3.forward;
+                    var d = Quaternion.Euler(0f, a * 7.5f, 0f) * Vector3.forward;
                     if (!Physics.Raycast(chalkEye, d, out var wh, 12f, ~0, QueryTriggerInteraction.Ignore) || wh.distance < 2.6f) continue;
                     if (Mathf.Abs(wh.normal.y) > 0.3f || wh.collider.GetComponentInParent<Health>() != null || wh.collider.GetComponentInParent<Interactable>() != null) continue;
-                    if (Vector3.Distance(wh.point, stone) < 5f) continue;
+                    if (Vector3.Distance(wh.point, stone) < 4f) continue;
+                    var outward = new Vector3(wh.normal.x, 0f, wh.normal.z).normalized;
+                    if (!StandsClear(wh.point + outward * 0.4f, kHome.y) || !StandsClear(wh.point + outward * 2.5f, kHome.y)) continue;
                     wallPoint = wh.point;
-                    wallFace = new Vector3(wh.normal.x, 0f, wh.normal.z).normalized;
+                    wallFace = outward;
                     wallFound = true;
                 }
                 if (wallFound)
@@ -470,12 +461,15 @@ namespace Deepbound.Networking
                     var mouthAt = new Vector3(wallPoint.x, local.transform.position.y, wallPoint.z) + wallFace * 0.4f;
                     kmotor.Teleport(mouthAt, local.transform.rotation);
                     yield return new WaitForSeconds(0.5f);
-                    crossed = Vector3.Distance(local.transform.position, mouthAt) > 2f && Vector3.Distance(local.transform.position, stone) < 3.5f;
+                    var outAt = local.transform.position;
+                    crossed = Vector3.Distance(outAt, mouthAt) > 2f && Vector3.Distance(outAt, stone) < 3.5f;
+                    if (!crossed) chalkWhy = $" (door at {mouthAt:F1}, came out at {outAt:F1}, waystone {stone:F1})";
                     kmotor.Teleport(mouthAt, local.transform.rotation);
                     yield return new WaitForSeconds(0.5f);
                     once = Vector3.Distance(local.transform.position, mouthAt) < 1f;
+                    if (!once) chalkWhy += $" (the second time from {mouthAt:F1} to {local.transform.position:F1})";
                 }
-                Log("chalk of passage", "wall found " + wallFound + ", drawn " + drawn + ", spent " + spent + ", stepped through to the waystone " + crossed + ", only once " + once,
+                Log("chalk of passage", "wall found " + wallFound + ", drawn " + drawn + ", spent " + spent + ", stepped through to the waystone " + crossed + chalkWhy + ", only once " + once,
                     wallFound && drawn && spent && crossed && once);
                 keyPouch.CurioSlot.Value = 0;
                 kmotor.Teleport(kHome + Vector3.up * 0.1f, local.transform.rotation);
@@ -685,14 +679,14 @@ namespace Deepbound.Networking
         private void CheckRelicPacking()
         {
             bool packOk = true;
-            for (int id = 0; id < Loot.Relics.Count; id++)
+            foreach (var r in Loot.Relics.All)
                 for (int tier = 0; tier <= Loot.Relics.MaxTier; tier++)
                 {
-                    byte packed = Loot.Relics.Pack((Loot.Relic)id, tier);
-                    if (Loot.Relics.IdOf(packed) != (Loot.Relic)id || Loot.Relics.TierOf(packed) != tier) packOk = false;
-                    if (id < 32 && packed != (byte)(id | (tier << 5))) packOk = false;
+                    byte packed = Loot.Relics.Pack(r, tier);
+                    if (Loot.Relics.IdOf(packed) != r || Loot.Relics.TierOf(packed) != tier) packOk = false;
+                    if ((int)r < 32 && packed != (byte)((int)r | (tier << 5))) packOk = false;
                 }
-            Log("relic packing", Loot.Relics.Count + " relics x " + (Loot.Relics.MaxTier + 1) + " tiers round-trip " + packOk + ", drop rate x" + Loot.Relics.DropRate, packOk && Loot.Relics.DropRate < 1f);
+            Log("relic packing", Loot.Relics.All.Length + " relics x " + (Loot.Relics.MaxTier + 1) + " tiers round-trip " + packOk + ", drop rate x" + Loot.Relics.DropRate, packOk && Loot.Relics.DropRate < 1f);
         }
 
         private IEnumerator CheckPackReplace()
@@ -768,7 +762,7 @@ namespace Deepbound.Networking
         {
             synP = local.GetComponent<PlayerProgress>();
 
-            for (int ri = 0; ri < Relics.Count; ri++) synP.ServerDebugRemoveRelic((Relic)ri);
+            foreach (var r in Relics.All) synP.ServerDebugRemoveRelic(r);
             synP.ServerAddRelic(Relic.ThunderSigil);
             synP.ServerAddRelic(Relic.EchoStone);
             Log("relic synergy", "Storm Caller " + Relics.Has(synP, Relics.Synergy.StormCaller), Relics.Has(synP, Relics.Synergy.StormCaller));
@@ -779,7 +773,7 @@ namespace Deepbound.Networking
             float cdTier0 = synP.CooldownMultiplier;
             synP.ServerAddRelic(Relic.EchoStone);
             int echoTier = synP.RelicTier(Relic.EchoStone);
-            for (int ri = 0; ri < 14; ri++) synP.ServerAddRelic((Relic)ri);
+            foreach (var r in Relics.All.Take(14)) synP.ServerAddRelic(r);
             int tiered = 0;
             for (int ri = 0; ri < synP.RelicCount; ri++) if (synP.RelicTierAt(ri) > 0) tiered++;
             Log("relic tray", "Echo Stone tier " + echoTier + " (cooldowns x" + cdTier0.ToString("F2") + " -> x" + synP.CooldownMultiplier.ToString("F2") + "), carried " + synP.RelicCount + "/" + Relics.MaxCarried + ", empowered " + tiered,
@@ -788,10 +782,10 @@ namespace Deepbound.Networking
 
         private void CheckNewSynergies()
         {
-            for (int ri = 0; ri < Relics.Count; ri++) synP.ServerDebugRemoveRelic((Relic)ri);
-            foreach (var pr in new[] { Relic.BannerOfTheFallen, Relic.RallyingBell, Relic.FrostCharm, Relic.WhettedFang }) synP.ServerAddRelic(pr);
-            Log("new synergies", "War Band " + Relics.Has(synP, Relics.Synergy.WarBand) + ", Cold Steel " + Relics.Has(synP, Relics.Synergy.ColdSteel),
-                Relics.Has(synP, Relics.Synergy.WarBand) && Relics.Has(synP, Relics.Synergy.ColdSteel));
+            foreach (var r in Relics.All) synP.ServerDebugRemoveRelic(r);
+            foreach (var pr in new[] { Relic.WintersTooth, Relic.FrostCharm, Relic.WhettedFang }) synP.ServerAddRelic(pr);
+            Log("new synergies", "Deep Winter " + Relics.Has(synP, Relics.Synergy.DeepWinter) + ", Cold Steel " + Relics.Has(synP, Relics.Synergy.ColdSteel),
+                Relics.Has(synP, Relics.Synergy.DeepWinter) && Relics.Has(synP, Relics.Synergy.ColdSteel));
         }
 
         private IEnumerator CheckNewRelics()
@@ -800,36 +794,14 @@ namespace Deepbound.Networking
             var nrHp = local.GetComponent<Health>();
             var nrLife = local.GetComponent<PlayerLife>();
             var nrPouch = local.GetComponent<Flasks>();
-            var nrDeb = local.GetComponent<PlayerDebuffs>();
             ulong nrId = local.NetworkObjectId;
             if (nrLife.Downed.Value) { nrLife.ServerRevive(1f); yield return null; }
-            System.Action nrClear = () => { for (int ri = 0; ri < Relics.Count; ri++) nr.ServerDebugRemoveRelic((Relic)ri); };
+            System.Action nrClear = () => { foreach (var r in Relics.All) nr.ServerDebugRemoveRelic(r); };
             nrClear();
             var nrBrain = DungeonDirector.Instance.ServerDebugSpawn("skeleton", local.transform.position + local.transform.forward * 6f, false);
             var nrFoe = nrBrain != null ? nrBrain.GetComponent<Health>() : null;
             if (nrFoe != null)
             {
-                nr.ServerResetWeapons();
-                int nrBase = Classes.Weapons.HeirloomId(nr.ClassId.Value);
-                nr.ServerAddRelic(Relic.QuickdrawTassel);
-                float plain = Health.ServerOutgoingMultiplier(nrFoe, nrId);
-                nr.ServerGiveWeapon(Classes.Weapons.Pack(nrBase + 1, 1));
-                nr.ServerEquip(1);
-                float drawn = Health.ServerOutgoingMultiplier(nrFoe, nrId);
-                float spent = Health.ServerOutgoingMultiplier(nrFoe, nrId);
-                nr.ServerResetWeapons();
-                bool tassel = Mathf.Abs(drawn / plain - (1f + RelicProcs.SwapBonus)) < 0.01f && Mathf.Abs(spent - plain) < 0.01f;
-
-                nrClear();
-                nr.ServerAddRelic(Relic.HangmansHook);
-                float free = Health.ServerOutgoingMultiplier(nrFoe, nrId);
-                bool held = nrDeb.ServerSeize(nrBrain.NetworkObjectId, PlayerDebuffs.SeizePin);
-                float gripped = Health.ServerOutgoingMultiplier(nrFoe, nrId);
-                bool stunned = RelicProcs.StunGrabber(nrDeb, nrBrain.NetworkObjectId) && nrBrain.IsStunned;
-                nrDeb.ServerReleaseSeize(nrBrain.NetworkObjectId);
-                bool hook = held && stunned && Mathf.Abs(gripped / free - (1f + RelicProcs.HookBonus)) < 0.01f;
-
-                nrClear();
                 nr.ServerAddRelic(Relic.RegicidePin);
                 nrBrain.ServerMakeCore(new EnemyBrain[0]);
                 float coreMul = Health.ServerOutgoingMultiplier(nrFoe, nrId);
@@ -894,18 +866,18 @@ namespace Deepbound.Networking
                 bool bond = Mathf.Abs(RelicProcs.BondFactor(1f, 0f, 5f) - (1f - RelicProcs.BondSelf)) < 0.001f && Mathf.Abs(RelicProcs.BondFactor(0f, 1f, 5f) - (1f - RelicProcs.BondAlly)) < 0.001f
                     && RelicProcs.BondFactor(1f, 1f, RelicProcs.BondRange + 1f) == 1f && RelicProcs.BondFactor(0f, 0f, 1f) == 1f;
 
-                int epics = 0, tassels = 0;
+                int epics = 0, commons = 0;
                 for (int k = 0; k < 3000; k++)
                 {
                     var rolled = Relics.Random();
-                    if (rolled == Relic.QuickdrawTassel) tassels++;
+                    if (rolled == Relic.FrostCharm) commons++;
                     else if (Relics.Rarity(rolled) == RelicRarity.Epic) epics++;
                 }
-                bool scarce = Relics.Rarity(Relic.BondLocket) == RelicRarity.Epic && Relics.Rarity(Relic.QuickdrawTassel) == RelicRarity.Common && epics < tassels * 2;
+                bool scarce = Relics.Rarity(Relic.BondLocket) == RelicRarity.Epic && Relics.Rarity(Relic.FrostCharm) == RelicRarity.Common && epics < commons * 2;
 
                 nrClear();
-                Log("new relics", $"tassel {tassel}, hook {hook}, regicide {regicide}, tether {tether}, lifeline {lifeline}, magpie {magpie}, trophy {trophy}, bandolier {bandolier}, cup {cup}, bond {bond}, rolls: epic {epics} vs tassel {tassels} {scarce}",
-                    tassel && hook && regicide && tether && lifeline && magpie && trophy && bandolier && cup && bond && scarce);
+                Log("new relics", $"regicide {regicide}, tether {tether}, lifeline {lifeline}, magpie {magpie}, trophy {trophy}, bandolier {bandolier}, cup {cup}, bond {bond}, rolls: epic {epics} vs Frost Shard {commons} {scarce}",
+                    regicide && tether && lifeline && magpie && trophy && bandolier && cup && bond && scarce);
             }
             else Log("new relics", "no foe spawned", false);
         }

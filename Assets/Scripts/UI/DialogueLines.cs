@@ -24,14 +24,14 @@ namespace Deepbound.UI
             uint b = CampMemory.Now;
             switch (who)
             {
-                case FolkId.Hobb when CampMemory.Has(b, FolkId.Hobb, true): return "*He nods at the chimney.* My father's hammer. I strike the first blow of every morning with it now. You did that.";
-                case FolkId.Silas when CampMemory.Has(b, FolkId.Silas, true): return "That strongbox behind me? Old Pell's. Empty now. Mostly. I keep it to remind me what greed weighs.";
-                case FolkId.Marta when CampMemory.Has(b, FolkId.Marta, true): return "*She pats the cask on the bar.* Deepcellar Black. One cup a night, for whoever came back. Tonight that's you.";
-                case FolkId.Vey when CampMemory.Has(b, FolkId.Vey, true): return "The deep silk is on my rack, darling. I've cut three cloaks from it already. None as good as the one I'm saving.";
-                case FolkId.Corwin when CampMemory.Has(b, FolkId.Corwin, true): return "*He glances at the lamp by the gate.* It burns all night now. The horse looks at it. I think he remembers.";
-                case FolkId.Aldric when CampMemory.Has(b, FolkId.Aldric, false): return "Saint Ossa rests on my dais again. The pilgrims have started coming. Real ones. I hardly know what to charge.";
-                case FolkId.Brann when CampMemory.Has(b, FolkId.Brann, false): return "*He looks up at the standard.* That's my squad flying. Every name is stitched on it. There's room for more. Don't add yours.";
-                case FolkId.Ysolde when CampMemory.Has(b, FolkId.Ysolde, false): return "The shards turn over my stones day and night. They sing in chords now. You gave the stones their voice back.";
+                case FolkId.Hobb when CampMemory.Has(b, FolkId.Hobb): return "*He nods at the chimney.* My father's hammer. I strike the first blow of every morning with it now. You did that.";
+                case FolkId.Silas when CampMemory.Has(b, FolkId.Silas): return "That strongbox behind me? Old Pell's. Empty now. Mostly. I keep it to remind me what greed weighs.";
+                case FolkId.Marta when CampMemory.Has(b, FolkId.Marta): return "*She pats the cask on the bar.* Deepcellar Black. One cup a night, for whoever came back. Tonight that's you.";
+                case FolkId.Vey when CampMemory.Has(b, FolkId.Vey): return "The deep silk is on my rack, darling. I've cut three cloaks from it already. None as good as the one I'm saving.";
+                case FolkId.Corwin when CampMemory.Has(b, FolkId.Corwin): return "*He glances at the lamp by the gate.* It burns all night now. The horse looks at it. I think he remembers.";
+                case FolkId.Aldric when CampMemory.Has(b, FolkId.Aldric): return "Saint Ossa rests on my dais again. The pilgrims have started coming. Real ones. I hardly know what to charge.";
+                case FolkId.Brann when CampMemory.Has(b, FolkId.Brann): return "*He looks up at the standard.* That's my squad flying. Every name is stitched on it. There's room for more. Don't add yours.";
+                case FolkId.Ysolde when CampMemory.Has(b, FolkId.Ysolde): return "The stone you carried turns over my circle day and night. It sings, and the others answer. You gave them their voice back.";
             }
             if ((b & 1u) != 0 && who == FolkId.Brann) return "That shield over the gate was the Gravewarden's. I salute it every morning. Not the warden. The ones who took it down.";
             if ((b & 2u) != 0 && who == FolkId.Aldric) return "The Lich's crown sits by my shrine and drips. Always drips. I've stopped asking where the water comes from.";
@@ -92,63 +92,67 @@ namespace Deepbound.UI
 
         public static string Pitch(FolkId who, Contract c, bool special)
         {
-            if (special) return who switch
-            {
-                FolkId.Silas => "You've been good for business. Here's a real job, and a real price: do it and the gilded skull on my shelf is yours.",
-                FolkId.Hobb => "I've an edge I've been saving. Earn it. Do this and I'll set my best fang on your steel.",
-                FolkId.Aldric => "The light asks something harder of you. Answer it and take the Psalter. I've carried it long enough.",
-                FolkId.Vey => "This one matters, darling. Do it and I'll give you a cloak of shadow, cut to you alone.",
-                FolkId.Corwin => "There's a fare I owe. Settle it below and the purse I keep for the road is yours.",
-                FolkId.Brann => "A real order, soldier. Carry it and you carry the horn of my old company.",
-                FolkId.Ysolde => "The stones want a test. Pass it and the echo stone is yours. It has waited a long time.",
-                FolkId.Marta => "I've a favour to ask. A big one. Do it, and you'll have something from the cellar money can't buy.",
-                _ => "There's work.",
-            };
-            switch (c)
-            {
-                case Contract.Cargo: return who switch
-                {
-                    FolkId.Hobb => "*Hobb looks at the empty hook on the wall.* My father's hammer went down with him. Heavy as sin - you'll crawl carrying it. Carry it out past whatever guards that floor and I'll hang it where it belongs.",
-                    FolkId.Silas => "A colleague of mine died rich somewhere below. His strongbox didn't. Carry it out on the grave lift - and every knock spills coin, so don't get hit. What's left, we split. Mostly me.",
-                    FolkId.Marta => "There's a cask of Deepcellar Black on a shelf down there, from before the flood. Three knocks and it's vinegar. Carry it like a baby, love. A heavy, sloshing baby.",
-                    FolkId.Vey => "Deep silk. A bolt of it, in some drowned merchant's chest. If it tears, it's ruined - three snags and I'll weep. Bring it out on the lift untouched.",
-                    FolkId.Corwin => "I dropped my coach lamp the night the road caved in. It's still down there. Still lit, they say. Bring it up on the lift. It'll light your way through the dark, at least.",
-                    _ => "There's something of mine down there. Carry it back up.",
-                };
-                case Contract.Gather: return who switch
-                {
-                    FolkId.Aldric => "*Aldric lowers his voice and glances at the shrine.* Saint Ossa's bones were scattered below. Knucklebones - they glow gold and whisper. Find them, each in its own room. The shrine needs relics. Real ones, this time.",
-                    FolkId.Brann => "My squad's standard. Torn to pieces when they fell - the pieces are scattered room to room. Find them. They don't stay in the ground. Not on my watch.",
-                    FolkId.Ysolde => "The old stones shed shards when they're broken. Some are down there, humming in the dark. Bring them back - one per room, they don't like company.",
-                    _ => "Things are scattered down there. Gather them.",
-                };
-                case Contract.Mark: return who switch
-                {
-                    FolkId.Silas => "Gilt-Tooth Morrow. Robbed me blind on the road, years back - now he robs the dead. Find him. Make him pay. With interest.",
-                    FolkId.Hobb => "Something down there eats iron. The Ironeater. Every blade I've sent down comes back chewed. Put it down.",
-                    FolkId.Aldric => "A necromancer who wore my order's robes. The Unshriven. He raised my parishioners. Unmake him.",
-                    FolkId.Vey => "The Moth-Mother. She wears a gown of the dead's shrouds - my shrouds. I want that gown cut off her.",
-                    FolkId.Corwin => "The Highwayman. Shot my lead horse - the live one, back then. He's down there with a bow. Find him before he finds you.",
-                    FolkId.Brann => "Corporal Vane. Deserted my squad on the second floor and they died for it. Now he's dead and still running. Run him down.",
-                    FolkId.Ysolde => "The Glyph-Eater. It tears runes out of the walls and swallows them. The stones scream at night. Silence it.",
-                    FolkId.Marta => "The Cellar King. Something in a crown of barrel hoops, down where the cellars met the crypts. It took my brother's drinking mate. Take it.",
-                    _ => "There's a named one below. Hunt it.",
-                };
-                case Contract.Salvage: return who == FolkId.Vey ? "The old houses below kept their finery in chests. Open some for me; I want the lining, you want the rest." : "Chests, friend. The dead hoard and I sell. Open a few and we both do well.";
-                case Contract.GoldRun: return who == FolkId.Marta ? "The cellar's empty and the brewer wants paying. Bring back coin from below. Plenty of it." : "Gold has a way of finding the brave. Find it back. A lot of it.";
-                case Contract.TreasureHunt: return who == FolkId.Ysolde ? "Behind some walls down there the stones have been sealed up. Break one open. They want to breathe." : "There's always a hollow wall. Behind it, always something worth the trouble. Find one.";
-                case Contract.Ironmonger: return "The big ones wear good iron. Break a few of them and I'll melt it into something that's yours.";
-                case Contract.ChampionHunt: return who == FolkId.Ysolde ? "One of the dead below wears a name. Names are runes. Take it from them." : "There's a champion down there with a name and a reputation. Take both.";
-                case Contract.EliteHunter: return who == FolkId.Brann ? "The marked ones. Elites. Champions. The ones the others follow. Cut down the officers, the rank breaks." : "The marked ones fight dirty and carry better steel. Bring them down.";
-                case Contract.Exorcist: return who == FolkId.Ysolde ? "The casters down there twist runes they don't understand. Silence them before they break something." : "The ones who call the dead back up. Necromancers, wraiths, hexers. Put them to rest. Properly.";
-                case Contract.Untouchable: return who == FolkId.Brann ? "One floor. Nobody goes down. Not once. That's a drill, and it's the only one that matters." : "Walk through the next floor and let none of you fall. The light likes a full count.";
-                case Contract.Slayer: return who == FolkId.Corwin ? "The road's crowded with them. Thin the herd, and the horse sleeps easier." : who == FolkId.Aldric ? "Many restless souls below. Put a good number of them back to sleep, for the shrine." : "Numbers, recruit. Put enough of them down and the rest think twice.";
-                case Contract.SwiftBlade: return "Fast in, fast out. Get to the guardian before the far bell. I'll wait for no one who dawdles.";
-                case Contract.RoomSweep: return who == FolkId.Marta ? "The rats come up from below when the rooms down there get crowded. Clear a few, would you?" : "Clear the rooms on the way. A clean road is a quick road.";
-                case Contract.UrnBreaker: return who == FolkId.Vey ? "Grave-dust makes the deepest black dye there is. Break urns. Bring me the colour." : "The old urns down there are full of... well. Break them. It's good luck, they say. For me.";
-                default: return "There's work, if you want it.";
-            }
+            string pitch = c == Contract.Cargo ? FetchPitch(who) : HuntPitch(who);
+            return special ? pitch + " " + SpecialPitch(who) : pitch;
         }
+
+        private static string FetchPitch(FolkId who) => who switch
+        {
+            FolkId.Hobb => "*Hobb looks at the empty hook on the wall.* My father's hammer went down with him. It's heavy, and you'll be slow under it. Bring it home and I'll hang it where it belongs.",
+            FolkId.Silas => "A colleague of mine died rich down there. His strongbox is still beside him. Carry it out and we split what's in it.",
+            FolkId.Marta => "There's one cask of Deepcellar Black left, from before the flood. My brother laid it down. Bring it up, love, and it goes on my bar.",
+            FolkId.Vey => "Deep silk, darling. A whole bolt of it, lying in the dark with nobody to wear it. Bring it to someone who knows what it's for.",
+            FolkId.Corwin => "I dropped my coach lamp the night the road caved in. They say it's still lit. Bring it up. It'll light your way while you carry it.",
+            FolkId.Aldric => "*Aldric glances at the shrine.* Saint Ossa's bones were taken below in their gilded house. The dais has been empty since. Bring the saint home.",
+            FolkId.Brann => "My squad's standard is still down there, where they fell. It doesn't stay in that ground. Carry it out standing.",
+            _ => "One of my circle was dragged below. I hear it at night, singing alone. Bring it back to the others.",
+        };
+
+        private static string HuntPitch(FolkId who) => who switch
+        {
+            FolkId.Silas => "Gilt-Tooth Morrow robbed me blind on the road, years back. Now he robs the dead. Find him, and settle my account.",
+            FolkId.Hobb => "Something down there eats iron. Every blade I send down comes back chewed. They call it the Ironeater. Put it down.",
+            FolkId.Aldric => "A necromancer who once wore my order's robes. The Unshriven. He raised my own parishioners. Lay him to rest.",
+            FolkId.Vey => "The Moth-Mother. She wears a gown sewn from shrouds, and I cut every one of those shrouds. I want her out of it.",
+            FolkId.Corwin => "The Highwayman shot my lead horse. The live one, back then. He's below with the same bow. Find him before he finds you.",
+            FolkId.Brann => "Corporal Vane ran, and my squad died for it. Now he's dead and still hiding behind a shield. Go through it.",
+            FolkId.Ysolde => "The Glyph-Eater tears runes from the walls and swallows them. The stones scream while it feeds. Silence it.",
+            _ => "Something in a crown of barrel hoops, down where the cellars meet the crypts. The Cellar King. It took a friend of ours. Take it.",
+        };
+
+        private static string SpecialPitch(FolkId who) => who switch
+        {
+            FolkId.Silas => "Do this one and the miser's tooth on my shelf is yours too.",
+            FolkId.Hobb => "Do this one and I'll set my best fang on your steel.",
+            FolkId.Aldric => "Do this and take the chorister's bell. I've carried it long enough.",
+            FolkId.Vey => "Do this and I'll give you a dancer's tether, woven for you alone.",
+            FolkId.Corwin => "Do this and the ghost lantern I keep for the road is yours.",
+            FolkId.Brann => "Do this and you carry my old company's horn.",
+            FolkId.Ysolde => "Do this and the echo stone is yours.",
+            _ => "Do this and I'll give you something from the cellar that money can't buy.",
+        };
+
+        public static string Thanks(FolkId who, Contract done) => done == Contract.Cargo ? who switch
+        {
+            FolkId.Hobb => "*He weighs the hammer in both hands.* That's his. That's really his. Thank you.",
+            FolkId.Silas => "Old Pell's strongbox! You actually brought it. I had a speech ready for if you kept it. Thank you.",
+            FolkId.Marta => "*She lays a hand on the cask.* My brother's own seal. Thank you, love. First cup is yours.",
+            FolkId.Vey => "Not one tear in it. You carried it like a bride. Thank you, darling.",
+            FolkId.Corwin => "Still lit. All this time, still lit. Thank you, friend.",
+            FolkId.Aldric => "The saint is home. I had stopped believing I would say that. Thank you.",
+            FolkId.Brann => "*Brann salutes the standard, then you.* They're home. Thank you, soldier.",
+            _ => "Listen. The circle is whole, and it is singing. Thank you.",
+        } : who switch
+        {
+            FolkId.Hobb => "The Ironeater's done? Then what I forge might come back in one piece. Thank you.",
+            FolkId.Silas => "Morrow's account is closed. I've waited years to write that. Thank you.",
+            FolkId.Marta => "The Cellar King's dead? Then I'll sleep tonight. Thank you, love.",
+            FolkId.Vey => "The Moth-Mother is out of my gown. I feel lighter already. Thank you, darling.",
+            FolkId.Corwin => "You got the Highwayman. I told the horse. He took it well. Thank you.",
+            FolkId.Aldric => "The Unshriven rests, and so do those he raised. Thank you.",
+            FolkId.Brann => "Vane's stopped running. That's the squad's debt paid. Thank you, soldier.",
+            _ => "The screaming has stopped. I can hear the stones think. Thank you.",
+        };
 
         public static string CraftLabel(FolkId who) => who switch
         {
@@ -226,16 +230,13 @@ namespace Deepbound.UI
                     if (d == null) return "Road's the road.";
                     int act = DungeonDirector.Act(next);
                     string place = DungeonTheme.FloorName(next);
-                    string guard = DungeonDirector.IsWardenFloor(next) ? WardenOf(act) : BossOf(act);
+                    string guard = DungeonDirector.OpensAct(next) ? OpenerOf(act) : BossOf(act);
                     string ev = next >= 8 ? " The horse won't look at that road. Neither will I." : "";
                     return "*Corwin squints down the dark pine road.* Next stop: " + place + ". Floor " + (next + 1) + ". I hear " + guard + " keeps the bottom of it." + ev + " I'll have the seats warm when you come up.";
                 }
                 case FolkId.Aldric:
                 {
-                    int grudges = 0;
-                    foreach (FolkId f in System.Enum.GetValues(typeof(FolkId))) if ((int)f < 10) grudges += prog.Grudge(f);
                     int drunk = prog.GetComponent<Player.PlayerDebuffs>() is var db && db != null ? db.Drunk : 0;
-                    if (grudges > 0) return "*Aldric's hands stay folded.* You struck folk who feed you, child. The light forgives. They might not. Make amends - and leave something in the bowl on your way out.";
                     if (drunk >= 2) return "*He sniffs.* You smell of Marta's cellar. Confession is wasted on the merry. Come back when you can kneel without help.";
                     return k == 0 ? "*He listens, eyes closed, beside the brazier.* Is that all? Then you are absolved. The donation bowl is behind you. The light sees it too."
                                   : "*Aldric murmurs over your head.* Whatever you did below, the dead did worse first. Go in peace. Pay at the shrine.";
@@ -262,7 +263,7 @@ namespace Deepbound.UI
             "Corwin talks to that horse more than he talks to me. And I'm the one who feeds him.",
         };
 
-        private static string WardenOf(int act) => act switch { 0 => "Marrowgut", 1 => "the Drowned Knight", 2 => "Sir Aldous", 3 => "the Choirmaster", _ => "Gorr" };
+        private static string OpenerOf(int act) => act switch { 0 => "Mother Marrow", 1 => "the Lantern Fisher", 2 => "the Twice-Crowned", 3 => "Mother Veyle", _ => "the Choirmaster" };
         private static string BossOf(int act) => act switch { 0 => "the Gravewarden", 1 => "the Tide Lich", 2 => "the Hollow King", 3 => "the Pale Cardinal", _ => "the Unsung" };
 
         public static string Accept(FolkId who) => who switch
@@ -277,7 +278,5 @@ namespace Deepbound.UI
             FolkId.Marta => "That's a dear. First round's on me when you're back.",
             _ => "Good.",
         };
-
-        public static string Grudged(FolkId who) => who == FolkId.Marta ? "Not after that, love. Pay your bill, then we'll talk." : "After what you did? Make amends first. Then we'll talk work.";
     }
 }

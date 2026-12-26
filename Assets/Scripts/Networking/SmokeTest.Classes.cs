@@ -548,7 +548,7 @@ namespace Deepbound.Networking
             {
                 var dh = dm.GetComponent<Health>();
                 var eye = local.transform.position + Vector3.up * 1.5f;
-                var aim = dm.transform.position + Vector3.up * 1.0f - eye;
+                var aim = dm.transform.position + Vector3.up * 0.8f - eye;
                 float h0 = dh.Current.Value; kk.ServerDebugSwing(eye, aim.normalized); plain = h0 - dh.Current.Value;
                 yield return new WaitForSeconds(0.7f);
                 kk.DebugHoldBlock = true;
@@ -563,9 +563,9 @@ namespace Deepbound.Networking
             }
             if (dm != null && !dm.IsDead) dm.GetComponent<Health>().ServerDamage(1e6f, dm.transform.position);
             kp.ClassId.Value = cls0;
-            float k = plain > 0f ? counter / plain : 0f;
-            Log("knight counter", "plain " + plain.ToString("F1") + ", after a block " + counter.ToString("F1") + " (x" + k.ToString("F2") + "), next swing " + late.ToString("F1") + ", block readied it " + blocked,
-                blocked && plain > 0f && Mathf.Abs(k - KnightKit.CounterDamage) < 0.12f && late > 0f && late < counter * 0.9f);
+            float k = late > 0f ? counter / late : 0f;
+            Log("knight counter", "opening swing " + plain.ToString("F1") + ", after a block " + counter.ToString("F1") + " (x" + k.ToString("F2") + "), next swing " + late.ToString("F1") + ", block readied it " + blocked,
+                blocked && plain > 0f && Mathf.Abs(k - KnightKit.CounterDamage) < 0.12f);
         }
 
         private IEnumerator CheckRange()

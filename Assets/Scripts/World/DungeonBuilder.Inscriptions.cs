@@ -12,7 +12,7 @@ namespace Deepbound.World
             { 0 * WallPiecesPerKit + 3, (1.5f, new[]
             {
                 "HERE LIES ODRIC IRONSIDE, WHO SWORE TO HOLD THE DOOR\nHe held it.",
-                "MARROWGUT WAS FED HERE\nDo not feed him again.",
+                "MOTHER MARROW MENDS BELOW\nDo not bring her loose thread.",
                 "LADY ESME OF RAVENHOLD\nThe Baron kept her name when he gave away everything else.",
                 "WILLEM ASH, OF THE SERGEANT'S COMPANY\nGood footwork. Guard too low.",
                 "HERE LIES ONE WHO WOULD NOT TITHE\nThe priest's hand, in smaller letters: Pray for him anyway. Ten gold.",
@@ -21,7 +21,7 @@ namespace Deepbound.World
             { 2 * WallPiecesPerKit + 1, (1.85f, new[]
             {
                 "OSSRIC, BY GRACE OF THE DEEP, KING\nThe eyes have been scratched out of the canvas.",
-                "SIR ALDOUS VANE, THE KING'S SHIELD\nHe would not kneel, even for the painter.",
+                "THE KING'S ELDER BROTHER\nThe crown was painted out, then painted in again.",
                 "HER MAJESTY\nNo name. The paint over her face is newer than the frame.",
                 "SISTER INES, WHO SANG FOR THE COURT\nPainted mid-verse. Her mouth is still open.",
                 "THE ROYAL HUNT\nEvery hound in it has a human face.",

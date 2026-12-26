@@ -33,58 +33,6 @@ namespace Deepbound.UI
 
         private static GUIStyle nameStyle, tradeStyle;
 
-        private static readonly string[][] Struck =
-        {
-            new[] { "{0}! Mind where you point that. ...Prices just went up, by the way.", "Again? That's another quarter on everything, friend. Pain is a cost of business.",
-                    "Hit me once more and I'll sell you river water and call it a potion.", "I've doubled my prices for you, {0}. I'd triple them, but I'm a reasonable man." },
-            new[] { "Oi! I've been hit by better. That dent's going on your bill.", "That's it. Embers cost more for people who swing at the smith.",
-                    "I've broken bigger than you over this anvil, {0}. Prices up. Again.", "Keep swinging. Every bruise is on your bill now. Double." },
-            new[] { "Peace, child. ...Though the shrine will expect a larger gift from you now.", "Violence on holy ground! That's a tithe, {0}. A big one.",
-                    "I forgive you. The offering box does not.", "Strike a priest again and I'll pray AGAINST you, {0}. Free of charge." },
-            new[] { "Darling. The velvet. Not the velvet.", "If you tear this coat I will dye you a colour you cannot wash off.",
-                    "Out of my light, {0}. Come back with manners. And money.", "*Mistress Vey turns her back on you and measures the air, pointedly.*" },
-            new[] { "Easy! Easy! I just drive the thing!", "Hit the driver again and see who gets you down that shaft.",
-                    "One more, {0}, and you're walking. All the way down. It's a long way.", "*Corwin pulls his hat over his eyes and refuses to look at you.*" },
-            new[] { "*The dealer's jaw clacks shut. It taps the felt, slowly.*", "*It turns one card over: the Ace of Spades. It points it at you.*",
-                    "*The dealer folds its hands. It will not deal to {0} until tempers cool.*", "*It sweeps the cards away and simply stares at you.*" },
-            new[] { "Hey! I walked all this way with glass on my back! That'll cost you.", "Another one? The prices down here just got deeper, {0}.",
-                    "I've survived worse than you on the way down. Prices up.", "You're paying double now. Hit me again and I'll charge for breathing." },
-            new[] { "Good! Again! ...Not on ME, recruit. Drills cost more for you now.", "Discipline, {0}! That's a fine on top of the fee.",
-                    "I've had sergeants bigger than you cry, {0}. Double fees.", "Twenty laps. And double. Out of my yard." },
-            new[] { "The stones felt that, {0}. So will your purse.", "You strike a runewright? Bold. Expensive, but bold.",
-                    "I could write your name in a rune that itches forever, {0}. Prices up instead.", "*Ysolde traces something in the air at you. Your teeth ache.*" },
-            new[] { "Oi! Not the barmaid, {0}. That's a round on you.", "Two rounds now. And mind the mugs.",
-                    "Swing at me again and you'll drink from the horse trough, {0}.", "*Marta sets your mug down, very slowly, out of your reach.*" },
-        };
-
-        private static readonly string[] Forgive =
-        {
-            "Coin heals all wounds, {0}. Most of them. Prices are back where they were.",
-            "Hmph. Paid for the dent. We're square, {0}. Don't do it again.",
-            "Your coin has washed you clean, {0}. Mostly my coin now. Go in peace.",
-            "Paid in full, {0}. The velvet forgives you. I am still deciding.",
-            "Square, {0}. Seats are in the back. Hands to yourself.",
-            "*The dealer slides your chair back out with one bony finger.*",
-            "Fine, fine. Paid in full. The glass forgives you, {0}.",
-            "Fine paid. Fall back in, {0}. And keep your elbows in the drill.",
-            "The stones are calm again, {0}. So am I. Mostly.",
-            "Tab's clear, {0}. Sit down and behave.",
-        };
-
-        private static readonly string[] Witness =
-        {
-            "Don't look at me, {0}. I only sell the potions you'll need afterwards.",
-            "Ha! ...No. Don't do that again, {0}.",
-            "Peace! Peace, {0}! Save it for the dead.",
-            "Barbaric. Simply barbaric.",
-            "I saw nothing. I never see anything. That's why I still drive.",
-            "*The dealer's jaw clacks: something like a laugh.*",
-            "Glass, {0}! There's glass on my back!",
-            "Sloppy footwork, {0}. Again, and on the dead next time.",
-            "The stones remember that, {0}. So do I.",
-            "Not in my tavern, {0}. Take it outside. Or down the shaft.",
-        };
-
         private static readonly string[] Startled =
         {
             "Not near the glassware!", "Ha! Felt that one in my teeth.", "Not on holy ground, please.",
@@ -105,30 +53,6 @@ namespace Deepbound.UI
             "Ha! Good grip. Now give me twenty.",
             "*Ysolde touches your palm with two cold fingers. A rune glows there, then fades.*",
             "*Marta slaps your palm with a wet cloth. It still counts.*",
-        };
-
-        private static readonly string[] WaveCold =
-        {
-            "Hands where I can see them, friend. After last time.", "Oh, now you want to be friends? Pay for the dent first.",
-            "Make amends first, child. Then we may be friendly.", "Absolutely not. Not after the velvet.",
-            "*Corwin flinches, then pretends he didn't.*", "*The dealer keeps its hands folded.*",
-            "Pay first. Wave after.", "Pay your fine first, recruit.", "Not until the stones forgive you.",
-            "Settle your tab first, love.",
-        };
-
-        private static readonly string[] CatBystander =
-        {
-            "The cat's worth more than your gold, {0}.", "Kick the dog next, why don't you. We haven't got a dog.",
-            "Leave the poor creature be.", "Monster. Absolute monster.", "Even the horses saw that.", "*The dealer slowly shakes its skull.*",
-            "That cat's followed me down and back twice, {0}. Leave it be.", "Twenty laps for that, {0}.",
-            "The cat is under my protection, {0}. You will not like my protection.", "No cat, no mice, no tavern. Think on that, {0}.",
-        };
-
-        private static readonly string[] CatScolds =
-        {
-            "Not the cat! The cat is not anyone's, {0}, but it is ours.",
-            "You swung at the cat. I have nine years of feeding that animal, {0}. Nine.",
-            "...the cat, {0}? Truly?",
         };
 
         private static string Line(string[] table, FolkId who) =>
@@ -174,66 +98,17 @@ namespace Deepbound.UI
             else if (net <= -150) Say(FolkId.Bones, "*Its jaw clacks. It pushes " + who + "'s empty chair in, gently.*", 5f);
         }
 
-        public static void Offended(FolkId who, int level, string attacker, Vector3 body)
-        {
-            if ((int)who < Struck.Length)
-            {
-                var lines = Struck[(int)who];
-                string line = string.Format(lines[Mathf.Clamp(level, 1, lines.Length) - 1], attacker);
-                if (who == FolkId.Peddler || instance == null)
-                {
-                    GameHud.ShowCombo(body + Vector3.up * 2.2f, "!", new Color(1f, 0.55f, 0.3f));
-                    GameHud.Feed("The peddler: \"" + line + "\"", new Color(1f, 0.75f, 0.45f));
-                }
-                else Say(who, line, 6f);
-            }
-
-            var fig = Art.FolkIdle.Near(body);
-            var from = NetworkPlayer.Local != null ? NetworkPlayer.Local.transform.position : body - Vector3.forward;
-            foreach (var p in PlayerLife.All) if (p != null && p.name == attacker) from = p.transform.position;
-            if (fig != null) fig.Flinch(from, 1f);
-
-            if (instance != null && Random.value < 0.7f && instance.Nearest(body, 14f, who, out var witness))
-            {
-                string remark = Line(Witness, witness);
-                if (remark != null) SayLater(witness, string.Format(remark, attacker), 1.8f);
-            }
-        }
-
-        public static void Forgiven(FolkId who, string payer)
-        {
-            string line = Line(Forgive, who);
-            if (line == null) return;
-            line = string.Format(line, payer);
-            if (who == FolkId.Peddler || instance == null) GameHud.Feed("The peddler: \"" + line + "\"", new Color(1f, 0.85f, 0.55f));
-            else Say(who, line, 6f);
-        }
-
-        public static void Waved(FolkId folk, string who, PlayerProgress progress, Vector3 from)
+        public static void Waved(FolkId folk, Vector3 from)
         {
             if (instance == null || !instance.speakers.TryGetValue(folk, out var s)) return;
-            bool sore = progress != null && progress.Grudge(folk) > 0;
-            string line = Line(sore ? WaveCold : WaveBack, folk);
+            string line = Line(WaveBack, folk);
             if (line != null) Say(folk, line, 5f);
-            if (!sore && (folk == FolkId.Hobb || folk == FolkId.Bones))
+            if (folk == FolkId.Hobb || folk == FolkId.Bones)
             {
                 var at = (s.Head + from) * 0.5f + Vector3.down * 0.4f;
                 Art.Sfx.Play(Art.Sound.Block, at, 0.8f, folk == FolkId.Bones ? 2.2f : 1.6f);
                 Art.Vfx.Embers(at, 8, new Color(1f, 0.85f, 0.45f), 3f, 0.04f, 0.5f);
                 GameHud.ShowCombo(at + Vector3.up * 0.3f, "HIGH FIVE!", new Color(1f, 0.85f, 0.45f));
-            }
-            var fig = Art.FolkIdle.Near(s.Head);
-            if (fig != null && sore) fig.Flinch(from, 0.4f);
-        }
-
-        public static void CatScared(string who, Vector3 at)
-        {
-            if (instance == null) return;
-            SayLater(FolkId.Aldric, string.Format(CatScolds[Random.Range(0, CatScolds.Length)], who), 0.4f);
-            if (instance.Nearest(at, 12f, FolkId.Aldric, out var bystander))
-            {
-                string remark = Line(CatBystander, bystander);
-                if (remark != null) SayLater(bystander, string.Format(remark, who), 2f);
             }
         }
 
@@ -264,27 +139,11 @@ namespace Deepbound.UI
 
         public static string GreetingFor(FolkId who) => NetworkPlayer.Local != null ? Greeting(who, NetworkPlayer.Local) : null;
 
-        private bool Nearest(Vector3 at, float range, FolkId except, out FolkId found)
-        {
-            found = except;
-            float best = range * range;
-            foreach (var s in speakers.Values)
-            {
-                if (s.Who == except) continue;
-                var d = s.Head - at;
-                d.y = 0f;
-                if (d.sqrMagnitude >= best) continue;
-                best = d.sqrMagnitude;
-                found = s.Who;
-            }
-            return found != except;
-        }
-
         private static readonly (FolkId who, Cosmetics.Kind kind, string item, string line)[] WornNotices =
         {
             (FolkId.Silas, Cosmetics.Kind.Trinket, "Gambler's Bones", "Those bones on your belt came off the reels. The house wants them back. I am, in a sense, the house."),
             (FolkId.Silas, Cosmetics.Kind.Trinket, "Fat Purse", "A Bone Hoarder's purse. Still heavy? No? Then it is only a purse, and I have plenty."),
-            (FolkId.Hobb, Cosmetics.Kind.Trinket, "Bone Totem", "Warden bone on a cord. Good dense stuff. I'd have made you a hilt of it."),
+            (FolkId.Hobb, Cosmetics.Kind.Trinket, "Bone Totem", "Guardian bone on a cord. Good dense stuff. I'd have made you a hilt of it."),
             (FolkId.Hobb, Cosmetics.Kind.Pet, "Gargoyle Whelp", "That little stone thing keeps eyeing my anvil. Tell it the anvil bites back."),
             (FolkId.Aldric, Cosmetics.Kind.Trinket, "Grave Bell", "You turned the Tallyman with holy water. My holy water. A thank-offering would not go amiss."),
             (FolkId.Aldric, Cosmetics.Kind.Trinket, "Shoulder Shrine", "You fed one of the old blood altars, child. Wear that shrine where I cannot see it."),
@@ -420,9 +279,6 @@ namespace Deepbound.UI
                 "I have not taken this hood off since the war. Nobody remembers which war. Including me.",
             }, () =>
             {
-                var me = Me;
-                if (me != null && me.Grudge(FolkId.Silas) > 0) return "Still sore from earlier, friend. Still charging for it, too. Amends are cheaper than bruises.";
-                if (me != null && me.CatPeed.Value) return "You smell like the cat's opinion of you. Potion? I'd charge you double for the smell, but I am a kind man.";
                 if (Seals >= 1 && Seals < DungeonDirector.SealTotal) return "That fragment you carry hums. Do not try to sell it to me. Please. Do not even put it on the table.";
                 if (Seals >= DungeonDirector.SealTotal) return "All four of them. I'll be honest, friend: I don't sell anything for where you're going.";
                 if (Deeds.Has(Deeds.Deed.Unsung)) return "You came back from under the Cathedral. Everything in my shop is cheaper to a legend. Not by much.";
@@ -441,7 +297,6 @@ namespace Deepbound.UI
             }, () =>
             {
                 var me = Me;
-                if (me != null && me.Grudge(FolkId.Hobb) > 0) return "Mind your elbows near my anvil. The bill's still higher for you, and it'll stay that way till you pay for the dent.";
                 if (FloorsDone >= 1) return "Back up already? That means you didn't die. Good. Embers. Now.";
                 if (me != null && me.WeaponLevel.Value >= 4) return "That blade's near as good as I can make it. Any better and it'll want a name.";
                 if (Deeds.Has(Deeds.Deed.Gravewarden)) return "You put the old Baron down? My grandfather swore he'd hold that door till the end of days. Fair enough. It ended.";
@@ -465,7 +320,6 @@ namespace Deepbound.UI
             }, () =>
             {
                 var me = Me;
-                if (me != null && me.Grudge(FolkId.Aldric) > 0) return "I have prayed for your temper, child. Prayers for the violent cost extra. Amends cost more.";
                 if (me != null && me.PrayedFor.Value) return "My prayer goes with you, child. Paid in full. Do try not to need it.";
                 if (me != null && me.Gold.Value >= 200) return "That purse looks heavy, child. Let the shrine carry some of it for you. For your soul.";
                 if (me != null && me.CatWhisker.Value) return "The cat gave you a whisker. It has never given me one. I have fed it every day for nine years.";
@@ -484,9 +338,6 @@ namespace Deepbound.UI
                 "The dead down there are terribly dressed. Four hundred years in the same shroud.",
             }, () =>
             {
-                var me = Me;
-                if (me != null && me.Grudge(FolkId.Vey) > 0) return "Oh. It's you. The one with the elbows. Do keep your distance from the silk.";
-                if (me != null && me.CatPeed.Value) return "Is that... cat? On the good wool? Out. Out, and come back clean.";
                 if (Deeds.Has(Deeds.Deed.SawAbyss)) return "You came back from below the Cathedral with your cloak intact. I am, genuinely, moved.";
                 if (Deeds.Wins >= 1) return "A delver who finished the descent. Let me do something about that cloak before they write songs.";
                 return null;
@@ -501,8 +352,6 @@ namespace Deepbound.UI
                 "Forty years on this seat. Never once seen the bottom. Intend to keep it that way.",
             }, () =>
             {
-                var me = Me;
-                if (me != null && me.Grudge(FolkId.Corwin) > 0) return "I'll drive you. I'll not talk to you. Sit on the back and keep your hands to yourself.";
                 if (Seals >= DungeonDirector.SealTotal) return "Four Seals... I'll take you as far as the road goes, friend. Below the Cathedral, you walk.";
                 if (Deeds.Wipes >= 1 && Deeds.Wipes < 3) return "I drove an empty carriage back up last time. Don't make me do that again.";
                 if (Deeds.Wipes >= 3) return "I've driven that carriage back empty " + Deeds.Wipes + " times now. I've started talking to the seats.";
@@ -517,8 +366,7 @@ namespace Deepbound.UI
                 "*Its jaw clicks. It may be a laugh. It may be the cards.*",
                 "*It deals itself a hand, looks at it, and folds. It always folds when nobody is playing.*",
                 "*It points one finger at the shoe, then at you, then at the shaft. Nobody knows what it means.*",
-            }, () => Me != null && Me.Grudge(FolkId.Bones) >= 3 ? "*The dealer keeps one empty hand raised toward you. Not yet.*"
-                : ExpeditionHome >= Expedition.Members ? "*The dealer lays a whistle, a lantern, beads and a ring on the felt, then the Jack of Spades. Scratched under the jack: JORY. It deals you in.*"
+            }, () => ExpeditionHome >= Expedition.Members ? "*The dealer lays a whistle, a lantern, beads and a ring on the felt, then the Jack of Spades. Scratched under the jack: JORY. It deals you in.*"
                 : ExpeditionHome == 3 ? "*The dealer has stopped shuffling. It looks at the roll on the tent wall, at the one name scratched out, and then at you.*"
                 : ExpeditionHome == 2 ? "*The dealer sets two cards apart from the deck and will not deal them. It touches each one, gently.*"
                 : ExpeditionHome == 1 ? "*The dealer turns its skull toward the roll on the tent wall, and the candle under it, for a long time.*"
@@ -533,8 +381,6 @@ namespace Deepbound.UI
                 "Gold for sweat. Best trade in the castle.",
             }, () =>
             {
-                var me = Me;
-                if (me != null && me.Grudge(FolkId.Brann) > 0) return "You owe this yard a fine, recruit. Pay it and fall in.";
                 if (FloorsDone >= 6) return "You've gone deeper than most I've trained. Don't let it go to your head. Go to your feet.";
                 return null;
             });
@@ -549,7 +395,6 @@ namespace Deepbound.UI
             }, () =>
             {
                 var me = Me;
-                if (me != null && me.Grudge(FolkId.Ysolde) > 0) return "The stones are still angry with you. Make amends.";
                 if (me != null && me.Sigils.Value > 0 && !me.CanMeltSigil) return "That Sigil in your pocket is restless. Bring it to the stones.";
                 return null;
             });

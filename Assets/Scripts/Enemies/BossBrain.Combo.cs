@@ -29,7 +29,7 @@ namespace Deepbound.Enemies
             public RigAction RecoverPose;
         }
 
-        public const float ApexPose = 0.6f, ApexLand = 0.15f, ComboGap = 0.12f, ComboLunge = 0.15f, ComboTrack = 0.4f, ComboHoldAt = 0.85f, FastWindup = 0.45f, FastArc = 140f;
+        public const float ApexPose = 0.6f, ApexLand = 0.15f, ComboGap = 0.12f, ComboLunge = 0.15f, LungeClearance = 0.6f, ComboTrack = 0.4f, ComboHoldAt = 0.85f, FastWindup = 0.45f, FastArc = 140f;
         public const float PokeChance = 0.3f, PokeAt = 0.4f;
         public const int PokeDepth = 4;
 
@@ -211,6 +211,19 @@ namespace Deepbound.Enemies
             transform.rotation = Quaternion.LookRotation(strikeDir);
         }
 
+        // Bodies do not collide, so a lunge would otherwise end with the boss standing in the player's view.
+        private float RoomToLunge(Vector3 dir)
+        {
+            if (target == null) return float.PositiveInfinity;
+            var to = target.transform.position - transform.position;
+            to.y = 0f;
+            float along = Vector3.Dot(to, dir);
+            if (along <= 0f) return float.PositiveInfinity;
+            float clear = Mathf.Max(attackRange * RoomShare, health.BodyRadius + target.BodyRadius + LungeClearance);
+            float aside = to.sqrMagnitude - along * along;
+            return aside >= clear * clear ? float.PositiveInfinity : Mathf.Max(0f, along - Mathf.Sqrt(clear * clear - aside));
+        }
+
         private IEnumerator RunStep(ComboStep st, int token, bool opener)
         {
             float windup = Mathf.Max(MinWindup, Tell(st.Windup) * Pace);
@@ -257,7 +270,9 @@ namespace Deepbound.Enemies
                 float end = Time.time + ComboLunge;
                 while (Time.time < end)
                 {
-                    if (agent.enabled && agent.isOnNavMesh) agent.Move(dir * (st.Lunge / ComboLunge * Time.deltaTime));
+                    float room = RoomToLunge(dir);
+                    if (room <= 0f) break;
+                    if (agent.enabled && agent.isOnNavMesh) agent.Move(dir * Mathf.Min(st.Lunge / ComboLunge * Time.deltaTime, room));
                     yield return null;
                     if (!ComboLive(token)) yield break;
                 }

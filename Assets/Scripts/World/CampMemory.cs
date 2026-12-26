@@ -8,7 +8,7 @@ namespace Deepbound.World
     public class CampMemory : MonoBehaviour
     {
         public const string PrefKey = "db.keep";
-        public const int CargoBit = 8, GatherBit = 18, WardenBit = 7;
+        public const int CargoBit = 8, GatherBit = 18, GuardianBit = 7;
         public static bool TestMode;
 
         public static uint Load()
@@ -18,14 +18,17 @@ namespace Deepbound.World
             if (Deeds.Has(Deeds.Deed.TideLich)) bits |= 1u << 1;
             if (Deeds.Has(Deeds.Deed.HollowKing)) bits |= 1u << 2;
             if (Deeds.Has(Deeds.Deed.Cardinal)) bits |= 1u << 3;
-            if (Deeds.Has(Deeds.Deed.Warden)) bits |= 1u << WardenBit;
+            if (Deeds.Has(Deeds.Deed.FirstGuardian)) bits |= 1u << GuardianBit;
             if (!TestMode && !Cosmetics.TestMode) bits |= (uint)Prefs.GetInt(PrefKey, 0) & 0xFFFFFF00u;
             return bits;
         }
 
-        public static uint Remember(FolkId who, bool cargo)
+        // Saved bits: what these three ask for was once gathered in pieces, and keeps the bit it had.
+        private static uint BitOf(FolkId who) => 1u << ((who == FolkId.Aldric || who == FolkId.Brann || who == FolkId.Ysolde ? GatherBit : CargoBit) + (int)who);
+
+        public static uint Remember(FolkId who)
         {
-            uint bit = 1u << ((cargo ? CargoBit : GatherBit) + (int)who);
+            uint bit = BitOf(who);
             if (!TestMode && !Cosmetics.TestMode)
             {
                 Prefs.SetInt(PrefKey, (int)((uint)Prefs.GetInt(PrefKey, 0) | bit));
@@ -34,19 +37,19 @@ namespace Deepbound.World
             return bit;
         }
 
-        public static bool Has(uint bits, FolkId who, bool cargo) => (bits & (1u << ((cargo ? CargoBit : GatherBit) + (int)who))) != 0;
+        public static bool Has(uint bits, FolkId who) => (bits & BitOf(who)) != 0;
         public static uint Now => DungeonDirector.Instance != null ? DungeonDirector.Instance.CampKeeps.Value : 0u;
 
         private uint built = uint.MaxValue;
         private Transform root;
-        private Transform shards;
+        private Transform stone;
         private Transform banner;
 
         private void Update()
         {
             uint want = Now;
             if (want != built) { built = want; Rebuild(want); }
-            if (shards != null) shards.Rotate(0f, 25f * Time.deltaTime, 0f);
+            if (stone != null) stone.Rotate(0f, 25f * Time.deltaTime, 0f);
             if (banner != null) banner.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.3f) * 6f, 0f);
         }
 
@@ -55,7 +58,7 @@ namespace Deepbound.World
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("CampMemory").transform;
             root.SetParent(transform, false);
-            shards = null; banner = null;
+            stone = null; banner = null;
             var o = Lobby.Origin;
 
             if ((bits & 1u) != 0)
@@ -89,16 +92,15 @@ namespace Deepbound.World
             {
                 var g = Group("CardinalMitre", Lobby.TavernCenter + new Vector3(-Lobby.TavernHalfX + 0.3f, 2.45f, 1.2f), Vector3.right);
                 Part(g, MeshKit.Box(new Vector3(0.5f, 0.06f, 0.3f)), Mat.Wood, Vector3.down * 0.05f);
-                foreach (float s in new[] { -1f, 1f })
-                    Part(g, MeshKit.Box(new Vector3(0.36f, 0.5f, 0.06f)), Mat.Cloth, new Vector3(0f, 0.25f, s * 0.05f), new Color(0.9f, 0.88f, 0.82f), null, new Vector3(s * 8f, 0f, 0f));
-                Part(g, MeshKit.Box(new Vector3(0.06f, 0.48f, 0.13f)), Mat.Gold, new Vector3(0f, 0.25f, 0f));
+                CampKit.Mitre(CampKit.Into(g, "Mitre"), new Color(0.9f, 0.88f, 0.82f));
+                MeshKit.MergeParts(g);
             }
-            if ((bits & (1u << WardenBit)) != 0)
+            if ((bits & (1u << GuardianBit)) != 0)
             {
-                var g = Group("WardenJaw", Lobby.YardSpot + new Vector3(-1.2f, 0f, 2.2f), Vector3.right);
+                var g = Group("GuardianJaw", Lobby.YardSpot + new Vector3(-1.2f, 0f, 2.2f), Vector3.right);
                 foreach (float s in new[] { -1f, 1f }) Part(g, MeshKit.Box(new Vector3(0.14f, 2.2f, 0.14f)), Mat.Wood, new Vector3(0f, 1.1f, s * 0.9f));
-                Part(g, MeshKit.Lathe("wardenJaw", new[] { new Vector2(0.12f, -0.1f), new Vector2(0.16f, 0f), new Vector2(0.12f, 0.1f) }, 8, false, 180f), Mat.Bone, new Vector3(0f, 2.2f, 0f), null, null, new Vector3(90f, 0f, 0f), new Vector3(6f, 6f, 1f));
-                for (int i = 0; i < 6; i++) Part(g, MeshKit.Lathe("wardenTooth", new[] { new Vector2(0.05f, 0f), new Vector2(0f, 0.18f) }, 4), Mat.Bone, new Vector3(0f, 2.28f, -0.75f + i * 0.3f), null, null, new Vector3(180f, 0f, 0f));
+                Part(g, MeshKit.Lathe("guardianJaw", new[] { new Vector2(0.12f, -0.1f), new Vector2(0.16f, 0f), new Vector2(0.12f, 0.1f) }, 8, false, 180f), Mat.Bone, new Vector3(0f, 2.2f, 0f), null, null, new Vector3(90f, 0f, 0f), new Vector3(6f, 6f, 1f));
+                for (int i = 0; i < 6; i++) Part(g, MeshKit.Lathe("guardianTooth", new[] { new Vector2(0.05f, 0f), new Vector2(0f, 0.18f) }, 4), Mat.Bone, new Vector3(0f, 2.28f, -0.75f + i * 0.3f), null, null, new Vector3(180f, 0f, 0f));
             }
 
             {
@@ -147,69 +149,34 @@ namespace Deepbound.World
                 }
             }
 
-            if (Has(bits, FolkId.Hobb, true))
+            if (Has(bits, FolkId.Hobb)) Trophy("FathersHammer", FolkId.Hobb, CampStations.HearthSpot + new Vector3(0.8f, 1.4f, -0.1f), Vector3.right);
+            if (Has(bits, FolkId.Silas)) Trophy("Strongbox", FolkId.Silas, Lobby.MerchantSpot + new Vector3(-0.7f, 0f, 1.1f), Vector3.right);
+            if (Has(bits, FolkId.Marta)) Trophy("DeepcellarCask", FolkId.Marta, Lobby.TavernKeepSpot + new Vector3(-0.4f, 1.15f, 1.2f), Vector3.right, 0.8f);
+            if (Has(bits, FolkId.Vey)) Trophy("DeepSilk", FolkId.Vey, Lobby.TailorSpot + new Vector3(0.9f, 0f, 1.7f), Vector3.right);
+            if (Has(bits, FolkId.Corwin))
             {
-                var forge = Lobby.AnvilSpot + Lobby.S(-2.6f, 0f, -1.6f);
-                var g = Group("FathersHammer", forge + new Vector3(0.43f, 1.75f, -0.3f), Vector3.right);
-                Part(g, MeshKit.Box(new Vector3(0.05f, 0.05f, 0.12f)), Mat.Steel, new Vector3(0f, 0.55f, 0.04f));
-                Part(g, MeshKit.Cylinder(0.035f, 0.03f, 0.9f, 7), Mat.Wood, new Vector3(0f, -0.35f, 0.08f));
-                Part(g, MeshKit.Box(new Vector3(0.18f, 0.2f, 0.4f)), Mat.Steel, new Vector3(0f, -0.4f, 0.08f));
-                Part(g, MeshKit.Box(new Vector3(0.1f, 0.1f, 0.01f)), Mat.Gold, new Vector3(0.095f, -0.4f, 0.08f), null, null, new Vector3(0f, 90f, 0f));
+                var g = Trophy("CoachLamp", FolkId.Corwin, o + new Vector3(-3.1f, 2.2f, Lobby.Radius - 1.45f), Vector3.back);
+                Part(g, MeshKit.Box(new Vector3(0.05f, 0.05f, 0.5f)), Mat.Steel, new Vector3(0f, 0.69f, -0.15f), CampKit.DarkIron);
+                Glow(g, new Vector3(0f, 0.3f, 0.05f), new Color(1f, 0.74f, 0.42f), 1.6f, 7f);
             }
-            if (Has(bits, FolkId.Silas, true))
+            if (Has(bits, FolkId.Aldric))
             {
-                var g = Group("Strongbox", Lobby.MerchantSpot + new Vector3(-0.7f, 0f, 1.1f), Vector3.right);
-                Part(g, MeshKit.Box(new Vector3(0.55f, 0.36f, 0.38f)), Mat.Wood, Vector3.up * 0.18f);
-                foreach (float x in new[] { -0.2f, 0.2f }) Part(g, MeshKit.Box(new Vector3(0.05f, 0.38f, 0.4f)), Mat.Steel, new Vector3(x, 0.18f, 0f));
-                Part(g, MeshKit.Box(new Vector3(0.1f, 0.12f, 0.04f)), Mat.Gold, new Vector3(0f, 0.22f, 0.2f));
+                var g = Trophy("SaintsBones", FolkId.Aldric, Lobby.ShrineSpot + new Vector3(1.3f, 0.12f, 1.1f), Vector3.left);
+                Glow(g, new Vector3(0f, 0.5f, 0.4f), new Color(1f, 0.85f, 0.5f), 0.7f, 2.5f);
             }
-            if (Has(bits, FolkId.Marta, true))
+            if (Has(bits, FolkId.Brann)) banner = Trophy("SquadStandard", FolkId.Brann, Lobby.YardSpot + new Vector3(-1.4f, 0f, -1.8f), Vector3.right, 1.4f).Find("QuestGood/Banner");
+            if (Has(bits, FolkId.Ysolde))
             {
-                var bar = Lobby.TavernKeepSpot + new Vector3(-0.4f, 1.15f, 1.2f);
-                var g = Group("DeepcellarCask", bar, Vector3.right);
-                Part(g, MeshKit.Lathe("keptCask", new[] { new Vector2(0f, 0f), new Vector2(0.16f, 0f), new Vector2(0.2f, 0.2f), new Vector2(0.16f, 0.4f), new Vector2(0f, 0.4f) }, 12), Mat.Wood, Vector3.zero);
-                Part(g, MeshKit.Box(new Vector3(0.1f, 0.1f, 0.02f)), Mat.Cloth, new Vector3(0.19f, 0.2f, 0f), new Color(0.6f, 0.08f, 0.08f), null, new Vector3(0f, 90f, 0f));
+                stone = Trophy("RuneShards", FolkId.Ysolde, Lobby.RunewrightSpot + new Vector3(0f, 2.5f, 0f), Vector3.forward);
+                Glow(stone, new Vector3(0f, 0.3f, 0.35f), new Color(0.5f, 0.75f, 1f), 0.8f, 4f);
             }
-            if (Has(bits, FolkId.Vey, true))
-            {
-                var g = Group("DeepSilk", Lobby.TailorSpot + new Vector3(0.9f, 0f, 1.7f), Vector3.right);
-                Part(g, MeshKit.Cylinder(0.13f, 0.13f, 1.3f, 12), Mat.Cloth, Vector3.zero, new Color(0.12f, 0.05f, 0.22f), null, new Vector3(-6f, 0f, 0f));
-                Part(g, MeshKit.Cylinder(0.133f, 0.133f, 0.12f, 12), Mat.Glow, Vector3.up * 0.7f, null, new Color(0.5f, 0.3f, 0.9f) * 0.45f);
-            }
-            if (Has(bits, FolkId.Corwin, true))
-            {
-                var g = Group("CoachLamp", o + new Vector3(-3.1f, 2.6f, Lobby.Radius - 1.1f), Vector3.back);
-                Part(g, MeshKit.Box(new Vector3(0.05f, 0.05f, 0.4f)), Mat.Steel, new Vector3(0f, 0.3f, 0.15f));
-                Part(g, MeshKit.Box(new Vector3(0.18f, 0.26f, 0.18f)), Mat.Glow, new Vector3(0f, 0f, 0.35f), null, new Color(1f, 0.75f, 0.4f) * 1.3f);
-                Part(g, MeshKit.Lathe("keptLampRoof", new[] { new Vector2(0.16f, 0f), new Vector2(0f, 0.12f) }, 4), Mat.Steel, new Vector3(0f, 0.13f, 0.35f));
-                Glow(g, new Vector3(0f, 0f, 0.4f), new Color(1f, 0.74f, 0.42f), 1.6f, 7f);
-            }
-            if (Has(bits, FolkId.Aldric, false))
-            {
-                var g = Group("SaintsBones", Lobby.ShrineSpot + new Vector3(1.3f, 0.12f, 1.1f), Vector3.left);
-                Part(g, MeshKit.Box(new Vector3(0.4f, 0.28f, 0.28f)), Mat.Gold, Vector3.up * 0.14f);
-                Part(g, MeshKit.Box(new Vector3(0.3f, 0.12f, 0.2f)), Mat.Glow, Vector3.up * 0.33f, null, new Color(1f, 0.85f, 0.5f) * 0.9f);
-                Glow(g, Vector3.up * 0.6f, new Color(1f, 0.85f, 0.5f), 0.7f, 2.5f);
-            }
-            if (Has(bits, FolkId.Brann, false))
-            {
-                var g = Group("SquadStandard", Lobby.YardSpot + new Vector3(-1.4f, 0f, -1.8f), Vector3.right);
-                Part(g, MeshKit.Cylinder(0.05f, 0.04f, 3.6f, 6), Mat.Wood, Vector3.zero);
-                banner = new GameObject("Banner").transform;
-                banner.SetParent(g, false);
-                banner.localPosition = Vector3.up * 3.3f;
-                Part(banner, MeshKit.Box(new Vector3(0.04f, 1f, 0.9f)), Mat.Cloth, new Vector3(0f, -0.5f, 0.45f), new Color(0.5f, 0.1f, 0.1f));
-                Part(banner, MeshKit.Box(new Vector3(0.05f, 0.3f, 0.3f)), Mat.Gold, new Vector3(0f, -0.45f, 0.45f));
-            }
-            if (Has(bits, FolkId.Ysolde, false))
-            {
-                var g = Group("RuneShards", Lobby.RunewrightSpot + new Vector3(0f, 2.8f, 0f), Vector3.forward);
-                shards = g;
-                for (int i = 0; i < 5; i++)
-                    Part(g, MeshKit.Lathe("keptShard", new[] { new Vector2(0f, -0.15f), new Vector2(0.06f, 0f), new Vector2(0f, 0.18f) }, 4), Mat.Glow,
-                        Quaternion.Euler(0f, i * 72f, 0f) * new Vector3(0f, Mathf.Sin(i) * 0.15f, 0.7f), null, new Color(0.45f, 0.7f, 1f) * 1.2f);
-                Glow(g, Vector3.zero, new Color(0.5f, 0.75f, 1f), 0.8f, 4f);
-            }
+        }
+
+        private Transform Trophy(string name, FolkId who, Vector3 at, Vector3 face, float size = 1f)
+        {
+            var g = Group(name, at, face);
+            CampKit.QuestGood(g, who).localScale = Vector3.one * size;
+            return g;
         }
 
         private Transform Group(string name, Vector3 at, Vector3 face)

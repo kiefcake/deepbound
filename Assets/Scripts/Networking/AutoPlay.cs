@@ -89,7 +89,6 @@ namespace Deepbound.Networking
             int fl = System.Array.IndexOf(args, "-autofloors");
             if (fl >= 0 && fl + 1 < args.Length && int.TryParse(args[fl + 1], out var fl0)) floorsWanted = Mathf.Max(1, fl0);
 
-            if (System.Array.IndexOf(args, "-forcelair") >= 0) DungeonDirector.ForceLair = true;
                         int af = System.Array.IndexOf(args, "-autofollow");
             if (af >= 0) { follower = true; seatNo = af + 1 < args.Length && int.TryParse(args[af + 1], out var k0) ? Mathf.Clamp(k0, 1, 3) : 1; deepStart = startFloor > 0; startFloor = 0; }
 
@@ -341,7 +340,9 @@ namespace Deepbound.Networking
                         {
                             bool onMesh = NavMesh.SamplePosition(at, out var th, 0.9f, NavMesh.AllAreas) && Mathf.Abs(th.position.y - at.y) < 0.8f;
                             if (onMesh && NavMesh.CalculatePath(sd.position, th.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) continue;
-                            lost.Add(what + " in " + room.Feature + " room " + room.Id + " (" + (onMesh ? path.status.ToString() : "no navmesh at " + Fmt(at)) + ")");
+                            var end = onMesh && path.corners.Length > 0 ? path.corners[path.corners.Length - 1] : at;
+                            var by = Physics.OverlapSphere(end + Vector3.up, 1.6f, ~0, QueryTriggerInteraction.Ignore).Select(c => c.name).Distinct().Take(8);
+                            lost.Add(what + " in " + room.Feature + " room " + room.Id + " (" + (onMesh ? path.status + ", the way ends at " + end.ToString("F1") : "no navmesh at " + Fmt(at)) + " near " + string.Join(", ", by) + ")");
                         }
                     }
                     foreach (var pit in layout.Rooms)
@@ -1421,7 +1422,7 @@ namespace Deepbound.Networking
                 if (target == null && boss != null && !boss.IsDead) { target = boss.GetComponent<Health>(); dist = Vector3.Distance(target.transform.position, me.transform.position); }
                 stuckTarget = target;
 
-                var tracked = target != null && target.TryGetComponent<LairBrain>(out var echo) && echo.IsEcho && echo.MasterHealth != null ? echo.MasterHealth : target;
+                var tracked = target != null && target.TryGetComponent<ArenaBossBrain>(out var echo) && echo.IsEcho && echo.MasterHealth != null ? echo.MasterHealth : target;
                 if (target != dmgTarget) { dmgTarget = target; dmgHp = tracked != null ? tracked.Current.Value : 0f; dmgSince = Time.time; }
                 else if (target != null)
                 {
@@ -1449,7 +1450,7 @@ namespace Deepbound.Networking
                     }
                 }
 
-                if (target != null && boss != null && !(boss is LairBrain) && target == boss.GetComponent<Health>())
+                if (target != null && boss != null && target == boss.GetComponent<Health>())
                 {
                     Breakable pylon = null;
                     float pd = float.MaxValue;
@@ -1527,7 +1528,7 @@ namespace Deepbound.Networking
                     float flatDist = Vector3.Distance(Flat(target.transform.position), Flat(me.transform.position));
                     bool clear = CombatQuery.ClearLine(me.transform.position + Vector3.up * 1.6f, target);
 
-                    if (boss != null && !(boss is LairBrain) && target == boss.GetComponent<Health>() && !layout.BossRoom.Contains(me.transform.position, -1.5f))
+                    if (boss != null && target == boss.GetComponent<Health>() && !layout.BossRoom.Contains(me.transform.position, -1.5f))
                     {
                         yield return StepToward(layout.BossRoom.Center, 2f);
                         continue;
@@ -1780,9 +1781,7 @@ namespace Deepbound.Networking
             {
                 if (h == null || !h.IsAlive || h.Team != Team.Enemies || skip.Contains(h.NetworkObjectId)) continue;
                 var b = h.GetComponent<EnemyBrain>();
-
-                bool lairFight = b is LairBrain;
-                if (b == null || (!allowBoss && b is BossBrain && !lairFight)) continue;
+                if (b == null || (!allowBoss && b is BossBrain && !(b is ArenaBossBrain { IsEcho: true }))) continue;
                 if (b is MournerBrain || b is GargoyleBrain g && !g.Woken.Value || b.SeveredNow) continue;
                 float d = Vector3.Distance(h.transform.position, me.transform.position);
                 if (follower && Leader != null && Vector3.Distance(h.transform.position, Leader.transform.position) > 16f) continue;
@@ -1790,7 +1789,7 @@ namespace Deepbound.Networking
                 float rank = b is NecromancerBrain && d < 16f ? d * 0.3f : d;
 
                 if (b is BossBrain bb && bb.Immune) rank += 40f;
-                if (b is TwiceCrownedBrain tc && tc.Engaged.Value && !tc.Crowned.Value) rank += 40f;
+                if (b is TwiceCrownedBrain tc && !tc.Crowned.Value) rank += 40f;
                 if (rank >= dist) continue;
                 if (d > 6f && !Reachable(h.transform.position, path)) continue;
                 best = h; dist = rank;

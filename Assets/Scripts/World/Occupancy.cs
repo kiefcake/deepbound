@@ -75,6 +75,7 @@ namespace Deepbound.World
                 foreach (var hole in room.Holes) Add(room.HoleFace(hole) - DungeonLayout.Room.HoleOutward(hole) * 0.9f, WallHole.Width / 2f + 0.2f, Hold.Hub);
                 if (room.Cellar) Add(room.HatchSpot, 1.4f, Hold.Hub);
                 ReservePuzzle(room);
+                ReserveMasonry(room);
             }
             foreach (var wall in layout.RubbleWalls) Add(wall.At, DungeonLayout.CorridorWidth / 2f, Hold.Hub);
             Add(layout.PlayerSpawn, 2.2f, Hold.Hub);
@@ -85,6 +86,22 @@ namespace Deepbound.World
         private const int MirrorRows = 2;
         private const float AnnexChestFoot = 1.1f;
         private const float CofferFoot = 1.2f, BrazierFoot = 0.9f, SlideStep = 0.9f;
+
+        // One cluster a room: walls, posts and corners meet each other by design.
+        private const float Moulding = 0.15f;
+
+        private static void ReserveMasonry(DungeonLayout.Room room)
+        {
+            cluster++;
+            foreach (var m in room.Stonework)
+            {
+                if (m.Low >= DungeonLayout.HeadRoom) continue;
+                var foot = m.Footprint;
+                if (m.Kind == DungeonLayout.MasonryKind.Pier || m.Kind == DungeonLayout.MasonryKind.Column) foot.Half += Vector2.one * Moulding;
+                boxes.Add(foot);
+                clusters.Add(cluster);
+            }
+        }
 
         private static void ReservePuzzle(DungeonLayout.Room room)
         {
@@ -326,13 +343,19 @@ namespace Deepbound.World
         private static bool Joined(DungeonLayout.Room room, Vector3 at)
         {
             if (room == null || !joining) return true;
-            if (!entries.TryGetValue(room, out var doors)) entries[room] = doors = EntriesOf(room);
+            var doors = Entries(room);
             if (doors.Count == 0) return true;
             joinPath ??= new NavMeshPath();
             foreach (var door in doors)
                 if (NavMesh.CalculatePath(door, at, NavMesh.AllAreas, joinPath) && joinPath.status == NavMeshPathStatus.PathComplete) return true;
             JoinRefusals++;
             return false;
+        }
+
+        public static List<Vector3> Entries(DungeonLayout.Room room)
+        {
+            if (!entries.TryGetValue(room, out var doors)) entries[room] = doors = EntriesOf(room);
+            return doors;
         }
 
         private static List<Vector3> EntriesOf(DungeonLayout.Room room)
@@ -513,7 +536,7 @@ namespace Deepbound.World
         {
             Breakable.Kind.GreatUrn => 1.9f,
             Breakable.Kind.HealPylon => 2.8f,
-            Breakable.Kind.CrackedPillar => 2.4f,
+            Breakable.Kind.CrackedPillar => 4.4f,
             Breakable.Kind.FireBowl => 1.3f,
             Breakable.Kind.WarBanner => 2.2f,
             _ => 1.2f
@@ -528,7 +551,8 @@ namespace Deepbound.World
             Breakable.Kind.HealPylon => 0.6f,
             Breakable.Kind.GreatUrn => 0.64f,
             Breakable.Kind.OilJar => 0.32f,
-            Breakable.Kind.CrackedPillar => 0.6f,
+            // The corner of its square base, so it clears a pier it stands diagonally from.
+            Breakable.Kind.CrackedPillar => 0.8f,
             Breakable.Kind.FireBowl => 0.45f,
             Breakable.Kind.Crate => 0.5f,
             Breakable.Kind.Cask => 0.45f,
@@ -537,6 +561,7 @@ namespace Deepbound.World
             Breakable.Kind.GibbetChain => 0.5f,
             Breakable.Kind.AlchemyBowl => 0.8f,
             Breakable.Kind.WardBell => 0.62f,
+            Breakable.Kind.BilePod => 0.55f,
             _ => 0.45f
         };
 

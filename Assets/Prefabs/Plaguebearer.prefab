@@ -198,3 +198,4 @@ MonoBehaviour:
   preferredRange: 8
   cloudRadius: 3.4
   cloudSeconds: 5
+  podPrefab: {fileID: 6486612486930930439, guid: e03bc3e5b20ced241be0b40e9ec5205d, type: 3}

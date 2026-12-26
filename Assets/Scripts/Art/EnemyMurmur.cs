@@ -24,7 +24,6 @@ namespace Deepbound.Art
                 case "GhoulBrain": sound = Sound.Whisper; pitch = 0.5f; volume = 0.3f; height = 1f; break;
                 case "BruteBrain": sound = Sound.Step; pitch = 0.45f; volume = 0.45f; height = 0.3f; break;
                 case "NecromancerBrain": case "HexerBrain": sound = Sound.Whisper; pitch = 0.8f; volume = 0.25f; height = 1.6f; break;
-                case "CantorBrain": sound = Sound.Toll; pitch = 1.9f; volume = 0.12f; height = 1.6f; break;
                 case "BellringerBrain": sound = Sound.Toll; pitch = 1.1f; volume = 0.14f; height = 2f; break;
                 case "RimeMagusBrain": sound = Sound.Frost; pitch = 0.6f; volume = 0.12f; height = 1.6f; break;
                 case "ImpBrain": sound = Sound.Whisper; pitch = 2f; volume = 0.18f; height = 1.1f; break;
@@ -32,7 +31,6 @@ namespace Deepbound.Art
                 case "SundererBrain": sound = Sound.Growl; pitch = 0.5f; volume = 0.25f; height = 2.2f; break;
                 case "TormentorBrain": sound = Sound.Whisper; pitch = 0.6f; volume = 0.22f; height = 1.8f; break;
                 case "LurkerBrain": sound = Sound.Whisper; pitch = 0.4f; volume = 0.22f; height = 2.5f; break;
-                case "SirenHuskBrain": sound = Sound.Whisper; pitch = 1.6f; volume = 0.25f; height = 1.6f; break;
                 case "LanternwightBrain": sound = Sound.Whisper; pitch = 0.9f; volume = 0.2f; height = 1.5f; break;
                 case "StalkerBrain": sound = Sound.Rattle; volume = 0f; break;
                 case "ChainWardenBrain": sound = Sound.Chain; pitch = 0.6f; volume = 0.3f; height = 1.6f; break;

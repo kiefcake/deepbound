@@ -187,7 +187,6 @@ namespace Deepbound.World
             if (!TryGet(player, out var who, out var seat, out _)) return;
             if (phase != Phase.Betting && phase != Phase.Done) return;
             if (seat.Ready) return;
-            if (who.Grudge(FolkId.Bones) >= 3) { RefusedRpc(who.name); return; }
             bet = Mathf.Max(bet, MinBet);
             if (who.Gold.Value < bet) return;
             if (phase == Phase.Done) ServerResetRound();
@@ -199,9 +198,6 @@ namespace Deepbound.World
             if (AllSeatedReady()) ServerStartRound(null, null);
             else Broadcast();
         }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void RefusedRpc(string who) => UI.CampChatter.Say(FolkId.Bones, "*The dealer slides " + who + "'s chips back across the felt. Not tonight.*", 5f);
 
         public int ServerStake(PlayerProgress who)
         {

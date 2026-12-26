@@ -1,0 +1,144 @@
+{
+ "Hooks": [
+  {
+   "Name": "CandleHalo",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0.42,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "LowFlames",
+   "Parent": "CandleHalo",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "HighFlames",
+   "Parent": "CandleHalo",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "JawShut",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "JawOpen",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "FacesSing",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "FacesHush",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "PipeVoices",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "ChoirPagesGlow",
+   "Parent": "ArmL",
+   "Position": {
+    "x": 0.02,
+    "y": -0.63,
+    "z": 0.13
+   },
+   "Euler": {
+    "x": 14,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "ForkHum",
+   "Parent": "Grip",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ]
+}

@@ -37,6 +37,8 @@ namespace Deepbound.World
         protected override float DropFraction => 0.2f;
         public override float DeliverRange => -1f;
         protected override Vector3 HoldOffset => Kind == Breakable.Kind.Urn || Kind == Breakable.Kind.OilJar ? new Vector3(0.48f, 0.12f, 0.72f) : new Vector3(0.48f, 0.25f, 0.8f);
+        protected override CarryKind Carry => CarryKind.Arms;
+        protected override Vector3 GripAt => new Vector3(0f, 0.75f, 0.5f);
         public override Color MarkerColor => new Color(1f, 0.55f, 0.2f);
         protected override bool DeliversAtWaystone => false;
         public override string CarryingLine => "Carrying " + ItemName + ": attack to throw it, F to set it down";

@@ -26,6 +26,8 @@ namespace Deepbound.Networking
             }
             foreach (CharacterArt.SkeletonKind k in System.Enum.GetValues(typeof(CharacterArt.SkeletonKind)))
             {
+                // Only BossArt dresses these two; they are among the boss_ rows.
+                if (k == CharacterArt.SkeletonKind.King || k == CharacterArt.SkeletonKind.Gravewarden) continue;
                 var kind = k;
                 list.Add(("foe_" + kind, t => Foe(t, kind)));
             }
@@ -58,12 +60,22 @@ namespace Deepbound.Networking
                 dress(rig);
                 return rig;
             }
-            list.Add(("boss_HollowKing", t => Boss(t, CharacterArt.SkeletonKind.King, GuardianKit.HollowKing)));
-            list.Add(("boss_MotherMarrow", t => Boss(t, CharacterArt.SkeletonKind.WitheringHag, r => GuardianKit.Marrow(r, new Color(0.9f, 0.85f, 0.6f)))));
-            list.Add(("boss_LanternFisher", t => Boss(t, CharacterArt.SkeletonKind.FrostWight, GuardianKit.Fisher)));
-            list.Add(("boss_WardenMarrowgut", t => Boss(t, CharacterArt.SkeletonKind.Brute, GuardianKit.Colossus)));
-            list.Add(("boss_WardenDrowned", t => Boss(t, CharacterArt.SkeletonKind.FrostWight, GuardianKit.Drowned)));
-            list.Add(("boss_WardenGorr", t => Boss(t, CharacterArt.SkeletonKind.Plaguebearer, GuardianKit.Rot)));
+            list.Add(("boss_HollowKing", t => Boss(t, CharacterArt.SkeletonKind.King, BossArt.HollowKing)));
+            list.Add(("boss_HollowKingLast", t => Boss(t, CharacterArt.SkeletonKind.King, r => { BossArt.HollowKing(r); BossArt.TakeCrown(r, true); })));
+            list.Add(("boss_Gravewarden", t => Boss(t, CharacterArt.SkeletonKind.Gravewarden, BossArt.Gravewarden)));
+            list.Add(("boss_GravewardenGuard", t => Boss(t, CharacterArt.SkeletonKind.Gravewarden, r => { BossArt.Gravewarden(r); r.Blocking = true; })));
+            list.Add(("boss_GravewardenLast", t => Boss(t, CharacterArt.SkeletonKind.Gravewarden, r => { BossArt.Gravewarden(r); BossArt.OpenVault(r, true); })));
+            list.Add(("boss_Choirmaster", t => Boss(t, CharacterArt.SkeletonKind.Hexer, BossArt.Choirmaster)));
+            list.Add(("boss_ChoirmasterLast", t => Boss(t, CharacterArt.SkeletonKind.Hexer, r => { BossArt.Choirmaster(r); BossArt.SingAlone(r, true); })));
+            var marrow = new Color(0.95f, 0.88f, 0.7f);
+            list.Add(("boss_TwiceCrowned", t => Boss(t, CharacterArt.SkeletonKind.King, BossArt.TwiceCrowned)));
+            list.Add(("boss_TwiceCrownedLast", t => Boss(t, CharacterArt.SkeletonKind.King, r => { BossArt.TwiceCrowned(r); BossArt.JoinAsOne(r, new Color(0.2f, 0.18f, 0.28f)); })));
+            list.Add(("boss_MotherMarrow", t => Boss(t, CharacterArt.SkeletonKind.WitheringHag, r => BossArt.MotherMarrow(r, marrow))));
+            list.Add(("boss_MotherMarrowLast", t => Boss(t, CharacterArt.SkeletonKind.WitheringHag, r => { BossArt.MotherMarrow(r, marrow); BossArt.Unknit(r, true); })));
+            list.Add(("boss_LanternFisher", t => Boss(t, CharacterArt.SkeletonKind.FrostWight, r => BossArt.LanternFisher(r))));
+            list.Add(("boss_LanternFisherLast", t => Boss(t, CharacterArt.SkeletonKind.FrostWight, r => { BossArt.LanternFisher(r); BossArt.LightSpots(r, true); })));
+            list.Add(("boss_MotherVeyle", t => Boss(t, CharacterArt.SkeletonKind.ChoirAcolyte, BossArt.MotherVeyle)));
+            list.Add(("boss_MotherVeyleLast", t => Boss(t, CharacterArt.SkeletonKind.ChoirAcolyte, r => { BossArt.MotherVeyle(r); BossArt.BreakMirror(r, true); })));
             foreach (ClassId c in System.Enum.GetValues(typeof(ClassId)))
             {
                 var cls = c;
@@ -118,9 +130,11 @@ namespace Deepbound.Networking
                 var holder = new GameObject("Model_" + label).transform;
                 holder.SetParent(stage, false);
                 HumanoidRig rig = null;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 try { rig = build(holder); }
                 catch (System.Exception e) { Debug.LogError("[Bestiary] " + label + " failed: " + e); }
                 if (rig == null) { Object.Destroy(holder.gameObject); continue; }
+                double buildMs = clock.Elapsed.TotalMilliseconds;
                 var parts = new System.Collections.Generic.Dictionary<string, int>();
                 foreach (var mf in holder.GetComponentsInChildren<MeshFilter>())
                 {
@@ -131,7 +145,9 @@ namespace Deepbound.Networking
                 }
                 var heavy = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, int>>(parts);
                 heavy.Sort((x, y) => y.Value.CompareTo(x.Value));
+                clock.Restart();
                 MeshKit.MergeRig(rig);
+                double mergeMs = clock.Elapsed.TotalMilliseconds;
                 var lod = RigLod.Build(rig);
                 yield return null;
                 while (lod != null && !lod.Ready) yield return null;
@@ -150,7 +166,7 @@ namespace Deepbound.Networking
                 }
                 var busy = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, int>>(perPivot);
                 busy.Sort((x, y) => y.Value.CompareTo(x.Value));
-                Debug.Log("[Bestiary] " + label + " tris=" + tris + " lod1=" + (lod != null ? lod.ReducedTriangles : 0) + " renderers=" + shown.Length + " materials=" + mats.Count
+                Debug.Log("[Bestiary] " + label + " tris=" + tris + " lod1=" + (lod != null ? lod.ReducedTriangles : 0) + " renderers=" + shown.Length + " materials=" + mats.Count + " build=" + buildMs.ToString("F1") + "ms merge=" + mergeMs.ToString("F1") + "ms"
                     + " pivots " + string.Join(", ", busy.GetRange(0, Mathf.Min(8, busy.Count)).ConvertAll(kv => kv.Key + " " + kv.Value)) + " heaviest " + string.Join(", ", heavy.GetRange(0, Mathf.Min(40, heavy.Count)).ConvertAll(kv => kv.Key + " " + kv.Value)));
                 yield return Views(holder, holder, label, lod, RigViews);
             }

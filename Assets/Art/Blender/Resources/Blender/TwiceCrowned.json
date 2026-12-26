@@ -1,0 +1,144 @@
+{
+ "Hooks": [
+  {
+   "Name": "TwinCrown",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0.205,
+    "z": -0.012
+   },
+   "Euler": {
+    "x": -5,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "TwinHalo",
+   "Parent": "TwinCrown",
+   "Position": {
+    "x": 0,
+    "y": 0.33,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "Locks",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "CloakHang",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0.56,
+    "z": -0.02
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "AsOneSeam",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "AsOneEye",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "AsOneArm",
+   "Parent": "ArmL",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "TorsoShade",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "HipsShade",
+   "Parent": "Hips",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "CloakShade",
+   "Parent": "CloakHang",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ]
+}

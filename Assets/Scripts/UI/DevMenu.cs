@@ -193,8 +193,8 @@ namespace Deepbound.UI
                 {
                     string want = parts.Length > 1 ? string.Join(" ", parts.Skip(1)) : "all";
                     int n = 0;
-                    for (int r = 0; r < Relics.Count; r++)
-                        if (want == "all" || Relics.Name((Relic)r).ToLowerInvariant().Contains(want)) { if (p.ServerAddRelic((Relic)r)) n++; if (want != "all") break; }
+                    foreach (var r in Relics.All)
+                        if (want == "all" || Relics.Name(r).ToLowerInvariant().Contains(want)) { if (p.ServerAddRelic(r)) n++; if (want != "all") break; }
                     Print(n + " relic(s) added");
                     break;
                 }

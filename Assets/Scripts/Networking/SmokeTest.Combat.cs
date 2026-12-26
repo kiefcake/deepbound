@@ -292,12 +292,11 @@ namespace Deepbound.Networking
 
         private IEnumerator CheckCombos()
         {
-            foe = FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None).Where(e => !(e is BossBrain) && !e.IsDead)
-                .OrderBy(e => e.Recovering || e.IsStunned || e.Taunter != null ? 1 : 0).FirstOrDefault();
+            var foe = dd.ServerDebugSpawn("skeleton", OpenSpot(local.transform.position, Flat3(local.transform.forward), 6f), false);
+            yield return new WaitForSeconds(0.3f);
             if (foe != null)
             {
                 var fh = foe.GetComponent<Health>();
-                for (int w = 0; w < 20 && (foe.Recovering || foe.IsStunned); w++) yield return new WaitForSeconds(0.1f);
                 float plain = Classes.Combos.ServerMultiplier(fh, progress);
                 foe.ServerStun(2f);
                 float exposed = Classes.Combos.ServerMultiplier(fh, progress);
@@ -305,7 +304,9 @@ namespace Deepbound.Networking
                 float shatter = Classes.Combos.TryShatter(fh);
                 Log("combos", "plain x" + plain.ToString("F2") + ", stunned x" + exposed.ToString("F2") + ", shatter x" + shatter + ", chill left " + fh.Chilled.Value + ", credited " + progress.CombosTriggered.Value,
                     exposed > plain * 1.2f && shatter > 1.4f && !fh.Chilled.Value && progress.CombosTriggered.Value > 0);
+                fh.ServerDamage(1e6f, foe.transform.position);
             }
+            else Log("combos", "no skeleton", false);
         }
 
         private IEnumerator CheckHeadshotHitboxes()
@@ -362,22 +363,8 @@ namespace Deepbound.Networking
             deb2.ServerMania(1f);
             yield return new WaitForSeconds(0.2f);
             bool manic = deb2.Manic && !local.GetComponent<PlayerLife>().CanAct;
-
-            bool psalter = local.GetComponent<PlayerProgress>().HasRelic(Relic.IronPsalter);
             deb2.ServerCleanse();
-            Log("mania", (psalter ? "immune (Iron Psalter), " : "") + "manic " + manic + ", cleansed " + !deb2.Manic, (manic || psalter) && !deb2.Manic);
-        }
-
-        private IEnumerator CheckIronPsalter()
-        {
-            var pp2 = local.GetComponent<PlayerProgress>();
-
-            if (!pp2.HasRelic(Relic.IronPsalter) && pp2.RelicCount >= Relics.MaxCarried) pp2.ServerDebugRemoveRelic(pp2.RelicAt(0));
-            pp2.ServerAddRelic(Relic.IronPsalter);
-            yield return new WaitForSeconds(4f);
-            deb2.ServerMania(1f);
-            yield return new WaitForSeconds(0.2f);
-            Log("iron psalter", "maddened " + deb2.Manic, !deb2.Manic);
+            Log("mania", "manic " + manic + ", cleansed " + !deb2.Manic, manic && !deb2.Manic);
         }
 
         private void CheckFalloff()

@@ -275,7 +275,7 @@ namespace Deepbound.Player
                 return;
             }
             Kind? k = UI.Binds.Down(UI.Bind.Potion1) ? Kind.Health : UI.Binds.Down(UI.Bind.Potion2) ? Kind.Frost
-                : UI.Binds.Down(UI.Bind.Potion3) || UI.Binds.Down(UI.Bind.Potion4) ? Kind.Holy : (Kind?)null;
+                : UI.Binds.Down(UI.Bind.Potion3) ? Kind.Holy : (Kind?)null;
 
             if (k == null || (World.DungeonDirector.InLobby && PlayerProgress.ClassChangeAllowed)) return;
             if (Count(k.Value) <= 0) { UI.GameHud.Feed("No " + FullName(k.Value) + " in your pouch", new Color(0.8f, 0.6f, 0.5f)); readyAt = Time.time + 0.3f; return; }
@@ -305,7 +305,6 @@ namespace Deepbound.Player
             if (!life.CanAct || Count(k) <= 0 || !Drunk(k)) return;
             Slot(k).Value--;
             Progression.RunLog.Note("drink", FullName(k), this);
-            World.DungeonDirector.Instance?.QuestOnPotion();
             if (k == Kind.Health)
             {
                 StartCoroutine(Mend());
@@ -339,11 +338,6 @@ namespace Deepbound.Player
                     allyEach = ally.Max.Value * HealFraction * 0.5f * vow.RelicPower(Loot.Relic.SharedVow) / ticks;
                     vow.ServerRelicFired(Loot.Relic.SharedVow);
                 }
-            }
-            if (TryGetComponent<Progression.PlayerProgress>(out var saint) && saint.HasRelic(Loot.Relic.SaintsVial))
-            {
-                life.Health.ServerShield(life.Health.Max.Value * Loot.Relics.VialShield * saint.RelicPower(Loot.Relic.SaintsVial), Loot.Relics.VialSeconds);
-                saint.ServerRelicFired(Loot.Relic.SaintsVial);
             }
             for (int i = 0; i < ticks; i++)
             {

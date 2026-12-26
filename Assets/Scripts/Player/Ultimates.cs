@@ -121,23 +121,8 @@ namespace Deepbound.Player
             foreach (var p in PlayerLife.All)
                 if (p != null && !p.Downed.Value && Vector3.Distance(p.transform.position, mid) < 25f && p.TryGetComponent<PlayerProgress>(out var pp))
                     pp.BloodlustEnds.Value = System.Math.Max(pp.BloodlustEnds.Value, until);
-            ServerLastLight(mid, ConvergeRadius * grow);
             Combos.Popup(life.Health, ComboKind.Convergence, progress);
             ConvergenceFxRpc(mid, (byte)progress.ClassId.Value, partnerCls, ConvergeRadius * grow);
-        }
-
-        public const float LastLightHealth = 0.4f;
-
-        public static int ServerLastLight(Vector3 mid, float radius)
-        {
-            bool held = false;
-            foreach (var p in PlayerLife.All)
-                if (p != null && !p.Downed.Value && Vector3.Distance(p.transform.position, mid) < 25f && p.TryGetComponent<PlayerProgress>(out var pp) && Relics.Has(pp, Relics.Synergy.LastLight)) { held = true; break; }
-            if (!held) return 0;
-            int rose = 0;
-            foreach (var p in PlayerLife.All)
-                if (p != null && p.Downed.Value && !p.Soul.Value && Vector3.Distance(p.transform.position, mid) <= radius) { p.ServerRevive(LastLightHealth); rose++; }
-            return rose;
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -211,7 +196,6 @@ namespace Deepbound.Player
             if (progress.HasRelic(Relic.EchoStone)) amount *= 1f + 0.2f * progress.RelicPower(Relic.EchoStone);
             if (progress.Wears(GearId.RosaryOfAsh)) amount *= 1.35f;
             amount *= WisdomCharge(progress);
-            amount *= DungeonDirector.OmenUltCharge;
             amount *= progress.UltChargeRate;
 
             if (progress.ClassId.Value == ClassId.Rogue) amount *= RogueChargeScale;

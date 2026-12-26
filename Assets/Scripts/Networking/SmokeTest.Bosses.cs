@@ -65,7 +65,7 @@ namespace Deepbound.Networking
             lwhy = "";
             lok = true;
 
-            var mm = dd.ServerDebugSpawnLair(0, lc, lsize) as MotherMarrowBrain;
+            var mm = dd.ServerDebugSpawnBoss(0, lc, lsize) as MotherMarrowBrain;
             if (mm != null)
             {
                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
@@ -83,7 +83,8 @@ namespace Deepbound.Networking
                 Log("mother marrow threads", "cocoon " + cocoon + ", threads " + threads + ", unwound " + unwound + ", cut " + cut + ", combo " + needled + ", fan " + fanned, cocoon && threads && unwound && cut && needled && fanned);
                 mm.Health.ServerDamage(BossBrain.KillDamage, mm.transform.position, local.NetworkObjectId);
                 yield return new WaitForSeconds(1f);
-                bool barBack = BossBrain.Active != mm;
+                if (mm.IsSpawned) mm.NetworkObject.Despawn();
+                bool barBack = BossBrain.Active != mm && BossBrain.Active == boss;
                 lwhy += "marrow cocoon " + cocoon + " bar " + bar + " back " + barBack;
                 lok &= cocoon && bar && barBack;
             }
@@ -94,7 +95,7 @@ namespace Deepbound.Networking
         {
             foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (!(e is BossBrain) && e.IsSpawned && Vector3.Distance(e.transform.position, lc) < 14f) e.NetworkObject.Despawn();
 
-            var lf = dd.ServerDebugSpawnLair(1, lc, lsize) as LanternFisherBrain;
+            var lf = dd.ServerDebugSpawnBoss(2, lc, lsize) as LanternFisherBrain;
             if (lf != null)
             {
                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
@@ -122,7 +123,7 @@ namespace Deepbound.Networking
 
         private IEnumerator CheckTwiceCrownedAsOne()
         {
-            var tc = dd.ServerDebugSpawnLair(2, lc, lsize) as TwiceCrownedBrain;
+            var tc = dd.ServerDebugSpawnBoss(4, lc, lsize) as TwiceCrownedBrain;
             if (tc != null)
             {
                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
@@ -148,12 +149,13 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(0.3f);
                 tc.Health.ServerDamage(tc.Health.Max.Value * 0.1f, tc.transform.position + tc.transform.forward, local.NetworkObjectId);
                 float tcHurt = tc.Health.Current.Value;
-                bool fed = false;
+                bool fed = false, shadowFed = false;
+                float shadowHp = shadow != null ? shadow.Health.Current.Value : 0f;
                 for (float t = 0f; t < 2f; t += 0.25f) { hpL.ServerSetFraction(1f); foreach (var py in Breakable.Pylons) fed |= py != null && py.Feeding.Value; yield return new WaitForSeconds(0.25f); }
-                bool unhealed = !fed && tc.Health.Current.Value <= tcHurt + 0.5f;
+                shadowFed = shadow != null && shadow.Health.Current.Value > shadowHp + 0.5f;
                 foreach (var py in Breakable.Pylons.ToArray()) if (py != null && py.IsSpawned) py.NetworkObject.Despawn();
-                lwhy += ", pylon fed keeper " + fed + " hp " + tcHurt.ToString("F0") + "->" + tc.Health.Current.Value.ToString("F0");
-                lok &= unhealed;
+                lwhy += ", pylon fed twins " + fed + " hp " + tcHurt.ToString("F0") + "->" + tc.Health.Current.Value.ToString("F0") + " shadow " + shadowFed;
+                lok &= fed && tc.Health.Current.Value > tcHurt && !shadowFed;
                 for (float t = 0f; t < 9f && tc.Passes == 0; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
                 int rings0 = tc.RingsFired, cues0 = tc.CrownCues, passes0 = tc.Passes;
                 tc.ServerDebugPass();
@@ -171,7 +173,7 @@ namespace Deepbound.Networking
             }
             else { lok = false; lwhy += ", no twins"; }
 
-            var one = dd.ServerDebugSpawnLair(2, lc, lsize) as TwiceCrownedBrain;
+            var one = dd.ServerDebugSpawnBoss(4, lc, lsize) as TwiceCrownedBrain;
             if (one != null)
             {
                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
@@ -190,13 +192,13 @@ namespace Deepbound.Networking
                 one.Health.ServerDamage(BossBrain.KillDamage, one.transform.position, local.NetworkObjectId);
                 yield return new WaitForSeconds(1f);
             }
-            else Log("twice-crowned as one", "no keeper", false);
+            else Log("twice-crowned as one", "no twins", false);
         }
 
         private IEnumerator CheckMirrorNunShattered()
         {
-            LairBrain.EchoHits.Clear();
-            var mn = dd.ServerDebugSpawnLair(3, lc, lsize) as MirrorNunBrain;
+            ArenaBossBrain.EchoHits.Clear();
+            var mn = dd.ServerDebugSpawnBoss(6, lc, lsize) as MirrorNunBrain;
             if (mn != null)
             {
                 for (float t = 0f; t < 3f; t += 0.25f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.25f); }
@@ -206,7 +208,7 @@ namespace Deepbound.Networking
                 if (glass.Count > 0) glass[0].Health.ServerDamage(50f, glass[0].transform.position + Vector3.forward, local.NetworkObjectId);
                 bool tellFirst = mn.BacklashTells == bt0 + 1;
                 yield return new WaitForSeconds(0.5f);
-                lwhy += ", nun copies " + copies + " shattered " + mn.Shattered + " tell first " + tellFirst + " by [" + string.Join("; ", LairBrain.EchoHits) + "]";
+                lwhy += ", nun copies " + copies + " shattered " + mn.Shattered + " tell first " + tellFirst + " by [" + string.Join("; ", ArenaBossBrain.EchoHits) + "]";
                 lok &= copies >= 3 && mn.Shattered == 1 && tellFirst;
                 bool prayed = mn.ServerDebugPenance();
                 for (float t = 0f; t < 2f && !(mn.CurrentStage == MirrorNunBrain.Stage.Penance && mn.StageSettled); t += 0.1f) { hpL.ServerSetFraction(1f); yield return new WaitForSeconds(0.1f); }
@@ -227,12 +229,12 @@ namespace Deepbound.Networking
             else { lok = false; lwhy += ", no nun"; }
         }
 
-        private void CheckLairKeepers()
+        private void CheckOpeners()
         {
             foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
-                if ((!(e is BossBrain) || e is LairBrain) && e.IsSpawned && Vector3.Distance(e.transform.position, lc) < 16f) e.NetworkObject.Despawn();
+                if ((!(e is BossBrain) || e is ArenaBossBrain) && e.IsSpawned && Vector3.Distance(e.transform.position, lc) < 16f) e.NetworkObject.Despawn();
             hpL.ServerSetFraction(1f);
-            Log("lair keepers", lwhy, lok);
+            Log("act openers", lwhy, lok);
         }
 
         private IEnumerator CheckAbyssalEye()
@@ -407,6 +409,9 @@ namespace Deepbound.Networking
             boss.ServerDebugResetPhases();
             var sp3 = local.GetComponent<PlayerProgress>();
 
+            // Full health keeps both hits clear of the first phase gate, which would cap them.
+            float wasShare = boss.Health.Fraction;
+            boss.Health.ServerSetFraction(1f);
             float b0 = boss.Health.Current.Value, bTry = b0;
             bal = null;
             for (int dirI = 0; dirI < 8 && bTry >= b0; dirI++)
@@ -425,6 +430,7 @@ namespace Deepbound.Networking
             if (winch != null) winch.ServerDebugUse(sp3);
             yield return new WaitForSeconds(1.3f);
             float b2 = boss.Health.Current.Value;
+            boss.Health.ServerSetFraction(wasShare);
             Log("arena machinery", "ballista " + b0.ToString("F0") + " -> " + b1.ToString("F0") + ", chandelier -> " + b2.ToString("F0") + ", stunned " + boss.IsStunned, bal != null && winch != null && b1 < b0 && b2 < b1);
         }
 
@@ -759,7 +765,7 @@ namespace Deepbound.Networking
         {
             var deed = boss.Deed;
             int eulogy = UI.Journal.EulogyFor((int)deed);
-            Log("boss last words", boss.DisplayName + ": deed " + Progression.Deeds.Has(deed) + ", eulogy page " + (eulogy < 0 ? "none for a Warden" : UI.Journal.Has(eulogy).ToString()),
+            Log("boss last words", boss.DisplayName + ": deed " + Progression.Deeds.Has(deed) + ", eulogy page " + (eulogy < 0 ? "none for this boss" : UI.Journal.Has(eulogy).ToString()),
                 Progression.Deeds.Has(deed) && (eulogy < 0 || UI.Journal.Has(eulogy)));
         }
 
@@ -781,6 +787,10 @@ namespace Deepbound.Networking
                 System.Action<Health, float, ulong> countBlows = (t, d, f) => { if (t == hh && f == hunterId) blows++; };
                 Health.ServerAnyDamaged += countBlows;
                 int hits0 = hunter.StrikeHits;
+                // An arena boss only strikes players inside its room, so the room is moved to the player for this check.
+                var keeper = hunter as ArenaBossBrain;
+                var keptCenter = keeper != null ? keeper.RoomCenter : Vector3.zero;
+                if (keeper != null) keeper.RoomCenter = local.transform.position;
                 hunter.ServerHuntNow();
                 yield return new WaitForSeconds(1.45f);
                 Health.ServerAnyDamaged -= countBlows;
@@ -792,6 +802,7 @@ namespace Deepbound.Networking
                 Log("boss hunts", "hunts " + thrown0 + " -> " + hunter.HuntsThrown + ", a standing player was struck " + struck + " (strike " + Vector3.Distance(hunter.LastStrikeAt, local.transform.position).ToString("F1") + " m off, targetable " + local.GetComponent<PlayerLife>().Targetable + ", hp " + h0.ToString("F0") + " -> " + hh.Current.Value.ToString("F0") + ")" + ", tell x" + Difficulty.Tell(dc.Floor.Value.y).ToString("F2") + ", summons solo " + Difficulty.SummonCount(4, 1) + " / four " + Difficulty.SummonCount(4, 4),
                     hunter.HuntsThrown == thrown0 + 2 && struck && Difficulty.SummonCount(4, 1) < Difficulty.SummonCount(4, 4));
                 yield return new WaitForSeconds(1.4f);
+                if (keeper != null) keeper.RoomCenter = keptCenter;
                 hh.ServerSetFraction(1f);
 
                 {

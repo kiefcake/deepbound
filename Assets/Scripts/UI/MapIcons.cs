@@ -5,7 +5,7 @@ namespace Deepbound.UI
 {
     public static class MapIcons
     {
-        public enum Id { Chest, Skull, Fountain, Book, Coin, Waystone, Exit, Cross, Ping, Gear, Gem, Lever, Altar, Armor, Charm, Sword, Flask, Rune, Lair }
+        public enum Id { Chest, Skull, Fountain, Book, Coin, Waystone, Exit, Cross, Ping, Gear, Gem, Lever, Altar, Armor, Charm, Sword, Flask, Rune }
 
         private static readonly Dictionary<Id, string[]> Masks = new Dictionary<Id, string[]>
         {
@@ -28,7 +28,6 @@ namespace Deepbound.UI
             [Id.Sword] = new[] { "........#", ".......##", "......##.", ".....##..", "#...##...", ".####....", "..##.....", ".#.##....", "#..#....." },
             [Id.Flask] = new[] { "...##...", "...##...", "..####..", ".##..##.", "########", "########", "########", ".######." },
             [Id.Rune] = new[] { ".#####.", "##.#.##", "#..#..#", "#.###.#", "#..#..#", "##.#.##", ".#####." },
-            [Id.Lair] = new[] { "#.......#", "##.....##", ".##...##.", ".#######.", "##.###.##", "#########", ".#.#.#.#.", "..#####.." },
         };
 
         private static readonly Dictionary<Id, Texture2D> cache = new Dictionary<Id, Texture2D>();

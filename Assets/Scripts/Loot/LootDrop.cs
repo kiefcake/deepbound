@@ -272,9 +272,7 @@ namespace Deepbound.Loot
             {
                 int got = Mathf.RoundToInt(Amount.Value * progress.GoldMultiplier);
                 progress.ServerRelicFired(Relic.GildedSkull);
-                progress.ServerRelicFired(Relic.TallymansLedger);
                 PlayerProgress.ServerShareGold(progress, got);
-                if (!World.DungeonDirector.InLobby) World.DungeonDirector.Instance?.QuestOnGold(got);
                 return true;
             }
             if (kind == LootKind.Relic)

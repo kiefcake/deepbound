@@ -18,9 +18,9 @@ namespace Deepbound.UI
         private readonly HashSet<int> explored = new HashSet<int>();
         private int arenaSeen = -1;
         private bool large;
-        private int zoomStep = 1;
         private float largeZoom = 1f;
-        public static readonly float[] SmallSpans = { 96f, 62f, 38f };
+        private static readonly float[] SmallSpans = { 96f, 62f, 38f };
+        public static float SmallSpan => SmallSpans[Settings.MinimapZoom];
         public const float LargeZoomMax = 4f, LargeZoomStep = 1.15f;
 
         public static float SmallSize => 220f * Settings.MinimapSize;
@@ -44,7 +44,7 @@ namespace Deepbound.UI
         private readonly List<Lever> levers = new List<Lever>();
 
         private static readonly Color[] FloorCol = { new Color(0.27f, 0.25f, 0.22f), new Color(0.17f, 0.25f, 0.24f), new Color(0.23f, 0.22f, 0.29f), new Color(0.3f, 0.17f, 0.16f), new Color(0.2f, 0.14f, 0.27f) };
-        private static readonly Color Wall = new Color(0.62f, 0.56f, 0.46f), WallDim = new Color(0.4f, 0.37f, 0.32f), TriptychMark = new Color(1f, 0.82f, 0.4f);
+        private static readonly Color Wall = new Color(0.62f, 0.56f, 0.46f), WallDim = new Color(0.4f, 0.37f, 0.32f), TriptychMark = new Color(1f, 0.82f, 0.4f), QuestMark = new Color(1f, 0.62f, 0.25f);
 
         private void Update()
         {
@@ -52,7 +52,6 @@ namespace Deepbound.UI
 
             var keyboard = Keyboard.current;
             if (keyboard != null && Binds.Down(Bind.Map) && (layout != null || DungeonDirector.InLobby)) { large = !large; largeZoom = 1f; }
-            if (Binds.Down(Bind.MapZoom) && !ChatBox.Typing) zoomStep = (zoomStep + SmallSpans.Length - 1) % SmallSpans.Length;
             var wheel = Mouse.current;
             if (large && wheel != null)
             {
@@ -165,7 +164,7 @@ namespace Deepbound.UI
             float size = large ? Mathf.Min(w * 0.58f, h - LargeTop - LargeFoot) : SmallSize;
             var frame = large ? new Rect(w / 2f - size / 2f - 120f, LargeTop, size, size) : new Rect(w - size - 18f, 18f, size, size);
             Vector3 centre = player.transform.position;
-            float span = SmallSpans[zoomStep];
+            float span = SmallSpan;
             if (large)
             {
                 KnownBounds(layout, out centre, out span);
@@ -406,6 +405,7 @@ namespace Deepbound.UI
             }
 
             foreach (var rq in reliquaries) if (rq != null && Visible(layout, rq.transform.position)) Pinned(ToMap(rq.transform.position), size, MapIcons.Id.Cross, new Color(1f, 0.86f, 0.45f), px);
+            foreach (var at in DungeonDirector.QuestPlaces(layout)) Pinned(ToMap(at), size, MapIcons.Id.Sword, QuestMark, px);
             var dir = DungeonDirector.Instance;
             if (dir != null && dir.Scried.Value)
                 foreach (var carrier in Enemies.EnemyBrain.All)
@@ -502,7 +502,7 @@ namespace Deepbound.UI
             float w = UiScale.W, h = UiScale.H;
             float size = large ? Mathf.Min(w * 0.58f, h - LargeTop - LargeFoot) : SmallSize;
             var frame = large ? new Rect(w / 2f - size / 2f - 120f, LargeTop, size, size) : new Rect(w - size - 18f, 18f, size, size);
-            float span = large ? (Lobby.Radius * 2f + 16f) / largeZoom : SmallSpans[zoomStep];
+            float span = large ? (Lobby.Radius * 2f + 16f) / largeZoom : SmallSpan;
             float scale = size / span;
             Vector3 centre = large && largeZoom <= 1.01f ? Lobby.Origin + new Vector3(0f, 0f, 3f) : player.transform.position;
             float px = large ? 2.4f : 1.8f;
@@ -702,7 +702,7 @@ namespace Deepbound.UI
         private static void DrawInkHint(Rect frame)
         {
             var st = UiSkin.Derive(UiSkin.Small, new Color(0.8f, 0.76f, 0.68f, 0.9f), 12, null, TextAnchor.UpperCenter, false, slot: 4110);
-            GUI.Label(new Rect(frame.x, frame.yMax + 10f, frame.width, 20f), "Hold Alt: drag to draw for your party, right-click or Backspace to clear your lines", st);
+            GUI.Label(new Rect(frame.x, frame.yMax + 10f, frame.width, 20f), "Scroll to zoom. Alt-drag draws for your party; right-click or Backspace clears your lines.", st);
         }
 
         private void DrawFooter(Rect frame, string place)
@@ -712,7 +712,7 @@ namespace Deepbound.UI
             float textW = frame.width - FooterPad * 2f;
             GUI.Label(new Rect(frame.x + FooterPad, frame.yMax + FooterGap + 1f, textW, FooterLine), UiSkin.FitCached(ref placeText, ref placeFit, place, placeSt, textW), placeSt);
             var hintStyle = UiSkin.Derive(UiSkin.Small, new Color(0.62f, 0.6f, 0.56f), 11, null, TextAnchor.UpperRight, false, slot: 401);
-            string hint = Binds.Live(Bind.Map) + " map   " + Binds.Live(Bind.MapZoom) + " zoom";
+            string hint = Binds.Live(Bind.Map) + " map";
             GUI.Label(new Rect(frame.x + FooterPad, frame.yMax + FooterGap + FooterLine, textW, FooterLine), hint, hintStyle);
         }
 
@@ -824,6 +824,7 @@ namespace Deepbound.UI
                 (MapIcons.Id.Lever, new Color(1f, 0.7f, 0.35f), "Lever"),
                 (MapIcons.Id.Coin, new Color(1f, 0.82f, 0.35f), "Peddler"),
                 (MapIcons.Id.Cross, new Color(1f, 0.86f, 0.45f), "Reliquary"),
+                (MapIcons.Id.Sword, QuestMark, "Quest"),
                 (MapIcons.Id.Exit, new Color(0.78f, 0.58f, 1f), "Way out"),
                 (MapIcons.Id.Gem, new Color(0.75f, 0.55f, 1f), "Relic"),
                 (MapIcons.Id.Gear, new Color(0.55f, 0.85f, 0.55f), "Gear"),

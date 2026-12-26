@@ -72,16 +72,10 @@ namespace Deepbound.World
 
         private void BuildVisual()
         {
-            MeshKit.Part(transform, "Sledge", MeshKit.Box(new Vector3(SledgeLength, 0.15f, RailGauge + 0.16f)), Mat.Wood, Vector3.up * 0.08f);
-            MeshKit.Part(transform, "Post", MeshKit.Box(new Vector3(0.1f, 1f, 0.1f)), Mat.Wood, new Vector3(0f, 0.6f, 0f));
+            CampKit.TargetEasel(transform, SledgeLength, RailGauge + 0.16f);
             face = MeshKit.Pivot(transform, "Face", new Vector3(0f, 1.1f, 0f));
-            MeshKit.Part(face, "Butt", MeshKit.Cylinder(0.55f, 0.55f, 0.18f, 18), Mat.Wood, new Vector3(0f, 0.35f, 0f), new Vector3(90f, 0f, 0f));
-            var colors = new[] { new Color(0.9f, 0.88f, 0.8f), new Color(0.15f, 0.3f, 0.7f), new Color(0.75f, 0.12f, 0.1f), new Color(0.95f, 0.8f, 0.2f) };
-            for (int i = 0; i < 4; i++)
-            {
-                var ring = MeshKit.Part(face, "Ring" + i, MeshKit.Cylinder(0.5f - i * 0.12f, 0.5f - i * 0.12f, 0.02f, 18), Mat.Cloth, new Vector3(0f, 0.35f, 0.19f + i * 0.005f), new Vector3(90f, 0f, 0f));
-                ArtLibrary.Tint(ring.GetComponent<Renderer>(), colors[i]);
-            }
+            CampKit.TargetButt(face);
+            MeshKit.MergeParts(transform);
         }
     }
 }

@@ -62,8 +62,6 @@ namespace Deepbound.UI
             }
 
             var keyboard = Keyboard.current;
-
-            if (keyboard != null && Binds.Down(Bind.Class) && inLobby && canChange) SetOpen(!Open);
             if (Open && (!inLobby || !canChange || (keyboard != null && keyboard.escapeKey.wasPressedThisFrame))) SetOpen(false);
 
             if (Open && turntables != null)
@@ -73,6 +71,8 @@ namespace Deepbound.UI
                 foreach (var t in turntables) t.rotation = Quaternion.Euler(0f, 200f + 35f * Mathf.Sin(Time.unscaledTime * 0.6f), 0f);
             }
         }
+
+        public void Show() => SetOpen(true);
 
         public void Close() => SetOpen(false);
 
@@ -183,7 +183,7 @@ namespace Deepbound.UI
 
             UiSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.82f));
             UiSkin.Shadowed(new Rect(0, h * 0.03f, w, 50), "CHOOSE YOUR CLASS", UiSkin.Derive(UiSkin.Title, UiSkin.Title.normal.textColor, fontSize: 40));
-            GUI.Label(new Rect(0, h * 0.03f + 48, w, 24), "Your choice lasts the run. Change it at camp with B before the next one.",
+            GUI.Label(new Rect(0, h * 0.03f + 48, w, 24), "Your choice lasts the run. Sergeant Brann changes it at camp before the next one.",
                 UiSkin.Derive(UiSkin.Small, UiSkin.Small.normal.textColor, fontSize: 14, align: TextAnchor.MiddleCenter));
 
             float top = h * 0.14f, bottom = h * 0.95f;

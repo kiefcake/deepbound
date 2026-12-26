@@ -19,12 +19,7 @@ namespace Deepbound.World
         private NetworkObject CasterPrefab(int depth)
         {
             if (Act(depth) < 1) return plaguebearerPrefab;
-            switch (UnityEngine.Random.Range(0, 3))
-            {
-                case 0: return hexerPrefab != null ? hexerPrefab : frostWightPrefab;
-                case 1: return frostWightPrefab != null ? frostWightPrefab : hexerPrefab;
-                default: return magusPrefab != null ? magusPrefab : hexerPrefab;
-            }
+            return UnityEngine.Random.value < 0.5f ? hexerPrefab : magusPrefab;
         }
 
         private bool CoreAvailable(CoreKind kind, int depth)
@@ -36,7 +31,7 @@ namespace Deepbound.World
                 case CoreKind.Bearer: return bearerPrefab != null && act >= 2;
                 case CoreKind.Ringer: return ringerPrefab != null && act >= 3;
                 case CoreKind.Shield: return shieldbearerPrefab != null;
-                case CoreKind.Caster: return plaguebearerPrefab != null || hexerPrefab != null;
+                case CoreKind.Caster: return act < 1 ? plaguebearerPrefab != null : hexerPrefab != null && magusPrefab != null;
                 default: return skeletonPrefab != null;
             }
         }

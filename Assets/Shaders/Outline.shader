@@ -28,6 +28,9 @@ Shader "Deepbound/Outline"
                 float _Width;
             CBUFFER_END
 
+            // A camera inside a body would see nothing but the shell's far wall, so the shell stops short of the eye.
+            static const float NearestEye = 1.25;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -55,6 +58,7 @@ Shader "Deepbound/Outline"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                clip(input.positionCS.w - NearestEye);
                 return _BaseColor;
             }
             ENDHLSL

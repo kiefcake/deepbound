@@ -11,8 +11,6 @@ namespace Deepbound.Art
 
             public bool ClosedHelm;
             public bool Horns;
-
-            public bool NoHelm;
         }
 
         private static readonly Color Strap = new Color(0.25f, 0.17f, 0.11f);
@@ -53,11 +51,8 @@ namespace Deepbound.Art
                 if (arm != null) Arm(arm, arm == rig.ArmL ? -1f : 1f, plate, trim, edge);
             foreach (var leg in new[] { rig.LegL, rig.LegR })
                 if (leg != null) Leg(leg, plate, trim, edge);
-            if (!look.NoHelm)
-            {
-                if (look.ClosedHelm) GreatHelm(rig.Head, plate, trim, edge, look.Glow, Glow);
-                else WarHelm(rig.Head, plate, trim, edge, look.Glow, Glow);
-            }
+            if (look.ClosedHelm) GreatHelm(rig.Head, plate, trim, edge, look.Glow, Glow);
+            else WarHelm(rig.Head, plate, trim, edge, look.Glow, Glow);
             if (look.Horns) Horns(rig.Head, plate, trim);
             return glow;
         }

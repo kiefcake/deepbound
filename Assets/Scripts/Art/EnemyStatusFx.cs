@@ -8,14 +8,13 @@ namespace Deepbound.Art
     {
         private EnemyBrain brain;
         private Health health;
-        private Transform lampRing, bannerRing, stars, mark, tauntRing, frostRing, bubble, volatileRing, thorns, shards, rageRing, thread, severRing, fester;
+        private Transform lampRing, bannerRing, stars, mark, tauntRing, frostRing, bubble, volatileRing, rageRing, thread, severRing, fester;
         private Renderer lampR, bannerR, tauntR, frostR, bubbleR, volatileR, rageR, threadR, severR;
         private Health twinHealth;
         private ulong twinFor;
-        private float nextMote, nextStreak;
+        private float nextMote;
         private string championTitle;
         private Color? championMote;
-        private Vector3 lastPos;
         private Color baseEyes;
         private bool eyesRed, hidden = true;
 
@@ -23,7 +22,6 @@ namespace Deepbound.Art
         {
             brain = GetComponent<EnemyBrain>();
             health = GetComponent<Health>();
-            lastPos = transform.position;
         }
 
         private float Scale => brain != null && brain.Rig != null ? brain.Rig.transform.lossyScale.y : 1f;
@@ -88,26 +86,6 @@ namespace Deepbound.Art
             }
             else if (bubble != null) bubble.gameObject.SetActive(false);
 
-            if (affix == EliteAffix.Thorned)
-            {
-                if (thorns == null) thorns = BuildThorns();
-                thorns.gameObject.SetActive(true);
-                thorns.position = transform.position;
-                thorns.rotation = Quaternion.Euler(0f, t * 25f, 0f);
-                thorns.localScale = Vector3.one * Mathf.Max(1f, Scale);
-            }
-            else if (thorns != null) thorns.gameObject.SetActive(false);
-
-            if (affix == EliteAffix.Splitting)
-            {
-                if (shards == null) shards = BuildShards();
-                shards.gameObject.SetActive(true);
-                shards.position = transform.position + Vector3.up * health.CenterHeight;
-                shards.rotation = Quaternion.Euler(0f, -t * 200f, 0f);
-                shards.localScale = Vector3.one * Scale;
-            }
-            else if (shards != null) shards.gameObject.SetActive(false);
-
             int stacks = health.Blighted.Value ? health.BlightStacks.Value : 0;
             if (stacks > 0)
             {
@@ -131,9 +109,6 @@ namespace Deepbound.Art
             UpdateThread(t);
             Ring(ref severRing, ref severR, brain.SeveredNow, new Color(0.75f, 0.85f, 1f), 1.15f, 1f + 0.1f * Mathf.Sin(t * 10f));
 
-            var moved = transform.position - lastPos;
-            float speed = moved.magnitude / Mathf.Max(0.0001f, Time.deltaTime);
-            lastPos = transform.position;
             if (t >= nextMote)
             {
                 nextMote = t + 0.2f;
@@ -153,14 +128,6 @@ namespace Deepbound.Art
                     if (championTitle != brain.Title.Value.ToString()) { championTitle = brain.Title.Value.ToString(); championMote = Enemies.ChampionTraits.MoteColor(championTitle); }
                     if (championMote.HasValue) Vfx.Mote(transform.position, championMote.Value);
                 }
-            }
-
-            if (affix == EliteAffix.Swift && speed > 2.5f && t >= nextStreak)
-            {
-                nextStreak = t + 0.06f;
-                var back = -moved.normalized;
-                Vfx.Mote(transform.position + back * 0.5f, new Color(0.85f, 0.95f, 1f));
-                Vfx.Mote(transform.position + back * 0.9f + Vector3.up * 0.3f, new Color(0.7f, 0.85f, 1f));
             }
         }
 
@@ -212,19 +179,6 @@ namespace Deepbound.Art
             return root;
         }
 
-        private Transform BuildThorns()
-        {
-            var root = new GameObject("Thorns").transform;
-            root.SetParent(transform, false);
-            for (int i = 0; i < 8; i++)
-            {
-                var th = MeshKit.Part(root, "Thorn" + i, MeshKit.Cylinder(0.05f, 0f, 0.4f, 4), Mat.Wood, Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * 0.85f + Vector3.up * 0.15f,
-                    new Vector3(Random.Range(-25f, 25f), i * 45f, Random.Range(-20f, 20f)));
-                ArtLibrary.Tint(th.GetComponent<Renderer>(), new Color(0.25f, 0.4f, 0.18f));
-            }
-            return root;
-        }
-
         private Transform BuildFester()
         {
             var root = new GameObject("Fester").transform;
@@ -235,18 +189,6 @@ namespace Deepbound.Art
                 var r = d.GetComponent<Renderer>();
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 ArtLibrary.SetGlow(r, Color.Lerp(new Color(0.45f, 1f, 0.25f), new Color(0.85f, 1f, 0.15f), i / 3f) * 2f);
-            }
-            return root;
-        }
-
-        private Transform BuildShards()
-        {
-            var root = new GameObject("BoneShards").transform;
-            root.SetParent(transform, false);
-            for (int i = 0; i < 2; i++)
-            {
-                var b = MeshKit.Part(root, "Shard" + i, MeshKit.Box(new Vector3(0.05f, 0.22f, 0.05f)), Mat.Bone, Quaternion.Euler(0f, i * 180f, 0f) * Vector3.forward * 0.75f, new Vector3(30f, 0f, 40f));
-                b.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             return root;
         }
@@ -293,7 +235,7 @@ namespace Deepbound.Art
         {
             if (hidden) return;
             hidden = true;
-            foreach (var x in new[] { lampRing, bannerRing, stars, mark, tauntRing, frostRing, bubble, volatileRing, thorns, shards, rageRing, thread, severRing, fester })
+            foreach (var x in new[] { lampRing, bannerRing, stars, mark, tauntRing, frostRing, bubble, volatileRing, rageRing, thread, severRing, fester })
                 if (x != null && x.gameObject.activeSelf) x.gameObject.SetActive(false);
             SetEyes(false);
         }

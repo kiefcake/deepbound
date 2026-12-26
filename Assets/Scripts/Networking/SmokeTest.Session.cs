@@ -400,29 +400,9 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(0.3f);
 
                 {
-                    int ll0 = Player.Ultimates.ServerLastLight(tmate.transform.position, 5f);
-                    tmate.ServerDebugInvulnerable(0f);
-                    tmate.Health.ServerDamage(1e6f, tmate.transform.position + Vector3.forward);
-                    yield return new WaitForSeconds(0.3f);
-                    bool llDown = tmate.Downed.Value;
-                    int llNone = Player.Ultimates.ServerLastLight(tmate.transform.position, 5f);
-                    hostProg.ServerAddRelic(Relic.ConvergentStar);
-                    hostProg.ServerAddRelic(Relic.RallyingBell);
-                    int llRose = Player.Ultimates.ServerLastLight(tmate.transform.position, 5f);
-                    yield return new WaitForSeconds(0.2f);
-                    bool llUp = !tmate.Downed.Value;
-                    hostProg.ServerRemoveRelic(Relic.ConvergentStar);
-                    hostProg.ServerRemoveRelic(Relic.RallyingBell);
-                    if (tmate.Downed.Value) tmate.ServerRevive(1f);
-                    Log("last light", "downed " + llDown + ", without the pair " + llNone + ", with it " + llRose + " rose, up " + llUp,
-                        ll0 == 0 && llDown && llNone == 0 && llRose == 1 && llUp);
-                    tmate.Health.ServerSetFraction(1f);
-                    yield return new WaitForSeconds(0.2f);
-                }
-
-                {
                     var dh = local.GetComponent<Health>();
                     var mh = tmate.Health;
+                    tmate.ServerDebugInvulnerable(0f);
                     fm.Teleport(tmate.transform.position + tw_side * 1.2f + Vector3.up * 0.1f, local.transform.rotation);
                     yield return new WaitForSeconds(0.2f);
                     dh.ServerSetFraction(1f); mh.ServerSetFraction(1f); dh.Shield.Value = 0f; mh.Shield.Value = 0f;

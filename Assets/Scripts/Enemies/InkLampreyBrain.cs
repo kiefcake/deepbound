@@ -68,7 +68,7 @@ namespace Deepbound.Enemies
                 foreach (var v in CombatQuery.Circle(spitSpot, InkRadius, Team.Players))
                 {
                     v.Tag("Ink").ServerDamage(damage * 0.6f, spitSpot + Vector3.up, NetworkObjectId);
-                    if (v.TryGetComponent<PlayerDebuffs>(out var deb) && deb.ServerBlind(InkBlindSeconds)) Blinded++;
+                    if (v.TryGetComponent<PlayerDebuffs>(out var deb) && DisableGap.Blind(deb, InkBlindSeconds)) Blinded++;
                 }
                 pools.Add(new Pool { At = spitSpot, Until = Time.time + PoolSeconds });
                 SplashRpc(transform.position + Vector3.up * 1.6f, spitSpot);
@@ -84,7 +84,7 @@ namespace Deepbound.Enemies
             {
                 if (Time.time > pools[i].Until) { pools.RemoveAt(i); continue; }
                 foreach (var v in CombatQuery.Circle(pools[i].At, InkRadius * 0.85f, Team.Players))
-                    if (v.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerBlind(PoolBlind);
+                    if (v.TryGetComponent<PlayerDebuffs>(out var deb)) DisableGap.Blind(deb, PoolBlind);
             }
         }
 

@@ -36,7 +36,7 @@ namespace Deepbound.Enemies
         private enum DashPhase { None, Tell, Moving, Nova }
         private DashPhase dashPhase;
         private float dashPhaseAt, dashLength, dashTravelled;
-        private Vector3 dashDir, dashFrom, dashTo;
+        private Vector3 dashDir, dashFrom, dashTo, dashMark;
         private readonly System.Collections.Generic.HashSet<Health> dashHit = new System.Collections.Generic.HashSet<Health>();
         private float hugSince = -1f, repulseReadyAt, repulseAt = -1f;
 
@@ -81,9 +81,10 @@ namespace Deepbound.Enemies
                     var tp = target.GetComponent<PlayerLife>();
                     var land = tp != null ? PredictedFeet(tp, tell + LeapAir) : target.transform.position;
                     if (NavMesh.SamplePosition(land, out var lh, 3f, NavMesh.AllAreas)) land = lh.position;
-                    dashTo = land;
+                    dashMark = land;
+                    dashTo = BesideMark(land);
                     tell = Tell(0.9f);
-                    CircleTelegraphRpc(dashTo, LeapRadius, tell + LeapAir, false);
+                    CircleTelegraphRpc(dashMark, LeapRadius, tell + LeapAir, false);
                     break;
                 }
                 default:
@@ -145,13 +146,13 @@ namespace Deepbound.Enemies
                 if (k >= 1f)
                 {
                     if (Rig != null) Rig.transform.localPosition = Vector3.zero;
-                    foreach (var v in CombatQuery.Circle(dashTo + Vector3.up * 0.9f, LeapRadius, Team.Players))
+                    foreach (var v in CombatQuery.Circle(dashMark + Vector3.up * 0.9f, LeapRadius, Team.Players))
                     {
-                        v.ServerDamage(Hit(1.5f), dashTo, NetworkObjectId);
-                        var away = v.transform.position - dashTo; away.y = 0f;
+                        v.ServerDamage(Hit(1.5f), dashMark, NetworkObjectId);
+                        var away = v.transform.position - dashMark; away.y = 0f;
                         if (v.TryGetComponent<KnockbackReceiver>(out var kb)) kb.KnockbackRpc(away.normalized * 8f + Vector3.up * 3f);
                     }
-                    LeapLandRpc(dashTo, LeapRadius);
+                    LeapLandRpc(dashMark, LeapRadius);
                     EndDash();
                 }
                 return;
@@ -414,6 +415,19 @@ namespace Deepbound.Enemies
             then?.Invoke();
         }
 
+        // The blow falls on the mark; the body lands short of it, so a leap at a player does not end inside their view.
+        private Vector3 BesideMark(Vector3 mark) => Beside(mark, transform.position);
+
+        protected Vector3 Beside(Vector3 mark, Vector3 from)
+        {
+            var back = from - mark;
+            back.y = 0f;
+            back = back.sqrMagnitude > 0.01f ? back.normalized : -transform.forward;
+            var land = mark + back * attackRange * RoomShare;
+            if (NavMesh.Raycast(mark, land, out var wall, NavMesh.AllAreas)) land = wall.position;
+            return NavMesh.SamplePosition(land, out var floor, 1.5f, NavMesh.AllAreas) ? floor.position : mark;
+        }
+
         protected bool LeapSlam(Vector3 at, float tell, float air, float radius, float dmg, float punish, System.Action then = null)
         {
             if (!IsServer || Dashing || IsDead || !agent.enabled || !agent.isOnNavMesh) return false;
@@ -443,12 +457,13 @@ namespace Deepbound.Enemies
                 if (!ScriptedLive(token)) { EndScripted(token); yield break; }
             }
             var from = transform.position;
+            var land = BesideMark(at);
             RootArcRpc(air, LeapHeight);
             float start = Time.time;
             while (true)
             {
                 float k = Mathf.Clamp01((Time.time - start) / air);
-                agent.Warp(Vector3.Lerp(from, at, k));
+                agent.Warp(Vector3.Lerp(from, land, k));
                 if (k >= 1f) break;
                 yield return null;
                 if (IsDead || !IsSpawned) { EndScripted(token); yield break; }

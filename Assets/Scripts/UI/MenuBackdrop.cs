@@ -266,6 +266,8 @@ namespace Deepbound.UI
             kingRoot.SetParent(set.transform, false);
             kingRoot.SetPositionAndRotation(o + kingAt, Quaternion.LookRotation(new Vector3(-0.3f, 0f, 1.4f) - kingAt));
             king = CharacterArt.BuildSkeleton(kingRoot, CharacterArt.SkeletonKind.King);
+            BossArt.HollowKing(king);
+            MeshKit.MergeRig(king);
 
             beam = MeshKit.Part(set.transform, "ClericBeam", MeshKit.Cylinder(1f, 1f, 1f, 8), Mat.Glow, Vector3.zero).transform;
             beam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

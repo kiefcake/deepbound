@@ -9,12 +9,14 @@ using UnityEngine.AI;
 
 namespace Deepbound.Enemies
 {
-    public class MirrorNunBrain : LairBrain
+    public class MirrorNunBrain : ArenaBossBrain
     {
         public override string DisplayName => "Mother Veyle";
         public override string Epithet => "The Mirror-Nun";
         public override string LastWords => "Look... at me... no, at ME...";
         public override string Hint => "The true nun casts a shadow.";
+        public override Progression.Deeds.Deed Deed => Progression.Deeds.Deed.MotherVeyle;
+        protected override float FuryAfter => 330f;
         protected override float VisualScale => 1.4f;
         protected override float[] PhaseGates => IsEcho ? System.Array.Empty<float>() : NunGates;
         private static readonly BossTactics MirrorNunTactics = new BossTactics { Move = MoveStyle.Blink, MoveEvery = 12f, Role = RoleKind.TetherFar, RoleName = "REFLECTION", RoleEvery = 24f, RoleHit = 0.8f, RoleAilment = Deepbound.Player.Ailment.Confused, AilmentSeconds = 3f, Tint = new Color(0.8f, 0.9f, 1f) };
@@ -29,12 +31,12 @@ namespace Deepbound.Enemies
 
         public static readonly Color Holy = new Color(1f, 0.92f, 0.7f), Glass = new Color(0.8f, 0.75f, 1f);
         private static readonly float[] NunGates = { 0.5f, 0.25f };
-        private const string MirrorName = "HandMirror";
 
         public const byte ShatteredForm = 1;
         public const int GlassCopies = 3, PaneCopies = 4, PairsPerPenance = 2;
         public const float RingRadius = 5f, ConfessionSeconds = 7f, ConfessionTaken = 1.4f, ConfessionReach = 2.5f, ScaldHit = 0.35f, ScaldEvery = 0.5f;
-        public const float GlassSeconds = 14f, GlintEvery = 2f, WarpVanish = 0.5f, CopySpread = 0.6f;
+        public const float GlassSeconds = 14f, GlintEvery = 2f, WarpVanish = 0.5f, CopySpread = 0.6f, GlassClear = 2.5f, ConfessorGap = 2.3f;
+        private const int GlassTries = 12;
         public const float BeamFirst = 3f, BeamEvery = 7f, BeamWind = 0.9f, BeamHoldAt = 0.7f, BeamHold = 0.3f, BeamLength = 16f, BeamWidth = 1.4f, BeamHit = 1.1f;
         public const float PenanceSeconds = 6.4f, PrayRise = 1.6f, PrayHoldAt = 0.2f, PairGap = 3.2f, PairGapLate = 2.8f;
         public const float CorridorWidth = 3.2f, WallSpeed = 7f, WallHit = 0.4f, WallWarn = 0.8f, CrossingInset = 2f, CrossingAway = 2.5f;
@@ -158,12 +160,32 @@ namespace Deepbound.Enemies
             arrive();
         }
 
+        private List<Vector3> GlassSpots()
+        {
+            var best = new List<Vector3>();
+            float bestGap = -1f;
+            for (int tries = 0; tries < GlassTries && bestGap < GlassClear; tries++)
+            {
+                var spots = new List<Vector3>();
+                float turn = Random.Range(0f, 360f);
+                for (int i = 0; i <= copies; i++)
+                    spots.Add(RoomCenter + Quaternion.Euler(0f, turn + i * 360f / (copies + 1) + Random.Range(-15f, 15f), 0f) * Vector3.forward * RoomRadius * CopySpread);
+                float gap = float.PositiveInfinity;
+                foreach (var p in Standing())
+                    foreach (var s in spots) gap = Mathf.Min(gap, Flatten(p.transform.position - s).magnitude);
+                if (gap <= bestGap) continue;
+                bestGap = gap;
+                best = spots;
+            }
+            return best;
+        }
+
+        private static Vector3 Flatten(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
         private void BeginGlass()
         {
             EnterStage(Stage.Glass);
-            var spots = new List<Vector3>();
-            for (int i = 0; i <= copies; i++)
-                spots.Add(RoomCenter + Quaternion.Euler(0f, i * 360f / (copies + 1) + Random.Range(-15f, 15f), 0f) * Vector3.forward * RoomRadius * CopySpread);
+            var spots = GlassSpots();
             for (int i = spots.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); (spots[i], spots[j]) = (spots[j], spots[i]); }
             GlassWarp(spots[0], () =>
             {
@@ -241,7 +263,7 @@ namespace Deepbound.Enemies
             SafeCircleRpc(ringAt, RingRadius, ConfessionSeconds);
             ConfessRpc(ringAt);
             Taunt(StandingParty > 1 ? "You. Confess. The others may watch." : "Confess, child.");
-            var to = ringAt + Flat(transform.position - ringAt) * 2f;
+            var to = ringAt + Flat(transform.position - ringAt) * ConfessorGap;
             if (NavMesh.SamplePosition(to, out var h, 2f, NavMesh.AllAreas)) to = h.position;
             GlassWarp(to, () =>
             {
@@ -276,7 +298,7 @@ namespace Deepbound.Enemies
             if (IsServer && IsSpawned && !IsDead)
             {
                 if (IsEcho && (Master == null || !Master.IsSpawned)) { Shatter(false); return; }
-                if (!IsEcho && Engaged.Value) TickStage();
+                if (!IsEcho && Engaged) TickStage();
             }
             base.Update();
         }
@@ -341,9 +363,24 @@ namespace Deepbound.Enemies
         protected override bool ChooseSpecialAttack(float distanceToTarget)
         {
             if (target == null || cracking) return false;
-            if (IsEcho) return CopyBolts();
+            if (IsEcho) return CopyBolts() || WaitForSisters();
             if (stage == Stage.Glass && settled && Time.time >= nextBeam) return ReflectionBeam();
             return base.ChooseSpecialAttack(distanceToTarget);
+        }
+
+        private bool WaitForSisters()
+        {
+            if (!(Master is MirrorNunBrain nun) || !nun.SisterStriking(this)) return false;
+            agent.isStopped = true;
+            FaceTarget(0.25f);
+            return true;
+        }
+
+        private bool SisterStriking(MirrorNunBrain asking)
+        {
+            if (ComboRunning) return true;
+            foreach (var e in echoes) if (e != asking && e is MirrorNunBrain copy && copy.ComboRunning) return true;
+            return false;
         }
 
         private bool CopyBolts()
@@ -506,7 +543,7 @@ namespace Deepbound.Enemies
 
         private Vector3 MirrorPoint()
         {
-            var mirror = Rig != null && Rig.ArmL != null ? Rig.ArmL.Find(MirrorName) : null;
+            var mirror = Rig != null && Rig.ArmL != null ? Rig.ArmL.Find(BossArt.HandMirror) : null;
             return mirror != null && mirror.gameObject.activeInHierarchy ? mirror.position : transform.position + Vector3.up * 1.6f;
         }
 
@@ -600,46 +637,14 @@ namespace Deepbound.Enemies
 
         protected override void DressRig(HumanoidRig rig)
         {
-            if (rig.Head == null || rig.Torso == null) return;
-
-            foreach (var part in new[] { rig.Head.Find("Hood"), rig.Head.Find("Nimbus"), rig.Torso.Find("ChoirCollar"), rig.ArmL != null ? rig.ArmL.Find("Censer") : null })
-                if (part != null) DestroyImmediate(part.gameObject);
-            var linen = new Color(0.9f, 0.88f, 0.84f);
-            var habit = new Color(0.08f, 0.07f, 0.09f);
-            TintPart(MeshKit.Part(rig.Head, "Wimple", MeshKit.Box(new Vector3(0.34f, 0.12f, 0.3f)), Mat.Cloth, new Vector3(0f, -0.12f, 0f)), linen);
-            TintPart(MeshKit.Part(rig.Head, "Coif", MeshKit.Cylinder(0.17f, 0.07f, 0.34f, 10), Mat.Cloth, new Vector3(0f, 0.12f, -0.03f)), habit);
-            TintPart(MeshKit.Part(rig.Head, "Veil", MeshKit.Box(new Vector3(0.42f, 0.95f, 0.03f)), Mat.Cloth, new Vector3(0f, -0.3f, -0.17f), new Vector3(8f, 0f, 0f)), habit);
-            var halo = MeshKit.Pivot(rig.Head, "Shards", new Vector3(0f, 0.47f, -0.05f));
-            halo.gameObject.AddComponent<Spin>().DegreesPerSecond = 30f;
-            for (int i = 0; i < 8; i++)
-            {
-                var c = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * 0.36f;
-                GlowPart(MeshKit.Part(halo, "Shard", MeshKit.Box(new Vector3(0.07f, 0.16f, 0.01f)), Mat.Glow, c, new Vector3(0f, i * 45f, 15f)), Glass * 0.8f);
-            }
-
-            foreach (var r in rig.GetComponentsInChildren<Renderer>(true))
-                if (r.name.StartsWith("Robe") || r.name.StartsWith("Mantle")) ArtLibrary.Tint(r, habit);
-            TintPart(MeshKit.Part(rig.Torso, "Collar", MeshKit.Cylinder(0.25f, 0.17f, 0.08f, 12), Mat.Cloth, new Vector3(0f, 0.56f, 0f)), linen);
-            TintPart(MeshKit.Part(rig.Torso, "Scapular", MeshKit.Box(new Vector3(0.18f, 1.1f, 0.02f)), Mat.Cloth, new Vector3(0f, 0.0f, 0.2f), new Vector3(-3f, 0f, 0f)), new Color(0.12f, 0.1f, 0.13f));
-            if (rig.Hips != null)
-                TintPart(MeshKit.Part(rig.Hips, "Habit", MeshKit.Lathe("nunHabit", new[] { new Vector2(0.5f, -0.98f), new Vector2(0.37f, -0.55f), new Vector2(0.27f, -0.1f), new Vector2(0.23f, 0.06f) }, 12), Mat.Cloth, Vector3.zero), habit);
-            if (rig.ArmL == null) return;
-            var mirror = ModelKit.Place("ornate_mirror_01", rig.ArmL, new Vector3(0f, -1f, 0.14f), 0f, 0.95f, false);
-            if (mirror != null) mirror.name = MirrorName;
+            BossArt.MotherVeyle(rig);
         }
 
         protected override void ApplyForm(HumanoidRig rig, byte form)
         {
-            if (rig.Head == null) return;
             bool broken = form == ShatteredForm;
-            var mirror = rig.ArmL != null ? rig.ArmL.Find(MirrorName) : null;
-            if (mirror != null) mirror.gameObject.SetActive(!broken);
-            var halo = rig.Head.Find("Shards");
-            if (halo != null) halo.localScale = Vector3.one * (broken ? 1.6f : 1f);
-            if (!broken || rig.Head.Find("FaceCrack") != null) return;
-            var crack = MeshKit.Pivot(rig.Head, "FaceCrack", new Vector3(0.03f, 0.03f, 0.14f));
-            for (int i = 0; i < 4; i++)
-                GlowPart(MeshKit.Part(crack, "Crack", MeshKit.Box(new Vector3(0.012f, 0.07f + 0.03f * (i % 2), 0.006f)), Mat.Glow, new Vector3(i * 0.018f - 0.03f, -i * 0.035f, 0f), new Vector3(0f, 0f, i * 35f - 50f)), Glass * 1.6f);
+            BossArt.BreakMirror(rig, broken);
+            if (!broken) return;
             rig.GlowColor = Glass * 1.6f;
             rig.RefreshGlow();
         }

@@ -576,18 +576,6 @@ namespace Deepbound.Art
             if (rivets > 0) Studs(p, name + "Rivet", new Vector3(0f, y, 0f), Vector3.up, radius * 1.02f, rivets, width * 0.2f, metal * 1.2f);
         }
 
-        public static void HaloBlade(Transform arm, Color gold, Color glow)
-        {
-            Put(arm, "Blade", Blade(0.3f, 0.024f, 0.0055f, 0f, 0.24f, 0.62f), Mat.Steel, new Color(0.7f, 0.74f, 0.8f), new Vector3(0f, -0.03f, 0f));
-            Glow(arm, "Edge", MeshKit.Box(new Vector3(0.006f, 0.19f, 0.0125f)), Hot(glow, 1.4f), new Vector3(0f, 0.08f, 0f));
-            Put(arm, "Hilt", Block(new Vector3(0.11f, 0.014f, 0.02f)), Mat.Gold, gold, new Vector3(0f, -0.037f, 0f));
-            foreach (float s in new[] { -1f, 1f })
-                Put(arm, "Quillon", Spike(0.008f, 0.03f), Mat.Gold, gold, new Vector3(s * 0.055f, -0.037f, 0f), new Vector3(0f, 0f, -s * 70f));
-            Put(arm, "Grip", ItemKit.Tube(0.008f, 0.009f, 0.05f, 6), Mat.Leather, new Color(0.2f, 0.16f, 0.2f), new Vector3(0f, -0.094f, 0f));
-            Put(arm, "Pommel", ItemKit.Orb(0.014f, 8, 6), Mat.Gold, gold, new Vector3(0f, -0.1f, 0f));
-            MeshKit.MergeParts(arm);
-        }
-
         public static void Pommel(Transform p, string name, float y, float radius, Color metal, bool spiked = false)
         {
             Put(p, name, Turn("armPommel", new[]

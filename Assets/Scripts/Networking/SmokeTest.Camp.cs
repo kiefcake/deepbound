@@ -178,12 +178,11 @@ namespace Deepbound.Networking
             if (catT != null)
             {
                 var cprog = local.GetComponent<PlayerProgress>();
-                float max0 = local.GetComponent<Health>().Max.Value;
                 gm.Teleport(catT.transform.position + Vector3.back * 0.8f + Vector3.up * 0.1f, local.transform.rotation);
                 yield return null;
                 catT.PickUpRpc(local.NetworkObject);
                 yield return new WaitForSeconds(0.3f);
-                bool peed = cprog.CatPeed.Value && local.GetComponent<Health>().Max.Value < max0 - 0.5f;
+                bool early = cprog.CatWhisker.Value;
                 yield return new WaitForSeconds(2.6f);
                 gm.Teleport(catT.transform.position + Vector3.back * 0.8f + Vector3.up * 0.1f, local.transform.rotation);
                 yield return null;
@@ -191,23 +190,9 @@ namespace Deepbound.Networking
                 yield return new WaitForSeconds(0.2f);
                 catT.PickUpRpc(local.NetworkObject);
                 yield return new WaitForSeconds(0.3f);
-                catOk = !peed && cprog.CatWhisker.Value;
-                Log("cat verdict", "unpetted pick-up punished " + peed + ", petted pick-up whisker " + cprog.CatWhisker.Value, catOk);
-                cprog.CatPeed.Value = false;
+                catOk = !early && cprog.CatWhisker.Value;
+                Log("cat verdict", "whisker before petting " + early + ", petted pick-up whisker " + cprog.CatWhisker.Value, catOk);
                 cprog.CatWhisker.Value = false;
-
-                yield return new WaitForSeconds(2.6f);
-                var catHp = catT.GetComponent<Health>();
-                catHp.ServerDamage(10f, local.transform.position, local.NetworkObjectId);
-                yield return new WaitForSeconds(0.3f);
-                bool fled = catT.FleeEnd.Value > NetworkManager.Singleton.ServerTime.Time;
-                gm.Teleport(catT.transform.position + Vector3.back * 0.8f + Vector3.up * 0.1f, local.transform.rotation);
-                yield return null;
-                bool whiskerBefore = cprog.CatWhisker.Value;
-                catT.PickUpRpc(local.NetworkObject);
-                yield return new WaitForSeconds(0.3f);
-                Log("cat struck", "fled " + fled + ", unhurt " + (catHp.Current.Value >= catHp.Max.Value) + ", refused " + (catT.HeldBy.Value == ulong.MaxValue && cprog.CatWhisker.Value == whiskerBefore && !cprog.CatPeed.Value),
-                    fled && catHp.Current.Value >= catHp.Max.Value && catT.HeldBy.Value == ulong.MaxValue && !cprog.CatPeed.Value);
             }
         }
 
@@ -305,24 +290,12 @@ namespace Deepbound.Networking
             }
 
             var silas = FindObjectsByType<CampFolk>(FindObjectsSortMode.None).FirstOrDefault(f => f.Who.Value == (byte)FolkId.Silas);
-            if (silas != null)
             {
-                int potionBefore = mStock[0].Price;
-                var silasHp = silas.GetComponent<Health>();
-                silasHp.ServerDamage(30f, local.transform.position, local.NetworkObjectId);
-                yield return new WaitForSeconds(0.3f);
-                int grudge = progress2.Grudge(FolkId.Silas);
-                int potionAfter = Shop.For(local.OwnerClientId, Shop.Vendor.Merchant)[0].Price;
-                bool unhurt = silasHp.Current.Value >= silasHp.Max.Value;
-                motor2.Teleport(Lobby.MerchantSpot + Vector3.right * 2.4f + Vector3.up * 0.1f, local.transform.rotation);
-                yield return new WaitForSeconds(0.2f);
-                progress2.ServerAddGold(200);
-                progress2.AmendsRpc(Shop.Vendor.Merchant);
-                yield return new WaitForSeconds(0.3f);
-                Log("struck folk", "grudge " + grudge + ", potion " + potionBefore + " -> " + potionAfter + ", unhurt " + unhurt + ", after amends grudge " + progress2.Grudge(FolkId.Silas),
-                    grudge == 1 && potionAfter > potionBefore && unhurt && progress2.Grudge(FolkId.Silas) == 0);
+                bool body = silas != null && silas.TryGetComponent<Collider>(out _);
+                bool untouchable = body && !silas.TryGetComponent<Health>(out _) && !catT.TryGetComponent<Health>(out _)
+                    && CombatQuery.Circle(silas.transform.position, 1.5f, Team.Enemies).Count == 0;
+                Log("folk cannot be struck", "Silas stands in camp " + body + ", no attack finds him or the cat " + untouchable, untouchable);
             }
-            else Log("struck folk", "no camp folk spawned", false);
 
             {
                 var flMe = NetworkPlayer.Local;
@@ -584,11 +557,11 @@ namespace Deepbound.Networking
                 bool campH = DungeonDirector.InLobby && !dirH.RunInProgress && refusedMidRun;
 
                 var trayWas = new System.Collections.Generic.List<(Loot.Relic r, int tier)>();
-                for (int ri = 0; ri < Loot.Relics.Count; ri++) if (progress2.HasRelic((Loot.Relic)ri)) trayWas.Add(((Loot.Relic)ri, progress2.RelicTier((Loot.Relic)ri)));
+                foreach (var r in Loot.Relics.All) if (progress2.HasRelic(r)) trayWas.Add((r, progress2.RelicTier(r)));
                 foreach (var (r, _) in trayWas) progress2.ServerDebugRemoveRelic(r);
                 Loot.Relic heir = Loot.Relic.VampiricFang;
-                for (int ri = 0; ri < Loot.Relics.Count; ri++) if (!progress2.HasRelic((Loot.Relic)ri) && Loot.Relics.Scales((Loot.Relic)ri) && !trayWas.Exists(t => t.r == (Loot.Relic)ri)) { heir = (Loot.Relic)ri; break; }
-                bool badRefused = !progress2.ServerBringHeirloom(0) && !progress2.ServerBringHeirloom(250);
+                foreach (var r in Loot.Relics.All) if (!progress2.HasRelic(r) && Loot.Relics.Scales(r) && !trayWas.Exists(t => t.r == r)) { heir = r; break; }
+                bool badRefused = !progress2.ServerBringHeirloom(0) && !progress2.ServerBringHeirloom(250) && !progress2.ServerBringHeirloom(RetiredRelics[0] + 1);
                 bool brought = progress2.ServerBringHeirloom((int)heir + 1);
                 bool carried = progress2.HasRelic(heir) && progress2.RelicTier(heir) == 0 && progress2.HeirloomPending == (int)heir;
                 bool twice = !progress2.ServerBringHeirloom((int)heir + 1);
@@ -642,12 +615,10 @@ namespace Deepbound.Networking
                 string songs = ""; bool allOk = true;
                 for (int si = 0; si < Art.TavernMusic.Songs.Length; si++)
                 {
-                    var data = Art.TavernMusic.RenderNow(si);
-                    float peak = 0f, rms = 0f;
-                    if (data != null) { foreach (var v in data) { peak = Mathf.Max(peak, Mathf.Abs(v)); rms += v * v; } rms = Mathf.Sqrt(rms / data.Length); }
-                    float secs = data != null ? data.Length / (float)Art.TavernMusic.Rate : 0f;
-                    songs += Art.TavernMusic.Songs[si].Name + " " + secs.ToString("F0") + " s rms " + rms.ToString("F2") + "; ";
-                    allOk &= data != null && secs > 20f && peak <= 1f && rms > 0.05f;
+                    var clip = Art.TavernMusic.Clip(si);
+                    bool streams = clip != null && clip.loadType == AudioClipLoadType.Streaming;
+                    songs += Art.TavernMusic.Songs[si].Name + " " + (clip != null ? clip.length.ToString("F0") + " s" : "missing") + (streams ? ", streamed" : "") + "; ";
+                    allOk &= clip != null && clip.length > 20f && streams && !string.IsNullOrEmpty(Art.TavernMusic.Songs[si].Name);
                 }
                 Log("tavern songs", songs, allOk);
             }
@@ -837,8 +808,8 @@ namespace Deepbound.Networking
 
             int qBefore = progress2.Rank(Classes.AbilitySlot.Q), eBefore = progress2.Rank(Classes.AbilitySlot.E);
 
-            Log("warden legendaries", "names " + Gear.BaseName(GearId.MarrowgutsRib) + " / " + Gear.BaseName(GearId.GorrsHide) + ", slots " + Gear.SlotOf(GearId.AldousOath),
-                Gear.BaseName(GearId.ChoirmastersBaton) != "Nothing" && Gear.SlotOf(GearId.DrownedKnightsMail) == GearSlot.Armor && Gear.Effect(GearId.MarrowgutsRib).Length > 0);
+            Log("guardian legendaries", "names " + Gear.BaseName(GearId.MarrowNeedle) + " / " + Gear.BaseName(GearId.VeylesVeil) + ", slots " + Gear.SlotOf(GearId.TwinKingsMail),
+                Gear.BaseName(GearId.ChoirmastersBaton) != "Nothing" && Gear.SlotOf(GearId.FishersOilskin) == GearSlot.Armor && Gear.Effect(GearId.MarrowNeedle).Length > 0);
             {
                 var hpM = local.GetComponent<Health>();
                 float f0 = hpM.Fraction;
@@ -854,7 +825,7 @@ namespace Deepbound.Networking
                     floors && low > full * 1.25f && Gear.PanoplyPieces.Length == 4 && Gear.SlotOf(GearId.Rimecloak) == GearSlot.Armor);
             }
             {
-                var oldArmor = progress2.ServerEquip(new GearItem(GearId.GorrsHide, 3, 2));
+                var oldArmor = progress2.ServerEquip(new GearItem(GearId.VeylesVeil, 3, 2));
                 var gdeb = progress2.GetComponent<PlayerDebuffs>();
                 gdeb.ServerCleanse();
                 gdeb.ServerPoison(3f, 5f);
@@ -1117,9 +1088,9 @@ namespace Deepbound.Networking
             var pondMid = Lobby.PondSpot + Vector3.up;
             int fenced = 0;
             foreach (var dir4 in new[] { Vector3.right, Vector3.forward, Vector3.back })
-                if (Physics.Raycast(pondMid, dir4, out var fh, 9f, ~0, QueryTriggerInteraction.Ignore) && fh.collider.name == "PondFence") fenced++;
+                if (Physics.Raycast(pondMid, Lobby.PondTurn * dir4, out var fh, 9f, ~0, QueryTriggerInteraction.Ignore) && fh.collider.name == "PondFence") fenced++;
             bool deck = Physics.Raycast(Lobby.DockSpot + Vector3.up * 2f, Vector3.down, out var dh, 4f, ~0, QueryTriggerInteraction.Ignore) && dh.collider.name == "Deck" && Mathf.Abs(dh.point.y - Lobby.DockSpot.y) < 0.05f;
-            bool rail = Physics.Raycast(Lobby.DockSpot + Vector3.up * 1f + Vector3.left * 1.5f, Vector3.forward, out var rh, 3f, ~0, QueryTriggerInteraction.Ignore) && rh.collider.name == "DockRail";
+            bool rail = Physics.Raycast(Lobby.PondPoint(PondBuilder.DockHead - 1.5f, PondBuilder.DeckTop + 1f, 0f), Lobby.PondTurn * Vector3.forward, out var rh, 3f, ~0, QueryTriggerInteraction.Ignore) && rh.collider.name == "DockRail";
             var tc = Lobby.TentCenter + Vector3.up * 1.2f;
             int walls = 0, tries = 0;
             for (int deg = 0; deg < 360; deg += 20)
@@ -1192,22 +1163,6 @@ namespace Deepbound.Networking
                 FindObjectsByType<OmenStone>(FindObjectsSortMode.None).Length == 1);
         }
 
-        private void CheckNewOmens()
-        {
-            byte omen0 = dc.OmenValue.Value;
-            var progO = local.GetComponent<PlayerProgress>();
-            float cd0 = progO.CooldownMultiplier, price0 = progO.PriceMultiplier(Shop.Vendor.Smith);
-            dc.OmenValue.Value = (byte)Omen.Avarice;
-            bool avarice = Mathf.Abs(progO.PriceMultiplier(Shop.Vendor.Smith) / price0 - 1.5f) < 0.01f && DungeonDirector.OmenGold == 2f;
-            dc.OmenValue.Value = (byte)Omen.HushedBells;
-            bool hushed = DungeonDirector.OmenUltCharge == 1.5f;
-            dc.OmenValue.Value = (byte)Omen.QuickenedDead;
-            bool quick = DungeonDirector.OmenEmbers == 1.4f;
-            bool named = DungeonDirector.OmenText(Omen.Avarice).Length > 0 && DungeonDirector.OmenName(Omen.QuickenedDead) != "No Omen" && DungeonDirector.OmenCount == 8;
-            dc.OmenValue.Value = omen0;
-            Log("new omens", "avarice " + avarice + ", hushed bells " + hushed + ", quickened " + quick + ", named " + named + ", cd back " + (progO.CooldownMultiplier == cd0), avarice && hushed && quick && named);
-        }
-
         private void CheckNpcDialogue()
         {
             dc.ServerDebugClearQuests();
@@ -1223,16 +1178,25 @@ namespace Deepbound.Networking
                 if (UI.Dialogue.DebugOptions()[0] != "I'll do it.") { talks = false; broken += g + "(work) "; }
                 UI.Dialogue.DebugClose();
             }
-            Log("npc dialogue", DungeonDirector.QuestGivers.Length + " people talk" + (broken.Length > 0 ? ", broken: " + broken : ""), talks);
+            dc.QuestThanks.Value = DungeonDirector.QuestBit(FolkId.Hobb, Contract.Cargo);
+            string thanks = UI.DialogueLines.Thanks(FolkId.Hobb, Contract.Cargo);
+            UI.Dialogue.DebugBegin(FolkId.Hobb);
+            bool thanked = UI.Dialogue.DebugLine == thanks;
+            UI.Dialogue.DebugClose();
+            UI.Dialogue.DebugBegin(FolkId.Hobb);
+            thanked &= UI.Dialogue.DebugLine != thanks;
+            UI.Dialogue.DebugClose();
+            dc.QuestThanks.Value = 0;
+            Log("npc dialogue", DungeonDirector.QuestGivers.Length + " people talk" + (broken.Length > 0 ? ", broken: " + broken : "") + ", thanks once for a finished quest " + thanked, talks && thanked);
         }
 
         private void CheckQuests()
         {
             var hobbOffer = dc.OfferOf(FolkId.Hobb);
             bool tookHobb = dc.ServerTakeQuest(FolkId.Hobb, "test");
-            bool sameAsOffered = dc.Quests.Count == 1 && dc.Quests[0].Kind == hobbOffer.Kind && dc.Quests[0].Goal == hobbOffer.Goal;
+            bool sameAsOffered = dc.Quests.Count == 1 && dc.Quests[0].Kind == hobbOffer.Kind;
             bool notTwice = !dc.ServerTakeQuest(FolkId.Hobb, "test");
-            bool three = dc.ServerTakeQuest(FolkId.Silas, "test") && dc.ServerTakeQuest(FolkId.Marta, "test");
+            bool two = dc.ServerTakeQuest(FolkId.Silas, "test");
             bool full = !dc.ServerTakeQuest(FolkId.Vey, "test") && dc.Quests.Count == DungeonDirector.MaxQuests;
             dc.ServerDebugFavour(FolkId.Ysolde, DungeonDirector.SpecialFavour);
             bool special = dc.OfferOf(FolkId.Ysolde).Special;
@@ -1241,8 +1205,8 @@ namespace Deepbound.Networking
             int pFavoured = Shop.For(local.OwnerClientId, Shop.Vendor.Merchant)[0].Price;
             dc.ServerDebugFavour(FolkId.Silas, 0);
             dc.ServerDebugFavour(FolkId.Ysolde, 0);
-            Log("quests", "took Hobb's " + tookHobb + " (as offered " + sameAsOffered + "), not twice " + notTwice + ", three " + three + ", fourth refused " + full + ", special at favour 2 " + special + ", favour 5 price " + pFull + " -> " + pFavoured,
-                tookHobb && sameAsOffered && notTwice && three && full && special && pFavoured < pFull);
+            Log("quests", "took Hobb's " + tookHobb + " (as offered " + sameAsOffered + "), not twice " + notTwice + ", two " + two + ", third refused " + full + ", special at favour 2 " + special + ", favour 5 price " + pFull + " -> " + pFavoured,
+                tookHobb && sameAsOffered && notTwice && two && full && special && pFavoured < pFull);
         }
 
         private void CheckQuestProgress()
@@ -1257,7 +1221,7 @@ namespace Deepbound.Networking
             uint keep0 = keepDir.CampKeeps.Value;
             keepDir.CampKeeps.Value = 0xFFFFFFFFu;
             yield return null; yield return null;
-            string[] want = { "GravewardenShield", "LichCrown", "KingsCrown", "CardinalMitre", "WardenJaw", "FathersHammer", "Strongbox", "DeepcellarCask", "DeepSilk", "CoachLamp", "SaintsBones", "SquadStandard", "RuneShards" };
+            string[] want = { "GravewardenShield", "LichCrown", "KingsCrown", "CardinalMitre", "GuardianJaw", "FathersHammer", "Strongbox", "DeepcellarCask", "DeepSilk", "CoachLamp", "SaintsBones", "SquadStandard", "RuneShards" };
             var missing = want.Where(n => GameObject.Find(n) == null).ToList();
             string hobbLine = UI.DialogueLines.Remembered(FolkId.Hobb);
             keepDir.CampKeeps.Value = keep0;
@@ -1492,7 +1456,7 @@ namespace Deepbound.Networking
                 notice.UseRpc(local.NetworkObject);
                 yield return new WaitForSeconds(0.3f);
                 bool fromBoard = dc.Quests.Count == 1 && dc.Quests[0].Giver == notice.Kind.Value && dc.Quests[0].Status == DungeonDirector.ContractStatus.Taken;
-                Log("bounty board", FindObjectsByType<BountyNotice>(FindObjectsSortMode.None).Length + " notices, took " + (dc.Quests.Count > 0 ? UI.Dialogue.NameOf(dc.Quests[0].Who) + "'s " + DungeonDirector.ContractName(dc.Quests[0].Contract) : "nothing"), fromBoard);
+                Log("bounty board", FindObjectsByType<BountyNotice>(FindObjectsSortMode.None).Length + " notices, took " + (dc.Quests.Count > 0 ? UI.Dialogue.NameOf(dc.Quests[0].Who) + "'s " + DungeonDirector.QuestName(dc.Quests[0]) : "nothing"), fromBoard);
             }
         }
 
@@ -1518,7 +1482,7 @@ namespace Deepbound.Networking
         {
             yield return new WaitForSeconds(1.5f);
             bool live = true; foreach (var q in dc.Quests) if (q.Status == DungeonDirector.ContractStatus.Taken) live = false;
-            Log("contract live", dc.Quests.Count + " quest(s), " + (dc.Quests.Count > 0 ? DungeonDirector.ContractName(dc.Quests[0].Contract) + " " + dc.Quests[0].Status + ", goal " + dc.Quests[0].Goal : "none"), live);
+            Log("contract live", dc.Quests.Count + " quest(s), " + (dc.Quests.Count > 0 ? DungeonDirector.QuestName(dc.Quests[0]) + " " + dc.Quests[0].Status : "none"), live);
         }
 
         private IEnumerator CheckQuestsOnTheFloor()

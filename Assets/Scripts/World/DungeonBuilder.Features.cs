@@ -65,7 +65,7 @@ namespace Deepbound.World
                 {
                     var p = a + dir * Mathf.Lerp(0.5f, len - 0.5f, i / (float)(count - 1)) - n * 0.4f;
 
-                    if (NearStair(p) || Continues(p + n * 0.8f)) continue;
+                    if (room.Feature == RoomFeature.Mezzanine || NearStair(p) || Continues(p + n * 0.8f)) continue;
                     if (!overPit && Mathf.Abs(alongX ? p.x - room.Center.x : p.z - room.Center.z) < CorridorClear) continue;
                     float ph = top - th - baseY;
                     b.AddBox(p + Vector3.up * (baseY + ph / 2f), new Vector3(0.6f, ph, 0.6f), Mat.StoneWall);
@@ -207,13 +207,13 @@ namespace Deepbound.World
 
         private static void PlaceLightShafts(DungeonLayout.Room room, Transform lights, MeshKit.Batcher b, System.Random rng)
         {
-            if (room.Size.x < 14f || room.Size.y < 14f) return;
+            if (room.Size.x < 14f || room.Size.y < 14f || LowVaulted(room) || OwnShaft(room) || room.Feature == RoomFeature.Pyre) return;
             int count = room.Kind == RoomKind.Boss ? 2 : room.Size.x * room.Size.y > 500f ? 2 : 1;
             for (int i = 0; i < count; i++)
             {
                 float sx = (i == 0 ? 1f : -1f) * (rng.NextDouble() < 0.5 ? 1f : -1f);
                 var p = room.Center + new Vector3(sx * room.Size.x * (0.18f + (float)rng.NextDouble() * 0.12f), 0f, (float)(rng.NextDouble() - 0.5) * room.Size.y * 0.5f);
-                if (DungeonLayout.PitFloor(room.Feature) && room.Hollow.Contains(new Vector2(p.x, p.z))) continue;
+                if (DungeonLayout.PitFloor(room.Feature) && room.Hollow.Contains(new Vector2(p.x, p.z)) || DungeonLayout.Blocked(room, p, 2f, 0f, room.Height)) continue;
                 float floorY = DungeonLayout.InLowArea(room, p) ? -(room.Feature == RoomFeature.SunkenCourt ? DungeonLayout.SunkenDepth : DungeonLayout.CisternDepth) : 0f;
                 float radius = 1.3f + (float)rng.NextDouble() * 0.7f;
                 shaftHoles.Add(new Vector3(p.x, radius, p.z));
@@ -225,7 +225,7 @@ namespace Deepbound.World
         {
             var c = room.Center;
             float h = DungeonLayout.BalconyHeight, deep = DungeonLayout.BalconyDepth;
-            const float maxRamp = 6.5f, minRamp = 4.6f, rampW = 2.2f, landing = 2.2f, frontRamp = 5.2f;
+            const float maxRamp = 7f, minRamp = 5.4f, rampW = 2.2f, landing = 2.2f, frontRamp = 5.6f;
             foreach (int side in room.Balconies)
             {
                 var d = DungeonLayout.Dir[side];
@@ -355,12 +355,6 @@ namespace Deepbound.World
                 b.AddBox(new Vector3(spot.x, (-depth + 0.15f) / 2f, spot.z), new Vector3(s, depth + 0.15f, s), Mat.StoneWall, Quaternion.Euler(0f, rng.Next(0, 45), 0f));
             }
 
-            for (int i = 0; i < 3; i++)
-            {
-                var p = new Vector3(Mathf.Lerp(low.xMin + 2f, low.xMax - 2f, (float)rng.NextDouble()), -depth, Mathf.Lerp(low.yMin + 2f, low.yMax - 2f, (float)rng.NextDouble()));
-                b.Add(MeshKit.Cylinder(0.5f, 0.5f, 1.6f + (float)rng.NextDouble() * 2.5f, 8), Mat.StoneWall, Matrix4x4.Translate(p));
-            }
-
             var water = MeshKit.Part(root, "CisternWater", MeshKit.Box(new Vector3(low.width, 0.01f, low.height)), Mat.Water, new Vector3(low.center.x, -0.08f, low.center.y));
             water.AddComponent<WaterFlow>();
             ArtLibrary.Tint(water.GetComponent<Renderer>(), new Color(0.1f, 0.22f, 0.24f, 0.85f));
@@ -393,7 +387,7 @@ namespace Deepbound.World
             DressRoomCorners(room, b, rng);
         }
 
-        private static void DressPendulums(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, Transform root)
+        private static void DressPendulums(DungeonLayout.Room room, MeshKit.Batcher b, Transform root)
         {
             bool alongX = DungeonLayout.PendulumsAlongX(room);
             for (int i = 0; i < room.FeatureSpots.Count; i++)
@@ -403,11 +397,6 @@ namespace Deepbound.World
                 var beamSize = alongX ? new Vector3(0.6f, 0.6f, room.Size.y) : new Vector3(room.Size.x, 0.6f, 0.6f);
                 b.AddBox(new Vector3(spot.x, room.Height - 0.5f, spot.z), beamSize, Mat.Wood);
                 Pendulum.Build(root, room, i);
-
-                var across = alongX ? Vector3.forward : Vector3.right;
-                float half = (alongX ? room.Size.y : room.Size.x) / 2f - 0.6f;
-                foreach (float s in new[] { -1f, 1f })
-                    Props.WallTorch(lights, new Vector3(spot.x, 0f, spot.z) + across * s * half + Vector3.up * 2.4f, -across * s, false, new Color(1f, 0.35f, 0.2f));
             }
 
             foreach (var spot in room.FeatureSpots)
@@ -484,23 +473,6 @@ namespace Deepbound.World
             }
         }
 
-        private static void DressPyre(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
-        {
-            PyreFire.Build(lights, room);
-
-            b.AddBox(room.Center + Vector3.up * 0.011f, new Vector3(PyreFire.EruptRadius * 1.6f, 0.01f, PyreFire.EruptRadius * 1.6f), Mat.Dark, Quaternion.Euler(0f, 45f, 0f));
-            b.AddBox(room.Center + Vector3.up * 0.012f, new Vector3(PyreFire.EruptRadius * 1.6f, 0.01f, PyreFire.EruptRadius * 1.6f), Mat.Dark);
-            for (int i = 0; i < 4; i++)
-            {
-                float a = (i * 90f + 45f) * Mathf.Deg2Rad;
-                var at = room.Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (Mathf.Min(room.Size.x, room.Size.y) / 2f - 2.2f);
-                b.AddBox(at + Vector3.up * 1.8f, new Vector3(0.18f, 3.6f, 0.18f), Mat.Wood);
-                b.AddBox(at + new Vector3(0f, 3.5f, 0f) + (room.Center - at).normalized * 0.4f, new Vector3(0.9f, 0.14f, 0.14f), Mat.Wood, Quaternion.LookRotation(room.Center - at) * Quaternion.Euler(0f, 90f, 0f));
-                b.AddBox(at + new Vector3(0f, 2.6f, 0f) + (room.Center - at).normalized * 0.8f, new Vector3(0.5f, 1.1f, 0.5f), Mat.Steel);
-                Props.Brazier(lights, at + (room.Center - at).normalized * 1.6f, theme.TorchColor, false);
-            }
-        }
-
         private static void DressGauntlet(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
         {
             SpikeGauntlet.Build(lights, room);
@@ -561,61 +533,6 @@ namespace Deepbound.World
             return true;
         }
 
-        private static void DressRampart(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
-        {
-            foreach (var (rr, top) in room.Raised)
-            {
-                bool longX = rr.width >= rr.height;
-                float len = longX ? rr.width : rr.height, wid = longX ? rr.height : rr.width;
-                var c = new Vector3(rr.center.x, top, rr.center.y);
-                var along = longX ? Vector3.right : Vector3.forward;
-                var side = longX ? Vector3.forward : Vector3.right;
-                for (float t = -len / 2f + 0.5f; t < len / 2f - 0.3f; t += 1.8f)
-                    foreach (float s in new[] { -1f, 1f })
-                    {
-                        var p = c + along * t + side * (s * (wid / 2f - 0.18f));
-                        if (room.Ramps.Exists(rp => Vector2.Distance(new Vector2(rp.high.x, rp.high.z), new Vector2(p.x, p.z)) < 1.7f)) continue;
-                        b.AddBox(p + Vector3.up * 0.3f, longX ? new Vector3(0.8f, 0.6f, 0.3f) : new Vector3(0.3f, 0.6f, 0.8f), Mat.StoneWall);
-                    }
-            }
-
-            foreach (var (rr, top) in room.Raised)
-            {
-                var c = new Vector3(rr.center.x, top, rr.center.y);
-                var toGate = new Vector3(room.Center.x - c.x, 0f, room.Center.z - c.z);
-                toGate = rr.width >= rr.height ? new Vector3(Mathf.Sign(toGate.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(toGate.z));
-                Props.Brazier(lights, c + toGate * (Mathf.Max(rr.width, rr.height) / 2f - 0.8f), theme.TorchColor, false);
-            }
-            DressRoom(room, b, lights, rng, pillars: false);
-        }
-
-        private static void DressTerrace(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
-        {
-            foreach (var (rr, top) in room.Raised)
-            {
-                var c = new Vector3(rr.center.x, top, rr.center.y);
-                bool longX = rr.width >= rr.height;
-                float len = longX ? rr.width : rr.height;
-                var frontDir = (room.Center - new Vector3(rr.center.x, 0f, rr.center.y));
-                frontDir = longX ? new Vector3(0f, 0f, Mathf.Sign(frontDir.z)) : new Vector3(Mathf.Sign(frontDir.x), 0f, 0f);
-                var front = c + frontDir * ((longX ? rr.height : rr.width) / 2f - 0.2f);
-                var along = longX ? Vector3.right : Vector3.forward;
-                for (float t = -len / 2f + 0.6f; t < len / 2f - 0.6f; t += 1.2f)
-                {
-                    var p = front + along * t;
-                    bool atRamp = room.Ramps.Exists(rp => Vector3.Distance(new Vector3(rp.high.x, 0f, rp.high.z), new Vector3(p.x, 0f, p.z)) < 1.8f);
-                    if (atRamp) continue;
-                    b.AddBox(p + Vector3.up * 0.45f, longX ? new Vector3(1.1f, 0.9f, 0.4f) : new Vector3(0.4f, 0.9f, 1.1f), Mat.StoneWall);
-                    if (rng.NextDouble() < 0.35) b.AddBox(p + Vector3.up * 1.0f, longX ? new Vector3(0.5f, 0.2f, 0.45f) : new Vector3(0.45f, 0.2f, 0.5f), Mat.StoneWall);
-                }
-                foreach (float s in new[] { -1f, 1f }) Props.Brazier(lights, front - frontDir * 0.9f + along * (s * (len / 2f - 1.2f)), theme.TorchColor, false);
-
-                for (float t = -len / 2f + 3f; t < len / 2f - 2f; t += 6f)
-                    b.AddBox(c - frontDir * ((longX ? rr.height : rr.width) / 2f - 0.15f) + along * t + Vector3.up * 2.6f, longX ? new Vector3(1.1f, 2.4f, 0.05f) : new Vector3(0.05f, 2.4f, 1.1f), Mat.Cloth);
-            }
-            DressRoom(room, b, lights, rng);
-        }
-
         private static void DressZiggurat(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
         {
             if (room.FeatureSpots.Count > 0) StandBrazier(lights, room.FeatureSpots[0], true);
@@ -665,20 +582,14 @@ namespace Deepbound.World
             l.shadows = LightShadows.None;
         }
 
-        private static void DressSpecial(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
+        private static void DressSpecial(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
         {
             var c = room.Center;
-            var mood = room.Feature == RoomFeature.Treasury ? new Color(1f, 0.85f, 0.5f)
-                : room.Feature == RoomFeature.Mirror ? new Color(0.6f, 0.35f, 1f)
-                : room.Feature == RoomFeature.Oath ? new Color(0.55f, 0.75f, 1f)
+            var mood = room.Feature == RoomFeature.Oath ? new Color(0.55f, 0.75f, 1f)
                 : room.Feature == RoomFeature.Statues ? new Color(1f, 0.8f, 0.45f)
                 : room.Feature == RoomFeature.Chimes ? new Color(0.6f, 0.85f, 1f)
                 : room.Feature == RoomFeature.Mirrors ? new Color(1f, 0.9f, 0.65f)
                 : room.Feature == RoomFeature.Scales ? new Color(1f, 0.72f, 0.42f)
-                : room.Feature == RoomFeature.Draught ? new Color(0.75f, 0.55f, 1f)
-                : room.Feature == RoomFeature.Proving ? new Color(1f, 0.6f, 0.3f)
-                : room.Feature == RoomFeature.Armoury ? new Color(1f, 0.7f, 0.4f)
-                : room.Feature == RoomFeature.Crucible ? new Color(1f, 0.5f, 0.2f)
                 : room.Feature == RoomFeature.Panoply ? new Color(0.75f, 0.7f, 1f) : theme.TorchColor;
 
             int entry = 0;
@@ -689,61 +600,6 @@ namespace Deepbound.World
             b.AddBox(c + Vector3.up * 0.012f, alongX ? new Vector3(room.Size.x - 2f, 0.02f, 2.2f) : new Vector3(2.2f, 0.02f, room.Size.y - 2f), Mat.Cloth);
             Props.Candelabra(lights, b, c + new Vector3(2.8f, 0f, 2.8f), mood);
             Props.Candelabra(lights, b, c + new Vector3(-2.8f, 0f, -2.8f), mood);
-            if (room.Feature == RoomFeature.Armoury)
-            {
-                for (int k = 0; k < 6; k++)
-                {
-                    float t = -room.Size.x / 2f + 2f + k * (room.Size.x - 4f) / 5f;
-                    var foot = new Vector3(c.x + t, 0f, c.z + room.Size.y / 2f - 0.45f);
-                    if (!LeanArm(b, foot, k))
-                        b.AddBox(new Vector3(c.x + t, 1f, c.z + room.Size.y / 2f - 0.3f), new Vector3(0.08f, 2f, 0.1f), Mat.Steel, Quaternion.Euler(0f, 0f, (k % 2 == 0 ? 6f : -6f)));
-                }
-            }
-            if (room.Feature == RoomFeature.Treasury)
-            {
-                var hoard = c + new Vector3(-room.Size.x / 2f + 1.4f, 0f, room.Size.y / 2f - 1.4f);
-                var dresser = c + new Vector3(room.Size.x / 2f - 0.5f, 0f, room.Size.y / 2f - 2f);
-                if (TakeModel("treasure_chest", 0.75f, hoard, 135f)) b.AddModel("treasure_chest", 0.75f, hoard, 135f);
-                if (TakeModel("GothicCommode_01", 0.95f, dresser, -90f) && b.AddModel("GothicCommode_01", 0.95f, dresser, -90f))
-                    b.AddModel("marble_bust_01", 0.5f, dresser + Vector3.up * 0.95f, -90f);
-            }
-            if (room.Feature == RoomFeature.Treasury)
-                for (int k = 0; k < 10; k++)
-                    b.AddBox(c + new Vector3(((float)rng.NextDouble() - 0.5f) * (room.Size.x - 3f), 0.03f, ((float)rng.NextDouble() - 0.5f) * (room.Size.y - 3f)), new Vector3(0.12f, 0.03f, 0.12f), Mat.Gold);
-        }
-
-        private static void DressRitual(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
-        {
-            var c = room.Center;
-            var violet = new Color(0.7f, 0.3f, 1f);
-            float r = Mathf.Min(room.Size.x, room.Size.y) * 0.3f;
-
-            foreach (float k in new[] { 1f, 0.55f })
-            {
-                var ring = MeshKit.Part(lights, "RitualRing", MeshKit.Lathe("ritualRing", new[] { new Vector2(0.97f, 0f), new Vector2(1f, 0.01f), new Vector2(0.97f, 0.02f) }, 48, false),
-                    Mat.Glow, c + Vector3.up * 0.02f, Vector3.zero, new Vector3(r * k + 1f, 1f, r * k + 1f));
-                ArtLibrary.SetGlow(ring.GetComponent<Renderer>(), violet * 0.9f);
-                ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            foreach (var spot in room.FeatureSpots)
-            {
-                var to = spot - c;
-                var spoke = MeshKit.Part(lights, "RitualSpoke", MeshKit.Box(new Vector3(0.08f, 0.01f, to.magnitude)), Mat.Glow, c + to / 2f + Vector3.up * 0.02f, Quaternion.LookRotation(to).eulerAngles);
-                ArtLibrary.SetGlow(spoke.GetComponent<Renderer>(), violet * 0.7f);
-                Props.Candles(lights, spot + Quaternion.Euler(0f, 90f, 0f) * to.normalized * 1.4f, new Color(0.8f, 0.5f, 1f));
-            }
-
-            b.AddBox(c + Vector3.up * 0.5f, new Vector3(1.8f, 1f, 1.1f), Mat.Dark);
-            b.Add(MeshKit.Ball(0.18f, 8, 6), Mat.Bone, Matrix4x4.Translate(c + Vector3.up * 1.15f));
-            var glow = new GameObject("RitualGlow").AddComponent<Light>();
-            glow.transform.SetParent(lights, false);
-            glow.transform.position = c + Vector3.up * 1.6f;
-            glow.type = LightType.Point;
-            glow.color = violet;
-            glow.range = r * 2.2f;
-            glow.intensity = 3f;
-            glow.shadows = LightShadows.Soft;
-            DressRoomCorners(room, b, rng);
         }
 
         public static readonly System.Collections.Generic.List<(Vector3 at, int kind)> Furnished = new System.Collections.Generic.List<(Vector3, int)>();
@@ -766,12 +622,12 @@ namespace Deepbound.World
         private const float TableHeight = 0.78f, TableWall = 0.08f, StoolHeight = 0.48f, BooksHeight = 0.22f, GobletsHeight = 0.2f, PlateHeight = 0.04f;
         private const float ItemGap = 0.06f, TableEdge = 0.05f, StatueHeight = 2.2f, RockHeight = 0.25f, RockSide = 0.25f;
 
-        // Arms of an armoury's back wall, in order: shield, hammer, sword, shield, mace, sword. The wall is on +Z.
-        public static bool LeanArm(MeshKit.Batcher b, Vector3 foot, int k)
+        // An armoury's arms, in order: shield, hammer, sword, shield, mace, sword. The wall they lean on is on +Z before the turn.
+        public static bool LeanArm(MeshKit.Batcher b, Vector3 foot, int k, float turn = 0f)
         {
             string slug = k % 3 == 1 ? (k == 1 ? "ornate_war_hammer" : "ornate_medieval_mace") : k % 3 == 2 ? "antique_estoc" : "kite_shield";
             float h = slug == "kite_shield" ? 1.05f : slug == "antique_estoc" ? 1.15f : 0.95f;
-            var lean = Quaternion.Euler(0f, 180f + (k % 2 == 0 ? 8f : -8f), 0f) * Quaternion.Euler(-12f, 0f, 0f);
+            var lean = Quaternion.Euler(0f, turn + 180f + (k % 2 == 0 ? 8f : -8f), 0f) * Quaternion.Euler(-12f, 0f, 0f);
             return b.AddModel(slug, h, Matrix4x4.TRS(foot, lean, Vector3.one));
         }
 
@@ -878,6 +734,8 @@ namespace Deepbound.World
             return false;
         }
 
+        private static bool CornerOpen(DungeonLayout.Room room, Vector3 p) => room.RaisedAt(p) < 0.05f && !OnDeckOrRamp(room, p, 1f) && !DungeonLayout.Blocked(room, p, 0.9f);
+
         private static void DressRoomCorners(DungeonLayout.Room room, MeshKit.Batcher b, System.Random rng)
         {
             var c = room.Center;
@@ -888,6 +746,7 @@ namespace Deepbound.World
                 float sx = (corner & 1) == 0 ? -1f : 1f, sz = (corner & 2) == 0 ? -1f : 1f;
                 var p = c + new Vector3(sx * (hx - 1.3f), 0f, sz * (hz - 1.3f));
 
+                if (!CornerOpen(room, p)) continue;
                 float yaw = rng.Next(360);
                 int kind = rng.Next(8);
                 if (kind >= 4 && CornerFurniture(b, c, hx, hz, sx, sz, p, kind, rng)) continue;

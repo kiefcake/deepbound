@@ -190,7 +190,6 @@ namespace Deepbound.UI
             if (won && d != null && d.SealCount >= DungeonDirector.SealTotal) return "Here walks " + name + ", who broke every Seal and sang the Unsung to its end.";
             if (won && d != null && d.Floor.Value.y >= DungeonDirector.AbyssDepth) return "Here walks " + name + ", who went below the hymn and sang the Unsung to its end.";
             if (won) return "Here walks " + name + ", who brought the Last Lantern home from the bottom of the world.";
-            if (me.CatPeed.Value) return "Here lies " + name + ", who picked up the cat without asking. The smell outlived them.";
             if (me.AbyssKicks.Value >= 3) return "Here lies " + name + ", who kicked " + me.AbyssKicks.Value + " of the dead into the dark. The dark kept count.";
             if (me.Revives.Value >= 3) return "Here lies " + name + ", who lifted their friends " + me.Revives.Value + " times, and had no one left to lift them.";
             if (me.Kills.Value >= 60) return "Here lies " + name + ", who made the Ossuary " + me.Kills.Value + " bones fuller.";

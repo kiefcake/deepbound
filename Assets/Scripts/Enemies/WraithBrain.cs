@@ -9,7 +9,7 @@ namespace Deepbound.Enemies
 {
     public class WraithBrain : EnemyBrain
     {
-        public const float EtherealTaken = 0.5f;
+        public const float EtherealTaken = 0.5f, SlipAfterKeening = 2.5f, WailChill = 2.5f;
         [SerializeField] private float preferredRange = 9f;
         [SerializeField] private float wailCooldown = 6.5f, wailWindup = 1.3f, wailRadius = 3f;
         [SerializeField] private float slipCooldown = 7f;
@@ -61,18 +61,29 @@ namespace Deepbound.Enemies
                 }
             }
 
+            if (TryPattern(BulletPattern.Hollow, distanceToTarget))
+            {
+                nextSlip = Mathf.Max(nextSlip, busyUntil + SlipAfterKeening);
+                return true;
+            }
+
             if (Time.time >= nextWail && distanceToTarget < 16f && CombatQuery.ClearLine(transform.position + Vector3.up * 1.5f, target))
             {
-                nextWail = Time.time + wailCooldown;
-                wailAt = Time.time + wailWindup;
-                wailSpot = target.transform.position;
-                busyUntil = wailAt + 0.5f;
-                PlayActionRpc(RigAction.Cast, wailWindup);
-                WailWarnRpc(wailSpot, wailRadius, wailWindup);
-                TellSpecial(wailWindup);
+                ServerWail(target.transform.position);
                 return true;
             }
             return false;
+        }
+
+        public void ServerWail(Vector3 at)
+        {
+            nextWail = Time.time + wailCooldown;
+            wailAt = Time.time + wailWindup;
+            wailSpot = at;
+            busyUntil = wailAt + 0.5f;
+            PlayActionRpc(RigAction.Cast, wailWindup);
+            WailWarnRpc(wailSpot, wailRadius, wailWindup);
+            TellSpecial(wailWindup);
         }
 
         public override void ServerStun(float seconds)
@@ -88,7 +99,9 @@ namespace Deepbound.Enemies
         {
             wailAt = -1f;
             foreach (var victim in CombatQuery.Circle(wailSpot, wailRadius, Team.Players))
-                victim.ServerDamage(damage * 1.7f, wailSpot + Vector3.up, NetworkObjectId);
+            {
+                if (victim.ServerDamage(damage * 1.7f, wailSpot + Vector3.up, NetworkObjectId) > 0f && victim.TryGetComponent<PlayerDebuffs>(out var deb)) deb.ServerFrostbite(WailChill);
+            }
             WailFxRpc(wailSpot, wailRadius);
         }
 

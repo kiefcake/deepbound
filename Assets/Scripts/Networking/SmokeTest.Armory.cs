@@ -159,19 +159,6 @@ namespace Deepbound.Networking
                 }
             }
 
-            {
-                var row = Row("Halo", 1f);
-                for (int i = 0; i < 6; i++)
-                {
-                    float a = i * 60f;
-                    var arm = Art.MeshKit.Pivot(row, "HaloBlade" + i, Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0.03f, 0.42f), new Vector3(0f, a, -25f));
-                    Art.ArmoryKit.HaloBlade(arm, new Color(0.82f, 0.62f, 0.25f), new Color(0.72f, 1.25f, 1.6f));
-                }
-                yield return Frame(row, "W_halo", 1f, 30f, 25f);
-                yield return Frame(row.Find("HaloBlade0"), "W_halo_blade", 1f, 90f);
-                Destroy(row.gameObject);
-            }
-
             foreach (var (cls, k) in new[] { (ClassId.Knight, 1), (ClassId.Rogue, 1), (ClassId.Ranger, 2) })
             {
                 var row = Row("Marks" + cls);

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Deepbound.World;
 using UnityEngine;
@@ -39,11 +40,11 @@ namespace Deepbound.Networking
                 new Station { Name = "omen_stone", At = Lobby.OmenSpot, Front = Vector3.left },
                 new Station { Name = "gong", At = Lobby.GongSpot, Front = Lobby.GongFacing },
                 new Station { Name = "bounty_board", At = Lobby.BountySpot, Front = Lobby.BountyFacing, Side = true },
-                new Station { Name = "hall_of_records", At = Lobby.RecordsSpot, Front = Lobby.BountyFacing },
-                new Station { Name = "pond_dock", At = Lobby.DockSpot, Front = Vector3.right, Stand = 1.8f },
+                new Station { Name = "hall_of_records", At = Lobby.RecordsSpot, Front = Lobby.BountyFacing, Side = true },
+                new Station { Name = "pond_dock", At = Lobby.DockSpot, Front = Lobby.PondTurn * Vector3.right, Stand = 1.8f },
                 new Station { Name = "carriage_corwin", At = Lobby.CarriageStall, Front = Vector3.back, Look = 1.8f },
                 new Station { Name = "carriage_tailgate", At = Lobby.CarriageAt + Vector3.back * 2.2f, Front = Vector3.back },
-                new Station { Name = "range", At = Lobby.RangeCenter, Front = Vector3.left },
+                new Station { Name = "range", At = Lobby.RangeCenter, Front = Vector3.left, Side = true },
                 new Station { Name = "tavern_door", At = Lobby.TavernCenter + new Vector3(Lobby.TavernHalfX, 0f, 0f), Front = Vector3.right, Look = 1.6f, Stand = 3f },
                 new Station { Name = "tavern_keep_marta", At = Lobby.TavernKeepSpot, Front = Vector3.right, Side = true },
                 new Station { Name = "tavern_band", At = Lobby.TavernBandSpot, Front = Vector3.forward },
@@ -135,9 +136,17 @@ namespace Deepbound.Networking
                     yield return Settle(cam);
                     yield return render(cam, "insp_" + s.Name + "_side", 1280, 720);
                     int drawn = 0;
+                    var names = new SortedDictionary<string, int>();
                     foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
-                        if (r.enabled && r.bounds.SqrDistance(s.At + Vector3.up * s.Look) < 4f) drawn++;
-                    sb.AppendLine("renderers within 2 m of " + s.Name + ": " + drawn);
+                        if (r.enabled && r.bounds.SqrDistance(s.At + Vector3.up * s.Look) < 4f)
+                        {
+                            drawn++;
+                            var owner = r.GetComponentInParent<Unity.Netcode.NetworkObject>();
+                            string of = owner != null ? owner.name : r.transform.parent != null ? r.transform.parent.name : r.name;
+                            names.TryGetValue(of, out int had);
+                            names[of] = had + 1;
+                        }
+                    sb.AppendLine("renderers within 2 m of " + s.Name + ": " + drawn + " = " + string.Join(", ", names.Select(n => n.Key + " " + n.Value)));
                 }
 
                 sb.Append(s.Name.PadRight(20)).Append(flags.Count == 0 ? "ok" : string.Join(", ", flags))

@@ -64,11 +64,28 @@ namespace Deepbound.Art
             return p;
         }
 
-        private static Mesh ball, cube, ring, spike;
+        private static Mesh ball, ring, spike, spark, splinter;
         private static Mesh Ball => ball ??= MeshKit.Ball(0.5f, 8, 6);
-        private static Mesh Cube => cube ??= MeshKit.Box(Vector3.one);
+        private static Mesh SparkMesh => spark ??= MeshKit.Lathe("vfxSpark", new[] { new Vector2(0f, -0.5f), new Vector2(0.36f, 0f), new Vector2(0f, 0.5f) }, 4);
+        private static Mesh Splinter => splinter ??= MeshKit.Lathe("vfxSplinter", new[] { new Vector2(0f, -0.55f), new Vector2(0.5f, -0.2f), new Vector2(0.34f, 0.25f), new Vector2(0f, 0.65f) }, 3);
         private static Mesh RingMesh => ring ??= MeshKit.Lathe("vfxRing", new[] { new Vector2(0.92f, 0f), new Vector2(1f, 0.03f), new Vector2(0.92f, 0.06f) }, 32, false);
         private static Mesh Spike => spike ??= MeshKit.Lathe("vfxSpike", new[] { new Vector2(0f, 0f), new Vector2(0.18f, 0.05f), new Vector2(0f, 1f) }, 5);
+
+        public static Puff Spark(Vector3 at, Vector3 velocity, float life, float startScale, float endScale, Color glow, float gravity = 0f, float drag = 1f)
+        {
+            var p = Spawn(SparkMesh, Mat.Glow, at, velocity, life, startScale, endScale, glow, gravity, drag);
+            p.Streak = true;
+            p.Stretch(startScale);
+            return p;
+        }
+
+        public static Puff Chip(string material, Vector3 at, Vector3 velocity, float life, float startScale, float endScale, float gravity, float drag)
+        {
+            var p = Spawn(Splinter, material, at, velocity, life, startScale, endScale, null, gravity, drag);
+            p.transform.rotation = Random.rotation;
+            p.Spin = Random.Range(-540f, 540f);
+            return p;
+        }
 
         public static void Ring(Vector3 at, float radius, Color color, float life = 0.45f)
         {
@@ -87,14 +104,13 @@ namespace Deepbound.Art
             for (int i = 0; i < sparks; i++)
             {
                 var v = (n + Random.insideUnitSphere * 0.7f + Vector3.up * 0.35f).normalized * Random.Range(4f, 9f);
-                Spawn(Cube, Mat.Glow, at + Random.insideUnitSphere * 0.08f, v, Random.Range(0.15f, 0.3f), 0.04f, 0f, spark * 2.6f, 12f, 3f);
+                Spark(at + Random.insideUnitSphere * 0.08f, v, Random.Range(0.15f, 0.3f), 0.04f, 0f, spark * 2.6f, 12f, 3f);
             }
             int chips = 2 + Mathf.RoundToInt(strength * 4f);
             for (int i = 0; i < chips; i++)
             {
                 var v = (n + Random.insideUnitSphere * 0.9f + Vector3.up * 0.6f).normalized * Random.Range(2.5f, 5f);
-                var chip = Spawn(Cube, chipMaterial, at + Random.insideUnitSphere * 0.1f, v, Random.Range(0.45f, 0.8f), Random.Range(0.035f, 0.06f), 0.02f, null, 14f, 0.5f);
-                chip.transform.rotation = Random.rotation;
+                Chip(chipMaterial, at + Random.insideUnitSphere * 0.1f, v, Random.Range(0.45f, 0.8f), Random.Range(0.035f, 0.06f), 0.02f, 14f, 0.5f);
             }
             Spawn(Ball, Mat.Rubble, at + n * 0.15f, n * 0.6f + Vector3.up * 0.3f, 0.35f, 0.08f, 0.35f + strength * 0.2f, null, -0.2f, 2f);
 
@@ -106,24 +122,24 @@ namespace Deepbound.Art
             for (int i = 0; i < count; i++)
             {
                 var v = (Random.insideUnitSphere + Vector3.up * 0.9f).normalized * speed * Random.Range(0.4f, 1.1f);
-                Spawn(Cube, Mat.Glow, at + Random.insideUnitSphere * 0.3f, v, life * Random.Range(0.6f, 1.2f), size, size * 0.2f, color * 2.2f, 9f, 0.6f);
+                Spark(at + Random.insideUnitSphere * 0.3f, v, life * Random.Range(0.6f, 1.2f), size, size * 0.2f, color * 1.7f, 9f, 0.6f);
             }
         }
 
         public static void Speck(Vector3 at, Color color) =>
-            Spawn(Cube, Mat.Glow, at, Random.insideUnitSphere * 0.12f + Vector3.down * 0.05f, Random.Range(2f, 3.5f), 0.025f, 0f, color * 0.9f, 0f, 0.2f);
+            Spark(at, Random.insideUnitSphere * 0.12f + Vector3.down * 0.05f, Random.Range(2f, 3.5f), 0.025f, 0f, color * 0.9f, 0f, 0.2f);
 
         public static void Mote(Vector3 feet, Color color)
         {
             float a = Random.value * Mathf.PI * 2f;
             var p = feet + new Vector3(Mathf.Cos(a) * Random.Range(0.25f, 0.5f), Random.Range(0.1f, 1.5f), Mathf.Sin(a) * Random.Range(0.25f, 0.5f));
-            Spawn(Cube, Mat.Glow, p, Vector3.up * Random.Range(0.3f, 0.6f) + Random.insideUnitSphere * 0.12f, Random.Range(1.2f, 2f), 0.06f, 0f, color * 1.7f, -0.1f, 0.4f);
+            Spark(p, Vector3.up * Random.Range(0.3f, 0.6f) + Random.insideUnitSphere * 0.12f, Random.Range(1.2f, 2f), 0.06f, 0f, color * 1.7f, -0.1f, 0.4f);
         }
 
         public static void Dust(Vector3 at, Color color)
         {
             var drift = new Vector3(Random.Range(-0.12f, 0.12f), Random.Range(-0.04f, 0.08f), Random.Range(-0.12f, 0.12f));
-            Spawn(Cube, Mat.Glow, at, drift, Random.Range(3.5f, 6f), Random.Range(0.018f, 0.032f), 0f, color, 0f, 0.05f);
+            Spark(at, drift, Random.Range(3.5f, 6f), Random.Range(0.018f, 0.032f), 0f, color, 0f, 0.05f);
         }
 
         public static void Incense(Vector3 at)
@@ -140,7 +156,7 @@ namespace Deepbound.Art
             for (int i = 0; i < count * 2; i++)
             {
                 var p = at + new Vector3(Random.Range(-spread, spread), Random.Range(0.1f, 0.8f), Random.Range(-spread, spread));
-                Spawn(Cube, Mat.Rubble, p, Random.insideUnitSphere * 1.6f + Vector3.up * Random.Range(1f, 2.4f), life * Random.Range(0.3f, 0.5f), Random.Range(0.04f, 0.08f), 0.02f, null, 9f, 0.4f);
+                Chip(Mat.Rubble, p, Random.insideUnitSphere * 1.6f + Vector3.up * Random.Range(1f, 2.4f), life * Random.Range(0.3f, 0.5f), Random.Range(0.04f, 0.08f), 0.02f, 9f, 0.4f);
             }
 
             int clouds = Mathf.Clamp(count, 2, 6);

@@ -49,7 +49,7 @@ the history.
   navmesh, then the room, then without hub and spot rules, then without the door rule. Once the server has baked the navmesh (`Occupancy.NavMeshReady`; build-time dressing never uses it, so every peer builds the same floor), every accepted spot must have a complete navmesh path from a floor-level point inside one of the room's doors (`Occupancy.Joined`), so nothing is placed in a pocket the doors cannot reach; a wanted spot that is itself cut off (a plinth top) is searched at the room's floor height, and when no reachable spot is left the search ignores the door rule before it gives up, so a group never collapses onto one fallback point (those spots are logged in `Occupancy.Unjoined`, refusals counted in `Occupancy.JoinRefusals`). The wall test covers the body's full height, so a grown foe also clears low ceilings and beams. A breakable that is only
   dressing is left out when even the last search finds no clear spot or only a reserved feature spot, or when its built
   body (`Occupancy.Looks`, the mesh bounds in its own frame; the O scan judges compact things by this same box) meets a dressing box, a foot or an interactable; a kept
-  breakable registers that body as a box, so later spawns keep off its true size (all recorded in `Occupancy.Refused`); heal pylons and cracked pillars always spawn. Free-placed pieces (urns,
+  breakable registers that body as a box, so later spawns keep off its true size (all recorded in `Occupancy.Refused`); heal pylons always spawn. Free-placed pieces (urns,
   altar, fate wheel, side-room chest) respect feature spots; designed pieces on feature spots (vault and annex
   chests, devices) keep their spot unless blocked. Crypt coffin spots keep `CoffinSpacing` 2.7 m apart; each coffin tries
   slides toward the room centre and sideways along its wall until its full body (plinth and lid) clears colliders and
@@ -58,7 +58,7 @@ the history.
   never under a hanging lurker. A room foe with no clear seat at all (`Occupancy.TryFoe`, at the prefab's own radius and
   capsule height, free of foes, props, walls and lava) is not spawned, and a room foe, room core or vault guard that
   settling cannot clear once its body is spawned or grown (elite, core) is despawned again (`LeaveOut`, counted in
-  `FoesLeftOut`), so a small, crowded annex never stacks foes on one spot; the annex chest spot holds 1.1 m. A high-ground archer, hexer or orbweaver takes its ledge only when the ledge has a clear
+  `FoesLeftOut`), so a small, crowded annex never stacks foes on one spot; the annex chest spot holds 1.1 m. A high-ground archer, hexer or rime magus takes its ledge only when the ledge has a clear
   seat at that height (`Occupancy.Perch`), else another free ledge in the room; with none free the spawn moves to a ground
   spawn point and keeps its usual foe, so two never share one ledge. While a floor is being seated foes also keep off reserved feature spots, so devices spawned
   later find their spot clear. Interactables with a box collider (ward stones, chests) count as oriented boxes, not circles.
@@ -80,7 +80,43 @@ the history.
   Pyre, Gauntlet, Terrace/Ziggurat, Lightless (carry the hand torch), Mezzanine, Belfry, Undercroft, Ruin, Rampart,
   Sinkhole (crumbling tiles), Descent (battle pit with chests at the bottom), Lavafield (molten floors), Stairwell (to
   the under-level). Plain rooms get a centrepiece (hearth to light, fallen bell, columns, statue, well; themed ones on
-  flooded and molten floors).
+  flooded and molten floors). `docs/ROOM_IDENTITY.md` compares every room type on shape, height, light, landmark, sound
+  and what the player does; a room must differ from its nearest neighbour on three of them.
+- SHAPED ROOMS (`DungeonLayout.Masonry.cs`, drawn by `DungeonBuilder.Masonry.cs`, dressed by `DungeonBuilder.Halls.cs`,
+  `.Courts.cs` and `.Shrines.cs`): twenty rooms are cut by stone listed in `Room.Stonework` (wall, pier, column, parapet, rack, cut corner, overhead mass, iron grille),
+  each with a footprint and a low and high edge. `DungeonLayout.Blocked(room, p, pad, low, high)` is the one test for it:
+  enemy spawns, currents, niches, torches, bays, wall bands (`WallRuns`), light shafts and `ClearFloor` all ask it, and
+  `Occupancy.Reset` reserves whatever stands lower than head height. New stone goes in that list, never straight into a
+  batcher, or props and foes will be placed inside it.
+  A collider is only a skin, so the floor inside tall stone would bake as walkable: `DungeonLayout.Hollows` lists every
+  raised block and masonry piece a foe could stand in and `MarkHollows` marks their insides Not Walkable. Gallery
+  `-galpart R` logs `hollows floor N` with any that still hold floor.
+  - Great Hall: 34 x 24 m along its doors, a 13 m nave between piers and arches, 5.2 m aisles outside. The act's ceiling
+    is built on `hallNave`, a stand-in room as wide as the nave.
+  - Crypt: 22 m, 4.7 m high, four squat piers with low arches, four coffins a wall in bays between stub walls.
+  - Ritual: octagon; the three braziers stand in a rotunda of eight columns with waist-high walls on four sides.
+  - Pyre: a cross 11 m high with a roofed 3.2 m cell in each corner, out of reach of the eruption; hood over the fire.
+  - Lightless: a 3 x 3 warren. Each gap (`Room.Gaps`) has an arch, pale jambs and a candle each side, so it shows by torchlight. A spanning tree of gaps joins every cell and two more gaps make loops; the chest is in a far corner cell.
+  - Terrace: three full-width steps of 1.3 m up a wall that faces a door. When the only doors face each other the room is a
+    32 m wide valley with a bank on both sides (`Raised` then holds three steps per bank). Stairs climb the middle in
+    one line between braziers, two more flank the first step, and spaced merlons edge each step.
+    `Tread(room, step)` is the open part of a step. With doors on all four sides the room is a Ziggurat.
+  - Rampart: a 3.6 m curtain wall across the way in, its lit gate facing the door; the wall-walk runs over it, both stairs are behind it.
+  - Proving: octagon with a ring wall, open to the front and back. Dark Mirror: 8 x 20 m gallery of tall mirrors.
+    Armoury: 14 x 18 m, 4.7 m high, two staggered racks. A side room whose secret niche no longer fits moves it
+    (`MoveHole`), or takes the next special if no wall is free.
+  - Sunken Court and Sinkhole: `RoofWalk` hangs stone over the walk from 4.5 m to the roof, so only the middle rises. They
+    take no kit ceiling (`OpenCourt`) and carry their own light shaft (`OwnShaft`). The court's arcade follows its edge.
+  - Cistern: 24 m, 5 m high, 16 columns on a grid that leaves the door lanes clear; stepping stones skip the columns.
+  - Pendulums: 16 x 30 m along its doors, four gates with a blade 1.3 m behind each.
+  - Gallery: 20 x 32 m along its doors, balconies 3.8 m up on the long sides. Mezzanine: piers and arches under the deck's edge,
+    on the wall facing a door where it can. Chasm: a pair of pylons at the head of each bridge, and
+    in about half of them one or two archers' perches in the corners of the rim (`AddPerches`, shared with plain rooms). Set pieces, wall pieces and boulders keep off every ramp and its foot (`OnRamp`).
+  - Crucible: 14 x 17 m, a hearth under a chimney mass and a fire channel down each side. Treasury: 14 x 18 m, 4.7 m high,
+    iron bars with an open gate between the hall and the chests. Beggar: 14 x 18 m chapel, back corners cut into an apse,
+    four broken columns. Draught: a 12 m octagon 14 m high.
+  Checks: smoke "room shapes" (80 floors: every shaped room rolled, floor in one piece, no foe or fixture in stone, a
+  second build identical). Gallery `-galpart R -roomdepths 1,4,6` shoots each from the door, the side, the back and upward.
 - Side rooms: chests, the peddler, and special rooms: Treasury, Beggar, Proving bell, Armoury, Mirror, Oath (two
   plates), Statues, Chimes, Mirrors (light beam), Scales, Draught (a stat flask for the run), Panoply (a named armour
   wraith on floors 2/5/8), Crucible, Fountain (party heal once).
@@ -97,7 +133,8 @@ the history.
   at the deepest cell, glowing niches whisper toward the next step), BLOODWELL ALTAR (acts 4-5: 25% max health for a
   run stat, once each; the pool rises with every offering) and CLOCKWORK HALL (any act: three rotating blade pillars
   step 90 degrees on a 2.6 s beat, glowing before each sweep, guarding a chest). Maze, pillory and clockwork rooms are
-  Special (no spawned foes); `DungeonLayout.ForcedMechanicRoom` forces a kind in tests. Four more, dressed from the
+  Special (no spawned foes); `DungeonLayout.ForcedMechanicRoom` forces a kind in tests and places it before the special rooms. In play they are rare: the special
+  rooms, the cellar and the Draught usually leave no plain side room free. Four more, dressed from the
   act's `theme` (water, torch and stone tints), spawned by `DungeonDirector.Workrooms.cs`, built by
   `DungeonBuilder.Workrooms.cs`: FLOODGATE LOCK (acts 1-2: a basin of water, `FloodgatePool`, and a wheel
   (`SideShrine.Kind.Valve`); turning it is a 3 s channel that a hit, a death or stepping away breaks; the water
@@ -132,14 +169,14 @@ the history.
   A secret wall has 60 health and takes every attack aimed at foes; each hit bursts stone, jolts the slab, drops a
   loose block and widens the cracks. Kicks and blasts count double, so one powder barrel breaks it.
 - Encounters: sealed guardian arena; one ambush room a floor (two waves, then a chest; its gates can be picked from inside or outside);
-  lairs (bosses.md); patrols from depth 1; formations (shield wall, pack, horde, coven) in 35% of rooms; one champion;
+  patrols from depth 1; formations (shield wall, pack, horde, coven) in 35% of rooms (a coven is a Brute, a Necromancer, then Rime Magi, Hexers and Bone Pipers); one champion;
   room clears give a small drop; cleared rooms can ERUPT (lesser skeletons from the walls, more likely deeper).
 - ROOM CORES (`DungeonDirector.Cores.cs`): every Combat room (not Peaceful, not an ambush, not in test mode) rolls a core
   the rest protect: Necromancer (act 1+), Standard-Bearer (2+), Bell-Ringer (3+), Shieldbearer, a caster (Plaguebearer,
-  then Hexer / Frost Wight / Rime Magus) or an elite (Bone Brute from act 1). It spawns at the back, opposite the door
+  then Hexer / Rime Magus) or an elite (Bone Brute from act 1). It spawns at the back, opposite the door
   the party enters by (`CoreBackInset` 2.2 m), melee fodder forms a screen 3.2 m in front of it (up to 5), ranged foes
   flank it. Formation rooms keep their own placement. See enemies.md, Room cores.
-- Interactables: oil jars and slicks, cracked pillars (fall away from doorways), fire bowls, chandeliers, vigil
+- Interactables: oil jars and slicks, cracked pillars (fall away from doorways; only under roofs above 5.5 m), the blood altar (mid-wall away from the doors, else beside one: `AltarSpot`), fire bowls, chandeliers, vigil
   candles, prisoner cages (an ally delver or bait), hearths, wheel of fate, blood altar, reliquary to carry home,
   expedition remains, lore lecterns, throwables (barrels, jars, urns, crates, casks), locked coffers (keys).
 
@@ -158,7 +195,8 @@ within 2.2 m. Enemies leap down from high posts with a landing circle; high post
 - WATER (flooded floors, `DungeonDirector.Water.cs`): undertow lanes carry you, bubble vents launch you and refill
   breath, two sluice wheels drain the floor for 40 s, frost freezes floes you can stand on, BREATH runs out under water.
 - LAVA (molten floors): pools burn 12% max health every 0.4 s; basalt bridges and islands; frost lays a crust you can
-  cross for 10 s; oil spilled in lava burns.
+  cross for 10 s; oil spilled in lava burns. Pool beds are baked as the navmesh area "Lava" (cost 4): devils
+  (`EnemyBrain.WadesLava`: Imp, Fiend, Tormentor, Sunderer) wade but prefer the bridges, every other foe keeps to rock.
 - Chasm and sinkhole falls; powder blasts drop sinkhole tiles; enemies kicked into pits die. `CrumbleFloor` tiles sit at the room's floor height under each tile (`DungeonLayout.FloorY`, so a tile on a Descent tier sits on that tier), and a player counts as standing on a tile from 0.6 m below to 1.2 m above it; the "crumbling floor" smoke check teleports onto the tile at that height.
 
 ## Floor events (`DungeonDirector.FloorEvents.cs`)
@@ -177,7 +215,7 @@ The Stalker, a roaming optional mini-boss that hunts the most isolated player, i
 A skeletal collector in a long coat, a wound linen turban with a gold jewel and a crimson plume, and a grey beard.
 A bell tolls 120 s before he comes (7 min + 20 s a room after the floor begins; sooner on Torment and endless laps).
 He hunts the nearest standing player through walls, drains 25% max health a second up close, and leaves when the
-arena seals. Holy Water repels him for 3 s; the Tallyman's Coin and Ledger buy time. Dread grows as he closes (screen
+arena seals. Holy Water repels him for 3 s; the Tallyman's Coin buys time. Dread grows as he closes (screen
 darkens, heartbeat, torches gutter).
 
 ## Tests and tools

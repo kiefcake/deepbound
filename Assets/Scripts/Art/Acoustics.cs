@@ -23,6 +23,7 @@ namespace Deepbound.Art
         public static readonly Space Outdoors = new Space { Name = "outdoors", Room = -2600, RoomHF = -2000, Decay = 1.2f, DecayHFRatio = 0.5f, Reflections = -2500, ReflectionsDelay = 0.12f, Reverb = -2400, ReverbDelay = 0.08f };
         public static readonly Space Corridor = new Space { Name = "corridor", Room = -1200, RoomHF = -260, Decay = 1.9f, DecayHFRatio = 0.75f, Reflections = -1200, ReflectionsDelay = 0.011f, Reverb = 250, ReverbDelay = 0.018f };
         public static readonly Space Chamber = new Space { Name = "chamber", Room = -1200, RoomHF = -320, Decay = 1.7f, DecayHFRatio = 0.64f, Reflections = -800, ReflectionsDelay = 0.012f, Reverb = 0, ReverbDelay = 0.017f };
+        public static readonly Space Vault = new Space { Name = "vault", Room = -1500, RoomHF = -900, Decay = 0.9f, DecayHFRatio = 0.5f, Reflections = -500, ReflectionsDelay = 0.006f, Reverb = -500, ReverbDelay = 0.01f };
         public static readonly Space Hall = new Space { Name = "hall", Room = -1300, RoomHF = -480, Decay = 3.2f, DecayHFRatio = 0.6f, Reflections = -900, ReflectionsDelay = 0.02f, Reverb = -250, ReverbDelay = 0.03f };
         public static readonly Space Nave = new Space { Name = "nave", Room = -1300, RoomHF = -520, Decay = 4.6f, DecayHFRatio = 0.62f, Reflections = -1100, ReflectionsDelay = 0.024f, Reverb = -300, ReverbDelay = 0.04f };
         public static readonly Space Cave = new Space { Name = "cave", Room = -1200, RoomHF = 0, Decay = 2.9f, DecayHFRatio = 1.2f, Reflections = -650, ReflectionsDelay = 0.015f, Reverb = -350, ReverbDelay = 0.022f };
@@ -72,10 +73,20 @@ namespace Deepbound.Art
                 case RoomFeature.Cistern:
                 case RoomFeature.Lavafield:
                     return Cave;
+                case RoomFeature.Crypt:
+                case RoomFeature.Lightless:
+                case RoomFeature.Armoury:
+                case RoomFeature.Treasury:
+                    return Vault;
+                case RoomFeature.GreatHall:
+                case RoomFeature.Pyre:
+                case RoomFeature.Beggar:
+                case RoomFeature.Draught:
+                    return Nave;
             }
             float area = room.Size.x * room.Size.y;
             if (room.Kind == RoomKind.Boss || area >= 900f || room.Feature == RoomFeature.Belfry) return Nave;
-            if (area >= 420f || room.Feature == RoomFeature.GreatHall || room.Feature == RoomFeature.Mezzanine) return Hall;
+            if (area >= 420f || room.Feature == RoomFeature.Mezzanine) return Hall;
             return Chamber;
         }
 

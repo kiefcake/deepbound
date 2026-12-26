@@ -51,7 +51,7 @@ namespace Deepbound.UI
                 if (afflict.Sundered) list.Add(Timed("\u2692", "Sundered x" + afflict.Sunder, "Your armour is broken: you take " + Mathf.RoundToInt(PlayerDebuffs.SunderPerStack * 100f * afflict.Sunder) + "% more damage from all sources. Holy Water mends it.", PlayerDebuffs.SunderColor, afflict.SunderUntil.Value - now, PlayerDebuffs.SunderSeconds));
                 if (afflict.Bewildered) list.Add(Timed("\u2042", "Confused", "Your movement keys are turned around. Holy Water clears it.", PlayerDebuffs.ConfuseColor, afflict.ConfuseUntil.Value - now, PlayerDebuffs.ConfuseSeconds));
                 if (afflict.Dazed) list.Add(Timed("\u2736", "Dazed", "A heavy blow rang your head: you turn at half speed. Block or dodge the big hits. Holy Water clears it.", new Color(0.95f, 0.85f, 0.55f), afflict.DazeUntil.Value - now, 1.6f));
-                if (afflict.Silenced) list.Add(Timed("\u266A", "Silenced", "A Cantor's hush: no Q, E or ultimate. You can still attack, block, dodge and drink. Holy Water lifts it.", Enemies.CantorBrain.HushColor, afflict.SilenceUntil.Value - now, Enemies.CantorBrain.SilenceSeconds));
+                if (afflict.Silenced) list.Add(Timed("\u266A", "Silenced", "No Q, E or ultimate. You can still attack, block, dodge and drink. Holy Water lifts it.", PlayerDebuffs.SilenceColor, afflict.SilenceUntil.Value - now, Enemies.BellringerBrain.TollSilence));
                 if (afflict.Manic) list.Add(Timed("\u2735", "Mania", "Madness has your legs: you run wild and cannot attack. Holy Water cleanses it.", new Color(0.85f, 0.4f, 1f), afflict.ManiaUntil.Value - now, 3f));
                 if (afflict.Entangled) list.Add(new Status { Glyph = "\u2618", Name = "Entangled", Text = "An Entling's roots hold your legs: you cannot move until it dies. You can still fight it.", Lasts = "Until the Entling dies", Color = new Color(0.55f, 0.85f, 0.35f) });
                 else if (afflict.Rooted) list.Add(Timed("\u2744", "Rooted", "Ice holds your feet: you cannot move, but you can still fight.", new Color(0.65f, 0.92f, 1f), afflict.RootUntil.Value - now, 2f));
@@ -94,21 +94,12 @@ namespace Deepbound.UI
             if (progress != null && progress.PrayedFor.Value)
                 list.Add(new Status { Glyph = "\u2629", Name = "Prayed For", Text = "Brother Aldric prayed for you (it cost you). The first blow that would down you leaves you standing at 1 health instead.", Lasts = "Until it saves you, or the run ends", Color = new Color(1f, 0.88f, 0.55f) });
             if (progress != null && progress.CatWhisker.Value) list.Add(new Status { Glyph = "❧", Name = "Cat Whisker", Text = "+1% chance to evade any hit outright. A gift from the cat, for petting it first.", Lasts = "This run", Color = Good });
-            if (progress != null && progress.CatPeed.Value) list.Add(new Status { Glyph = "☂", Name = "Peed On", Text = "-5% max health. The cat's opinion of being picked up without asking.", Lasts = "This run", Color = Bad });
             var dir = DungeonDirector.Instance;
             var floorEvent = DungeonDirector.CurrentEvent;
             if (floorEvent != FloorEvent.None)
                 list.Add(new Status { Glyph = "!", Name = DungeonDirector.EventName(floorEvent), Text = "This floor: " + DungeonDirector.EventText(floorEvent) + ".", Lasts = "This floor", Color = DungeonDirector.EventColor(floorEvent) });
             if (dir != null && dir.RunOmen != Omen.None && (dir.RunInProgress || DungeonDirector.InLobby))
                 list.Add(new Status { Glyph = "☾", Name = "Omen: " + DungeonDirector.OmenName(dir.RunOmen), Text = DungeonDirector.OmenText(dir.RunOmen) + ". +35% Renown.", Lasts = "This run", Color = DungeonDirector.OmenColor(dir.RunOmen) });
-            if (progress != null && DungeonDirector.InLobby)
-            {
-                var sore = new List<string>();
-                foreach (var (id, nm) in new[] { (FolkId.Silas, "Silas"), (FolkId.Hobb, "Hobb"), (FolkId.Aldric, "Brother Aldric"), (FolkId.Vey, "Mistress Vey"), (FolkId.Corwin, "Corwin"), (FolkId.Bones, "Mister Bones") })
-                    if (progress.Grudge(id) > 0) sore.Add(nm + " (" + progress.Grudge(id) + ")");
-                if (sore.Count > 0)
-                    list.Add(new Status { Glyph = "⚔", Name = "Held a Grudge", Text = "You struck: " + string.Join(", ", sore) + ". Vendors charge +25% per level; Mister Bones will not deal at 3. Pay amends at a stall, or let it fade (one level per return to camp).", Lasts = "Fades with time", Color = Bad });
-            }
             return list;
         }
 

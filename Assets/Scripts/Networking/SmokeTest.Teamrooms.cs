@@ -62,6 +62,7 @@ namespace Deepbound.Networking
                 var deck = TeamFloor(home + fwd * 5f);
                 var winch = deck + fwd * DungeonLayout.LiftWinchBack;
                 var alcove = deck + Vector3.down * DungeonLayout.LiftDrop;
+                ClearBystanders(deck, 30f);
                 var crank = dd.ServerDebugLift(winch, deck, alcove);
                 var deckShrine = SideShrine.All.FirstOrDefault(s => s != null && s.Group.Value == 9990 && s.Type.Value == SideShrine.Kind.LiftDeck);
                 local.RescueRpc(deck - fwd * 0.4f + Vector3.up * 0.15f);
@@ -86,7 +87,7 @@ namespace Deepbound.Networking
                 {
                     if (!crank.Cranking && !crank.Spent.Value)
                     {
-                        if (restarts > 0) stops.Append(" ").Append(crank.CrankFraction.ToString("F2")).Append(" by ").Append(health.LastHitFrom);
+                        if (restarts > 0) stops.Append(" ").Append(crank.CrankFraction.ToString("F2")).Append(" by ").Append(Health.NameOf(health.LastHitFrom));
                         foreach (var b in foes) if (b != null && b.IsSpawned && !b.IsDead) b.GetComponent<Health>().ServerDamage(1000000f, b.transform.position);
                         health.ServerSetFraction(1f);
                         crank.ServerDebugUse(prog);
@@ -100,7 +101,7 @@ namespace Deepbound.Networking
                 bool waves = dd.LiftWavesRaised(9990) == DungeonDirector.LiftWaveMarks.Length;
                 bool open = deckShrine != null && deckShrine.TryGetComponent<BoxCollider>(out var deckBody) && !deckBody.enabled;
                 bool loot = FindObjectsByType<Chest>(FindObjectsSortMode.None).Any(c => new Vector2(c.transform.position.x - alcove.x, c.transform.position.z - alcove.z).magnitude < 4f && c.transform.position.y < deck.y - 6f);
-                Log("ossuary lift", "crank runs " + turning + (turning ? "" : " (last hit by " + health.LastHitFrom + " at " + health.LastHurtTime.ToString("F1") + ", now " + Time.time.ToString("F1") + ")") + ", first wave at the first mark " + firstWave + ", a hit stops it at " + held.ToString("F2") + " " + broke + " and the pawl holds " + pawl + ", a lone cranker finishes and rides down " + rode + broken + ", " + dd.LiftWavesRaised(9990) + " waves " + waves + ", deck walkable " + open + ", loot waits in the alcove " + loot,
+                Log("ossuary lift", "crank runs " + turning + (turning ? "" : " (last hit by " + Health.NameOf(health.LastHitFrom) + " at " + health.LastHurtTime.ToString("F1") + ", now " + Time.time.ToString("F1") + ")") + ", first wave at the first mark " + firstWave + ", a hit stops it at " + held.ToString("F2") + " " + broke + " and the pawl holds " + pawl + ", a lone cranker finishes and rides down " + rode + broken + ", " + dd.LiftWavesRaised(9990) + " waves " + waves + ", deck walkable " + open + ", loot waits in the alcove " + loot,
                     turning && firstWave && broke && pawl && rode && waves && open && loot);
                 TeamClear(foes);
                 foreach (var s in SideShrine.All.Where(s => s != null && s.Group.Value == 9990 && (s.Type.Value == SideShrine.Kind.Winch || s.Type.Value == SideShrine.Kind.LiftDeck)).ToList()) s.NetworkObject.Despawn();

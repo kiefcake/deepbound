@@ -165,7 +165,6 @@ namespace Deepbound.Networking
         private LootDrop[] drops;
         private PlayerProgress progress;
         private FirstPersonMotor motor;
-        private EnemyBrain foe;
         private bool wasAsleep;
         private ArenaEngine bal;
         private ArenaEngine winch;
@@ -340,6 +339,7 @@ namespace Deepbound.Networking
                 yield return CheckGaolerShackle();
                 yield return CheckUiSpace();
                 CheckMinimapLayout();
+                CheckMinimapZoom();
 
                 CheckOptionsLists();
 
@@ -347,6 +347,7 @@ namespace Deepbound.Networking
                 CheckWardrobeTabs();
                 CheckModelLibrary();
                 CheckReducedModels();
+                CheckBossModels();
                 CheckEnemyOutlines();
 
                 CheckEverySoundRecorded();
@@ -359,7 +360,12 @@ namespace Deepbound.Networking
 
                 progressMe.ClassId.Value = Classes.ClassId.Mage;
                 yield return new WaitForSeconds(0.3f);
+                // Replays the first floor of an earlier run: a failure on a random floor is not a flake until it passes on the same one.
+                var cl = System.Environment.GetCommandLineArgs();
+                int seedAt = System.Array.IndexOf(cl, "-smokeseed");
+                if (seedAt >= 0) DungeonDirector.ForcedSeed = int.Parse(cl[seedAt + 1]);
                 DungeonDirector.Instance.ServerStartRun();
+                DungeonDirector.ForcedSeed = 0;
             }
 
             yield return CheckRole();
@@ -404,6 +410,7 @@ namespace Deepbound.Networking
 
                 yield return CheckSharedGold();
                 yield return WornChecks(local);
+                yield return OmenFloorChecks(local);
 
                 yield return CheckBossPhaseGate();
 
@@ -492,16 +499,14 @@ namespace Deepbound.Networking
                 yield return CheckBeggar();
 
                 yield return CheckBeggarBlownUp();
-                yield return CheckOrbweaver();
+                ClearDebugShrines();
 
                 yield return CheckBonePiper();
 
                 yield return CheckChampionTraits();
 
                 yield return CheckSlimeSplits();
-                yield return TakeOpenGround(local, "siren lure", 12f);
-                yield return CheckSirenLure();
-
+                yield return TakeOpenGround(local, "banner bearer", 12f);
                 yield return CheckBannerBearer();
 
                 yield return CheckFlagellantRage();
@@ -520,6 +525,9 @@ namespace Deepbound.Networking
                 yield return CheckRubbleWalls();
 
                 yield return CheckPowderBarrelCarry();
+                yield return CheckPacksHoldTwoTargets(local);
+                yield return TakeOpenGround(local, "enemy dodges", 11f);
+                yield return CheckStillPlayerReached(local);
                 yield return CheckEnemyDodges();
 
                 yield return CheckEnemiesLeaveDanger();
@@ -538,6 +546,7 @@ namespace Deepbound.Networking
                 yield return CheckThrowables();
                 yield return CheckCrumblingFloor();
                 yield return CheckSpecialTellGlyph();
+                yield return CheckSilencedAndDazed();
                 yield return CheckPunishTheOpening();
 
                 yield return CheckHearthBrazier();
@@ -545,6 +554,7 @@ namespace Deepbound.Networking
 
                 yield return CheckExpandingRings();
                 yield return CheckHushingAndConcussive();
+                yield return CheckEnemyAttacks(local);
 
                 yield return CheckSoulboundTwins();
                 yield return CheckRebornInFlame();
@@ -565,6 +575,10 @@ namespace Deepbound.Networking
                 yield return CheckOathPlates();
 
                 yield return CheckEliteAffixes();
+                CheckEliteRolls();
+                CheckSpawnPicks();
+                CheckSpawnShares();
+                CheckNetworkIds();
 
                 yield return CheckChoirAcolyte();
                 yield return CheckMotherMarrowThreads();
@@ -573,7 +587,8 @@ namespace Deepbound.Networking
                 yield return CheckTwiceCrownedAsOne();
 
                 yield return CheckMirrorNunShattered();
-                CheckLairKeepers();
+                yield return CheckBossWeakPoints();
+                CheckOpeners();
 
                 yield return CheckAbyssalEye();
                 CheckTallymanClock();
@@ -688,8 +703,9 @@ namespace Deepbound.Networking
 
                 CheckOmenStone();
 
-                CheckNewOmens();
+                CheckOmenChoices();
                 CheckNpcDialogue();
+                CheckClassFromBrann(local);
 
                 CheckQuests();
                 CheckQuestProgress();
@@ -731,8 +747,6 @@ namespace Deepbound.Networking
             {
                 yield return CheckEntling();
                 yield return CheckMania();
-
-                yield return CheckIronPsalter();
                 deb2.ServerCleanse();
                 hp2.ServerSetFraction(1f);
             }
@@ -766,6 +780,7 @@ namespace Deepbound.Networking
 
                 CheckSinkholeLayout();
                 CheckLayoutPlans();
+                CheckRoomShapes();
 
                 CheckUndervaultLayout();
 
@@ -817,6 +832,8 @@ namespace Deepbound.Networking
                 CheckNewSynergies();
 
                 yield return CheckNewRelics();
+
+                CheckRetiredRelics(local);
 
                 CheckThermalShock();
                 yield return CheckEmberbound();

@@ -99,12 +99,10 @@ browser automation cannot complete, and the in-app browser blocks file downloads
 
 ## Audio
 
-Not yet sourced. Candidates when we get there, all commercially cleared:
-
-- **Kenney audio packs** — CC0
-- **freesound.org** — filter to CC0 only; CC-BY requires attribution, and some uploads
-  are NonCommercial, which would block a Steam release
-- Procedural synthesis for UI/impact SFX, which is what the previous prototype did
+Every sound and every piece of music is a CC0 recording, listed file by file in `docs/CREDITS.md`
+(sounds, music, room tone). Any new source is filtered to
+CC0 only (CC-BY needs attribution and some uploads are NonCommercial, which would block a Steam release).
+Nothing is synthesised in code.
 
 ---
 

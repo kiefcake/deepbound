@@ -1,0 +1,88 @@
+{
+ "Hooks": [
+  {
+   "Name": "VeilHang",
+   "Parent": "Torso",
+   "Position": {
+    "x": 0,
+    "y": 0.64,
+    "z": -0.07
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "Shards",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0.5,
+    "z": -0.04
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "FaceCrack",
+   "Parent": "Head",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "HandMirror",
+   "Parent": "ArmL",
+   "Position": {
+    "x": -0.05,
+    "y": -0.5,
+    "z": 0.2
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "BrokenMirror",
+   "Parent": "ArmL",
+   "Position": {
+    "x": -0.05,
+    "y": -0.5,
+    "z": 0.2
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "Name": "StaffLight",
+   "Parent": "Grip",
+   "Position": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "Euler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ]
+}

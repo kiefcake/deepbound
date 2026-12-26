@@ -16,7 +16,7 @@ namespace Deepbound.Loot
 
         BellringersHauberk = 17, GravediggersCoat = 18, RosaryOfAsh = 19, WitchboneFetish = 20,
 
-        MarrowgutsRib = 21, DrownedKnightsMail = 22, AldousOath = 23, ChoirmastersBaton = 24, GorrsHide = 25,
+        MarrowNeedle = 21, FishersOilskin = 22, TwinKingsMail = 23, ChoirmastersBaton = 24, VeylesVeil = 25,
 
         Rimecloak = 26, WraithstepCuirass = 27, MartyrsShell = 28, SunwardPlate = 29,
 
@@ -76,16 +76,16 @@ namespace Deepbound.Loot
                 Effect = "Your ultimate (R) charges 35% faster.", Stats = new[] { (StatType.WIS, 2f), (StatType.ATT, 1f) } } },
             { GearId.WitchboneFetish, new Def { Slot = GearSlot.Charm, Name = "Witchbone Fetish",
                 Effect = "Every 8 s, your next hit Marks its target (+25% damage from everyone).", Stats = new[] { (StatType.ATT, 1.5f), (StatType.DEX, 1.5f) } } },
-            { GearId.MarrowgutsRib, new Def { Slot = GearSlot.Charm, Name = "Marrowgut's Rib",
+            { GearId.MarrowNeedle, new Def { Slot = GearSlot.Charm, Name = "Mother Marrow's Needle",
                 Effect = "Your kills burst into bone shards that cut everything within 3 m.", Stats = new[] { (StatType.ATT, 2f), (StatType.HP, 1.5f) } } },
-            { GearId.DrownedKnightsMail, new Def { Slot = GearSlot.Armor, Name = "Mail of the Drowned Knight",
+            { GearId.FishersOilskin, new Def { Slot = GearSlot.Armor, Name = "Oilskin of the Lantern Fisher",
                 Effect = "The dead that strike you up close are chilled (sets up Shatter).", Stats = new[] { (StatType.DEF, 3f), (StatType.HP, 2f) } } },
-            { GearId.AldousOath, new Def { Slot = GearSlot.Armor, Name = "Oath of Sir Aldous",
+            { GearId.TwinKingsMail, new Def { Slot = GearSlot.Armor, Name = "Mail of the Twice-Crowned",
                 Effect = "Blows that come at you from the front deal 20% less.", Stats = new[] { (StatType.DEF, 3.5f), (StatType.HP, 2f) } } },
             { GearId.ChoirmastersBaton, new Def { Slot = GearSlot.Charm, Name = "Choirmaster's Baton",
                 Effect = "Every tenth hit you land sings: you and allies within 8 m mend 5% of your health.", Stats = new[] { (StatType.WIS, 2f), (StatType.ATT, 1.5f) } } },
-            { GearId.GorrsHide, new Def { Slot = GearSlot.Armor, Name = "Hide of Gorr",
-                Effect = "Poison cannot take you, and the dead that strike you up close are burnt by the rot.", Stats = new[] { (StatType.HP, 3f), (StatType.VIT, 1.5f) } } },
+            { GearId.VeylesVeil, new Def { Slot = GearSlot.Armor, Name = "Veil of Mother Veyle",
+                Effect = "Poison cannot take you, and the dead that strike you up close are cut by breaking glass.", Stats = new[] { (StatType.HP, 3f), (StatType.VIT, 1.5f) } } },
             { GearId.Rimecloak, new Def { Slot = GearSlot.Armor, Name = "Rimecloak",
                 Effect = "A frost mist hangs about you: the dead within 4 m are chilled every 1.5 s (sets up Shatter).", Stats = new[] { (StatType.DEF, 2.5f), (StatType.WIS, 2f) } } },
             { GearId.WraithstepCuirass, new Def { Slot = GearSlot.Armor, Name = "Wraithstep Cuirass",
@@ -121,9 +121,12 @@ namespace Deepbound.Loot
         public static GearId[] RollableOf(GearSlot slot) => System.Array.FindAll(Rollable, id => SlotOf(id) == slot);
 
         public static readonly GearId[] PanoplyPieces = { GearId.Rimecloak, GearId.WraithstepCuirass, GearId.MartyrsShell, GearId.SunwardPlate };
-        private static readonly GearId[] WardenPieces = { GearId.MarrowgutsRib, GearId.DrownedKnightsMail, GearId.AldousOath, GearId.ChoirmastersBaton, GearId.GorrsHide };
 
-        public static GearId LegendaryOf(Enemies.BossBrain boss) => boss is Enemies.WardenBrain w ? WardenPieces[Mathf.Clamp(w.Act, 0, WardenPieces.Length - 1)]
+        public static GearId LegendaryOf(Enemies.BossBrain boss) => boss is Enemies.MotherMarrowBrain ? GearId.MarrowNeedle
+            : boss is Enemies.LanternFisherBrain ? GearId.FishersOilskin
+            : boss is Enemies.TwiceCrownedBrain ? GearId.TwinKingsMail
+            : boss is Enemies.MirrorNunBrain ? GearId.VeylesVeil
+            : boss is Enemies.ChoirmasterBrain ? GearId.ChoirmastersBaton
             : boss is Enemies.GravewardenBrain ? GearId.WardensBulwark
             : boss is Enemies.TideLichBrain ? GearId.LichPhylactery
             : boss is Enemies.CardinalBrain ? GearId.CardinalVestments

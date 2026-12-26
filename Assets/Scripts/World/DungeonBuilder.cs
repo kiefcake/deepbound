@@ -70,6 +70,7 @@ namespace Deepbound.World
             dressing.Build(root.transform, "Dressing", collide: true, KitTint, area: DrawnArea);
             soft.Build(root.transform, "Decor", collide: false, KitTint, area: DrawnArea);
             ReleaseTransientMeshes();
+            MarkHollows(layout, root.transform);
 
             if (theme.WaterDepth > 0f) BuildWater(layout, root.transform);
 
@@ -180,6 +181,7 @@ namespace Deepbound.World
                     Props.Brazier(lights, new Vector3(room.Low.center.x + sx * (room.Low.width / 2f - 1.4f), -DungeonLayout.UndercroftDepth, room.Low.center.y + sz * (room.Low.height / 2f - 1.4f)), theme.TorchColor, false);
 
             for (int side = 0; side < 4; side++) BuildWall(room, side, structure);
+            BuildMasonry(room, structure);
 
             var rng = new System.Random(room.DecorSeed);
 
@@ -190,45 +192,57 @@ namespace Deepbound.World
             if (room.Kind != RoomKind.Start && !dark && room.Feature != RoomFeature.Descent && room.Feature != RoomFeature.Lavafield && room.Feature != RoomFeature.Stairwell && !room.Under) PlaceLightShafts(room, lights, dressing, rng);
 
             var kitRng = new System.Random(room.DecorSeed ^ 0x7a11);
-            Ceiling(room, dressing, lights, kitRng);
+            hallNave = room.Feature == RoomFeature.GreatHall ? NaveOf(room) : null;
+            if (!LowVaulted(room) && !OpenCourt(room)) Ceiling(hallNave ?? room, dressing, lights, kitRng);
             KitWalls(room, dressing);
             if (Themed) ThemedFloor(room, dressing, lights, kitRng);
 
+            if (room.Kind == RoomKind.Start) StartStores(room, dressing);
             Revamp(room, dressing, lights);
             var middle = Centrepieces.Of(room);
             if (middle != Centrepieces.Kind.None) Centrepieces.Build(room, middle, dressing, lights, new System.Random(room.Id * 7919 + 17));
 
             switch (room.Feature)
             {
-                case RoomFeature.Gallery: DressGallery(room, structure, dressing, lights, rng); return;
-                case RoomFeature.SunkenCourt: DressSunken(room, dressing, lights, rng); return;
-                case RoomFeature.Cistern: DressCistern(room, dressing, lights, lights, rng); return;
+                case RoomFeature.Gallery: DressGallery(room, structure, dressing, lights, rng); DressCanyon(room, dressing, lights); return;
+                case RoomFeature.SunkenCourt: DressCloister(room, dressing, lights); DressSunken(room, dressing, lights, rng); return;
+                case RoomFeature.Cistern: CisternVault(room, dressing); DressCistern(room, dressing, lights, lights, rng); return;
                 case RoomFeature.Lavafield: DressLava(room, dressing, lights, rng); return;
-                case RoomFeature.Pendulums: DressPendulums(room, dressing, lights, lights); return;
-                case RoomFeature.Ritual: DressRitual(room, dressing, lights, rng); return;
+                case RoomFeature.Pendulums: DressPendulums(room, dressing, lights); DressBladeGates(room, dressing, lights); return;
+                case RoomFeature.Ritual: DressRitual(room, dressing, lights); return;
                 case RoomFeature.GreatHall: DressGreatHall(room, dressing, lights); return;
-                case RoomFeature.Chasm: case RoomFeature.Sinkhole: return;
+                case RoomFeature.Chasm: DressChasm(room, dressing, lights); return;
+                case RoomFeature.Sinkhole: DressSinkhole(room, dressing, lights); return;
                 case RoomFeature.Crypt: DressCrypt(room, dressing, lights, rng); return;
                 case RoomFeature.Vault: DressVault(room, dressing, lights, rng); return;
                 case RoomFeature.Fountain: return;
                 case RoomFeature.Library: DressLibrary(room, dressing, lights, rng); return;
-                case RoomFeature.Pyre: DressPyre(room, dressing, lights, rng); return;
+                case RoomFeature.Pyre: DressPyre(room, dressing, lights); return;
                 case RoomFeature.Gauntlet: DressGauntlet(room, dressing, lights, rng); return;
                 case RoomFeature.Terrace: DressTerrace(room, dressing, lights, rng); return;
                 case RoomFeature.Ziggurat: DressZiggurat(room, dressing, lights, rng); return;
-                case RoomFeature.Treasury: case RoomFeature.Beggar: case RoomFeature.Proving: case RoomFeature.Armoury: case RoomFeature.Mirror: case RoomFeature.Oath: case RoomFeature.Statues: case RoomFeature.Chimes: case RoomFeature.Mirrors: case RoomFeature.Scales: case RoomFeature.Draught: case RoomFeature.Crucible:
-                    DressSpecial(room, dressing, lights, rng); return;
+                case RoomFeature.Oath: case RoomFeature.Statues: case RoomFeature.Chimes: case RoomFeature.Mirrors: case RoomFeature.Scales:
+                    DressSpecial(room, dressing, lights); return;
+                case RoomFeature.Treasury: DressTreasury(room, dressing, lights, rng); return;
+                case RoomFeature.Beggar: DressBeggar(room, dressing, lights, rng); return;
+                case RoomFeature.Draught: DressTower(room, dressing, lights); return;
+                case RoomFeature.Crucible: DressCrucible(room, dressing, lights); return;
+                case RoomFeature.Proving: DressProving(room, dressing, lights); return;
+                case RoomFeature.Mirror: DressMirrorHall(room, lights); return;
+                case RoomFeature.Armoury: DressArmoury(room, dressing, lights); return;
                 case RoomFeature.PilloryYard: case RoomFeature.CollapsedMine: case RoomFeature.OssuaryMaze: case RoomFeature.BloodwellAltar: case RoomFeature.ClockworkHall:
                 case RoomFeature.FloodgateLock: case RoomFeature.GibbetCages: case RoomFeature.AlchemistWorkshop: case RoomFeature.GhoulKennel: case RoomFeature.OssuaryLift: case RoomFeature.WardingBell: case RoomFeature.ScryingPool: case RoomFeature.PressureVault:
                     DressMechanicRoom(room, structure, dressing, lights, rng); return;
-                case RoomFeature.Panoply: DressSpecial(room, dressing, lights, rng); DressPanoply(room, dressing, lights); return;
+                case RoomFeature.Panoply: DressSpecial(room, dressing, lights); DressPanoply(room, dressing, lights); return;
 
-                case RoomFeature.Mezzanine: case RoomFeature.Belfry: DressRoom(room, dressing, lights, rng, pillars: false); return;
+                case RoomFeature.Mezzanine: DressDeckFront(room, dressing, lights); DressRoom(room, dressing, lights, rng, pillars: false); return;
+                case RoomFeature.Belfry: DressRoom(room, dressing, lights, rng, pillars: false); return;
                 case RoomFeature.Undercroft: return;
                 case RoomFeature.Descent: DressDescent(room, dressing, lights); return;
                 case RoomFeature.Stairwell: BuildGrandStair(room, structure, dressing, lights); return;
                 case RoomFeature.Undervault: case RoomFeature.Underward: case RoomFeature.Annex: DressUnder(room, dressing, lights, rng); return;
                 case RoomFeature.Ruin: DressRuin(room, dressing, lights, rng); return;
+                case RoomFeature.Lightless: DressWarren(room, dressing); break;
                 case RoomFeature.Rampart: DressRampart(room, dressing, lights, rng); return;
             }
 
@@ -236,7 +250,7 @@ namespace Deepbound.World
             {
                 case RoomKind.Boss: DressBossRoom(room, dressing, lights); break;
                 case RoomKind.Start: DressStartRoom(room, dressing, lights); ThemeDressing(room, dressing, lights, rng, 1); break;
-                default: DressRoom(room, dressing, lights, rng); ThemeDressing(room, dressing, lights, rng, 2 + rng.Next(0, 3)); break;
+                default: DressRoom(room, dressing, lights, rng, pillars: room.Stonework.Count == 0); ThemeDressing(room, dressing, lights, rng, 2 + rng.Next(0, 3)); break;
             }
         }
 
@@ -468,7 +482,7 @@ namespace Deepbound.World
                 float t = -len / 2f + (i + 0.5f) * len / count;
                 if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth) t += t >= 0f ? DungeonLayout.CorridorWidth : -DungeonLayout.CorridorWidth;
                 if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width) continue;
-                if (Mathf.Abs(t) > len / 2f - 0.8f) continue;
+                if (Mathf.Abs(t) > len / 2f - 0.8f || MasonryAt(room, side, t, 0.5f, 1.8f, 3.4f)) continue;
                 slots.Add(t);
             }
             return slots;
@@ -479,7 +493,7 @@ namespace Deepbound.World
             if (room.Height < 4.5f) return false;
             switch (room.Feature)
             {
-                case RoomFeature.GreatHall: case RoomFeature.Library: case RoomFeature.Gallery: case RoomFeature.Mezzanine: case RoomFeature.Belfry:
+                case RoomFeature.GreatHall: case RoomFeature.Crypt: case RoomFeature.Mirror: case RoomFeature.Library: case RoomFeature.Gallery: case RoomFeature.Mezzanine: case RoomFeature.Belfry:
                 case RoomFeature.Chasm: case RoomFeature.Sinkhole: case RoomFeature.SunkenCourt: case RoomFeature.Cistern: case RoomFeature.Lavafield: case RoomFeature.Undercroft: case RoomFeature.Descent: case RoomFeature.Stairwell: case RoomFeature.Undervault: case RoomFeature.Ruin: case RoomFeature.Rampart: case RoomFeature.Terrace: case RoomFeature.Ziggurat:
                     return false;
                 default:
@@ -501,9 +515,17 @@ namespace Deepbound.World
                 if (torches.Exists(tt => Mathf.Abs(tt - t) < 1.1f)) continue;
                 if (room.Doors[side] && Mathf.Abs(t) < DungeonLayout.CorridorWidth + 0.9f) continue;
                 if (hole != null && Mathf.Abs(t - hole.Along) < WallHole.Width + 0.6f) continue;
+                if (MasonryAt(room, side, t, 1f, 0f, room.Height)) continue;
                 slots.Add(t);
             }
             return slots;
+        }
+
+        private static bool MasonryAt(DungeonLayout.Room room, int side, float along, float pad, float low, float high)
+        {
+            if (room.Stonework.Count == 0) return false;
+            WallFrame(room, side, out var face, out var tangent, out var outward);
+            return DungeonLayout.Blocked(room, face + tangent * along - outward * 0.3f, pad, low, high);
         }
 
         private static bool TorchNear(DungeonLayout.Room room, int side, float t, float pad) =>
@@ -562,6 +584,7 @@ namespace Deepbound.World
                 foreach (float t in TorchSlots(room, side))
                 {
                     var p = room.Center + new Vector3(dir.x, 0f, dir.y) * offset + (alongX ? new Vector3(t, ty, 0f) : new Vector3(0f, ty, t));
+                    p.y = Mathf.Min(p.y + room.RaisedAt(p + outward * 0.5f), room.Height - 1f);
                     Props.WallTorch(lights, p, outward, shadowBudget-- > 0, theme.TorchColor);
                 }
             }
@@ -711,7 +734,7 @@ namespace Deepbound.World
                 bool byHole = false;
                 foreach (var hole in room.Holes)
                     if (Vector3.Distance(room.HoleFace(hole), p) < WallHole.Width / 2f + 2.6f) byHole = true;
-                if (byHole) continue;
+                if (byHole || !CornerOpen(room, p)) continue;
                 if (kind >= 4 && CornerFurniture(b, c, hx, hz, sx, sz, p, kind, rng)) continue;
                 if (kind >= 4) kind -= 4;
                 if (Occupancy.Take(PieceRule, CornerHeap(p, sx, sz, kind))) BuildHeap(b, p, sx, sz, kind, rng);
@@ -857,66 +880,6 @@ namespace Deepbound.World
             }
         }
 
-        private static void DressGreatHall(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
-        {
-            var c = room.Center;
-
-            int seed = room.DecorSeed;
-            for (int side = 1; side < 4; side += 2)
-            {
-                var d = DungeonLayout.Dir[side];
-                for (float z = -room.Size.y / 2f + 8f; z < room.Size.y / 2f - 6f; z += 6f)
-                {
-                    if (room.Doors[side] && Mathf.Abs(z) < DungeonLayout.CorridorWidth + 2f) continue;
-                    if (room.HoleOn(side) != null && Mathf.Abs(z - room.HoleOn(side).Along) < 3f) continue;
-                    var face = c + new Vector3(d.x * (room.Size.x / 2f), 0f, z);
-                    Props.StainedGlass(lights, b, face, -new Vector3(d.x, 0f, 0f), room.Height * 0.55f, seed++);
-                }
-            }
-            Props.Candelabra(lights, b, c + new Vector3(-2.5f, 0f, 0f), theme.TorchColor);
-            Props.Candelabra(lights, b, c + new Vector3(2.5f, 0f, 0f), theme.TorchColor);
-            for (int i = 0; i < 4; i++)
-            {
-                float z = -room.Size.y / 2f + room.Size.y * (i + 0.5f) / 4f;
-                foreach (float sx in new[] { -1f, 1f })
-                {
-                    var at = c + new Vector3(sx * room.Size.x * 0.28f, 0f, z);
-                    Props.Pillar(b, at, PillarHeight(room, at));
-                }
-            }
-            for (int i = 0; i < 2; i++)
-            {
-                var at = c + new Vector3(0f, room.Height - 2.2f, (i == 0 ? -1f : 1f) * room.Size.y * 0.22f);
-                Props.Chandelier(lights, b, at, room.Height - at.y, theme.TorchColor);
-            }
-            var bannerColor = theme.BrazierColor * 0.6f;
-            for (int side = 1; side < 4; side += 2)
-            {
-                var d = DungeonLayout.Dir[side];
-                for (float z = -room.Size.y / 2f + 5f; z < room.Size.y / 2f - 4f; z += 6f)
-                {
-                    if (room.Doors[side] && Mathf.Abs(z) < DungeonLayout.CorridorWidth + 1f) continue;
-                    var p = c + new Vector3(d.x * (room.Size.x / 2f - 0.15f), room.Height - 3.2f, z);
-                    Props.Banner(lights, p, -new Vector3(d.x, 0f, 0f), bannerColor);
-                }
-            }
-        }
-
-        private static void DressCrypt(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
-        {
-            var c = room.Center;
-            Occupancy.Put(new Props.Footprint { At = c, Half = new Vector2(1.2f + PiecePad, 0.6f + PiecePad), Height = 0.9f, What = "CryptAltar" });
-            b.AddBox(c + Vector3.up * 0.45f, new Vector3(2.4f, 0.9f, 1.2f), Mat.StoneWall);
-            for (int i = 0; i < 6; i++)
-            {
-                var p = c + new Vector3((float)rng.NextDouble() - 0.5f, 0f, (float)rng.NextDouble() - 0.5f) * (room.Size.x - 6f);
-                if (Occupancy.Take(Square(p, BonePileHalf, 0.25f, "BonePile"), PieceRule)) Props.BonePile(b, p, rng);
-            }
-            Props.Candles(lights, c + Vector3.up * 0.9f, new Color(0.9f, 0.75f, 0.5f));
-            Props.Candles(lights, c + new Vector3(-room.Size.x * 0.3f, 0f, room.Size.y * 0.3f), new Color(0.9f, 0.75f, 0.5f));
-            Props.Candles(lights, c + new Vector3(room.Size.x * 0.3f, 0f, -room.Size.y * 0.3f), new Color(0.9f, 0.75f, 0.5f));
-        }
-
         private static void DressVault(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights, System.Random rng)
         {
             var c = room.Center;
@@ -924,8 +887,7 @@ namespace Deepbound.World
             {
                 var p = c + new Vector3((float)rng.NextDouble() - 0.5f, 0f, (float)rng.NextDouble() - 0.5f) * (room.Size.x - 4f);
                 float s = 0.5f + (float)rng.NextDouble() * 0.6f;
-                b.Add(MeshKit.Lathe("goldHeap", new[] { new Vector2(0f, 0f), new Vector2(0.6f, 0f), new Vector2(0.3f, 0.3f), new Vector2(0f, 0.38f) }, 9),
-                    Mat.Gold, Matrix4x4.TRS(p, Quaternion.Euler(0f, rng.Next(360), 0f), Vector3.one * s));
+                GoldHeap(b, p, s, rng.Next(360));
             }
             var glow = new GameObject("GoldGlow").AddComponent<Light>();
             glow.transform.SetParent(lights, false);
@@ -934,6 +896,17 @@ namespace Deepbound.World
             glow.color = new Color(1f, 0.8f, 0.4f);
             glow.range = 10f;
             glow.intensity = 3f;
+        }
+
+        private static void StartStores(DungeonLayout.Room room, MeshKit.Batcher b)
+        {
+            float hx = room.Size.x / 2f, hz = room.Size.y / 2f;
+            var rng = new System.Random(room.DecorSeed ^ 0x57a7);
+            foreach (var (kind, sx) in new[] { (0, 1f), (1, -1f) })
+            {
+                var p = room.Center + new Vector3(sx * (hx - 1.4f), 0f, hz - 1.4f);
+                if (Occupancy.Take(PieceRule, CornerHeap(p, sx, 1f, kind))) BuildHeap(b, p, sx, 1f, kind, rng);
+            }
         }
 
         private static void DressStartRoom(DungeonLayout.Room room, MeshKit.Batcher b, Transform lights)
@@ -957,12 +930,6 @@ namespace Deepbound.World
             }
 
             float hx = room.Size.x / 2f, hz = room.Size.y / 2f;
-            Props.Crate(b, c + new Vector3(hx - 1.4f, 0f, hz - 1.4f), 1.1f, 15f);
-            Props.Crate(b, c + new Vector3(hx - 2.6f, 0f, hz - 1.3f), 0.9f, -10f);
-            Props.Crate(b, c + new Vector3(hx - 1.5f, 1.1f, hz - 1.4f), 0.7f, 40f);
-            Props.Barrel(b, c + new Vector3(-hx + 1.3f, 0f, hz - 1.3f));
-            Props.Barrel(b, c + new Vector3(-hx + 2.2f, 0f, hz - 1.4f));
-
             for (int side = 0; side < 4; side++)
             {
                 if (room.Doors[side]) continue;

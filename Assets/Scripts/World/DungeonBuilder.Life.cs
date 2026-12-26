@@ -30,6 +30,7 @@ namespace Deepbound.World
                     f.Radius = 1.2f + (float)rng.NextDouble() * 1.4f;
                 }
 
+            if (room.Stonework.Count > 0) return;
             double mood = rng.NextDouble();
             if (mood < 0.2 && room.Kind != RoomKind.Start)
             {

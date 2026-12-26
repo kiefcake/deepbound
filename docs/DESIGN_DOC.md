@@ -17,7 +17,7 @@ in `docs/systems/`. Edit a line when a decision changes; git holds the history.
 | Netcode | NGO; Steam P2P lobbies and invites, address play as a fallback. Server-authoritative damage, loot and AI. |
 | Art | Procedural meshes and textures in one style, CC0 models and sprites where they fit; a retro gothic pixel pass. |
 | Audio | CC0 recordings only; the tavern band's tunes are original and synthesised. |
-| Run | Ten floors in five acts of two (Ossuary, Drowned Vaults, Hollow Throne, Black Cathedral, Abyss). The first floor of an act ends at a Warden, the second at the act's master; the Unsung ends floor 10. The Abyss needs the four seals. |
+| Run | Ten floors in five acts of two (Ossuary, Drowned Vaults, Hollow Throne, Black Cathedral, Abyss). The first floor of an act ends at its opening guardian, the second at the act's master; the Unsung ends floor 10. The Abyss needs the four seals. |
 | Camp | Castle Ravenhold between every floor: trade, the smithy, quests, the tavern and pastimes. The carriage leaves when everyone is seated. |
 | Death | Downed, not dead: an ally revives (hold F) or drags you; bleeding out leaves a soul skull to carry back. All down = the run ends. |
 | Reset | Everything from a run resets. Cosmetics, deeds, records, journal pages, bestiary sketches and camp memory stay. |

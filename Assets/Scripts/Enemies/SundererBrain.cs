@@ -9,6 +9,8 @@ namespace Deepbound.Enemies
     {
         protected override float VisualScale => 1.1f;
 
+        public override bool WadesLava => true;
+
         protected override void DressRig(HumanoidRig rig)
         {
             CharacterArt.Bedevil(rig, new CharacterArt.DevilLook { Horns = 1.5f, Tail = true, Seams = true, Hide = new Color(0.3f, 0.09f, 0.07f) });

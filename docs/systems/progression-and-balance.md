@@ -52,43 +52,45 @@ Currencies: gold (camp shops, drills), embers (tempering and hones only, spent a
 ## Relics (`Loot/Relics.cs`, `Art/RelicArt.cs`, `World/Triptych.cs`)
 - Eight carried (`Relics.MaxCarried`), tiers I-III packed in the relic byte (`Relics.Pack/IdOf/TierOf`: id bits 0-4
   plus id bit 5 at bit 7, tier bits 5-6, so ids up to 63 fit and old bytes read the same;
+  ids have gaps where relics were removed and are never reused: iterate `Relics.All`, and test a saved or synced number
+  with `Relics.Exists` (`Legacy.ParseRelics`/`ParseHeirloom` skip unknown ones, `CanTakeRelic` refuses them);
   `RelicPower` 1/1.5/2 scales every numeric relic). A second copy empowers; a full tray feeds the weakest scalable relic
   (`PlayerProgress.FeedIndex`). Relics can be set down (inventory right-click, `ServerSetDownRelic`).
 - Every random relic site raises a TRIPTYCH: three distinct relics, look at one and press F to take it (F on nothing
   takes `BestFor`: synergy > new > empower > feed); the HUD card names what it would do. The Gilded Skull (only from the
   Bone Hoarder), set-down relics, the shop, the crucible and the blood altar give a single relic.
 - Each relic has its own model (see the item bar in `docs/systems/models.md`); procs flash its HUD chip (`ServerRelicFired`). Synergy pairs (`Relics.Synergies`):
-  Deep Winter, Bloodbound, Storm Caller, Reaper, Undying, War Band, Cold Steel, Last Light, Reborn in Flame.
+  Deep Winter, Storm Caller, Reaper, Undying, Cold Steel, Reborn in Flame.
 - Relic rolls are scaled by `Relics.DropRate` 0.75 (loot tables, room-clear triptychs, chests, side shrines).
-- Duelist's Ribbon (+25% to an enemy with no other enemy within 5 m), Hound's Collar (+35% to enemies above 80%),
-  Black Candle (kills take 0.6 s off ability cooldowns), Saint's Vial (Health Potions also shield 15% max health for
-  6 s), Stormglass (dodging releases a 3 m shock), Miser's Tooth (+1% damage per 40 gold carried, up to +20%).
+- Hound's Collar (+35% to enemies above 80%), Black Candle (kills take 0.6 s off ability cooldowns), Miser's Tooth
+  (+1% damage per 40 gold carried, up to +20%).
+- Signature relics for special quests (`DungeonDirector.SignatureRelic`): Silas Miser's Tooth, Hobb Whetted Fang, Aldric
+  Chorister's Bell, Vey Dancer's Tether, Corwin Ghost Lantern, Brann Warlord's Horn, Ysolde Echo Stone, Marta Heart of
+  the Deep.
 - Relic rarity (`Relics.Rarity`) weights every random roll (`Relics.Weight`: Common 1, Uncommon 0.6, Rare 0.35, Epic 0.2;
   the original relics are Common). Procs of the build-decision relics live in `Loot/RelicProcs.cs` and
   `PlayerProgress.RelicProcs.cs`; each shows a gem-coloured ring and embers where it fires, and the Guide's RELIC NOTES
   page lists them once carried:
-  - Quickdraw Tassel (Common): the first strike within 3 s of a weapon swap (Y) deals +50%.
   - Bomber's Bandolier (Common): thrown jars, urns, crates and casks hit +60% and stun twice as long; caltrops +60%.
   - Wellspring Cup (Uncommon): kills restore 3% mana; drinking a Health Potion restores 30% mana to you and allies
     within 12 m (`RelicProcs.PotionMana`; there is no mana draught to hook). Mana is
     owner-local for six classes, so the restore is an owner RPC; the Flagellant's goes on to the server.
   - Dancer's Tether (Uncommon): a dodge shields you and the nearest ally within 10 m for 10% health for 3 s; dodge
-    recovery 25% slower. Dodge procs (Tether, Stormglass, Gravecloth) fire at most once per 80% of the dodge cooldown
+    recovery 25% slower. Dodge procs (Tether, Gravecloth) fire at most once per 80% of the dodge cooldown
     on the server (`PlayerLife.DodgeRpc`; a perfect dodge resets it), so a client cannot spam shields onto allies.
     `Health.ServerShield` shows the strongest live shield with its own expiry; a weaker shield that outlasts it waits as a spare and takes over when the strong one times out, never larger than what hits have left (damage drains the spare down to the shown value, a broken shield clears both). A short shield never cuts a long one, and a stale remnant never stretches a fresh strong one.
   - Magpie's Ring (Uncommon): the first curio charge spent each floor is not used up, and opening a locked coffer
     refills the held curio (`ServerMagpieRefill`). Not a spared key: each floor has one coffer per key kind and keys
     clear on descent, so a kept key would open nothing.
   - Lifeline Rope (Rare, party only): revives 35% faster, reviver and revived gain a 12% shield for 6 s.
-  - Hangman's Hook (Rare): +35% to enemies holding a player; a broken grip stuns the grabber 1.5 s.
   - Regicide Pin (Rare): +30% to room cores; felling one heals allies within 16 m by 12%.
   - Trophy Hook (Epic): every second elite or champion kill drops a Health Potion.
   - Bond Locket (Epic, party only): 12% less damage taken with an ally within 8 m; allies near you take 6% less.
-- RELIC PROC DAMAGE is indirect: Wraith Chain, Thunder Idol lightning, Stormglass, Domino Skull, Wisp Lantern, Martyr's
+- RELIC PROC DAMAGE is indirect: Thunder Idol lightning, Domino Skull, Wisp Lantern, Martyr's
   Thorns, the Splitting echo and caltrops land `Ticking()`, so they never count as a hit for on-hit relics (Thunder Idol,
-  Thundering, Lodestone, Gambler's Bones) and never spend a next-strike bonus (Quickdraw, Gravecloth, perfect dodge).
+  Thundering, Lodestone, Gambler's Bones) and never spend a next-strike bonus (Gravecloth, perfect dodge).
   Kill rewards (Wellspring Cup, Black Candle, Trophy Hook, Regicide Pin, Domino, Ravenous) count every kill credited to
-  you, procs included; Vampiric Fang, Wraith Chain and Thunder Idol do not feed on their own proc damage.
+  you, procs included; Vampiric Fang and Thunder Idol do not feed on their own proc damage.
 - MYTHIC relics (`Loot/MythicRelics.cs`, `PlayerProgress.Mythic.cs`; weight 0.07, tiers do not scale them, the crucible
   never melts one: it takes the weakest non-mythic and refuses when only mythics are carried). Each changes how you
   fight and carries its own cost:
@@ -100,7 +102,7 @@ Currencies: gold (camp shops, drills), embers (tempering and hones only, spent a
     clear sight that is already hunting someone (`MythicRelics.WispTarget`), so it never wakes a resting room or hits
     through walls. Everything else you do deals 10% less.
   - Martyr's Thorns: health you lose hits enemies within 6 m for three times as much. You take 20% more damage. Damage
-    taken while the thorns resolve does not fire them again (so a THORNED elite's reflection, with Hourglass x1.6 on
+    taken while the thorns resolve does not fire them again (so damage reflected back at you, with Hourglass x1.6 on
     both sides, cannot recurse).
   - Lodestone Heart: every 6 s, your next hit drags non-boss enemies within 8 m to its target and stuns them for 0.8 s;
     a hit with no other enemy in reach does not spend it.
@@ -111,8 +113,8 @@ Currencies: gold (camp shops, drills), embers (tempering and hones only, spent a
 - Armour and charm, rolled per player and visible only to the owner; stats derive from (id, quality, depth).
   Qualities Plain/Fine/Masterwork; Masterwork only from floor 3. Trade-off pieces (Bulwark Plate, Glass Heart and
   others) and SETS (armour + charm of a family, `PlayerProgress.Builds`). Boss legendaries: `Gear.RollLegendary` 8%
-  with a pity on the 4th dry boss; each act's Warden has its own piece (Marrowgut's Rib, Mail of the Drowned Knight,
-  Oath of Sir Aldous, Choirmaster's Baton, Hide of Gorr).
+  with a pity on the 4th dry boss; each act's opener has its own piece (Mother Marrow's Needle, Oilskin of the Lantern
+  Fisher, Mail of the Twice-Crowned, Veil of Mother Veyle, Choirmaster's Baton).
 - Crit chance lives in `GearEffects.CritChance`; all player->enemy damage passes `GearEffects` then `Combos`.
 
 ## Builds (`PlayerProgress.Builds.cs`)
@@ -183,8 +185,21 @@ Wyrmbone Repeater, Widow's Fang, Gravebell Maul, Pilgrim's Censer, Saint Ennor's
 - Ten floors, five acts (`DungeonDirector.Act(depth)` = depth/2); `Tier(depth)` = depth x 0.5 drives depth curves,
   elite chance, traps and loot. `DepthHealth`/`DepthDamage` in `Difficulty`; DEF subtracts half its value with a 20%
   floor. Boss health scales with party size; `EnemyBrain.PartyHealthScale` keeps max-health-fraction hits solo-sized.
-- Difficulty settings Normal/Hard/Nightmare/Torment. OMENS (`DungeonDirector.Omens.cs`, `OmenCount` 8): Blood Moon,
-  Famine, Restless Dead, Glass Bones, Quickened Dead, Hushed Bells, Avarice; each pays more embers or gold.
+- Difficulty settings Normal/Hard/Nightmare/Torment.
+- OMENS (`DungeonDirector.Omens.cs` rules, `OmenWorld.cs` signs, chosen at the Omen Stone (its dial carries the sign of the chosen
+  omen and a token of it lies at the foot, `Art/OmenArt.cs`), `Omen` values append-only:
+  1, 2, 4, 7 are live, 3, 5, 6 are retired numbers of cut omens). Each changes how every floor looks and plays, carries
+  a real risk and a matching reward, and adds 35% renown. Rules run on the server from `ServerTickOmen` and the
+  `Health` damage/death events; signs build on every peer from `ArenaBuilt`.
+  - Blood Moon: room lights run red; every non-boss death leaves a blood pool (at most 8) that drains in 1.2 s with
+    a player standing in it and pays gold, or after 6 s rises as an elite skeleton (the risen leave no pool). It
+    replaces Act 1's bone piles while active. Elite chance x1.5.
+  - Famine: ash drifts, lights turn a sallow grey-green and dead wheat stands in room corners; healing x0.5; after 10 s without a kill a player loses 1.5% max health a
+    second down to 35%; every kill feeds the killer 8% max health. Embers x1.5.
+  - Glass Bones: lights run pale blue and crystal clusters grow in room corners (corner signs claim their spot in `Occupancy`, so chests and props keep clear); everyone (players and foes) deals x1.5 damage; a non-boss death
+    shatters, dealing 30% of its max health to other foes within 3.5 m (capped at half theirs, 2% of a boss's).
+  - Avarice: lights run warm gold; a glinting gold hoard in up to 8 combat rooms, each paying 20 gold scaled by `Difficulty.Gold`; each taken pulls
+    the Tallyman 25 s closer (never sooner than 30 s from now, not after his second stage). Room crowds x1.25.
 - `Enemies/BalanceReport` logs swings-to-kill and hits-to-down per enemy per floor as `[Balance]` rows in the smoke
   test, flagging TANKY / FRAGILE / BRUTAL.
 

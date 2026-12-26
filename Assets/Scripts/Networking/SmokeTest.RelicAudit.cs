@@ -23,7 +23,7 @@ namespace Deepbound.Networking
             var hp = local.GetComponent<Health>();
             var life = local.GetComponent<PlayerLife>();
             if (life.Downed.Value) { life.ServerRevive(1f); yield return null; }
-            void Clear() { for (int r = 0; r < Relics.Count; r++) p.ServerDebugRemoveRelic((Relic)r); }
+            void Clear() { foreach (var r in Relics.All) p.ServerDebugRemoveRelic(r); }
             var home = local.transform.position;
             var fwd = OpenLane(home, local.transform.forward, 14f);
             var side = Vector3.Cross(Vector3.up, fwd).normalized;
@@ -42,22 +42,24 @@ namespace Deepbound.Networking
             if (thorny == null) Log("martyr thorns no loop", "no foe spawned", false);
             else
             {
-                thorny.ServerMakeElite(EliteAffix.Thorned);
-                thorny.GetComponent<Health>().ServerSetMax(AuditFoeHealth, true);
+                var thornyHealth = thorny.GetComponent<Health>();
                 p.ServerAddRelic(Relic.MartyrsThorns);
                 p.ServerAddRelic(Relic.HourglassOfRuin);
                 hp.ServerHeal(1e6f);
                 int hurts = 0;
                 System.Action<Health, float, ulong> count = (t, dealt, by) => { if (t == hp && dealt > 0f) hurts++; };
+                System.Action<Health, float, ulong> reflect = (t, dealt, by) => { if (t == thornyHealth && dealt > 0f && by == local.NetworkObjectId) hp.ServerDamage(dealt * 0.2f, thorny.transform.position); };
                 Health.ServerAnyDamaged += count;
-                float before = thorny.GetComponent<Health>().Current.Value;
+                Health.ServerAnyDamaged += reflect;
+                float before = thornyHealth.Current.Value;
                 hp.ServerDamage(20f, thorny.transform.position, thorny.NetworkObjectId);
                 Health.ServerAnyDamaged -= count;
-                float struck = before - thorny.GetComponent<Health>().Current.Value;
+                Health.ServerAnyDamaged -= reflect;
+                float struck = before - thornyHealth.Current.Value;
                 Clear();
                 if (life.Downed.Value) life.ServerRevive(1f);
                 hp.ServerHeal(1e6f);
-                Log("martyr thorns no loop", "player hurt " + hurts + " times, thorned elite took " + struck.ToString("F0"), hurts >= 1 && hurts <= 2 && struck > 0f);
+                Log("martyr thorns no loop", "player hurt " + hurts + " times, reflecting foe took " + struck.ToString("F0"), hurts >= 1 && hurts <= 2 && struck > 0f);
                 if (thorny.IsSpawned) thorny.NetworkObject.Despawn();
                 spawned.Remove(thorny);
             }
@@ -75,11 +77,10 @@ namespace Deepbound.Networking
                 var wispPick = MythicRelics.WispTarget(local.transform.position, eye);
                 bool sighted = calm.HasTarget || (wispPick != calm.GetComponent<Health>() && wispPick != neighbour.GetComponent<Health>());
 
-                p.ServerAddRelic(Relic.QuickdrawTassel);
                 p.ServerAddRelic(Relic.WispLantern);
                 p.ServerAddRelic(Relic.DominoSkull);
                 p.ServerAddRelic(Relic.MartyrsThorns);
-                p.ServerOnWeaponSwap();
+                p.PerfectStrikeUntil = Time.time + PlayerProgress.PerfectStrikeSeconds;
                 var direct = new List<string>();
                 System.Action<Health, float, ulong> watch = (t, dealt, by) =>
                 {
@@ -90,13 +91,13 @@ namespace Deepbound.Networking
                 hp.ServerDamage(10f, near.transform.position);
                 near.GetComponent<Health>().Ticking().ServerDamage(1e6f, near.transform.position, local.NetworkObjectId);
                 Health.ServerAnyDamaged -= watch;
-                bool swapKept = p.ServerConsumeSwapStrike();
+                bool strikeKept = p.ServerConsumePerfectStrike();
                 float neighbourLost = AuditFoeHealth - neighbour.GetComponent<Health>().Current.Value;
                 Clear();
                 if (life.Downed.Value) life.ServerRevive(1f);
                 hp.ServerHeal(1e6f);
-                Log("relic procs indirect", "direct hits from procs [" + string.Join(", ", direct) + "], swap strike kept " + swapKept + ", domino hit the neighbour " + neighbourLost.ToString("F0") + ", wisp skips the unaware " + sighted,
-                    direct.Count == 0 && swapKept && neighbourLost > 0f && sighted);
+                Log("relic procs indirect", "direct hits from procs [" + string.Join(", ", direct) + "], perfect strike kept " + strikeKept + ", domino hit the neighbour " + neighbourLost.ToString("F0") + ", wisp skips the unaware " + sighted,
+                    direct.Count == 0 && strikeKept && neighbourLost > 0f && sighted);
             }
             foreach (var b in spawned) if (b != null && b.IsSpawned) b.NetworkObject.Despawn();
             spawned.Clear();

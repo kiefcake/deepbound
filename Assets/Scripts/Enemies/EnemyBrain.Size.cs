@@ -22,9 +22,9 @@ namespace Deepbound.Enemies
         {
             CharacterArt.SkeletonKind.Warrior or CharacterArt.SkeletonKind.Archer or CharacterArt.SkeletonKind.Ghoul
                 or CharacterArt.SkeletonKind.Brute or CharacterArt.SkeletonKind.Necromancer or CharacterArt.SkeletonKind.Shieldbearer
-                or CharacterArt.SkeletonKind.Hoarder or CharacterArt.SkeletonKind.Plaguebearer or CharacterArt.SkeletonKind.FrostWight
-                or CharacterArt.SkeletonKind.Hexer or CharacterArt.SkeletonKind.Orbweaver or CharacterArt.SkeletonKind.ChoirAcolyte
-                or CharacterArt.SkeletonKind.BonePiper or CharacterArt.SkeletonKind.Cantor or CharacterArt.SkeletonKind.RimeMagus
+                or CharacterArt.SkeletonKind.Hoarder or CharacterArt.SkeletonKind.Plaguebearer
+                or CharacterArt.SkeletonKind.Hexer or CharacterArt.SkeletonKind.ChoirAcolyte
+                or CharacterArt.SkeletonKind.BonePiper or CharacterArt.SkeletonKind.RimeMagus
                 or CharacterArt.SkeletonKind.InkLamprey or CharacterArt.SkeletonKind.WitheringHag or CharacterArt.SkeletonKind.Bellringer => true,
             _ => false,
         };
@@ -33,7 +33,7 @@ namespace Deepbound.Enemies
             || k == CharacterArt.SkeletonKind.Ghoul || k == CharacterArt.SkeletonKind.Necromancer || k == CharacterArt.SkeletonKind.Hoarder;
 
         private static bool CanBeHulking(CharacterArt.SkeletonKind k) => k == CharacterArt.SkeletonKind.Warrior || k == CharacterArt.SkeletonKind.Shieldbearer
-            || k == CharacterArt.SkeletonKind.Ghoul || k == CharacterArt.SkeletonKind.Plaguebearer || k == CharacterArt.SkeletonKind.FrostWight;
+            || k == CharacterArt.SkeletonKind.Ghoul || k == CharacterArt.SkeletonKind.Plaguebearer;
 
         public static float SizeFor(ulong id, CharacterArt.SkeletonKind kind, bool boss)
         {
@@ -99,7 +99,7 @@ namespace Deepbound.Enemies
             if (agent != null)
             {
                 agent.speed = moveSpeed;
-                agent.stoppingDistance = attackRange * 0.75f;
+                agent.stoppingDistance = attackRange * SlotStop;
             }
         }
     }

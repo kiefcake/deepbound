@@ -73,7 +73,6 @@ namespace Deepbound.World
             RoomClearedRpc(at, reward >= 0);
             Player.PetPerks.ServerRoomCleared(at);
             MaybeArmEruption(room);
-            QuestOnRoomClear();
 
             foreach (var p in Player.PlayerLife.All)
                 if (p != null && !p.Downed.Value && p.TryGetComponent<Progression.PlayerProgress>(out var prog) && prog.HasRelic(Relic.ChoristersBell)

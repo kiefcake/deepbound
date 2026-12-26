@@ -86,7 +86,6 @@ namespace Deepbound.Player
                 bool ally = Time.time - lastRescue < 0.5f;
                 if (ally) SeizesRescued++;
                 SeizeBrokenRpc(transform.position + Vector3.up * 1.1f);
-                Loot.RelicProcs.StunGrabber(this, SeizedBy.Value);
                 EndSeize();
                 return;
             }

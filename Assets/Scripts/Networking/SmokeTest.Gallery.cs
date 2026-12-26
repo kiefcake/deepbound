@@ -253,12 +253,12 @@ namespace Deepbound.Networking
                 var bEye = bCam != null ? bCam.transform : local.transform;
                 motor.SetPitch(0f);
                 yield return new WaitForSeconds(0.3f);
-                for (int page = 0; page * 15 < Relics.Count; page++)
+                for (int page = 0; page * 15 < Relics.All.Length; page++)
                 {
                     var shelf = new GameObject("RelicShelf").transform;
                     shelf.SetPositionAndRotation(bEye.position + Flat3(bEye.forward) * 1.7f, Quaternion.LookRotation(-Flat3(bEye.forward)));
-                    for (int i = 0; i < 15 && page * 15 + i < Relics.Count; i++)
-                        Art.RelicArt.Build(Art.MeshKit.Pivot(shelf, "R" + i, new Vector3((2 - i % 5) * 0.42f, (1 - i / 5) * 0.42f, 0f), new Vector3(0f, -25f, 0f)), (Relic)(page * 15 + i));
+                    for (int i = 0; i < 15 && page * 15 + i < Relics.All.Length; i++)
+                        Art.RelicArt.Build(Art.MeshKit.Pivot(shelf, "R" + i, new Vector3((2 - i % 5) * 0.42f, (1 - i / 5) * 0.42f, 0f), new Vector3(0f, -25f, 0f)), Relics.All[page * 15 + i]);
                     var shelfLight = new GameObject("ShelfLight").AddComponent<Light>();
                     shelfLight.transform.SetParent(shelf, false);
                     shelfLight.transform.localPosition = new Vector3(0f, 0.5f, 1f);
@@ -1136,24 +1136,24 @@ namespace Deepbound.Networking
             yield return new WaitForSeconds(2f);
             for (int act = 0; act < 5 && part.Contains("l"); act++)
             {
-                var lair = dd.ServerDebugSpawnLair(act, room.Center, room.Size);
+                var opener = dd.ServerDebugSpawnBoss(act * 2, room.Center, room.Size);
                 yield return new WaitForSeconds(3.2f);
-                if (lair != null)
+                if (opener != null)
                 {
-                    foreach (var other in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (other != lair) other.ServerStun(30f);
-                    if (lair is LanternFisherBrain fisher)
+                    foreach (var other in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None)) if (other != opener) other.ServerStun(30f);
+                    if (opener is LanternFisherBrain fisher)
                     {
                         fisher.ServerDebugSurface();
                         fisher.ServerStun(12f);
                         yield return new WaitForSeconds(1.2f);
                     }
-                    yield return Pose(lair, "l" + act + "_" + lair.DisplayName.Replace(" ", "").Replace("'", ""), 6.5f, true);
+                    yield return Pose(opener, "l" + act + "_" + opener.DisplayName.Replace(" ", "").Replace("'", ""), 6.5f, true);
                 }
                 foreach (var e in FindObjectsByType<EnemyBrain>(FindObjectsSortMode.None))
                     if (e != null && e.IsSpawned && e != BossBrain.Active) e.GetComponent<Health>().ServerDamage(BossBrain.KillDamage, e.transform.position, local.NetworkObjectId);
                 yield return new WaitForSeconds(2.5f);
             }
-            foreach (var kind in new[] { "skeleton", "archer", "ghoul", "brute", "necromancer", "wraith", "shieldbearer", "gargoyle", "plaguebearer", "frostwight", "hexer", "mourner", "entling", "orbweaver", "mimic", "hoarder", "acolyte", "eye", "piper", "cantor", "magus", "lamprey", "hag", "ringer" })
+            foreach (var kind in new[] { "skeleton", "archer", "ghoul", "brute", "necromancer", "wraith", "shieldbearer", "gargoyle", "plaguebearer", "hexer", "mourner", "entling", "mimic", "hoarder", "acolyte", "eye", "piper", "magus", "lamprey", "hag", "ringer" })
             {
                 if (!part.Contains("e")) break;
 
@@ -1791,7 +1791,11 @@ namespace Deepbound.Networking
             if (part.Contains("L")) yield return LineupShots(dir);
             if (part.Contains("E")) yield return BestiaryShots(dir);
             if (part.Contains("O")) yield return SpacingShots(dir, motor, dd);
+            if (part.Contains("B")) yield return EnemyAttackShots(dir, local, dd);
             if (part.Contains("N")) yield return NearLightShots(dir, local, motor, dd);
+            if (part.Contains("M")) yield return OmenShots(dir, local, motor, dd);
+            if (part.Contains("R")) yield return RoomShots(dir, motor, dd);
+            if (part.Contains("Q")) yield return QuestShots(dir, local, motor, dd);
             int go = System.Array.IndexOf(cl, "-galonly");
             if (part.Contains("o")) yield return ModelLineup(dir, go >= 0 && go + 1 < cl.Length ? cl[go + 1] : "piece wall pet foe trinket");
             Debug.Log("[Gallery] done");

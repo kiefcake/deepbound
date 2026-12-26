@@ -35,6 +35,8 @@ namespace Deepbound.World
         public string SoulName => NetworkManager != null && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(Soul.Value, out var o) ? o.name : "a fallen ally";
         public override string ItemName => SoulName + "'s soul skull";
         public override float DeliverSeconds => RitualSeconds;
+        protected override CarryKind Carry => CarryKind.Hand;
+        protected override Vector3 GripAt => new Vector3(0f, -0.3f, 0f);
         protected override bool CanCarry(PlayerProgress who) => who.NetworkObjectId != Soul.Value;
 
         protected override void VisualTick(bool carried)

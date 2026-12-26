@@ -20,40 +20,26 @@ namespace Deepbound.Loot
         GhostLantern = 8,
         ThornedMail = 9,
         HeartOfTheDeep = 10,
-        BloodPact = 11,
         ExecutionersCoin = 12,
-        WraithChain = 13,
         WarlordsHorn = 14,
         WintersTooth = 15,
-        IronPsalter = 16,
-        LongShadow = 17,
-        PilgrimsPurse = 18,
-        RootbreakerCharm = 19,
-        TallymansLedger = 20,
-        LamplightersOil = 21,
         ChoristersBell = 22,
 
         BannerOfTheFallen = 23,
         SharedVow = 24,
-        RallyingBell = 25,
         WhettedFang = 26,
 
         ConvergentStar = 27,
         PlagueCenser = 28,
         CinderCrown = 29,
 
-        DuelistsRibbon = 30,
         HoundsCollar = 31,
         BlackCandle = 32,
-        SaintsVial = 33,
-        Stormglass = 34,
         MisersTooth = 35,
 
-        QuickdrawTassel = 36,
         WellspringCup = 37,
         DancersTether = 38,
         LifelineRope = 39,
-        HangmansHook = 40,
         RegicidePin = 41,
         TrophyHook = 42,
         BombersBandolier = 43,
@@ -71,7 +57,10 @@ namespace Deepbound.Loot
 
     public static partial class Relics
     {
-        public static readonly int Count = System.Enum.GetValues(typeof(Relic)).Length;
+        public static readonly Relic[] All = (Relic[])System.Enum.GetValues(typeof(Relic));
+
+        // Numbers are saved and synced with gaps where relics were removed, so a stored number is never trusted by range.
+        public static bool Exists(int id) => id >= 0 && id <= byte.MaxValue && System.Array.IndexOf(All, (Relic)id) >= 0;
 
         public const int MaxCarried = 8, MaxTier = 2;
         public const float DropRate = 0.75f;
@@ -80,17 +69,16 @@ namespace Deepbound.Loot
         public static int TierOf(int packed) => (packed >> 5) & 3;
         public static byte Pack(Relic r, int tier) => (byte)(((int)r & 31) | (((int)r & 32) << 2) | (Mathf.Clamp(tier, 0, MaxTier) << 5));
 
-        public const float DuelistDamage = 0.25f, DuelistGap = 5f, HoundDamage = 0.35f, HoundAbove = 0.8f, CandleShave = 0.6f, VialShield = 0.15f, VialSeconds = 6f,
-            StormglassDamage = 18f, StormglassRadius = 3f, MiserPerGold = 40f, MiserMax = 0.2f;
+        public const float BannerReach = 8f, HoundDamage = 0.35f, HoundAbove = 0.8f, CandleShave = 0.6f, MiserPerGold = 40f, MiserMax = 0.2f;
         public static float Power(int tier) => 1f + TierStep * Mathf.Clamp(tier, 0, MaxTier);
 
         public const float TierStep = 0.35f;
         public static int TierPercent(int tier) => Mathf.RoundToInt(TierStep * 100f * Mathf.Clamp(tier, 0, MaxTier));
         public static string TierName(int tier) => tier >= 2 ? " III" : tier == 1 ? " II" : "";
 
-        public static bool Scales(Relic r) => r != Relic.LamplightersOil && !MythicRelics.IsMythic(r);
+        public static bool Scales(Relic r) => !MythicRelics.IsMythic(r);
 
-        public static bool PartyOnly(Relic r) => r == Relic.SharedVow || r == Relic.RallyingBell || r == Relic.ConvergentStar || r == Relic.LifelineRope || r == Relic.BondLocket;
+        public static bool PartyOnly(Relic r) => r == Relic.SharedVow || r == Relic.ConvergentStar || r == Relic.LifelineRope || r == Relic.BondLocket;
 
         public static RelicRarity Rarity(Relic r)
         {
@@ -101,7 +89,6 @@ namespace Deepbound.Loot
                 case Relic.DancersTether:
                 case Relic.MagpiesRing: return RelicRarity.Uncommon;
                 case Relic.LifelineRope:
-                case Relic.HangmansHook:
                 case Relic.RegicidePin: return RelicRarity.Rare;
                 case Relic.TrophyHook:
                 case Relic.BondLocket: return RelicRarity.Epic;
@@ -140,36 +127,22 @@ namespace Deepbound.Loot
                 case Relic.GhostLantern: return "Ghost Lantern";
                 case Relic.ThornedMail: return "Briar Crown";
                 case Relic.HeartOfTheDeep: return "Heart of the Deep";
-                case Relic.BloodPact: return "Blood Pact";
                 case Relic.ExecutionersCoin: return "Executioner's Coin";
-                case Relic.WraithChain: return "Wraith Chain";
                 case Relic.WarlordsHorn: return "Warlord's Horn";
                 case Relic.WintersTooth: return "Winter's Tooth";
-                case Relic.IronPsalter: return "Iron Psalter";
-                case Relic.LongShadow: return "Long Shadow";
-                case Relic.PilgrimsPurse: return "Pilgrim's Purse";
-                case Relic.RootbreakerCharm: return "Rootbreaker Knot";
-                case Relic.TallymansLedger: return "Tallyman's Ledger";
-                case Relic.LamplightersOil: return "Lamplighter's Oil";
                 case Relic.ChoristersBell: return "Chorister's Bell";
                 case Relic.BannerOfTheFallen: return "Banner of the Fallen";
                 case Relic.SharedVow: return "Shared Vow";
-                case Relic.RallyingBell: return "Rallying Bell";
                 case Relic.WhettedFang: return "Whetted Fang";
                 case Relic.ConvergentStar: return "Convergent Star";
                 case Relic.PlagueCenser: return "Plague Censer";
                 case Relic.CinderCrown: return "Cinder Crown";
-                case Relic.DuelistsRibbon: return "Duelist's Ribbon";
                 case Relic.HoundsCollar: return "Hound's Collar";
                 case Relic.BlackCandle: return "Black Candle";
-                case Relic.SaintsVial: return "Saint's Vial";
-                case Relic.Stormglass: return "Stormglass";
                 case Relic.MisersTooth: return "Miser's Tooth";
-                case Relic.QuickdrawTassel: return "Quickdraw Tassel";
                 case Relic.WellspringCup: return "Wellspring Cup";
                 case Relic.DancersTether: return "Dancer's Tether";
                 case Relic.LifelineRope: return "Lifeline Rope";
-                case Relic.HangmansHook: return "Hangman's Hook";
                 case Relic.RegicidePin: return "Regicide Pin";
                 case Relic.TrophyHook: return "Trophy Hook";
                 case Relic.BombersBandolier: return "Bomber's Bandolier";
@@ -200,36 +173,22 @@ namespace Deepbound.Loot
                 case Relic.GhostLantern: return "+12% move speed, and dodge recovers twice as fast.";
                 case Relic.ThornedMail: return "Melee attackers take 40% of their damage back.";
                 case Relic.HeartOfTheDeep: return "+25% maximum health.";
-                case Relic.BloodPact: return "+30% damage, but -25% maximum health.";
                 case Relic.ExecutionersCoin: return "+50% damage to enemies below 30% health.";
-                case Relic.WraithChain: return "Your kills burst in a ghostly nova that hurts enemies within 4 m.";
                 case Relic.WarlordsHorn: return "Your ultimate charges 50% faster, and casting it heals allies within 12 m by 25%.";
                 case Relic.WintersTooth: return "+25% damage to chilled enemies.";
-                case Relic.IronPsalter: return "You cannot be maddened, curses last half as long, and blows from 5 m or more hurt 15% less.";
-                case Relic.LongShadow: return "Shots fly 15% further and keep their full bite to the end; melee reaches a little further too.";
-                case Relic.PilgrimsPurse: return "Camp prices 15% lower, and every 10 gold you spend there comes back as an ember.";
-                case Relic.RootbreakerCharm: return "+50% damage while rooted or held; frost roots let go twice as fast and an Entling loses its grip after 3 s.";
-                case Relic.TallymansLedger: return "+20% gold (+10% per tier), and the far bell and the Tallyman come three minutes later for your party.";
-                case Relic.LamplightersOil: return "You can fight while carrying anything: the hand torch, a reliquary or a soul skull.";
                 case Relic.ChoristersBell: return "Each room cleared mends you 12%.";
                 case Relic.BannerOfTheFallen: return "You and allies within 8 m deal 8% more damage.";
                 case Relic.SharedVow: return "Your Health Potions also mend the nearest ally within 12 m for half as much.";
-                case Relic.RallyingBell: return "Whenever someone near you gets back up, everyone within 15 m gains +20% speed and +15% damage for 5 s.";
                 case Relic.WhettedFang: return "+10% critical chance, and your critical hits deal x2 instead of x1.75.";
                 case Relic.ConvergentStar: return "Convergences you take part in have a 50% larger radius and stun 50% longer.";
                 case Relic.PlagueCenser: return "Your hits on Blighted enemies restore 0.6% of your health.";
                 case Relic.CinderCrown: return "Enemies you kill leave a burning patch for 4 s that scorches and damages enemies inside it.";
-                case Relic.DuelistsRibbon: return "+25% damage to an enemy with no other enemy within 5 m of it.";
                 case Relic.HoundsCollar: return "+35% damage to enemies above 80% health.";
                 case Relic.BlackCandle: return "Each kill takes 0.6 s off your ability cooldowns.";
-                case Relic.SaintsVial: return "Health Potions also shield you for 15% of your max health for 6 s.";
-                case Relic.Stormglass: return "Dodging releases a shock that damages enemies within 3 m.";
                 case Relic.MisersTooth: return "+1% damage for every 40 gold you carry (up to +20%).";
-                case Relic.QuickdrawTassel: return "Your first strike within 3 s of swapping weapons deals 50% more damage.";
                 case Relic.WellspringCup: return "Kills restore 3% mana. Drinking a Health Potion restores 30% mana to you and allies within 12 m.";
                 case Relic.DancersTether: return "Dodging shields you and the nearest ally within 10 m for 10% of their health for 3 s. Dodge recovers 25% slower.";
                 case Relic.LifelineRope: return "You revive allies 35% faster, and you both gain a 12% shield for 6 s.";
-                case Relic.HangmansHook: return "Enemies holding a player take 35% more damage from you. A broken grip stuns the grabber for 1.5 s.";
                 case Relic.RegicidePin: return "+30% damage to room cores. Felling one heals you and allies within 16 m by 12%.";
                 case Relic.TrophyHook: return "Every second elite or champion you kill drops a Health Potion.";
                 case Relic.BombersBandolier: return "Thrown jars, urns and crates hit 60% harder and stun twice as long. Caltrops hit 60% harder.";
@@ -260,36 +219,22 @@ namespace Deepbound.Loot
                 case Relic.GhostLantern: return new Color(0.5f, 1f, 0.8f);
                 case Relic.ThornedMail: return new Color(0.4f, 0.65f, 0.3f);
                 case Relic.HeartOfTheDeep: return new Color(0.2f, 0.5f, 0.9f);
-                case Relic.BloodPact: return new Color(0.5f, 0f, 0.1f);
                 case Relic.ExecutionersCoin: return new Color(0.75f, 0.7f, 0.6f);
-                case Relic.WraithChain: return new Color(0.55f, 0.75f, 1f);
                 case Relic.WarlordsHorn: return new Color(0.85f, 0.45f, 0.2f);
                 case Relic.WintersTooth: return new Color(0.75f, 0.95f, 1f);
-                case Relic.IronPsalter: return new Color(0.7f, 0.7f, 0.75f);
-                case Relic.LongShadow: return new Color(0.35f, 0.3f, 0.5f);
-                case Relic.PilgrimsPurse: return new Color(0.75f, 0.55f, 0.3f);
-                case Relic.RootbreakerCharm: return new Color(0.5f, 0.75f, 0.3f);
-                case Relic.TallymansLedger: return new Color(0.62f, 1f, 0.7f);
-                case Relic.LamplightersOil: return new Color(1f, 0.7f, 0.35f);
                 case Relic.ChoristersBell: return new Color(1f, 0.85f, 0.45f);
                 case Relic.BannerOfTheFallen: return new Color(0.85f, 0.25f, 0.2f);
                 case Relic.SharedVow: return new Color(0.7f, 0.9f, 1f);
-                case Relic.RallyingBell: return new Color(0.85f, 0.65f, 0.35f);
                 case Relic.WhettedFang: return new Color(0.88f, 0.9f, 0.95f);
                 case Relic.ConvergentStar: return new Color(1f, 0.95f, 0.75f);
                 case Relic.PlagueCenser: return new Color(0.55f, 0.85f, 0.3f);
                 case Relic.CinderCrown: return new Color(1f, 0.5f, 0.18f);
-                case Relic.DuelistsRibbon: return new Color(0.9f, 0.2f, 0.35f);
                 case Relic.HoundsCollar: return new Color(0.7f, 0.5f, 0.3f);
                 case Relic.BlackCandle: return new Color(0.45f, 0.35f, 0.75f);
-                case Relic.SaintsVial: return new Color(0.95f, 0.95f, 0.8f);
-                case Relic.Stormglass: return new Color(0.4f, 0.85f, 1f);
                 case Relic.MisersTooth: return new Color(0.95f, 0.75f, 0.25f);
-                case Relic.QuickdrawTassel: return new Color(0.9f, 0.3f, 0.3f);
                 case Relic.WellspringCup: return new Color(0.3f, 0.55f, 1f);
                 case Relic.DancersTether: return new Color(0.75f, 0.9f, 1f);
                 case Relic.LifelineRope: return new Color(0.9f, 0.75f, 0.45f);
-                case Relic.HangmansHook: return new Color(0.7f, 0.25f, 0.25f);
                 case Relic.RegicidePin: return new Color(0.8f, 0.55f, 1f);
                 case Relic.TrophyHook: return new Color(0.95f, 0.55f, 0.3f);
                 case Relic.BombersBandolier: return new Color(1f, 0.6f, 0.2f);
@@ -313,7 +258,7 @@ namespace Deepbound.Loot
             bool solo = Player.PlayerLife.All.Count <= 1;
             for (int i = 0; i < 40; i++)
             {
-                var r = (Relic)UnityEngine.Random.Range(0, Count);
+                var r = All[UnityEngine.Random.Range(0, All.Length)];
                 if (Rolls(r, solo, UnityEngine.Random.value)) return r;
             }
             return Relic.HeartOfTheDeep;
@@ -324,24 +269,21 @@ namespace Deepbound.Loot
             bool solo = Player.PlayerLife.All.Count <= 1;
             for (int i = 0; i < 40; i++)
             {
-                var r = (Relic)rng.Next(Count);
+                var r = All[rng.Next(All.Length)];
                 if (Rolls(r, solo, (float)rng.NextDouble())) return r;
             }
             return Relic.HeartOfTheDeep;
         }
 
-        public enum Synergy { DeepWinter, Bloodbound, StormCaller, Reaper, Undying, WarBand, ColdSteel, LastLight, RebornInFlame }
+        public enum Synergy { DeepWinter, StormCaller, Reaper, Undying, ColdSteel, RebornInFlame }
 
         public static readonly (Synergy kind, Relic a, Relic b, string name, string text)[] Synergies =
         {
             (Synergy.DeepWinter, Relic.FrostCharm, Relic.WintersTooth, "Deep Winter", "chilled enemies take a further 20% from you"),
-            (Synergy.Bloodbound, Relic.VampiricFang, Relic.BloodPact, "Bloodbound", "your lifesteal rises to 12%"),
             (Synergy.StormCaller, Relic.ThunderSigil, Relic.EchoStone, "Storm Caller", "lightning strikes every 3rd hit"),
             (Synergy.Reaper, Relic.ExecutionersCoin, Relic.BerserkersBrand, "Reaper", "the execution threshold rises to 45%"),
             (Synergy.Undying, Relic.PhoenixFeather, Relic.HeartOfTheDeep, "Undying", "the Phoenix raises you at full health"),
-            (Synergy.WarBand, Relic.BannerOfTheFallen, Relic.RallyingBell, "War Band", "your banner reaches 12 m and lifts everyone 12%"),
             (Synergy.ColdSteel, Relic.FrostCharm, Relic.WhettedFang, "Cold Steel", "a crit on a chilled enemy shatters the chill for x1.4 more"),
-            (Synergy.LastLight, Relic.ConvergentStar, Relic.RallyingBell, "Last Light", "a Convergence revives downed allies inside it at 40% health"),
             (Synergy.RebornInFlame, Relic.CinderCrown, Relic.PhoenixFeather, "Reborn in Flame", "standing in your own burning patches restores 1.5% health every half second"),
         };
 
@@ -402,22 +344,8 @@ namespace Deepbound.Loot
 
             if (p.HasRelic(Relic.VampiricFang) && obj.TryGetComponent<Health>(out var fangHp) && fangHp.Fraction < 1f)
             {
-                fangHp.HealedBy(attackerId).ServerHeal(dealt * (Has(p, Synergy.Bloodbound) ? 0.12f : 0.06f) * p.RelicPower(Relic.VampiricFang));
+                fangHp.HealedBy(attackerId).ServerHeal(dealt * 0.06f * p.RelicPower(Relic.VampiricFang));
                 p.ServerRelicFired(Relic.VampiricFang);
-            }
-
-            if (!target.IsAlive && p.HasRelic(Relic.WraithChain))
-            {
-                resolvingProc = true;
-                try
-                {
-                    var at = target.transform.position;
-                    foreach (var foe in CombatQuery.Circle(at, 4f, Team.Enemies))
-                        foe.Tag("Wraith Chain").Ticking().ServerDamage(22f * p.RelicPower(Relic.WraithChain) * p.AttackMultiplier, at, attackerId);
-                    p.WraithNovaFxRpc(at);
-                    p.ServerRelicFired(Relic.WraithChain);
-                }
-                finally { resolvingProc = false; }
             }
 
             if (!tick && p.HasRelic(Relic.ThunderSigil) && (!LastLightning.TryGetValue(attackerId, out var lastBolt) || Time.time - lastBolt >= LightningGap))

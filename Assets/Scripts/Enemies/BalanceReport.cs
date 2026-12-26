@@ -100,7 +100,7 @@ namespace Deepbound.Enemies
             bool boss = b is BossBrain;
             bool heavy = b is BruteBrain || b is GargoyleBrain || b is MimicBrain;
 
-            float maxSwings = boss ? 160f : heavy ? 25f : 12f, minSwings = b is WardenBrain ? 30f : boss ? 50f : 1.6f;
+            float maxSwings = boss ? 160f : heavy ? 25f : 12f, minSwings = b is BossBrain { OpensAct: true } ? 30f : boss ? 50f : 1.6f;
             if (row.SwingsToKill > maxSwings) row.Flag = "TANKY";
             else if (row.SwingsToKill < minSwings) row.Flag = "FRAGILE";
             if (b.BaseDamage > 0f && row.HitsToDown < (boss ? 3f : 4f)) row.Flag = (row.Flag != null ? row.Flag + "+" : "") + "BRUTAL";
@@ -114,24 +114,23 @@ namespace Deepbound.Enemies
             HollowKingBrain => 5,
             CardinalBrain => 7,
             UnsungBrain => World.DungeonDirector.FinalDepth,
-            WardenBrain w => w.Act * 2,
+            MotherMarrowBrain => 0,
+            LanternFisherBrain => 2,
+            TwiceCrownedBrain => 4,
+            MirrorNunBrain => 6,
+            ChoirmasterBrain => 8,
             _ => -1,
         };
 
         private static int DeepestFloor(EnemyBrain b) => b switch
         {
-            MotherMarrowBrain => 1,
-            LanternFisherBrain => 3,
-            TwiceCrownedBrain => 5,
-            MirrorNunBrain or VharothBrain or ReliquaryBrain => 7,
+            VharothBrain or ReliquaryBrain => 7,
             _ => BossFloor(b),
         };
 
-        private static readonly float[] WardenHeaviest = { 1.6f, 1.4f, 1.2f, 1.3f, 1.5f };
-
         public static float HeaviestHit(EnemyBrain b) => b switch
         {
-            WardenBrain w => WardenHeaviest[Mathf.Clamp(w.Act, 0, WardenHeaviest.Length - 1)],
+            ChoirmasterBrain => 1.3f,
             GravewardenBrain => GravewardenBrain.ChargeHit,
             TideLichBrain => 1.1f,
             HollowKingBrain => HollowKingBrain.SlamHit,

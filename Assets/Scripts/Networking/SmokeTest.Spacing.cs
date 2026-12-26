@@ -41,7 +41,6 @@ namespace Deepbound.Networking
             "Phoenix", "Chandelier", "NetworkPlayer", "DungeonDirector", "TrainingDummy", "RangeTarget", "CampCat", "CampFolk"
         };
 
-        private static readonly HashSet<string> SpaceDevils = new HashSet<string> { "ImpBrain", "FiendBrain", "SundererBrain", "TormentorBrain" };
 
         private static readonly HashSet<string> SpaceMounted = new HashSet<string>
         {
@@ -50,7 +49,7 @@ namespace Deepbound.Networking
 
         private static readonly HashSet<string> SpacePoints = new HashSet<string>
         {
-            "LootDrop", "GearDrop", "QuestTrinket", "QuestCargo", "HandTorch", "SoulSkull", "ScaleWeight", "ShaftCat", "StatDraught"
+            "LootDrop", "GearDrop", "QuestCargo", "HandTorch", "SoulSkull", "ScaleWeight", "ShaftCat", "StatDraught"
         };
 
         private static string SpaceName(NetworkObject no)
@@ -299,7 +298,7 @@ namespace Deepbound.Networking
                 for (int i = 0; i < rays && !ground; i++) ground = spaceRays[i].collider != null && !spaceRays[i].collider.transform.IsChildOf(t.Root);
                 if (!ground) faults.Add(new SpaceFault(t.Name + " over the void", at, t.Role == SpaceRole.Enemy));
                 var room = Occupancy.RoomOf(at);
-                if (DungeonDirector.InLava(at) || (room != null && DungeonLayout.InLavaPool(room, at))) faults.Add(new SpaceFault(t.Name + " in lava", at, t.Role == SpaceRole.Enemy, SpaceDevils.Contains(t.Name)));
+                if (DungeonDirector.InLava(at) || (room != null && DungeonLayout.InLavaPool(room, at))) faults.Add(new SpaceFault(t.Name + " in lava", at, t.Role == SpaceRole.Enemy, t.Root.TryGetComponent<EnemyBrain>(out var wader) && wader.WadesLava));
                 if (t.Role == SpaceRole.Solid && room != null && DungeonLayout.NearDoor(room, at, 1.5f)) faults.Add(new SpaceFault(t.Name + " in a doorway", at));
             }
             var pieces = Occupancy.Pieces;
@@ -623,6 +622,7 @@ namespace Deepbound.Networking
                     leftOutAll += leftOut.Count;
                     Debug.Log("[Gallery] dressing refused floor " + label + SpaceRefusals(refused));
                     Debug.Log("[Gallery] unsettled foes floor " + label + SpaceRefusals(unsettled));
+                    if (DungeonDirector.MoltenNow) Debug.Log("[Gallery] lava beds floor " + label + LavaBeds());
                     Debug.Log("[Gallery] foes left out floor " + label + SpaceRefusals(leftOut) + " (of " + (leftOut.Count + SpaceFoeCount()) + ")");
                     Debug.Log("[Gallery] door network floor " + label + Occupancy.JoinRefusals + " spots refused, " + Occupancy.Unjoined.Count + " placed off it"
                         + (Occupancy.Unjoined.Count > 0 ? " - " + string.Join("; ", Occupancy.Unjoined) : ""));

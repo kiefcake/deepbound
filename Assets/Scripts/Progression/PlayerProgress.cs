@@ -21,11 +21,7 @@ namespace Deepbound.Progression
 
         public readonly NetworkVariable<int> Sigils = new NetworkVariable<int>();
 
-        public readonly NetworkVariable<bool> CatPeed = new NetworkVariable<bool>();
-
         public readonly NetworkVariable<bool> CatWhisker = new NetworkVariable<bool>();
-
-        public readonly NetworkVariable<int> Grudges = new NetworkVariable<int>();
 
         private System.Collections.IEnumerator AddPrayerLast()
         {
@@ -81,31 +77,7 @@ namespace Deepbound.Progression
             UI.GameHud.ShowCombo(at + Vector3.up * 0.5f, "THE PRAYER HOLDS", new Color(1f, 0.88f, 0.55f));
             UI.GameHud.Feed("Brother Aldric's prayer holds: " + who + " is still standing (at 1 health). Money well spent.", new Color(1f, 0.85f, 0.55f));
         }
-        public const int MaxGrudge = 4;
-
-        public int Grudge(World.FolkId who) => (Grudges.Value >> ((int)who * 3)) & 7;
-
-        private void SetGrudge(World.FolkId who, int level)
-        {
-            int shift = (int)who * 3;
-            Grudges.Value = (Grudges.Value & ~(7 << shift)) | (Mathf.Clamp(level, 0, MaxGrudge) << shift);
-        }
-
-        public int ServerAddGrudge(World.FolkId who)
-        {
-            int level = Mathf.Min(MaxGrudge, Grudge(who) + 1);
-            SetGrudge(who, level);
-            return level;
-        }
-
-        public void ServerEaseGrudges()
-        {
-            for (int i = 0; i <= (int)World.FolkId.Peddler; i++) SetGrudge((World.FolkId)i, Grudge((World.FolkId)i) - 1);
-        }
-
-        public float PriceMultiplier(Shop.Vendor vendor) => (1f + 0.25f * Grudge(VendorFolk(vendor))) * World.DungeonDirector.OmenPrices
-            * (World.DungeonDirector.InLobby ? World.DungeonDirector.FavourPriceScale(VendorFolk(vendor)) : 1f)
-            * (HasRelic(Relic.PilgrimsPurse) && World.DungeonDirector.InLobby ? Mathf.Max(0.55f, 1f - 0.15f * RelicPower(Relic.PilgrimsPurse)) : 1f);
+        public float PriceMultiplier(Shop.Vendor vendor) => World.DungeonDirector.InLobby ? World.DungeonDirector.FavourPriceScale(VendorFolk(vendor)) : 1f;
 
         public static World.FolkId VendorFolk(Shop.Vendor vendor) => vendor == Shop.Vendor.Smith ? World.FolkId.Hobb : vendor == Shop.Vendor.Shrine ? World.FolkId.Aldric
             : vendor == Shop.Vendor.Carriage ? World.FolkId.Corwin : vendor == Shop.Vendor.Yard ? World.FolkId.Brann : vendor == Shop.Vendor.Runewright ? World.FolkId.Ysolde
@@ -126,29 +98,8 @@ namespace Deepbound.Progression
             RunLog.Note("action", "TakeQuest" + " " + who, this);
             var d = World.DungeonDirector.Instance;
             if (d == null || !World.DungeonDirector.InLobby || !World.FolkPlaces.InReach((World.FolkId)who, transform.position, 2f)) return;
-            if (Grudge((World.FolkId)who) >= 3) return;
             d.ServerTakeQuest((World.FolkId)who, name);
         }
-
-        public int AmendsCost(Shop.Vendor vendor)
-        {
-            return Grudge(VendorFolk(vendor)) * 30;
-        }
-
-        [Rpc(SendTo.Server)]
-        public void AmendsRpc(Shop.Vendor vendor)
-        {
-            RunLog.Note("action", "Amends" + " " + vendor, this);
-            int cost = AmendsCost(vendor);
-            if (cost <= 0 || Gold.Value < cost || !Shop.InReach(vendor, transform.position, 1f)) return;
-            Gold.Value -= cost;
-            var who = VendorFolk(vendor);
-            SetGrudge(who, 0);
-            AmendsMadeRpc((byte)who);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void AmendsMadeRpc(byte who) => UI.CampChatter.Forgiven((World.FolkId)who, name);
 
         [Rpc(SendTo.Owner)]
         public void FeatRpc(byte feat)
@@ -162,7 +113,7 @@ namespace Deepbound.Progression
                 if (life != null && life.OwnerClientId == clientId && life.TryGetComponent<PlayerProgress>(out var p)) return p;
             return null;
         }
-        public const float CatPeeHealth = 0.95f, WhiskerEvade = 0.01f;
+        public const float WhiskerEvade = 0.01f;
 
         public void ServerCatVerdict(bool petted)
         {
@@ -514,32 +465,7 @@ namespace Deepbound.Progression
         {
             World.DungeonDirector.Instance?.TutorialOnDodge();
             if (Wears(GearId.GraveclothMantle)) dodgeStrikeUntil = Time.time + 2f;
-            if (HasRelic(Relic.Stormglass)) ServerStormglass();
             ServerOnDodgeRelics();
-        }
-
-        public int ServerStormglass()
-        {
-            if (!IsServer) return 0;
-            int struck = 0;
-            var at = transform.position + Vector3.up;
-            foreach (var foe in CombatQuery.Circle(transform.position, Relics.StormglassRadius, Team.Enemies))
-            {
-                foe.Tag("Stormglass").Ticking().ServerDamage(Relics.StormglassDamage * RelicPower(Relic.Stormglass) * AttackMultiplier, at, NetworkObjectId);
-                struck++;
-            }
-            StormglassFxRpc(transform.position);
-            ServerRelicFired(Relic.Stormglass);
-            return struck;
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void StormglassFxRpc(Vector3 at)
-        {
-            var c = Relics.GemColor(Relic.Stormglass);
-            Art.Vfx.Ring(at + Vector3.up * 0.1f, Relics.StormglassRadius, c, 0.3f);
-            Art.Vfx.Embers(at + Vector3.up * 0.8f, 10, c, 4f, 0.04f, 0.35f);
-            Art.Sfx.Play(Art.Sound.Shatter, at + Vector3.up, 0.6f, 1.7f);
         }
 
         public const float PerfectStrikeSeconds = 2f, PerfectStrikeMultiplier = 1.3f;
@@ -712,7 +638,7 @@ namespace Deepbound.Progression
             return Mathf.Max(0f, Class.BaseStats[i] + bonus + Gear.StatValue(Armor.Value, stat) + Gear.StatValue(Charm.Value, stat));
         }
 
-        public float RangeMultiplier => 1f + 0.05f * WeaponLevel.Value + (HasRelic(Relic.LongShadow) ? RelicPower(Relic.LongShadow) * 0.15f : 0f);
+        public float RangeMultiplier => 1f + 0.05f * WeaponLevel.Value;
 
         public float ReachMultiplier => 1f + (RangeMultiplier - 1f) * 0.5f;
 
@@ -729,7 +655,6 @@ namespace Deepbound.Progression
                 if (WeaponLevel.Value >= World.Anvil.AscendedLevel) m *= World.Anvil.AscendedDamage;
                 m *= 1f + World.Anvil.HoneDamage * Hones.Value;
                 if (HasRelic(Relic.BerserkersBrand) && health.Fraction < 0.5f) m *= 1f + 0.4f * RelicPower(Relic.BerserkersBrand);
-                if (HasRelic(Relic.BloodPact)) m *= 1f + 0.3f * RelicPower(Relic.BloodPact);
                 if (Rallied) m *= 1f + 0.15f * RallyPower.Value;
                 if (Pouch != null && Pouch.Bloodfury) m *= RareItems.BloodfuryDamage;
                 if (Wears(GearId.MartyrsShell)) m *= 1f + MartyrDamage * (1f - health.Fraction);
@@ -756,8 +681,7 @@ namespace Deepbound.Progression
             * (Player.PlayerLife.IsDragging(NetworkObjectId) ? Player.PlayerLife.DragSpeed : 1f)
             * SpeedBonus(BuildSpeedScale);
 
-        public float CooldownMultiplier => (1f - CooldownCut)
-            * World.DungeonDirector.OmenCooldown;
+        public float CooldownMultiplier => 1f - CooldownCut;
 
         public const float MaxCooldownCut = 0.8f;
 
@@ -784,8 +708,7 @@ namespace Deepbound.Progression
             kit?.ShaveCooldowns(seconds);
         }
 
-        public float GoldMultiplier => 1f + (HasRelic(Relic.GildedSkull) ? 0.25f + 0.1f * RelicTier(Relic.GildedSkull) : 0f) + (Blessed(Blessing.Fortune) ? 0.5f : 0f)
-            + (HasRelic(Relic.TallymansLedger) ? 0.2f + 0.1f * RelicTier(Relic.TallymansLedger) : 0f);
+        public float GoldMultiplier => 1f + (HasRelic(Relic.GildedSkull) ? 0.25f + 0.1f * RelicTier(Relic.GildedSkull) : 0f) + (Blessed(Blessing.Fortune) ? 0.5f : 0f);
 
         private static Relic IdOf(byte b) => Relics.IdOf(b);
         private static int TierOf(byte b) => Relics.TierOf(b);
@@ -834,6 +757,7 @@ namespace Deepbound.Progression
 
         public bool CanTakeRelic(Relic r)
         {
+            if (!Relics.Exists((int)r)) return false;
             if (HasRelic(r)) return Relics.Scales(r) && RelicTier(r) < Relics.MaxTier;
             if (relics.Count < Relics.MaxCarried) return true;
             for (int i = 0; i < relics.Count; i++) if (Relics.Scales(RelicAt(i)) && RelicTierAt(i) < Relics.MaxTier) return true;
@@ -876,7 +800,7 @@ namespace Deepbound.Progression
             byte b = relics[index];
             var r = RelicAt(index);
             relics.RemoveAt(index);
-            if (r == Relic.HeartOfTheDeep || r == Relic.BloodPact) OnStatsChangedServer(StatType.HP);
+            if (r == Relic.HeartOfTheDeep) OnStatsChangedServer(StatType.HP);
             var at = transform.position + transform.forward * 1.1f + Vector3.up * 0.1f;
             var drop = World.DungeonDirector.Instance.ServerDropLootGet(at, LootKind.Relic, b, transform.position, settle: true, fixedSum: true);
             if (drop != null) drop.SetDownBy = NetworkObjectId;
@@ -904,7 +828,7 @@ namespace Deepbound.Progression
             gone = RelicAt(idx);
             int tier = RelicTierAt(idx);
             relics.RemoveAt(idx);
-            if (gone == Relic.HeartOfTheDeep || gone == Relic.BloodPact) OnStatsChangedServer(StatType.HP);
+            if (gone == Relic.HeartOfTheDeep) OnStatsChangedServer(StatType.HP);
             got = gone;
             for (int tries = 0; tries < 60; tries++)
             {
@@ -935,7 +859,7 @@ namespace Deepbound.Progression
                 return true;
             }
             relics.Add(Relics.Pack(r, tier));
-            if (r == Relic.HeartOfTheDeep || r == Relic.BloodPact) OnStatsChangedServer(StatType.HP);
+            if (r == Relic.HeartOfTheDeep) OnStatsChangedServer(StatType.HP);
             RelicGainedRpc((byte)r);
 
             for (int i = 0; i < Relics.Synergies.Length; i++)
@@ -1023,12 +947,6 @@ namespace Deepbound.Progression
             if (HasEdge(Edge.Stalwart)) damage *= Edges.StalwartTaken;
             damage *= BuildIncomingScale * PathTriads.Incoming(this, attackerPosition);
             damage = PathTriads.Absorb(this, damage);
-
-            if (damage > 0f && HasRelic(Relic.IronPsalter) && Vector3.Distance(attackerPosition, transform.position) >= 5f)
-            {
-                damage *= 1f - 0.15f * RelicPower(Relic.IronPsalter);
-                ServerRelicFired(Relic.IronPsalter);
-            }
             return damage;
         }
 
@@ -1071,7 +989,7 @@ namespace Deepbound.Progression
                 BulwarkFxRpc();
             }
 
-            if (Wears(GearId.AldousOath))
+            if (Wears(GearId.TwinKingsMail))
             {
                 var to = attackerPosition - transform.position;
                 to.y = 0f;
@@ -1090,7 +1008,7 @@ namespace Deepbound.Progression
                 }
                 if (striker != null) striker.Tag("Retribution").ServerDamage(damage * Edges.RetributionShare, transform.position, NetworkObjectId);
             }
-            if ((Wears(GearId.DrownedKnightsMail) || Wears(GearId.GorrsHide)) && (attackerPosition - transform.position).sqrMagnitude < 16f)
+            if ((Wears(GearId.FishersOilskin) || Wears(GearId.VeylesVeil)) && (attackerPosition - transform.position).sqrMagnitude < 16f)
             {
                 Health striker = null;
                 float best = 2.5f;
@@ -1102,8 +1020,8 @@ namespace Deepbound.Progression
                 }
                 if (striker != null)
                 {
-                    if (Wears(GearId.DrownedKnightsMail)) striker.ServerChill(2.5f);
-                    if (Wears(GearId.GorrsHide)) { striker.Tag("PlayerProgress").ServerDamage(15f * AttackMultiplier, transform.position, NetworkObjectId); RotFxRpc(striker.Center); }
+                    if (Wears(GearId.FishersOilskin)) striker.ServerChill(2.5f);
+                    if (Wears(GearId.VeylesVeil)) { striker.Tag("PlayerProgress").ServerDamage(15f * AttackMultiplier, transform.position, NetworkObjectId); GlassFxRpc(striker.Center); }
                 }
             }
             if (Wears(GearId.AshenShroud) && Time.time >= shroudReadyAt && (health.Current.Value - damage) / Mathf.Max(1f, health.Max.Value) < 0.3f)
@@ -1184,15 +1102,6 @@ namespace Deepbound.Progression
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        public void WraithNovaFxRpc(Vector3 at)
-        {
-            var ghost = new Color(0.55f, 0.75f, 1f);
-            Art.Sfx.Play(Art.Sound.Whisper, at + Vector3.up, 0.7f, 0.7f);
-            Art.Vfx.Ring(at, 4f, ghost, 0.4f);
-            Art.Vfx.Embers(at + Vector3.up * 0.6f, 10, ghost, 3.5f, 0.05f, 0.6f);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
         private void BellFxRpc()
         {
             Art.Sfx.Play(Art.Sound.Slam, transform.position + Vector3.up, 0.8f, 1.4f);
@@ -1256,7 +1165,7 @@ namespace Deepbound.Progression
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void RotFxRpc(Vector3 at) => Art.Vfx.Embers(at, 8, new Color(0.55f, 0.9f, 0.25f), 3f, 0.05f, 0.5f);
+        private void GlassFxRpc(Vector3 at) => Art.Vfx.Embers(at, 8, new Color(0.85f, 0.75f, 1f), 3f, 0.05f, 0.5f);
 
         [Rpc(SendTo.ClientsAndHost)]
         private void BulwarkFxRpc() => Art.Sfx.Play(Art.Sound.Block, transform.position + Vector3.up, 1f, 0.7f);
@@ -1657,11 +1566,6 @@ namespace Deepbound.Progression
             {
                 RunLog.Note("buy", vendor + ": " + item.Name + " (" + item.Price + "g)", this);
                 Gold.Value -= item.Price;
-                if (HasRelic(Relic.PilgrimsPurse) && World.DungeonDirector.InLobby)
-                {
-                    ServerAddEmbers(item.Price / 10);
-                    ServerRelicFired(Relic.PilgrimsPurse);
-                }
                 PurchasedRpc();
             }
         }
@@ -1743,9 +1647,7 @@ namespace Deepbound.Progression
             UltChoice.Value = 0;
             Armor.Value = default;
             bag.Clear();
-            CatPeed.Value = false;
             CatWhisker.Value = false;
-            Grudges.Value = 0;
             PrayedFor.Value = false;
             Drills.Value = 0;
             Parts.Value = 0;
@@ -1798,9 +1700,7 @@ namespace Deepbound.Progression
         {
             float hp = Stats.GetValue(StatType.HP);
             if (HasRelic(Relic.HeartOfTheDeep)) hp *= 1f + 0.25f * RelicPower(Relic.HeartOfTheDeep);
-            if (HasRelic(Relic.BloodPact)) hp *= 0.75f;
             if (Blessed(Blessing.Vigor)) hp *= 1.25f;
-            if (CatPeed.Value) hp *= CatPeeHealth;
             if (MirrorCursed.Value) hp *= MirrorHealth;
             hp *= BuildHealthScale;
             if (HasEdge(Edge.Bastion)) hp *= 1f + Edges.BastionHealth;

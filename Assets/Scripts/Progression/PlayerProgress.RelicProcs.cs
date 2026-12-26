@@ -10,22 +10,8 @@ namespace Deepbound.Progression
     {
         private const float BondCueGap = 1.5f;
 
-        private float swapStrikeUntil, bondCueReadyAt;
+        private float bondCueReadyAt;
         private bool magpieCurioSpent;
-
-        public void ServerOnWeaponSwap()
-        {
-            if (!IsServer || !HasRelic(Relic.QuickdrawTassel)) return;
-            swapStrikeUntil = Time.time + RelicProcs.SwapWindow;
-            RelicBurstFxRpc((byte)Relic.QuickdrawTassel, transform.position + Vector3.up * 0.9f, 1f);
-        }
-
-        public bool ServerConsumeSwapStrike()
-        {
-            if (Time.time > swapStrikeUntil) return false;
-            swapStrikeUntil = 0f;
-            return true;
-        }
 
         public void ServerOnDodgeRelics()
         {

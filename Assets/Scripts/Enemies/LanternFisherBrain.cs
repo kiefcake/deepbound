@@ -7,12 +7,14 @@ using UnityEngine;
 
 namespace Deepbound.Enemies
 {
-    public class LanternFisherBrain : LairBrain
+    public class LanternFisherBrain : ArenaBossBrain
     {
         public override string DisplayName => "The Lantern Fisher";
         public override string Epithet => "That Which Waits Under the Stair";
         public override string LastWords => "Such... a pretty... light...";
         public override string Hint => "The lure can be struck.";
+        public override Progression.Deeds.Deed Deed => Progression.Deeds.Deed.LanternFisher;
+        protected override float FuryAfter => 240f;
         protected override float VisualScale => 1.7f;
         private static readonly float[] FisherGates = { 0.6f, 0.25f };
         protected override float[] PhaseGates => FisherGates;
@@ -40,7 +42,7 @@ namespace Deepbound.Enemies
         public const float BiteRadius = 1.9f, BiteTell = 0.6f, BiteEvery = 1.2f, FirstBite = 1f;
         public const float BreachLength = 7f, BreachSpeed = 14f, BreachTell = 1f, BreachWidth = 2.2f, BreachHop = 1.6f, BreachDip = 0.8f;
         public const int FlushStrikes = 3;
-        public const float HookCast = 0.5f, HookWidth = 1f, HookReach = 14f, HookMissRecover = 1f;
+        public const float HookCast = 0.5f, HookWidth = 1f, HookReach = 14f, HookMissRecover = 1f, ReelLineGap = 1.2f, ReelLineLow = 0.2f, ReelLineWidth = 0.02f;
         public const float ReelBiteTell = 0.6f, ReelBiteRadius = 2.2f, ReelBiteAhead = 1.6f, ReelPullEvery = 0.1f, ReelSlack = 2.2f, ReelPull = 6f, DeepReelPull = 7.5f;
         public const float ReelBreakShare = 0.05f, DeepReelBreakShare = 0.06f, ReelBreakStagger = 1f, ReelRecover = 0.6f;
         public const float BiteWindup = 0.55f, BiteArc = 70f, BiteReach = 3.2f, BiteHold = 0.4f, BitePunish = 1.4f, BiteMaxRange = 4f;
@@ -239,6 +241,11 @@ namespace Deepbound.Enemies
                 LoopsDone++;
             }
             if (at == null || !at.Targetable) at = NearestStanding(from);
+            if (at != null && FlatDistance(at.transform.position) < attackRange * RoomShare)
+            {
+                from = Beside(at.transform.position, from);
+                Warp(from);
+            }
             var dir = transform.forward;
             if (at != null)
             {
@@ -329,7 +336,7 @@ namespace Deepbound.Enemies
 
         protected override void Update()
         {
-            if (IsServer && !IsDead && Engaged.Value) TickStages();
+            if (IsServer && !IsDead && Engaged) TickStages();
             base.Update();
             UpdateLook();
         }
@@ -639,16 +646,21 @@ namespace Deepbound.Enemies
             if (Hooked.Value != ulong.MaxValue) foreach (var p in PlayerLife.All) if (p != null && p.NetworkObjectId == Hooked.Value) hooked = p;
             if (hooked != null && !IsDead)
             {
-                if (line == null) { line = MeshKit.Part(null, "ReelLine", MeshKit.Box(Vector3.one), Mat.Glow, Vector3.zero).transform; GlowPart(line.gameObject, LureColor * 1.2f); }
+                if (line == null) { line = MeshKit.Part(null, "ReelLine", ReelLineMesh, Mat.Glow, Vector3.zero).transform; GlowPart(line.gameObject, LureColor * 0.5f); }
                 var a = lantern != null && lantern.gameObject.activeInHierarchy ? lantern.position : transform.position + Vector3.up * 2.2f;
                 var b = hooked.transform.position + Vector3.up * 1.1f;
+                // The hooked player sees it end low and ahead of them: run to the chest, it would pass above the view once the boss is close.
+                if (hooked.IsOwner) b += Vector3.ProjectOnPlane(a - b, Vector3.up).normalized * ReelLineGap + Vector3.down * ReelLineLow;
                 line.gameObject.SetActive(true);
-                line.position = (a + b) / 2f;
-                line.rotation = Quaternion.LookRotation(b - a);
-                line.localScale = new Vector3(0.035f, 0.035f, Vector3.Distance(a, b));
+                line.position = b;
+                line.rotation = Quaternion.FromToRotation(Vector3.up, a - b);
+                line.localScale = new Vector3(ReelLineWidth, Vector3.Distance(a, b), ReelLineWidth);
             }
             else if (line != null) line.gameObject.SetActive(false);
         }
+
+        // Thin at the hooked player, whose camera it ends beside, and thick enough to see at the boss.
+        private static Mesh ReelLineMesh => MeshKit.Lathe("reelLine", new[] { new Vector2(0.2f, 0f), new Vector2(1f, 1f) }, 5);
 
         private Transform BuildLure(string name)
         {
@@ -717,18 +729,9 @@ namespace Deepbound.Enemies
 
         protected override void DressRig(HumanoidRig rig)
         {
-            if (rig.Head == null) return;
-
-            var stalk = MeshKit.Pivot(rig.Head, "Stalk", new Vector3(0f, 0.2f, 0.05f));
-            for (int i = 0; i < 6; i++)
-                MeshKit.Part(stalk, "Seg", MeshKit.Cylinder(0.04f - i * 0.004f, 0.035f - i * 0.004f, 0.22f, 6), Mat.Bone, new Vector3(0f, 0.1f + i * 0.17f, 0.04f + i * i * 0.025f), new Vector3(10f + i * 14f, 0f, 0f));
-            var lamp = MeshKit.Part(stalk, "Lantern", MeshKit.Ball(0.1f, 8, 6), Mat.Glow, new Vector3(0f, 1.05f, 0.95f));
-            lanternGlow = GlowPart(lamp, LureColor * 1.6f);
-            lantern = lamp.transform;
-            for (int i = 0; i < 9; i++)
-                MeshKit.Part(rig.Head, "Tooth", MeshKit.Cylinder(0.018f, 0f, 0.11f, 4), Mat.Bone, new Vector3(-0.12f + i * 0.03f, -0.08f, 0.16f), new Vector3(180f, 0f, 0f));
-
-            GuardianKit.Fisher(rig);
+            lanternGlow = BossArt.LanternFisher(rig);
+            lantern = lanternGlow.transform;
+            ArtLibrary.SetGlow(lanternGlow, LureColor * 1.6f);
             restGlow = rig.GlowColor;
             if (IsSpawned && Form.Value >= 1) ApplyForm(rig, Form.Value);
         }
@@ -737,6 +740,7 @@ namespace Deepbound.Enemies
         {
             bool dark = form >= 1;
             if (lanternGlow != null) ArtLibrary.SetGlow(lanternGlow, LureColor * (dark ? 0.2f : 1.6f));
+            BossArt.LightSpots(rig, dark);
             rig.GlowColor = dark ? restGlow * 1.2f : restGlow;
             rig.RefreshGlow();
         }

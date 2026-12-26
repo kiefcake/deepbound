@@ -9,12 +9,14 @@ using UnityEngine.AI;
 
 namespace Deepbound.Enemies
 {
-    public class TwiceCrownedBrain : LairBrain
+    public class TwiceCrownedBrain : ArenaBossBrain
     {
         public override string DisplayName => "The Twice-Crowned";
         public override string Epithet => "Two Kings of One Throne";
         public override string LastWords => "Which... of us... was real...?";
         public override string Hint => "Only the crowned king bleeds.";
+        public override Progression.Deeds.Deed Deed => Progression.Deeds.Deed.TwiceCrowned;
+        protected override float FuryAfter => 285f;
         protected override float VisualScale => 1.5f;
         private static readonly float[] TwinGates = { 0.66f, 0.33f };
         protected override float[] PhaseGates => IsEcho ? System.Array.Empty<float>() : TwinGates;
@@ -40,7 +42,7 @@ namespace Deepbound.Enemies
         public const float TwinGap = 50f, TwinRingEvery = 5f, TwinRingCue = 0.8f, TwinRingFirst = 2.5f;
         public const float ExchangeSpeed = 18f, ExchangeTell = 1f, ExchangeWidth = 1.6f, ExchangeHit = 0.4f;
         public const float ChargeEvery = 12f, ChargeFirst = 4f, ChargeSpeed = 15f, ChargeTell = 0.9f, ReturnTell = 0.4f, ChargeWidth = 1.6f, ChargeHit = 1f, ChargeOvershoot = 4f, ChargeMax = 16f, ChargeNear = 2f, ReturnOffset = 20f, ChargePunish = 1.2f;
-        public const float StepBehind = 2f, StepTell = 0.6f, StepVanish = 0.5f, StepRadius = 2f, StepEvery = 5f, StepNear = 4.5f, StepFar = 14f, ShadowStepShare = 0.4f, MergedStepShare = 0.2f;
+        public const float StepBehind = 2.3f, StepTell = 0.6f, StepVanish = 0.5f, StepRadius = 2f, StepEvery = 5f, StepNear = 4.5f, StepFar = 14f, ShadowStepShare = 0.4f, MergedStepShare = 0.2f;
         public const float MergeVanish = 0.6f, MergeSeconds = 2.6f, GateHold = 1.4f;
 
         public readonly NetworkVariable<bool> Crowned = new NetworkVariable<bool>(true);
@@ -233,7 +235,7 @@ namespace Deepbound.Enemies
                 {
                     if (Master == null || !Master.IsSpawned) { Shatter(false); return; }
                 }
-                else if (Engaged.Value && !Dormant) TickThrone();
+                else if (Engaged && !Dormant) TickThrone();
             }
             base.Update();
             UpdateCrown();
@@ -597,7 +599,7 @@ namespace Deepbound.Enemies
         private void UpdateCrown()
         {
             if (Rig == null || Rig.Head == null) return;
-            if (crown == null) BuildCrown();
+            if (crown == null) return;
             bool ghost = Time.time < ghostUntil && !IsDead;
             bool wear = (Crowned.Value && !IsDead) || ghost;
             if (crown.gameObject.activeSelf != wear) crown.gameObject.SetActive(wear);
@@ -608,20 +610,10 @@ namespace Deepbound.Enemies
             crownLight.intensity = faint ? 1.4f : Time.time < flareUntil ? 5f : 2.6f + Mathf.Sin(Time.time * 3f) * 0.5f;
         }
 
-        private void BuildCrown()
+        private void BuildCrown(HumanoidRig rig)
         {
-            crown = MeshKit.Pivot(Rig.Head, "LairCrown", new Vector3(0f, 0.3f, 0f));
-            TintPart(MeshKit.Part(crown, "Band", MeshKit.Cylinder(0.22f, 0.23f, 0.1f, 12), Mat.Marble, Vector3.zero), CrownGold);
-            for (int i = 0; i < 5; i++)
-            {
-                var dir = Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward;
-                TintPart(MeshKit.Part(crown, "Point", MeshKit.Cylinder(0.05f, 0f, 0.24f, 4), Mat.Marble, dir * 0.2f + Vector3.up * 0.1f), CrownGold);
-                GlowPart(MeshKit.Part(crown, "Tip", MeshKit.Ball(0.035f, 6, 4), Mat.Glow, dir * 0.2f + Vector3.up * 0.36f), CrownGold * 2f);
-            }
-            GlowPart(MeshKit.Part(crown, "Gem", MeshKit.Ball(0.05f, 8, 6), Mat.Glow, new Vector3(0f, 0.05f, 0.23f)), CrownGold * 2.2f);
-            halo = MeshKit.Pivot(crown, "Halo", new Vector3(0f, 0.62f, 0f));
-            for (int i = 0; i < 12; i++)
-                GlowPart(MeshKit.Part(halo, "Mote", MeshKit.Ball(0.04f, 6, 4), Mat.Glow, Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * 0.42f), CrownGold * 1.8f);
+            crown = rig.Head.Find(BossArt.TwinCrown);
+            halo = crown.Find(BossArt.TwinHalo);
             var lamp = new GameObject("CrownLight");
             lamp.transform.SetParent(crown, false);
             lamp.transform.localPosition = Vector3.up * 0.5f;
@@ -647,53 +639,13 @@ namespace Deepbound.Enemies
 
         protected override void ApplyForm(HumanoidRig rig, byte form)
         {
-            if (form < 1 || IsEcho || rig == null || rig.Torso == null || rig.Head == null || rig.Torso.Find("AsOneSeam") != null) return;
-            var root = rig.transform;
-            foreach (var r in rig.GetComponentsInChildren<Renderer>())
-            {
-                if (r.sharedMaterial == null || r.sharedMaterial.name.Contains("Glow") || (crown != null && r.transform.IsChildOf(crown))) continue;
-                if (root.InverseTransformPoint(r.bounds.center).x < -0.04f) ArtLibrary.Tint(r, ShadowArmour);
-            }
-            var violet = ShadowViolet * 1.4f;
-            GlowPart(MeshKit.Part(rig.Torso, "AsOneSeam", MeshKit.Box(new Vector3(0.035f, 0.95f, 0.035f)), Mat.Glow, new Vector3(0f, 0f, 0.27f)), violet);
-            if (rig.ArmL != null)
-                for (int i = 0; i < 3; i++)
-                    GlowPart(MeshKit.Part(rig.ArmL, "AsOneEmber", MeshKit.Ball(0.05f, 6, 4), Mat.Glow, new Vector3(-0.08f, -0.15f - i * 0.22f, 0.06f)), violet);
-            var eye = rig.Head.Find("EyeL");
-            if (eye != null && eye.TryGetComponent<Renderer>(out var er))
-            {
-                if (rig.GlowRenderers != null) rig.GlowRenderers = System.Array.FindAll(rig.GlowRenderers, g => g != er);
-                ArtLibrary.SetGlow(er, violet);
-            }
+            if (form >= 1 && !IsEcho) BossArt.JoinAsOne(rig, ShadowArmour);
         }
 
         protected override void DressRig(HumanoidRig rig)
         {
-            if (rig.Torso == null || rig.Head == null) return;
-
-            TintPart(MeshKit.Part(rig.Torso, "Cloak", MeshKit.Box(new Vector3(0.62f, 1.0f, 0.04f)), Mat.Cloth, new Vector3(0f, 0.02f, -0.25f), new Vector3(8f, 0f, 0f)), new Color(0.35f, 0.08f, 0.12f));
-
-            var drop = new List<GameObject>();
-            foreach (Transform c in rig.Head)
-                if (c.name == "Crown" || c.name == "CrownBand" || c.name.StartsWith("CrownPoint") || c.name.StartsWith("Gem") || c.name.StartsWith("Tine")) drop.Add(c.gameObject);
-            foreach (var g in drop) DestroyImmediate(g);
-            var glow = PlateKit.Armour(rig, new PlateKit.Look { Plate = new Color(0.25f, 0.23f, 0.27f), Trim = new Color(0.75f, 0.58f, 0.25f), Glow = new Color(1f, 0.62f, 0.2f), ClosedHelm = false, Horns = true });
-            foreach (var n in new[] { "EyeL", "EyeR" }) { var e = rig.Head.Find(n); if (e != null) glow.Add(e.GetComponent<Renderer>()); }
-            var grip = rig.ArmR != null ? rig.ArmR.Find("Grip") : null;
-            if (grip != null)
-            {
-                foreach (var (n, scale, y) in new[] { ("Blade", new Vector3(1.8f, 1.2f, 1.6f), 0.73f), ("Rune", new Vector3(1.5f, 1.2f, 1f), 0.69f), ("Guard", new Vector3(1.4f, 1.6f, 1.4f), 0.04f) })
-                {
-                    var p = grip.Find(n);
-                    if (p == null) continue;
-                    p.localScale = Vector3.Scale(p.localScale, scale);
-                    p.localPosition = new Vector3(0f, y, 0f);
-                    if (n == "Rune") glow.Add(p.GetComponent<Renderer>());
-                }
-            }
-            rig.GlowRenderers = glow.ToArray();
-            rig.GlowColor = new Color(1f, 0.62f, 0.2f);
-            rig.StrideLength = 1.8f;
+            BossArt.TwiceCrowned(rig);
+            BuildCrown(rig);
         }
     }
 }

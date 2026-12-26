@@ -9,7 +9,9 @@ namespace Deepbound.Enemies
     public class FiendBrain : GhoulBrain
     {
         public const int SearTicks = 3;
-        public const float SearShare = 0.025f, SearEvery = 0.5f;
+        public const float SearShare = 0.18f, SearEvery = 0.5f;
+
+        public override bool WadesLava => true;
 
         protected override void DressRig(HumanoidRig rig) =>
             CharacterArt.Bedevil(rig, new CharacterArt.DevilLook { Horns = 1.15f, Tail = true, Seams = true });
@@ -25,7 +27,7 @@ namespace Deepbound.Enemies
             {
                 yield return new WaitForSeconds(SearEvery);
                 if (victim == null || !victim.IsAlive) yield break;
-                victim.ServerDamage(victim.Max.Value * SearShare, victim.transform.position + Vector3.down, NetworkObjectId);
+                victim.ServerDamage(damage * SearShare, victim.transform.position + Vector3.down, NetworkObjectId);
                 SearRpc(victim.transform.position);
             }
         }

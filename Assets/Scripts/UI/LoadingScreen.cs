@@ -81,7 +81,7 @@ namespace Deepbound.UI
             "Corwin keeps his eyes shut on the way down. Forty years on the seat, and he has never seen the bottom.",
             "The Tallyman keeps a ledger of the living. Do not be on a page when he arrives.",
             "The dead hear you run. Walk, and strike first.",
-            "A Warden blocks the way down on the first floor of every act; the act's master waits on the second.",
+            "A guardian blocks the way down on the first floor of every act; the act's master waits on the second.",
             "Rooms ring and walls muffle: fight behind a door and the next hall may not hear it.",
             "Break a pack's line of sight and they lose you. They will come looking.",
             "Embers temper your weapon at Hobb's anvil. Sigils rank your abilities at Ysolde's stones.",
@@ -110,7 +110,7 @@ namespace Deepbound.UI
                     int depth = d != null ? (d.RunInProgress ? d.NextDepth.Value : 0) : 0;
                     int act = DungeonDirector.Act(depth);
                     tint = ActColors[Mathf.Clamp(act, 0, ActColors.Length - 1)];
-                    sub = ActNames[Mathf.Clamp(act, 0, ActNames.Length - 1)] + (DungeonDirector.IsWardenFloor(depth) ? "  ·  a Warden bars the way" : "  ·  the act's master waits")
+                    sub = ActNames[Mathf.Clamp(act, 0, ActNames.Length - 1)] + (DungeonDirector.OpensAct(depth) ? "  ·  a guardian bars the way" : "  ·  the act's master waits")
                         + (DungeonDirector.Endless ? "  ·  ENDLESS" : "");
                     return "FLOOR " + (depth + 1) + "  -  " + DungeonTheme.FloorName(depth).ToUpperInvariant();
                 }

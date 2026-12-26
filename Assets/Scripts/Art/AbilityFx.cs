@@ -4,8 +4,7 @@ namespace Deepbound.Art
 {
     public static class AbilityFx
     {
-        private static Mesh cube, ball;
-        private static Mesh Cube => cube ??= MeshKit.Box(Vector3.one);
+        private static Mesh ball;
         private static Mesh Ball => ball ??= MeshKit.Ball(0.5f, 8, 6);
 
         private const float Near = 30f;
@@ -39,7 +38,7 @@ namespace Deepbound.Art
                 var tangent = new Vector3(-out_.z, 0f, out_.x);
                 var p = feet + out_ * radius + Vector3.up * (0.1f + 0.15f * (i % 3));
                 var v = tangent * 1.6f + out_ * 0.5f + Vector3.up * (height / life) * Random.Range(0.7f, 1.1f);
-                Vfx.Spawn(Cube, Mat.Glow, p, v, life * Random.Range(0.8f, 1.1f), 0.07f, 0f, c * 2.2f, -0.2f, 0.4f);
+                Vfx.Spark(p, v, life * Random.Range(0.8f, 1.1f), 0.07f, 0f, c * 2.2f, -0.2f, 0.4f);
             }
         }
 
@@ -58,7 +57,7 @@ namespace Deepbound.Art
             {
                 float a = i * Mathf.PI * 2f / n + Random.Range(-0.1f, 0.1f);
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                Vfx.Spawn(Cube, Mat.Glow, floor + dir * 0.3f + Vector3.up * 0.12f, dir * speed * Random.Range(0.7f, 1.1f) + Vector3.up * Random.Range(0.3f, 1.2f),
+                Vfx.Spark(floor + dir * 0.3f + Vector3.up * 0.12f, dir * speed * Random.Range(0.7f, 1.1f) + Vector3.up * Random.Range(0.3f, 1.2f),
                     Random.Range(0.3f, 0.45f), 0.08f, 0f, c * 2.2f, 2f, 2.2f);
             }
             FxSprite.Billboard(FxSprite.AnyStar, at + Vector3.up * 0.6f, Vector3.zero, 0.25f, 0.4f, 1.2f + radius * 0.3f, A(c, 0.9f), Random.Range(-250f, 250f));
@@ -80,7 +79,7 @@ namespace Deepbound.Art
             for (int i = 0; i < 10; i++)
             {
                 var p = floor + new Vector3(Random.Range(-0.4f, 0.4f) * width, Random.Range(0f, 0.5f), Random.Range(-0.4f, 0.4f) * width);
-                Vfx.Spawn(Cube, Mat.Glow, p, Vector3.up * Random.Range(2f, 4.5f) * height / 4f, life * Random.Range(0.7f, 1.2f), 0.06f, 0f, c * 2.2f, -0.3f, 0.3f);
+                Vfx.Spark(p, Vector3.up * Random.Range(2f, 4.5f) * height / 4f, life * Random.Range(0.7f, 1.2f), 0.06f, 0f, c * 2.2f, -0.3f, 0.3f);
             }
         }
 
@@ -95,7 +94,7 @@ namespace Deepbound.Art
             {
                 float t = i / (float)n;
                 var p = Vector3.Lerp(from, to, t) + Random.insideUnitSphere * 0.08f * width;
-                Vfx.Spawn(Cube, Mat.Glow, p, Random.insideUnitSphere * 0.4f + Vector3.up * 0.3f, life * (0.6f + 0.6f * t), 0.07f * width, 0f, c * 2.1f, -0.1f, 1.5f);
+                Vfx.Spark(p, Random.insideUnitSphere * 0.4f + Vector3.up * 0.3f, life * (0.6f + 0.6f * t), 0.07f * width, 0f, c * 2.1f, -0.1f, 1.5f);
             }
             int traces = Mathf.Clamp(Mathf.RoundToInt(len / 2.5f), 1, 6);
             for (int i = 0; i < traces; i++)
@@ -116,7 +115,7 @@ namespace Deepbound.Art
             for (int i = 0; i < n; i++)
             {
                 var v = (dir + Random.insideUnitSphere * 0.35f).normalized * Random.Range(3f, 6f) * size;
-                Vfx.Spawn(Cube, Mat.Glow, at, v, Random.Range(0.12f, 0.22f), 0.04f * size, 0f, c * 2.4f, 4f, 3f);
+                Vfx.Spark(at, v, Random.Range(0.12f, 0.22f), 0.04f * size, 0f, c * 2.4f, 4f, 3f);
             }
         }
 
@@ -130,7 +129,7 @@ namespace Deepbound.Art
             for (int i = 0; i < count; i++)
             {
                 var dir = Quaternion.Euler(Random.Range(-6f, 12f), Random.Range(-arcDegrees * 0.5f, arcDegrees * 0.5f), 0f) * forward;
-                Vfx.Spawn(Cube, Mat.Glow, origin + Random.insideUnitSphere * 0.2f, dir * length * Random.Range(2.2f, 3.4f), Random.Range(0.25f, 0.4f), 0.07f, 0f, c * 2.1f, 1f, 2.5f);
+                Vfx.Spark(origin + Random.insideUnitSphere * 0.2f, dir * length * Random.Range(2.2f, 3.4f), Random.Range(0.25f, 0.4f), 0.07f, 0f, c * 2.1f, 1f, 2.5f);
             }
             var mid = origin + forward * length * 0.5f;
             FxSprite.Billboard(FxSprite.AnySmoke, mid, forward * length, 0.5f, 0.6f, length * 0.8f, new Color(0.3f, 0.27f, 0.25f, 0.4f), Random.Range(-30f, 30f), 2f);
@@ -154,7 +153,7 @@ namespace Deepbound.Art
             {
                 float a = Random.value * Mathf.PI * 2f;
                 var p = feet + new Vector3(Mathf.Cos(a) * Random.Range(0.2f, 0.5f), Random.Range(0.1f, 1.4f), Mathf.Sin(a) * Random.Range(0.2f, 0.5f));
-                Vfx.Spawn(Cube, Mat.Glow, p, Vector3.up * Random.Range(0.8f, 1.6f), Random.Range(0.6f, 1f), 0.06f, 0f, c * 2f, -0.2f, 0.5f);
+                Vfx.Spark(p, Vector3.up * Random.Range(0.8f, 1.6f), Random.Range(0.6f, 1f), 0.06f, 0f, c * 2f, -0.2f, 0.5f);
             }
         }
     }

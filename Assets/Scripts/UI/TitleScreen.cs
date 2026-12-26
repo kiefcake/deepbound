@@ -96,14 +96,14 @@ namespace Deepbound.UI
 
         private static readonly string[] WhatsNew =
         {
-            "A grand stair leads down to an optional undervault with four warded rooms",
-            "Lava floors with devils; flooded halls; rubble walls to break through",
-            "Sundered and Confused debuffs, and new foes that inflict them",
-            "Brutes hurl powder kegs; urns, jars, crates and casks can be thrown",
-            "Enemy outlines, red attack wind-ups and pit stairs with fall damage",
-            "Wall inscriptions to collect, and feats that unlock rewards at camp",
-            "The bestiary sketches every foe you meet",
-            "Relic tags are easier to read; cleaner stair halls and wall niches",
+            "Seven bosses have new models, and every boss moves and spaces itself better",
+            "Four omens change a whole floor: Blood Moon, Famine, Glass Bones and Avarice",
+            "Foes have new projectile attacks and stand still while they wind up",
+            "New shaped rooms: terraces, ramparts, ziggurats and more",
+            "Quests are one hunt or one fetch, marked on the map, with no penalty for leaving them",
+            "Upgrade anywhere in camp, and rank up your ultimate",
+            "Party members can see what you carry: torches, banners, stones and relics",
+            "Camp smithy, counters, seats and townsfolk rebuilt",
         };
 
         private const float WhatsNewWidth = 500f, WhatsNewLine = 13f;

@@ -102,29 +102,6 @@ namespace Deepbound.Art
             }
         }
 
-        private static void DressOrbweaver(HumanoidRig rig)
-        {
-            var amber = new Color(1f, 0.62f, 0.2f);
-            BeastKit.Lit(rig.ArmL, "OrbInHand", BeastKit.Ball(0.085f, 12, 9), amber * 1.3f, new Vector3(0f, -0.72f, 0.12f));
-            BeastKit.Lit(rig.ArmL, "OrbRing", ItemKit.Torus(0.15f, 0.007f, 24, 5), amber, new Vector3(0f, -0.72f, 0.12f), new Vector3(70f, 0f, 0f));
-            var arm = MeshKit.Pivot(rig.Torso, "Armillary", new Vector3(0f, 0.72f, -0.22f), Vector3.zero);
-            foreach (var (rot, r) in new[] { (new Vector3(90f, 0f, 0f), 0.42f), (new Vector3(90f, 0f, 35f), 0.36f), (new Vector3(90f, 0f, -35f), 0.36f) })
-            {
-                Tinted(arm, "ArmRing", Ring("armillary" + r, r, 0.009f, 0.016f, 28), Mat.Gold, new Color(0.75f, 0.58f, 0.3f), Vector3.zero, rot);
-                for (int k = 0; k < 8; k++)
-                {
-                    float t = k / 8f * Mathf.PI * 2f;
-                    Tinted(arm, "ArmRing", BeastKit.Block(new Vector3(0.006f, 0.03f, 0.012f), 0.002f), Mat.Gold, new Color(0.6f, 0.45f, 0.22f), Quaternion.Euler(rot) * new Vector3(Mathf.Sin(t) * r, 0f, Mathf.Cos(t) * r), rot + new Vector3(0f, k * 45f, 0f));
-                }
-            }
-            for (int i = 0; i < 5; i++)
-            {
-                float a = (90f + i * 72f) * Mathf.Deg2Rad;
-                BeastKit.Lit(arm, "ArmOrb", BeastKit.Ball(0.045f, 10, 7), amber * 1.2f, new Vector3(Mathf.Cos(a) * 0.42f, Mathf.Sin(a) * 0.42f, 0f));
-            }
-            Tinted(arm, "ArmRing", BeastKit.Egg(new Vector3(0.03f, 0.03f, 0.03f), 8, 6), Mat.Gold, new Color(0.75f, 0.58f, 0.3f), Vector3.zero);
-        }
-
         private static void DressChoir(HumanoidRig rig)
         {
             var gold = new Color(0.8f, 0.62f, 0.3f);
@@ -265,36 +242,6 @@ namespace Deepbound.Art
                 Tinted(side, "Rope", BeastKit.Rod(Vector3.zero, new Vector3(0f, -0.1f, 0f), 0.006f, 0.006f, 4, false), Mat.Leather, new Color(0.46f, 0.36f, 0.22f), Vector3.zero);
                 Tinted(side, "Cup", Bell("yoke", small, 0.008f, 14), Mat.Gold, new Color(0.66f, 0.5f, 0.28f), new Vector3(0f, -0.1f, 0f));
             }
-        }
-
-        private static void DressCantor(HumanoidRig rig)
-        {
-            var linen = new Color(0.78f, 0.74f, 0.64f);
-            var iron = new Color(0.4f, 0.38f, 0.36f);
-            var gag = BeastKit.Ellipse(new Vector3(0f, 0.04f, 0.0f), new Vector3(0.105f, 0f, 0f), new Vector3(0f, 0f, 0.12f), 16);
-            Tinted(rig.Head, "Gag", BeastKit.Sweep("cantorGag", gag, BeastKit.Fill(16, 0.022f), BeastKit.Fill(16, 0.014f), 6, Vector3.up, false, true), Mat.Cloth, linen, Vector3.zero);
-            Tinted(rig.Head, "GagKnot", BeastKit.Egg(new Vector3(0.028f, 0.024f, 0.02f), 7, 5), Mat.Cloth, linen * 0.85f, new Vector3(0f, 0.045f, -0.125f));
-            foreach (float s in BothSides)
-                Tinted(rig.Head, "GagKnot", KelpStrand("gagTail" + s, new Vector3(s * 0.012f, 0.04f, -0.13f), 0.12f, 0.022f, 0.01f, s > 0 ? 1 : 2), Mat.Cloth, linen * 0.8f, Vector3.zero);
-
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * 45f * Mathf.Deg2Rad;
-                var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                var bar = new[] { dir * 0.155f + Vector3.up * -0.07f, dir * 0.168f + Vector3.up * 0.1f, dir * 0.15f + Vector3.up * 0.24f, dir * 0.06f + Vector3.up * 0.33f };
-                Tinted(rig.Head, "CageBar", BeastKit.Sweep("cageBar" + i, bar, BeastKit.Fill(4, 0.008f), BeastKit.Fill(4, 0.008f), 5), Mat.Steel, iron, Vector3.zero);
-            }
-            Tinted(rig.Head, "CageHoop", Ring("cageHoopLow", 0.157f, 0.01f, 0.01f), Mat.Steel, iron * 0.9f, new Vector3(0f, -0.06f, 0f));
-            Tinted(rig.Head, "CageHoop", Ring("cageHoopMid", 0.168f, 0.009f, 0.009f), Mat.Steel, iron * 0.9f, new Vector3(0f, 0.1f, 0f));
-            Tinted(rig.Head, "CageRing", ItemKit.Torus(0.045f, 0.01f, 12, 5), Mat.Steel, iron, new Vector3(0f, 0.36f, 0f), new Vector3(90f, 0f, 0f));
-            BeastKit.Studs(rig.Head, "CageHoop", BeastKit.Ellipse(new Vector3(0f, 0.1f, 0f), new Vector3(0.172f, 0f, 0f), new Vector3(0f, 0f, 0.172f), 8), 0.009f, Mat.Steel, iron * 1.2f);
-            foreach (float sx in BothSides)
-                Tinted(rig.Torso, "Stole", BeastKit.Patch("cantorStole" + sx, 2, 8, (u, v) => new Vector3(sx * (0.085f + (u - 0.5f) * 0.055f), 0.58f - v * 0.55f, 0.18f + 0.03f * v + 0.005f * Mathf.Sin(v * 8f)), 0.005f, new Vector3(0f, 0.3f, 0f)),
-                    Mat.Cloth, new Color(0.62f, 0.62f, 0.72f), Vector3.zero);
-            var bell = MeshKit.Pivot(rig.ArmL, "HandBell", new Vector3(0f, -0.7f, 0.06f));
-            Tinted(bell, "BellGrip", Haft("cantorBellGrip", 0f, 0.13f, 0.014f, 0.012f, 0f), Mat.Wood, new Color(0.36f, 0.26f, 0.18f), Vector3.zero);
-            Tinted(bell, "BellCup", Bell("cantor", new[] { new Vector2(0.018f, 0f), new Vector2(0.045f, -0.03f), new Vector2(0.06f, -0.1f), new Vector2(0.078f, -0.13f) }, 0.006f, 14), Mat.Gold, new Color(0.55f, 0.5f, 0.42f), Vector3.zero);
-            Tinted(bell, "Muffle", BeastKit.Egg(new Vector3(0.032f, 0.028f, 0.032f), 7, 5), Mat.Cloth, linen, new Vector3(0f, -0.09f, 0f));
         }
     }
 }

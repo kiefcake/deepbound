@@ -37,6 +37,9 @@ namespace Deepbound.World
 
         public HandTorch ServerDebugTorch(Vector3 at) => handTorchPrefab == null ? null : Spawn(handTorchPrefab, at, Quaternion.identity).GetComponent<HandTorch>();
 
+        public Carryable[] ServerDebugLoads(Vector3 at) => new[] { oathStonePrefab, scaleWeightPrefab, reliquaryPrefab, handTorchPrefab, soulSkullPrefab }
+            .Select(p => Spawn(p, at, Quaternion.identity).GetComponent<Carryable>()).ToArray();
+
         private OathPlates SpawnOath(DungeonLayout.Room room, Vector3? a = null, Vector3? b = null, Vector3? stone = null, Vector3? coffer = null)
         {
             var obj = Instantiate(oathPlatesPrefab, room != null ? room.Center : (a ?? Vector3.zero), Quaternion.identity);
@@ -383,7 +386,6 @@ namespace Deepbound.World
             if (IsServer) BossSealedSync.Value = false;
             ResetArenaShift();
             ambush = null;
-            lair = null;
             vault = null;
             VaultChestCount = 0;
             ResetTripWires();
@@ -413,7 +415,7 @@ namespace Deepbound.World
             if (InTutorial) return;
 
             var room = PickAmbushRoom(layout);
-            if (room == null || IsLairRoom(room)) return;
+            if (room == null) return;
             ambush = new Ambush { Room = room };
             ambush.Gates.AddRange(SpawnGates(ambush.Room, true, true));
         }
@@ -426,7 +428,8 @@ namespace Deepbound.World
             return candidates.Count == 0 ? null : candidates[rng.Next(candidates.Count)];
         }
 
-        private bool IsAmbushRoom(DungeonLayout.Room room) => (ambush != null && ambush.Room == room) || IsLairRoom(room);
+        private bool IsAmbushRoom(DungeonLayout.Room room) => ambush != null && ambush.Room == room;
+        public bool AmbushWaits(DungeonLayout.Room room) => IsAmbushRoom(room) && ambush.Wave < 3;
 
         private void SetupFeatures(DungeonLayout layout)
         {
@@ -812,7 +815,6 @@ namespace Deepbound.World
             TickBossArena();
             TickArenaShift();
             TickAmbush();
-            TickLair();
             TickRoomClears();
             TickEruptions();
             TickVault();
@@ -828,7 +830,6 @@ namespace Deepbound.World
             TickTripWires();
             TickDeadfalls();
             TickHearing();
-            TickContract();
         }
 
         private readonly Dictionary<Health, float> burnedAt = new Dictionary<Health, float>();
@@ -1127,8 +1128,6 @@ namespace Deepbound.World
             {
                 bossSealed = true;
                 BossSealedSync.Value = true;
-                boss.Dormant = false;
-                QuestCargoAtSeal();
                 SetGates(bossGates, true);
                 bool hallowed = Hallowed.Value;
                 if (hallowed)
@@ -1149,7 +1148,7 @@ namespace Deepbound.World
                     BossQuirk.Sanctum => "  Light the SANCTUM braziers: each one makes it take more damage.",
                     _ => "",
                 };
-                boss.ServerEntrance();
+                boss.ServerWake();
                 BossIntroRpc(boss.DisplayName.ToUpperInvariant(), boss.Epithet, (hallowed ? "HALLOWED by the Reliquary: it wakes at " + Mathf.RoundToInt(HallowedHealth * 100f) + "% and takes +10% damage.  " : "") + boss.Hint + quirk);
             }
             else TellWhoHoldsTheGuardian();
